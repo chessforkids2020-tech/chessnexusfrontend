@@ -16,6 +16,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../api';
 import ProtectionFeeCard from './ProtectionFeeCard';
+import CoachWelcomeNotice from './CoachWelcomeNotice';
 import './CoachVerificationGate.css';
 import { t as tr } from '../i18n/LanguageContext';
 
@@ -31,6 +32,13 @@ export default function CoachVerificationGate({ children }) {
   const { pathname } = useLocation();
   const [st, setSt] = useState(null);
   const [showPay, setShowPay] = useState(false);
+  // One-time welcome card (all free + double verification). Closed for this
+  // visit immediately; the server remembers it so it never shows again.
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  const closeNotice = useCallback(() => {
+    setNoticeClosed(true);
+    api.post('/api/protection/notice-seen').catch(() => {});
+  }, []);
 
   const load = useCallback(() => {
     api.get('/api/protection/status').then(r => setSt(r.data)).catch(() => setSt(null));
@@ -64,6 +72,7 @@ export default function CoachVerificationGate({ children }) {
     );
   }
 
+  const showNotice = st.noticeSeen === false && !noticeClosed && !st.locked;
   const urgent = st.daysLeft <= 2;
   const showBar = !CARD_PAGES.includes(pathname);
   return (
@@ -90,6 +99,9 @@ export default function CoachVerificationGate({ children }) {
         <div className="cvg-pay"><ProtectionFeeCard onPaid={load} /></div>
       )}
       {children}
+      {showNotice && (
+        <CoachWelcomeNotice st={st} onClose={closeNotice} onPaid={() => { closeNotice(); load(); }} />
+      )}
     </>
   );
 }
