@@ -36,10 +36,10 @@ export default function useVoiceCall() {
   const [peerSpeaking, setPeerSpeaking] = useState(false);
   const [meSpeaking, setMeSpeaking] = useState(false);
   const [audioBlocked, setAudioBlocked] = useState(false);
-  // Same persisted preference as the live classroom; defaults ON.
-  const [noiseOn, setNoiseOn] = useState(() => {
-    try { return localStorage.getItem('cn_noise_suppression') !== 'off'; } catch { return true; }
-  });
+  // AUTOMATIC (owner, 2026-11-27): the AI noise cleanup (DeepFilterNet/RNNoise +
+  // closest-voice gate, lib/noiseSuppression.js) always runs — no user switch, same
+  // as the live classroom. An old saved 'off' is ignored.
+  const [noiseOn, setNoiseOn] = useState(true);
   const noiseRef = useRef(noiseOn);
 
   const removeAudio = () => {

@@ -1,0 +1,224 @@
+import { Link } from "react-router-dom";
+import { t as tr } from '../../i18n/LanguageContext';
+
+/**
+ * Single source of truth for the public SEO feature pages.
+ * Every feature page links to all the others (minus itself) via this grid,
+ * which drives internal linking / crawl-depth for Google ranking.
+ *
+ * `slug`    -> the public marketing URL (keyword-rich, login-free)
+ * `appPath` -> the real in-app route the page's CTA deep-links into
+ */
+export const FEATURES = [
+  {
+    slug: "/chess-puzzles",
+    appPath: "/puzzles-hub",
+    icon: "🧩",
+    title: tr("Chess Puzzles"),
+    blurb:
+      "Daily puzzles from super-grandmaster games, the Monthly Focus challenge, TTT and Bingo. A free, fun way to train tactics.",
+  },
+  {
+    slug: "/chess-tactics-race",
+    appPath: "/arena-race",
+    icon: "🏁",
+    title: tr("Puzzle Race"),
+    blurb:
+      "Solve as many tactics as you can against the clock. Timed puzzle races by theme, with live leaderboards.",
+  },
+  {
+    slug: "/play-chess-online",
+    appPath: "/games",
+    icon: "♟️",
+    title: tr("Play Chess Online"),
+    blurb:
+      "Play live games against other members or challenge the Stockfish engine — all free, no ads.",
+  },
+  {
+    slug: "/play-chess-with-friends",
+    appPath: "/friend/new",
+    icon: "🤝",
+    title: tr("Play With Friends"),
+    blurb:
+      "Create a private room, share a link and play 2-player chess with a friend in real time — free, no ads.",
+  },
+  {
+    slug: "/masters-chess-games",
+    appPath: "/master-games",
+    icon: "👑",
+    title: tr("Masters Games"),
+    blurb:
+      "Play through famous grandmaster and World Champion games move by move, and guess the master's move — free.",
+  },
+  {
+    slug: "/analyse-my-chess-game",
+    appPath: "/game-analysis",
+    icon: "🔬",
+    title: tr("Analyse My Game"),
+    blurb:
+      "Get a move-by-move review with a CAPS accuracy score, blunder detection, piece heatmaps and session badges.",
+  },
+  {
+    slug: "/improve-at-chess",
+    appPath: "/dashboard",
+    icon: "🧭",
+    title: tr("Improve at Chess"),
+    blurb:
+      "Your Nexus Guide studies your own games, finds your weaknesses, replays your mistakes and drills the tactics you keep missing — free.",
+  },
+  {
+    slug: "/chess-practice-streak",
+    appPath: "/dashboard",
+    icon: "🔥",
+    title: tr("Practice Streak & Weekly Report"),
+    blurb:
+      "Practise five days running and unlock a report on every game you played — accuracy by phase, how you defend, the endgames you reached, and a study plan from your own mistakes.",
+  },
+  {
+    slug: "/chess-coaching",
+    appPath: "/coach/onboarding",
+    icon: "🎓",
+    title: tr("Chess Coaching Platform"),
+    blurb:
+      "A free toolkit for chess coaches and academies — student roster & batches, assignments, course builder, private class races and parent reports.",
+  },
+  {
+    slug: "/free-chess-coaching-software",
+    appPath: "/coach/onboarding",
+    icon: "🆓",
+    title: tr("Free Coach Plan"),
+    blurb:
+      "Free forever for up to 30 students — no trial, no card. Exactly what is included, and exactly where the limits are.",
+  },
+  {
+    slug: "/founding-chess-coaches",
+    appPath: "/coach-hub",
+    icon: "🏆",
+    title: tr("Founding Coaches"),
+    blurb:
+      "The first 50 coaches get the Pro plan free for a full year — classes up to 120 minutes, 70 students, no card. Worth $228.",
+  },
+  {
+    slug: "/chess-academy-software",
+    appPath: "/coach/onboarding",
+    icon: "🏫",
+    title: tr("Chess Academy Software"),
+    blurb:
+      "Run a multi-coach academy from one place — invite your coaches, pay for everyone centrally, and oversee every coach, student and class while still coaching your own.",
+  },
+  {
+    slug: "/live-chess-classroom",
+    appPath: "/coach/onboarding",
+    icon: "🎥",
+    title: tr("Live Chess Classroom"),
+    blurb:
+      "Teach chess live without Zoom — HD video, screen share and one shared board every student sees, with attendance marked automatically.",
+  },
+  {
+    slug: "/chess-endgame-training",
+    appPath: "/study/endgames",
+    icon: "♔",
+    title: tr("Endgame Training"),
+    blurb:
+      "Endgames pulled from real master games, grouped by type — then play them out against Stockfish until you can actually convert them.",
+  },
+  {
+    slug: "/chess-opening-repertoire",
+    appPath: "/masters-chess-games",
+    icon: "📖",
+    title: tr("Opening Repertoire"),
+    blurb:
+      "Build your repertoire on the board, drill it with spaced repetition, and find the exact move where you left your prep in real games.",
+  },
+  {
+    slug: "/chess-courses",
+    appPath: "/coach/onboarding",
+    icon: "📚",
+    title: tr("Chess Course Builder"),
+    blurb:
+      "Build an ordered syllabus from your studies, built-in studies, videos, master games and endgames — enrolled to a whole batch.",
+  },
+  {
+    slug: "/chess-progress-reports",
+    appPath: "/coach/onboarding",
+    icon: "📊",
+    title: tr("Progress Reports"),
+    blurb:
+      "One shareable link per student — rating, puzzles, assignments, attendance and recent games. Parents need no account.",
+  },
+  {
+    slug: "/chess-coach-guide",
+    appPath: "/coach/onboarding",
+    icon: "📖",
+    title: tr("Complete Coach Guide"),
+    blurb:
+      "How everything works, step by step — onboarding, students, batches, assignments, courses, schedule, attendance, parent reports and the built-in live classroom.",
+  },
+  {
+    slug: "/chess-coach-referral",
+    appPath: "/coach/profile",
+    icon: "💰",
+    title: tr("Coach Referral Program"),
+    blurb:
+      "Refer another coach and earn 25% of their first subscription as wallet credit toward your own plan — in your own currency, with no limit on referrals.",
+  },
+  {
+    slug: "/chess-coaching-questions",
+    appPath: "/coach/onboarding",
+    icon: "❓",
+    title: tr("Coaching Questions Answered"),
+    blurb:
+      "Straight answers for coaches — managing students, running online classes, organizing batches, homework, tracking progress and starting an academy.",
+  },
+  {
+    slug: "/3d-chess-arena-tournament",
+    appPath: "/3d-chess-arena-tournament",
+    icon: "🏟️",
+    title: tr("3D Chess Arena"),
+    blurb:
+      "Enter an immersive 3D world as an avatar — play real-time tournaments at the table and solve tactics in a 5-stage Puzzle Hall with live leaderboards and chat.",
+  },
+  {
+    slug: "/chess-study",
+    appPath: "/study",
+    icon: "📚",
+    title: tr("Chess Study"),
+    blurb:
+      "Structured lessons and tests — basic tactics, openings, endgames and positional play — chapter by chapter.",
+  },
+  {
+    slug: "/chess-community",
+    appPath: "/social",
+    icon: "🤝",
+    title: tr("Chess Community"),
+    blurb:
+      "Follow friends, join clubs, see live activity feeds and weekly leaderboards in the Chess Nexus social hub.",
+  },
+];
+
+/**
+ * Renders the cross-link card grid.
+ * @param {string} [exclude] - slug to omit (the current page).
+ * @param {string} [linkTo]  - "slug" (default, links to the marketing page)
+ *                             or "app" (links straight into the live app).
+ */
+export default function FeatureLinkGrid({ exclude, linkTo = "slug" }) {
+  const items = FEATURES.filter((f) => f.slug !== exclude);
+
+  return (
+    <div className="mkt-grid">
+      {items.map((f) => (
+        <Link
+          key={f.slug}
+          to={linkTo === "app" ? f.appPath : f.slug}
+          className="mkt-card"
+        >
+          <div className="mkt-card-icon">{f.icon}</div>
+          <h3>{f.title}</h3>
+          <p>{f.blurb}</p>
+          <span className="mkt-card-cta">{tr("Learn more →")}</span>
+        </Link>
+      ))}
+    </div>
+  );
+}

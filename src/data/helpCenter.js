@@ -42,7 +42,7 @@ export const HELP_SECTIONS = [
       },
       {
         q: 'Is coaching free?',
-        a: 'Yes — free forever for up to 30 students, with no trial period and no card required. Paid plans lift the student cap and raise limits on live classes, saved templates and premium content for your students.',
+        a: 'Yes — coaching is free, with no card required. Every coach gets up to 150 students, the full live classroom, unlimited courses and the premium coaching tools.',
         to: '/chess-coach-pricing',
       },
     ],
@@ -89,7 +89,7 @@ export const HELP_SECTIONS = [
     articles: [
       {
         q: 'How do I run a live class?',
-        a: 'Chess Nexus has a built-in live classroom — no Zoom needed. You get a shared board with video and audio, and you can push a position, an endgame or a puzzle straight onto every student\'s board. Every coach gets at least one live class a day free.',
+        a: 'Chess Nexus has a built-in live classroom — no Zoom needed. You get a shared board with video and audio, and you can push a position, an endgame or a puzzle straight onto every student\'s board. Every coach gets unlimited live classes a day free.',
         to: '/coach/live',
       },
       {
@@ -297,7 +297,7 @@ export const HELP_SECTIONS = [
       },
       {
         q: 'What do NC coaches get?',
-        a: 'The NC title itself, carried before their name everywhere, and it never expires — unlike the supporter titles it does not lapse. NC coaches are also granted Chess Nexus coaching tools free for up to two years: the full coach plan, with the student cap and the live-class limits lifted. The exact length is set when the title is awarded.',
+        a: 'The NC title itself, carried before their name everywhere, and it never expires — unlike the supporter titles it does not lapse. NC coaches also get the full Chess Nexus coach plan, free.',
       },
       {
         q: 'Can I buy the NC title?',

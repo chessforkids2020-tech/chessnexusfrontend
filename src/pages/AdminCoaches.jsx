@@ -10,6 +10,7 @@ import api from "../api";
 import { htmlToText } from "../utils/htmlToText";
 import { useAuth } from "../contexts/AuthContext";
 import { markIdsSeen } from "../utils/adminCoachSeen";
+import AdminVerificationFees from '../components/admin/AdminVerificationFees';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend);
 
@@ -371,6 +372,9 @@ export default function AdminCoaches() {
           <button style={styles.primaryBtn} onClick={load}>Refresh</button>
         </div>
       </div>
+
+      {/* ── One-time coach verification fee: individual coaches + academies ── */}
+      <AdminVerificationFees />
 
       {/* ── Coach Overview (analytics + verify) — moved from the admin dashboard ── */}
       <div style={{ marginBottom: 28 }}>

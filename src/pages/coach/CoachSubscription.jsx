@@ -204,7 +204,7 @@ export default function CoachSubscription() {
   // Per-tier presentation: a ribbon badge + a one-line tagline of the offer.
   const TIER = {
     free:  { tagline: tr('Start free, forever'), badge: '' },
-    pro:   { tagline: tr('Unlimited live classes'), badge: tr('⭐ Most popular') },
+    pro:   { tagline: tr('Longer classes, bigger rooms'), badge: tr('⭐ Most popular') },
     coach: { tagline: tr('Everything, unlimited'), badge: tr('💎 Elite Coach') },
   };
 
@@ -214,7 +214,7 @@ export default function CoachSubscription() {
     const lc = p.liveClass || {};
     const per = lc.meetingsPerDay === -1 ? 'Unlimited' : `${lc.meetingsPerDay}/day`;
     const room = lc.maxStudents === -1 ? 'unlimited students' : tr("up to {maxStudents} students (+ coach)", { maxStudents: lc.maxStudents });
-    const len = lc.meetingsPerDay === -1 ? tr("up to {durationMin} min or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min", { durationMin: lc.durationMin });
+    const len = lc.unlimitedLength ? tr("up to {durationMin} min or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min", { durationMin: lc.durationMin });
     return `${per} · ${len} · ${room}`;
   };
 
@@ -297,6 +297,40 @@ export default function CoachSubscription() {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  // COACH FREE PROMO (backend config/coachPlans.js COACH_FREE_PROMO): the server
+  // marks the coach plan `free`, and every coach already has it. One plan, shown
+  // as just "Free" — owner's rule: never "free forever", no student cap for
+  // free, no free time period. The paid view below is kept for when the paid
+  // lineup returns (paid copy also in frontend/backups/coach-paid-2026-11-26/).
+  const promoPlan = plansById.coach?.free ? plansById.coach : null;
+  if (promoPlan) {
+    return (
+      <div className="coach-dash">
+        <div className="coach-dash-header">
+          <div>
+            <h1>{tr("💎 Coach Plan")}</h1>
+            <p className="coach-dash-sub">{tr("Every coaching tool, free.")}</p>
+          </div>
+          <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
+        </div>
+        <div className="cs-current" style={{ background: 'linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.08))', border: '1px solid rgba(6,182,212,0.4)', borderRadius: 'var(--radius-lg)', padding: '24px 28px' }}>
+          <div>
+            <div className="cs-current-label" style={{ color: '#67e8f9' }}>{tr("Current plan")}</div>
+            <div className="cs-current-name" style={{ color: '#a5f3fc', fontSize: 22 }}>{tr("Coach — Free")}</div>
+            <div className="cs-current-meta" style={{ marginTop: 8, lineHeight: 1.6 }}>
+              {tr("No card needed. Everything below is included.")}
+            </div>
+          </div>
+        </div>
+        <ul className="cs-plan-features" style={{ marginTop: 18 }}>
+          <li>👥 {tr("Up to {n} students", { n: promoPlan.maxStudents })}</li>
+          <li>🎥 {liveSummary(promoPlan)}</li>
+          {(promoPlan.features || []).filter(f => !/^Up to \d+ students$/.test(f)).map(f => <li key={f}>✓ {f}</li>)}
+        </ul>
       </div>
     );
   }

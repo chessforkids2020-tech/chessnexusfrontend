@@ -7,7 +7,8 @@ const CANONICAL = "/members";
 
 // Free coach roster cap — mirrors PLANS.free.maxStudents in
 // backend/config/coachPlans.js. Keep the two in step if the cap ever moves.
-const FREE_STUDENTS = 30;
+// COACH FREE PROMO (2026-11-26): FREE_STUDENTS (30) no longer quoted. Paid copy in
+// frontend/backups/coach-paid-2026-11-26/.
 
 // ── NEXUS TITLES ───────────────────────────────────────────────────────────
 // Shown before the name the way a FIDE title is ("NS Hikaru") — chess players
@@ -27,7 +28,7 @@ const SUPPORTER_UNLOCKS = [
   { icon: "👥", title: tr("Team Races"), desc: tr("Host and run team-based puzzle races — set them up and invite players to compete.") },
   { icon: "📖", title: tr("Opening repertoire"), desc: tr("Unlimited cloud saves for your repertoire, instead of the standard limit.") },
   { icon: "♟️", title: tr("Endgame trainer — no XP"), desc: tr("The premium endgame library and playing positions out against the engine, without spending any XP.") },
-  { icon: "📚", title: tr("Books, free"), desc: tr("Read the Chess Nexus book library at no cost.") },
+  { icon: "📚", title: tr("Books, free"), desc: tr("Read the Chess Nexus book library free.") },
   { icon: "📈", title: tr("Weekly streak report — no XP"), desc: tr("Your weekly progress report unlocked without spending XP on it.") },
 ];
 
@@ -87,7 +88,7 @@ const ELITE_PERKS = [
 // What coaches can do. Everything here is on the free plan unless the entry
 // says otherwise — the free plan is the product, not a trial.
 const COACH_PERKS = [
-  { icon: "🎥", title: tr("Built-in live classroom"), desc: "Teach inside the app — HD video, screen share and one shared board. Give a student control to play their move, load studies, endgames, puzzles or master games onto the board, and run a waiting room with raise-hand, mic and camera controls. Attendance marks itself as students join. Free plan: one 40-minute class a day with up to 4 students; paid plans remove every limit." },
+  { icon: "🎥", title: tr("Built-in live classroom"), desc: "Teach inside the app — HD video, screen share and one shared board. Give a student control to play their move, load studies, endgames, puzzles or master games onto the board, and run a waiting room with raise-hand, mic and camera controls. Attendance marks itself as students join. Free plan: unlimited classes a day, 40 minutes each, with up to 4 students; paid plans remove the limits." },
   { icon: "📋", title: tr("Seven kinds of assignment"), desc: tr("Puzzle topics by theme or rating band, whole studies, timed Study Tests, Timed Races, Arena Tournaments, 'find the blunder' tasks from real games, and custom positions played out against Stockfish.") },
   { icon: "📚", title: tr("Course builder"), desc: tr("Build a course as your curriculum — order lessons from your own studies, Nexus studies, videos, master games and endgame positions, then enrol a whole batch at once and watch progress lesson by lesson.") },
   { icon: "👥", title: tr("Batches"), desc: tr("Group students into batches and assign work, courses and class times to the whole group instead of one student at a time.") },
@@ -122,7 +123,7 @@ export default function MembersPage() {
     "@type": "WebPage",
     name: "Chess Nexus Members",
     description:
-      `What members get on Chess Nexus — every player trains free with puzzles, races, studies, tournaments, clubs and unlimited analysis of their own games; coaches run a full academy free for up to ${FREE_STUDENTS} students with a built-in live classroom, seven assignment types, courses, attendance and parent reports; Elite members can create Team Races, Monthly Focus challenges and 3D arena tournaments.`,
+      `What members get on Chess Nexus — every player trains free with puzzles, races, studies, tournaments, clubs and unlimited analysis of their own games; coaches run a full academy free with a built-in live classroom, seven assignment types, courses, attendance and parent reports; Elite members can create Team Races, Monthly Focus challenges and 3D arena tournaments.`,
     url: `https://chessnexus.in${CANONICAL}`,
   };
 
@@ -562,7 +563,7 @@ export default function MembersPage() {
       <div className="mkt-page">
         <SEO
           title={tr("Members — Players, Coaches & Elite on Chess Nexus")}
-          description={tr("What you get on Chess Nexus: every player trains free — puzzles, races, studies, tournaments, clubs and unlimited analysis of their own games. Coaches run an academy free for up to {FREE_STUDENTS} students, with a live classroom, seven assignment types, courses, attendance and parent reports.", { FREE_STUDENTS: FREE_STUDENTS })}
+          description={tr("What you get on Chess Nexus: every player trains free — puzzles, races, studies, tournaments, clubs and unlimited analysis of their own games. Coaches run an academy free, with a live classroom, seven assignment types, courses, attendance and parent reports.")}
           keywords="chess nexus members, free chess training, chess coach platform, free chess coaching software, chess course builder, chess attendance, parent progress reports, create team race, monthly focus challenge, 3d arena tournament, 3d puzzle room, chess clubs"
           canonical={CANONICAL}
         />
@@ -576,7 +577,7 @@ export default function MembersPage() {
             <h1>{tr("Membership on Chess Nexus")}</h1>
             <p className="mkt-hero-sub">
               Every player gets the whole training platform free. Coaches run their
-              {tr("academy free for up to")} {FREE_STUDENTS} {tr("students, and Elite members")}
+              {tr("academy free, and Elite members")}
               unlock extra ways to create and host.
             </p>
             <div className="mkt-free-badge">{tr("✅ Free to play · free to coach · no card required")}</div>
@@ -601,9 +602,8 @@ export default function MembersPage() {
             <p className="mkt-section-lead">
               Run your whole coaching operation here — classroom, curriculum,
               {tr("homework, attendance and parent reports. It is")}{" "}
-              <strong>{tr("free forever for up to")} {FREE_STUDENTS} {tr("students")}</strong>:
-              not a trial, no time limit and no card on file. Paid plans raise the
-              roster cap and lift every limit on the live classroom.
+              {/* COACH FREE PROMO (2026-11-26) — paid copy in frontend/backups/coach-paid-2026-11-26/ */}
+              <strong>{tr("free")}</strong>{tr(", with no card on file — including the full live classroom.")}
             </p>
             <PerkList items={COACH_PERKS} />
           </section>
@@ -688,9 +688,7 @@ export default function MembersPage() {
               </p>
               <p>
                 <b>{tr("What NC coaches get.")}</b> {tr("The title itself, which never expires,")}
-                plus Chess Nexus coaching tools free for up to two years — the full
-                coach plan, with the student cap and live-class limits lifted. The
-                exact length is set when the title is awarded.
+                plus the full Chess Nexus coach plan, free.
               </p>
               <p>
                 <b>{tr("Are you an active coach here?")}</b> {tr("NC is awarded, not sold — but you")}
@@ -735,8 +733,7 @@ export default function MembersPage() {
               <h2>{tr("Teach on Chess Nexus")}</h2>
               <p>
                 If you coach, you can move your whole academy here today — roster,
-                {tr("classes, homework, attendance and parent reports — free for up to")}{" "}
-                {FREE_STUDENTS} {tr("students, with no card and no trial clock. Hosting")}
+                {tr("classes, homework, attendance and parent reports — free, with no card. Hosting")}
                 tournaments or partnering with us instead? Get in touch.
               </p>
               <div className="mkt-cta-row">

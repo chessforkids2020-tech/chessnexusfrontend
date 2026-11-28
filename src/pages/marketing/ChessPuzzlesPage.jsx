@@ -7,7 +7,7 @@ const CANONICAL = "/chess-puzzles";
 const FAQ = [
   {
     q: "Are the chess puzzles free?",
-    a: "Yes. Every puzzle mode on Chess Nexus — daily puzzles, the Monthly Focus challenge, TTT and Bingo — is 100% free with no ads. There is nothing to pay and no premium paywall on training.",
+    a: "Yes. Every puzzle mode on Chess Nexus — daily puzzles, the Monthly Focus challenge, TTT and Bingo — is 100% free with no ads and no premium paywall on training.",
   },
   {
     q: "What are daily chess puzzles?",

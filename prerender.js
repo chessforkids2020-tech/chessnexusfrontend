@@ -55,10 +55,12 @@ const ROUTES = [
   '/chess-practice-streak',
   '/chess-coaching',
   '/free-chess-coaching-software',
-  '/founding-chess-coaches',
+  '/chess-coach-software-features',
+  '/free-chess-academy-software',
+  // '/founding-chess-coaches',  // COACH FREE PROMO (2026-11-26): redirects to pricing; restore with the paid plans
   '/chess-coach-guide',
   '/chess-coach-pricing',
-  '/chess-coach-referral',
+  // '/chess-coach-referral',  // COACH FREE PROMO (2026-11-26): redirects to pricing
   '/chess-coaching-questions',
   '/chess-academy-software',
   '/chess-academy-pricing',

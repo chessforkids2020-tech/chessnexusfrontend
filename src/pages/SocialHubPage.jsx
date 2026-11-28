@@ -893,7 +893,6 @@ function InviteTab({ user }) {
                 <div className="sh-avatar sh-avatar-sm">{initials(inv.user?.displayName || inv.user?.username || 'User')}</div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 'var(--fs-body)', fontWeight: 600, color: 'var(--color-text)' }}>{inv.user ? <PlayerName displayName={inv.user.displayName} username={inv.user.username} userId={inv.user._id} /> : 'Deleted User'}</div>
-                  <div style={{ fontSize: 'var(--fs-small)', color: 'var(--color-text-faint)' }}>@{inv.user?.username || 'unknown'}</div>
                 </div>
                 <span className={inv.status === 'active' ? 'sh-chip-active' : (inv.status === 'request_pending' ? 'sh-chip-request' : 'sh-chip-pending')}>
                   {inv.status === 'active' ? '✓ Active' : (inv.status === 'request_pending' ? '📜 Requested' : '⏳ Pending')}
@@ -1029,7 +1028,6 @@ function FriendsTab() {
                     <PlayerName displayName={f.user?.displayName} username={f.user?.username} userId={f.user?._id} />
                     {isOnline && <span style={{ fontSize: 'var(--fs-caption)', color: 'var(--color-success)', fontWeight: 500 }}>{tr("● online")}</span>}
                   </div>
-                  <div style={{ fontSize: 'var(--fs-small)', color: 'var(--color-text-faint)' }}>@{f.user?.username}</div>
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <button
@@ -1066,7 +1064,6 @@ function FriendsTab() {
               </div>
               <div style={{ flex: 1 }}>
                 <div style={{ fontSize: 'var(--fs-body)', fontWeight: 600, color: 'var(--color-text)' }}><PlayerName displayName={r.user?.displayName} username={r.user?.username} userId={r.user?._id} /></div>
-                <div style={{ fontSize: 'var(--fs-small)', color: 'var(--color-text-faint)' }}>@{r.user?.username}</div>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <button className="sh-btn-accept"  onClick={() => acceptRequest(r.friendshipId)}>{tr("Accept")}</button>

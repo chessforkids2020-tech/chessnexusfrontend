@@ -2618,6 +2618,7 @@ button.today-chip:hover {
 .today-chip-emoji { font-size: 15px; line-height: 1; }
 .today-chip-text strong { color: var(--obsidian-accent); }
 .today-chip-go { color: var(--obsidian-accent); font-weight: 800; margin-left: 2px; }
+.today-chip-sep { opacity: 0.5; font-weight: 800; }
 
 /* Open task — amber call to action */
 .today-chip--todo {
@@ -2693,6 +2694,41 @@ button.today-chip:hover {
 .dash-dock button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .dash-dock .dk-ic { font-size: 17px; line-height: 1; }
 
+/* "NEW" ribbon on a dock button (Guide, after its redesign). The ribbon sits
+   across the button's top edge with notched ends; the button itself gets a
+   pulsing gold ring so it stands out from the other four. */
+.dash-dock button.has-new {
+  position: relative;
+  opacity: 1;
+  box-shadow: 0 0 0 1.5px #f5c542, 0 0 14px rgba(245, 197, 66, 0.55);
+  animation: dkNewGlow 2.2s ease-in-out infinite;
+}
+.dash-dock button.has-new.on { box-shadow: 0 0 0 1.5px #f5c542, 0 6px 18px var(--color-accent-a30); }
+.dash-dock .dk-new {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-4deg);
+  padding: 2px 11px 2px;
+  background: linear-gradient(135deg, #ff5a5f, #e11d48);
+  color: #fff;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: 1.35;
+  white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%, 6px 50%);
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+@keyframes dkNewGlow {
+  0%, 100% { box-shadow: 0 0 0 1.5px #f5c542, 0 0 8px rgba(245, 197, 66, 0.35); }
+  50%      { box-shadow: 0 0 0 1.5px #f5c542, 0 0 18px rgba(245, 197, 66, 0.75); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dash-dock button.has-new { animation: none; }
+}
+
 /* Room for the dock under the last card */
 body.has-dash-dock .main-content { padding-bottom: 86px; }
 
@@ -2709,6 +2745,7 @@ body.has-dash-dock .main-content { padding-bottom: 86px; }
   /* Five buttons don't fit side-by-side labels on a phone: stack again, tighter. */
   .dash-dock button { min-width: 0; flex: 1; flex-direction: column; gap: 2px; padding: 5px 2px 4px; font-size: 10px; }
   .dash-dock .dk-ic { font-size: 16px; }
+  .dash-dock .dk-new { top: -10px; font-size: 7.5px; padding: 1px 8px; }
   /* Guard against a long label overflowing a fifth of a phone */
   .dash-dock .dk-lb { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   body.has-dash-dock .main-content { padding-bottom: 96px; }

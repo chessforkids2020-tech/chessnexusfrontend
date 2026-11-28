@@ -188,7 +188,7 @@ export default {
   "or an": "o un",
   "endgame": "final",
   "straight onto the board": "directamente en el tablero",
-  "raise the length, frequency": "aumenta la duración, la frecuencia",
+  "raise the class length": "aumenta la duración de la clase",
   "Build a": "Crea un",
   "— an ordered syllabus of": "— un temario ordenado de",
   "studies": "estudios",

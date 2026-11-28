@@ -1115,7 +1115,9 @@ export default function ArenaTournamentLive() {
 
     // Try the move with or without promotion
     const moveData = isPromotion ? { from, to, promotion: promo || 'q' } : { from, to };
-    const move = chessRef.current.move(moveData);
+    // chess.js v1 throws on an illegal move instead of returning null.
+    let move = null;
+    try { move = chessRef.current.move(moveData); } catch { move = null; }
 
     if (!move) {
       console.warn('⚠️ [ArenaTournamentLive] Invalid move');

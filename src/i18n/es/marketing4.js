@@ -1,8 +1,6 @@
 // Spanish — marketing / public feature pages (part 4).
 export default {
   "The roster stops at 30. To add more you move to a paid plan — Pro raises it to 70 and Coach to 150.": "La lista se detiene en 30. Para añadir más pasas a un plan de pago: Pro la sube a 70 y Coach a 150.",
-  "A second live class in one day": "Una segunda clase en vivo el mismo día",
-  "Free coaches run one live class per calendar day. Both paid plans lift this to unlimited classes a day.": "Los entrenadores gratuitos dan una clase en vivo por día. Los dos planes de pago lo amplían a clases ilimitadas al día.",
   "Classes longer than 40 minutes": "Clases de más de 40 minutos",
   "A free class is capped at 40 minutes. Pro and Coach raise this to 120 minutes, or no time limit at all.": "Una clase gratuita dura como máximo 40 minutos. Pro y Coach lo amplían a 120 minutos o sin límite de tiempo.",
   "A 5th student in the live room": "Un 5.º alumno en la sala en vivo",
@@ -29,7 +27,7 @@ export default {
   "Up to 30": "Hasta 30",
   "Assignment types": "Tipos de tarea",
   "30, with up to 3 lessons each": "30, con hasta 3 lecciones cada uno",
-  "1 live class per day": "1 clase en vivo al día",
+  "Unlimited live classes per day": "Clases en vivo ilimitadas al día",
   "Live class length": "Duración de la clase en vivo",
   "Up to 40 minutes": "Hasta 40 minutos",
   "Students in a live room": "Alumnos en una sala en vivo",

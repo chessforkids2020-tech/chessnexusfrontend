@@ -756,16 +756,6 @@ const StudyOverview = () => {
             <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--color-danger)', marginBottom: 6 }}>{tr("Study Duel")}</div>
             <div style={{ fontSize: 13, color: '#a3a3a3', lineHeight: 1.6 }}>{tr("Challenge a classmate 1v1 in real time. Create a room and share the code. Best accuracy wins.")}</div>
           </motion.div>
-
-          <motion.div
-            style={{ background: 'rgba(239,68,68,0.04)', border: '1px solid var(--color-danger-a12)', borderRadius: 'var(--radius-xl)', padding: '24px 22px', cursor: 'pointer' }}
-            whileHover={{ scale: 1.03, background: 'var(--color-danger-a12)', boxShadow: '0 12px 40px var(--color-danger-a12)' }}
-            onClick={() => navigate('/study/sparring/join')}
-          >
-            <div style={{ fontSize: 32, marginBottom: 10 }}>🔗</div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: 'var(--color-danger)', marginBottom: 6 }}>{tr("Join Duel / Coaching")}</div>
-            <div style={{ fontSize: 13, color: '#a3a3a3', lineHeight: 1.6 }}>{tr("Got a room code? Enter it here to join a duel or coaching session your partner shared with you.")}</div>
-          </motion.div>
         </div>
 
       </div>

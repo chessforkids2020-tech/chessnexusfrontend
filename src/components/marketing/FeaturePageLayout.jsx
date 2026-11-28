@@ -48,6 +48,9 @@ export default function FeaturePageLayout({
           <h1>{hero.h1}</h1>
           {hero.sub && <p className="mkt-hero-sub">{hero.sub}</p>}
           <div className="mkt-free-badge">{tr("✅ 100% Free · No Ads, ever")}</div>
+          {/* COACH + ACADEMY FREE PROMO (2026-11-26/27): every feature page says
+              coaching is free for all coaches, solo or academy. */}
+          <p className="mkt-free-coaches">{tr("🎓 Free coaching software for every coach — individual coaches and academies.")}</p>
 
           {(hero.primary || hero.secondary) && (
             <div className="mkt-cta-row">
@@ -84,6 +87,25 @@ export default function FeaturePageLayout({
         </header>
 
         {children}
+
+        {/* Free for all coaches — on every feature page (see note in the hero). */}
+        <section className="mkt-section mkt-free-coaches-box" aria-label={tr("Free for all coaches")}>
+          <h2>{tr("Free for all coaches")}</h2>
+          <div className="mkt-free-coaches-grid">
+            <div>
+              <strong>{tr("👤 Individual coaches")}</strong>
+              <span>{tr("Every coaching tool free — up to 150 students, assignments, courses, attendance, parent reports and the live classroom.")}</span>
+            </div>
+            <div>
+              <strong>{tr("🏫 Academies")}</strong>
+              <span>{tr("Free for up to 10 coaches — every coach gets 100 students and the full live classroom, with one dashboard over all of them.")}</span>
+            </div>
+          </div>
+          <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+            <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Start coaching free")}</Link>
+            <Link to="/chess-academy-software" className="mkt-btn mkt-btn-ghost">{tr("Academies")}</Link>
+          </div>
+        </section>
 
         <section className="mkt-explore" aria-label={tr("Explore more features")}>
           <h2>{tr("Explore more of Chess Nexus")}</h2>

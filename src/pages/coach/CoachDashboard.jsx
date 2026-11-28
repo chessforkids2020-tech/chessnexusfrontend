@@ -382,6 +382,7 @@ export default function CoachDashboard() {
   const cs = coachStatus?.access;
   const showRenewal = cs && !coachStatus?.coachSubscription?.sponsoredByAcademy
     && cs.reason !== 'free' && cs.reason !== 'elite_free' && cs.reason !== 'privileged' && cs.reason !== 'comped'
+    && cs.reason !== 'promo' // COACH FREE PROMO: nothing expires, nothing to renew
     && !cs.downgraded;
 
   return (

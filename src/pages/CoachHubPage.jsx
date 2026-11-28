@@ -20,6 +20,7 @@
 // to self-serve, a founding-coach counter + auto-grant on onboarding completion
 // is where it would go.
 import React, { useEffect, useState } from 'react';
+import { COACH_FREE_PROMO } from '../utils/coachPromo';
 import { Link } from 'react-router-dom';
 import api from '../api';
 import SEO from '../components/SEO';
@@ -91,7 +92,9 @@ export default function CoachHubPage() {
   // The offer is now shown only when the server EXPLICITLY says it is on, which
   // also makes it fail safe: a slow or failed request shows the plain hero
   // rather than advertising something that is over.
-  const offerOpen = spots?.enabled === true;
+  // COACH FREE PROMO: the founding "Pro free for a year" offer is never shown
+  // while every coach gets the full plan free (utils/coachPromo.js).
+  const offerOpen = !COACH_FREE_PROMO && spots?.enabled === true;
   const pct = spots && spots.total ? Math.min(100, Math.round((spots.claimed / spots.total) * 100)) : 0;
 
   const isCoach = !!user?.isCoach;
@@ -115,7 +118,7 @@ export default function CoachHubPage() {
           : 'Coaching on Chess Nexus — the complete coaching workspace'}
         description={offerOpen
           ? 'Run your whole coaching practice on Chess Nexus: a live classroom, courses, assignments, attendance and parent reports. The first 50 coaches get the Pro plan free for a year.'
-          : 'Run your whole coaching practice on Chess Nexus: a live classroom, courses, assignments, attendance and parent reports. Free for up to 30 students, with no card required.'}
+          : 'Run your whole coaching practice on Chess Nexus: a live classroom, courses, assignments, attendance and parent reports. Free, with no card required.'}
         canonical="/coach-hub"
       />
 
@@ -140,8 +143,7 @@ export default function CoachHubPage() {
                 {tr("the")} <strong>{tr("Pro plan free for a whole year")}</strong> {tr("— the complete")}
                 {tr("coaching workspace, with nothing to pay and no card required.")}</>
             : <>The complete coaching workspace: a live classroom, courses,
-                assignments, attendance and parent reports — free for up to 30
-                {tr("students, with no card required.")}</>}
+                assignments, attendance and parent reports — {tr("free, with no card required.")}</>}
         </p>
 
         {/* The feature list belongs to the FOUNDING OFFER — it describes what the
@@ -153,7 +155,7 @@ export default function CoachHubPage() {
         {offerOpen ? (
           <ul className="chub-gets">
             <li><span aria-hidden="true">👥</span> {tr("Up to")} <strong>{tr("70 students")}</strong></li>
-            <li><span aria-hidden="true">🔴</span> <strong>{tr("Unlimited live classes")}</strong> {tr("— unlimited students in the room")}</li>
+            <li><span aria-hidden="true">🔴</span> <strong>{tr("Unlimited students")}</strong> {tr("in every live class")}</li>
             <li><span aria-hidden="true">⏱️</span> {tr("Classes up to 120 minutes, or with")} <strong>{tr("no time limit")}</strong></li>
             <li><span aria-hidden="true">📚</span> {tr("Courses, assignments, attendance, parent reports")}</li>
             <li><span aria-hidden="true">⭐</span> Unlimited Team Race &amp; Monthly Focus</li>
@@ -211,7 +213,7 @@ export default function CoachHubPage() {
               ? (offerOpen
                   ? 'You are already set up as a coach. If you are one of the first 50, your Pro year is applied to your account — nothing else to do.'
                   : 'You are already set up as a coach — nothing else to do.')
-              : 'Takes a few minutes: tell us about your coaching, and we verify you (usually within 12 hours). Already coaching elsewhere? Bring your students across — your first year costs nothing.'}
+              : 'Takes a few minutes: tell us about your coaching, and we verify you (usually within 12 hours). Already coaching elsewhere? Bring your students across — it is free.'}
           </p>
         )}
       </section>

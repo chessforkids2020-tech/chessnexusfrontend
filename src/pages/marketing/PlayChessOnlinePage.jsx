@@ -19,7 +19,7 @@ const FAQ = [
   },
   {
     q: "Is Chess Nexus a free chess game online?",
-    a: "Yes. Chess Nexus is a free chess game online — you can play live games, take on the computer, and join tournaments in your browser with no ads and nothing to pay.",
+    a: "Yes. Chess Nexus is a free chess game online — you can play live games, take on the computer, and join tournaments in your browser free, with no ads.",
   },
   {
     q: "Can I play 2-player chess online?",

@@ -167,6 +167,13 @@
   font-family: inherit;
 }
 
+/* Desktop: the ten tabs share the row's width so the last one (Payments) is
+   never cut off at the right edge. Phones keep the scrolling row below. */
+@media (min-width: 900px) {
+  .mcp-tab { flex: 1 1 auto; padding: 12px 8px; }
+  .mcp-tabs { gap: 2px; }
+}
+
 .mcp-tab-icon { font-size: 24px; line-height: 1; }
 .mcp-tab-text { line-height: 1.2; }
 

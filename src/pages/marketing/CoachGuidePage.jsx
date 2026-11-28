@@ -22,16 +22,16 @@ const CANONICAL = "/chess-coach-guide";
 // deleted. Their unlimited classroom is now part of Pro and Coach, which carry
 // meetingsPerDay: Infinity and maxStudents: Infinity, so Free is the only plan
 // with a limited room.
+// COACH FREE PROMO (2026-11-26): coach-plan copy rewritten ("free", one plan). Paid copy:
+// frontend/backups/coach-paid-2026-11-26/
 const PLAN_ROWS = [
-  { plan: tr("Free (30 students)"), perDay: tr("1 a day"), mins: tr("up to 40 min"), students: "4" },
-  { plan: tr("Pro (70 students)"), perDay: tr("Unlimited"), mins: tr("up to 120 min, or no limit"), students: tr("Unlimited") },
   { plan: tr("Coach (150 students)"), perDay: tr("Unlimited"), mins: tr("up to 120 min, or no limit"), students: tr("Unlimited") },
 ];
 
 const FAQ = [
   {
     q: "How do I become a chess coach on Chess Nexus?",
-    a: "Open the Coach section and confirm you're a coach. New coaches are verified by the Nexus team, usually within 12 hours, before they can add students — this keeps the platform safe for kids. Coaching is free forever for up to 30 students, with no card required.",
+    a: "Open the Coach section and confirm you're a coach. New coaches are verified by the Nexus team, usually within 12 hours, before they can add students — this keeps the platform safe for kids. Coaching is free, with no card required.",
   },
   {
     q: "How do I add students to my chess academy?",
@@ -47,7 +47,7 @@ const FAQ = [
   },
   {
     q: "How many students can join a live class?",
-    a: "On the free plan you get one class a day (up to 40 minutes) with up to 4 students plus you, the coach. Both paid plans — Pro at $19 a month and Coach at $33 a month — give you unlimited classes a day, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
+    a: "Unlimited students — every coach gets unlimited classes with unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
   },
   {
     q: "How do parents see their child's progress?",
@@ -61,10 +61,8 @@ const FAQ = [
     q: "How do students find out about a new class or activity?",
     a: "Whenever you change the schedule or start an activity, a notice is posted automatically into each affected student's coach chat, which raises their Messages badge. Students also see upcoming classes and activities on their My Coach page.",
   },
-  {
-    q: "Can I earn credit by referring other coaches?",
-    a: "Yes. Every coach has a personal referral link on their profile. Refer another coach and, when they take their first paid subscription, you earn 25% of it as wallet credit toward your own plan — in your own currency, with no limit on referrals.",
-  },
+  // COACH FREE PROMO (2026-11-26): the referral FAQ ("Can I earn credit by referring
+  // other coaches?") was removed — it is in frontend/backups/coach-paid-2026-11-26/.
 ];
 
 function Section({ id, icon, title, lead, children }) {
@@ -156,7 +154,7 @@ export default function CoachGuidePage() {
         id="onboarding"
         icon="🚀"
         title={tr("Getting started as a coach")}
-        lead="Free forever for up to 30 students. No card, no trial clock."
+        lead="Free. No card required."
       >
         <Steps
           items={[
@@ -370,7 +368,7 @@ export default function CoachGuidePage() {
       <section className="mkt-section mkt-cta-section" aria-label={tr("Start coaching")}>
         <h2>{tr("Start coaching free")}</h2>
         <p className="mkt-section-lead">
-          {tr("Free forever for up to 30 students — including the live classroom. No card required.")}
+          {tr("Free — including the live classroom. No card required.")}
         </p>
         <div className="mkt-cta-row">
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Become a coach")}</Link>

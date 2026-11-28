@@ -24,6 +24,10 @@ const NARROW_SIDEBAR_PATHS = [];
 // page has its own tabs. It carries a "Back to dashboard" button instead, which
 // is the one thing they actually leave this page to do.
 const HIDDEN_SIDEBAR_PATHS = ['/training/healthy-mix', '/my-coach'];
+// Same, for routes with an id in them. The coach's student page is a wide
+// two-column report built for the full laptop width; beside the 170px coach
+// sidebar its columns wrap. It has its own "Back to students" button.
+const HIDDEN_SIDEBAR_PATTERNS = [/^\/coach\/students\/[^/]+\/?$/];
 
 // Pages that place the app menu in their own fixed bar rather than using the
 // floating ☰. They open the sidebar with an 'open-app-sidebar' event.
@@ -94,7 +98,8 @@ export default function UserLayout({ children, showFooter = true }) {
 
   // Hide the persistent sidebar on these pages (desktop + landscape). On mobile
   // portrait the hamburger + overlay below still render, so it stays accessible.
-  const hideSidebar = HIDDEN_SIDEBAR_PATHS.includes(location.pathname);
+  const hideSidebar = HIDDEN_SIDEBAR_PATHS.includes(location.pathname)
+    || HIDDEN_SIDEBAR_PATTERNS.some(re => re.test(location.pathname));
   const selfMenu = SELF_MENU_PATHS.includes(location.pathname);
 
   const renderSidebar = (onNavigate) =>

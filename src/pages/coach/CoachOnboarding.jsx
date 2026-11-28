@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -8,6 +8,7 @@ import {
 } from '../../data/coachVideoGuides';
 import './CoachOnboarding.css';
 import { t as tr } from '../../i18n/LanguageContext';
+import { COACH_FREE_PROMO } from '../../utils/coachPromo';
 
 const COUNTRIES = [
   'India', 'United States', 'United Kingdom', 'Canada', 'Australia', 'Germany',
@@ -15,6 +16,16 @@ const COUNTRIES = [
   'Russia', 'Ukraine', 'Poland', 'Turkey', 'UAE', 'Singapore', 'Philippines',
   'Vietnam', 'Indonesia', 'Japan', 'South Korea', 'China', 'Other'
 ];
+
+// Example link shown in the proof field for the platform the coach picked.
+const PROOF_PLACEHOLDER = {
+  lichess_team: 'https://lichess.org/team/your-club',
+  website: 'https://your-academy.com',
+  facebook: 'https://facebook.com/your-page',
+  instagram: 'https://instagram.com/your-handle',
+  chesscom: 'https://chess.com/member/your-name',
+  youtube: 'https://youtube.com/@your-channel',
+};
 
 // Referral wallet figures — keep in step with backend/config/coachPlans.js
 // (REFERRAL_REWARD_PCT = 0.25, REFERRAL_MAX_DISCOUNT_PCT = 0.50).
@@ -30,9 +41,16 @@ export default function CoachOnboarding() {
   // Which walkthrough is expanded on the prompt screen. null = none open, so
   // the decision buttons stay visible until someone actually asks to watch.
   const [openVideo, setOpenVideo] = useState(null);
+  // The walkthrough videos sit behind ONE "See how it works" button; opening it
+  // lists the videos (each still opens on its own, one at a time).
+  const [showVideos, setShowVideos] = useState(false);
+  const videoGuides = COACH_VIDEO_GUIDES.filter(v => v.preOnboarding && v.videoId);
   const [form, setForm] = useState({
     coachName: user?.displayName || '',
-    coachCountry: user?.country || '',
+    // The dropdown's choice. A profile country that isn't in the short list
+    // starts as "Other" with that country already typed in coachCountryOther.
+    coachCountry: COUNTRIES.includes(user?.country) ? user.country : (user?.country ? 'Other' : ''),
+    coachCountryOther: user?.country && !COUNTRIES.includes(user.country) ? user.country : '',
     coachType: 'individual',   // 'individual' | 'academy' (academy = you're the head)
     usesCoachingTools: true,   // academy owner: will they also teach (show coach tools)?
     academyName: '',
@@ -85,23 +103,30 @@ export default function CoachOnboarding() {
     setError('');
     if (!form.coachName.trim()) return setError(tr('Please enter your coach name.'));
     if (!form.coachCountry) return setError(tr('Please pick your country.'));
+    // "Other" is never saved as a country — the coach types the real one.
+    if (form.coachCountry === 'Other' && !form.coachCountryOther.trim()) {
+      return setError(tr('Please type your country.'));
+    }
     // Only an ACADEMY has an academy name. Asking individuals for one is what
     // produced a queue full of "no" and "n/a".
     if (form.coachType === 'academy' && !form.academyName.trim()) {
       return setError(tr('Please enter your academy name.'));
     }
-    if (!form.proofUrl.trim() && !form.proofNote.trim()) {
-      return setError(tr('Please add a link where we can see your coaching — or tell us where you teach.'));
+    // A link is required — see the proof field below.
+    if (!form.proofUrl.trim()) {
+      return setError(tr('Please add a link where we can see your coaching.'));
     }
-    if (form.proofUrl.trim() && !/^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(form.proofUrl.trim())) {
-      return setError(tr('That link does not look valid — include https:// (or leave it blank and tell us where you teach).'));
+    if (!/^https?:\/\/[^\s.]+\.[^\s]{2,}$/i.test(form.proofUrl.trim())) {
+      return setError(tr('That link does not look valid — include https://'));
     }
     if (!agreedTerms) return setError(tr('Please accept the coach terms to continue.'));
 
 
     setSubmitting(true);
     try {
-      await api.post('/api/coach/onboard', form);
+      const { coachCountryOther, ...payload } = form;
+      if (payload.coachCountry === 'Other') payload.coachCountry = coachCountryOther.trim();
+      await api.post('/api/coach/onboard', payload);
       try { localStorage.removeItem('coachRefCode'); } catch {} // don't leak to next coach on shared browser
       if (refreshUser) await refreshUser();
 
@@ -157,68 +182,48 @@ export default function CoachOnboarding() {
         {step === 'prompt' && (
           <>
             <div className="coach-onboard-emoji">🎓</div>
-            <h1 className="coach-onboard-title">{tr("Are you a chess coach?")}</h1>
+            {/* Same headline as the homepage hero. */}
+            <h1 className="coach-onboard-title">
+              <span className="coach-onboard-title-line">{tr("Your Chess Academy.")}</span>{' '}
+              <span className="coach-onboard-title-line">
+                {tr("Your Rules.")}<span className="coach-onboard-zero">₹0</span>
+              </span>
+            </h1>
             <p className="coach-onboard-sub">
               Turn your students into champions. Manage them in one place — assignments,
               progress tracking, parent reports, attendance, class schedule, and more.
             </p>
-            <div className="coach-onboard-perks">
-              <div className="perk">{tr("✅ Free forever — no trial, no time limit")}</div>
-              <div className="perk">{tr("✅ No card required")}</div>
+            {/* COACH FREE PROMO (2026-11-26): never "free forever" / no time period.
+                Streamers/bloggers collab box removed 2026-11-28 — every coach
+                already gets all coach features free. */}
+            <div className="coach-onboard-pills">
+              <span className="coach-onboard-pill">✓ {tr("Free")}</span>
+              <span className="coach-onboard-pill">✓ {tr("No card required")}</span>
             </div>
 
-            {/* Collab offer — streamers/bloggers get all coach features free on
-                any plan by reaching out to the Nexus team. */}
-            <div className="coach-onboard-collab">
-              <div className="coach-onboard-collab-text">
-                🤝 <strong>Streamers &amp; bloggers</strong> can collaborate
-                {tr("with Nexus to access")} <strong>{tr("all coach features for free on any plan")}</strong>.
-              </div>
-              <Link to="/contact" className="coach-onboard-collab-link">
-                {tr("Contact Nexus →")}
-              </Link>
-              <div className="coach-onboard-collab-note">
-                {tr("The Nexus team will contact you shortly.")}
-              </div>
-            </div>
-
-            {/* Everything a free coach already gets, grouped so each capability is
-                legible instead of several features crammed into one line. */}
-            <div className="coach-onboard-benefits">
-              <div className="coach-onboard-benefits-title">{tr("🎁 Included free, always")}</div>
-
-              <div className="benefit-group">
-                <div className="benefit-head">{tr("🎥 Built-in live classroom")}</div>
-                <div className="benefit">HD video, screen share &amp; a shared board — no Zoom needed</div>
-                <div className="benefit">{tr("Give any student control of the board to play their move")}</div>
-                <div className="benefit">Teach from studies, courses, endgames, puzzles &amp; master games</div>
-                <div className="benefit">Raise hand, mute/camera controls &amp; a waiting room</div>
-                <div className="benefit">{tr("Attendance marks itself as students join")}</div>
-              </div>
-
-              <div className="benefit-group">
-                <div className="benefit-head">📝 Teaching &amp; content</div>
-                <div className="benefit">{tr("Assignments — 7 types, from puzzles to full studies")}</div>
-                <div className="benefit">Build courses &amp; keep a reusable coach library</div>
-                <div className="benefit">Premium Endgame Mastery &amp; Opening Repertoire</div>
-              </div>
-
-              <div className="benefit-group">
-                <div className="benefit-head">📊 Tracking &amp; parents</div>
-                <div className="benefit">Student progress dashboards &amp; game analysis</div>
-                <div className="benefit">{tr("One shareable parent report per student")}</div>
-              </div>
-
-              <div className="benefit-group">
-                <div className="benefit-head">{tr("🗂 Running your academy")}</div>
-                <div className="benefit">Batches, class schedule, attendance &amp; fee requests</div>
-                <div className="benefit">Private Arena Races &amp; Tournaments for your students</div>
-              </div>
+            {/* What's included — four short tiles instead of a long list. The full
+                list lives on /chess-coach-software-features. Tiles fade up in turn. */}
+            <div className="coach-onboard-tiles-label">{tr("Included free")}</div>
+            <div className="coach-onboard-tiles">
+              {[
+                ['🎥', tr("Live classroom"), tr("Unlimited classes, HD video & a shared board")],
+                ['📝', tr("Teaching & courses"), tr("7 assignment types, courses & premium tools")],
+                ['📊', tr("Progress & parents"), tr("Student dashboards & parent reports")],
+                ['🗂', tr("Run your academy"), tr("Batches, schedule, attendance & fees")],
+              ].map(([icon, title, line], i) => (
+                <div className="coach-onboard-tile" key={icon} style={{ animationDelay: `${0.15 + i * 0.12}s` }}>
+                  <span className="coach-onboard-tile-icon" aria-hidden="true">{icon}</span>
+                  <span className="coach-onboard-tile-title">{title}</span>
+                  <span className="coach-onboard-tile-line">{line}</span>
+                </div>
+              ))}
             </div>
 
             {/* Referral wallet — earn 25% as store credit for referring coaches.
                 Figures mirror backend/config/coachPlans.js (REFERRAL_REWARD_PCT
                 = 0.25, REFERRAL_MAX_DISCOUNT_PCT = 0.50). */}
+            {/* COACH FREE PROMO (2026-11-26): wallet + coach referrals hidden while nothing is sold. */}
+            {!COACH_FREE_PROMO && (
             <div className="coach-onboard-wallet">
               <div className="coach-onboard-wallet-title">{tr("💰 Refer coaches, earn wallet credit")}</div>
               <div className="coach-onboard-wallet-note">
@@ -232,6 +237,7 @@ export default function CoachOnboarding() {
                 {tr("up to")} {MAX_DISCOUNT_PCT}{tr("% of a purchase). No cap on referrals, no cost to invite.")}
               </div>
             </div>
+            )}
 
             <div className="coach-onboard-verify-note">
               {tr("🛡️ New coaches are verified by the Nexus team (usually within 12 hours) before adding students — this keeps the community safe for kids.")}
@@ -244,9 +250,21 @@ export default function CoachOnboarding() {
                   whether to sign up — showing it only afterwards, in Help, meant
                   the one video that answers "what am I signing up for?" arrived
                   after the question had already been answered. */}
+              {videoGuides.length > 0 && (
               <div className="coach-onboard-videos">
-                <div className="coach-onboard-refs-title">{tr("🎬 See how it works")}</div>
-                {COACH_VIDEO_GUIDES.filter(v => v.preOnboarding && v.videoId).map(v => {
+                <button
+                  type="button"
+                  className={`cob-vids-toggle ${showVideos ? 'is-open' : ''}`}
+                  onClick={() => { setShowVideos(s => !s); setOpenVideo(null); }}
+                  aria-expanded={showVideos}
+                >
+                  <span className="cob-vid-play" aria-hidden="true">{showVideos ? '▲' : '▶'}</span>
+                  <span className="cob-vid-title">{tr("See how it works")}</span>
+                  <span className="cob-vids-count">
+                    {videoGuides.length === 1 ? tr("1 video") : tr("{n} videos", { n: videoGuides.length })}
+                  </span>
+                </button>
+                {showVideos && <div className="cob-vids-list">{videoGuides.map(v => {
                   const isOpen = openVideo === v.id;
                   return (
                     <div className={`cob-vid ${isOpen ? 'is-open' : ''}`} key={v.id}>
@@ -271,13 +289,14 @@ export default function CoachOnboarding() {
                       )}
                     </div>
                   );
-                })}
+                })}</div>}
               </div>
+              )}
 
               <div className="coach-onboard-refs-title">{tr("📚 Learn more before you start")}</div>
               <div className="coach-onboard-refs-links">
                 <a href="/chess-coach-guide" target="_blank" rel="noopener noreferrer">{tr("Coach Guide")}</a>
-                <a href="/chess-coach-referral" target="_blank" rel="noopener noreferrer">Referral &amp; Wallet</a>
+                {!COACH_FREE_PROMO && <a href="/chess-coach-referral" target="_blank" rel="noopener noreferrer">Referral &amp; Wallet</a>}
                 <a href="/chess-coach-pricing" target="_blank" rel="noopener noreferrer">{tr("Pricing")}</a>
                 <a href="/chess-coaching-questions" target="_blank" rel="noopener noreferrer">{tr("Coach FAQ")}</a>
               </div>
@@ -319,9 +338,23 @@ export default function CoachOnboarding() {
                 required
               >
                 <option value="">{tr("— Select country —")}</option>
-                {COUNTRIES.map(c => <option key={c} value={c}>{c}</option>)}
+                {COUNTRIES.map(c => <option key={c} value={c}>{c === 'Other' ? tr('Other') : c}</option>)}
               </select>
             </label>
+            {form.coachCountry === 'Other' && (
+              <label className="field">
+                <span>{tr("Your country *")}</span>
+                <input
+                  type="text"
+                  value={form.coachCountryOther}
+                  onChange={e => update('coachCountryOther', e.target.value)}
+                  placeholder={tr("Type your country")}
+                  maxLength={60}
+                  required
+                  autoFocus
+                />
+              </label>
+            )}
 
             {/* ── WHO TEACHES, NOT WHAT YOU CALL YOURSELF ──────────────────────
                 This used to read "Individual coach" vs "Academy / institute",
@@ -359,7 +392,7 @@ export default function CoachOnboarding() {
                     student yourself. Most coaches here are this.
                   </span>
                   <span className="radio-tags">
-                    <span className="radio-tag good">{tr("Free forever · up to 30 students")}</span>
+                    <span className="radio-tag good">{tr("Free")}</span>
                     <span className="radio-tag">{tr("Your academy name still shows on your profile")}</span>
                   </span>
                 </label>
@@ -378,7 +411,8 @@ export default function CoachOnboarding() {
                     coaches join your academy, you approve them and manage them all together.
                   </span>
                   <span className="radio-tags">
-                    <span className="radio-tag paid">{tr("Needs a paid academy plan before it unlocks")}</span>
+                    {/* ACADEMY FREE PROMO (2026-11-26): was "Needs a paid academy plan before it unlocks" */}
+                    <span className="radio-tag good">{tr("Free for up to 10 coaches")}</span>
                   </span>
                 </label>
               </div>
@@ -409,7 +443,7 @@ export default function CoachOnboarding() {
                     <button type="button" onClick={() => update('coachType', 'individual')}>
                       {tr("Pick “I'm the only coach” instead")}
                     </button>{' '}
-                    — it's free forever and keeps your academy name on your profile.
+                    — it's free and keeps your academy name on your profile.
                   </div>
                 </div>
                 <div className="field">
@@ -482,39 +516,28 @@ export default function CoachOnboarding() {
                   <option value="instagram">{tr("Instagram")}</option>
                   <option value="chesscom">{tr("Chess.com profile")}</option>
                   <option value="youtube">{tr("YouTube channel")}</option>
-                  <option value="other">{tr("Something else")}</option>
+                  {/* "Something else" removed 2026-11-28 — pick a real platform. */}
                 </select>
               </label>
 
               <label className="field">
-                <span>{tr("Link")}</span>
+                <span>{tr("Link *")}</span>
                 <input
                   type="url"
+                  required
                   value={form.proofUrl}
                   onChange={e => update('proofUrl', e.target.value)}
-                  placeholder="https://lichess.org/team/your-club"
+                  placeholder={PROOF_PLACEHOLDER[form.proofType] || 'https://'}
                 />
               </label>
 
+              {/* A link is REQUIRED (2026-11-28). The old "No link? Tell us where
+                  you teach instead" text box is gone: this is an online teaching
+                  platform, so every coach joining it has some online presence,
+                  and a written note gave the reviewer nothing to open. */}
               <div className="coach-onboard-social-hint">
-                This is how our team confirms you really coach — it keeps the
-                platform safe for the children learning here. A club page, class
-                photos, or a profile with your students all work.
+                {tr("This is how our team confirms you really coach — it keeps the platform safe for the children learning here. A club page, class photos, or a profile with your students all work.")}
               </div>
-
-              {/* Offline coaches are REAL and common — a school or neighbourhood
-                  coach with no web presence must not be shut out, so a written
-                  explanation is accepted in place of a link. */}
-              <label className="field">
-                <span>{tr("No link? Tell us where you teach instead")}</span>
-                <textarea
-                  rows={2}
-                  value={form.proofNote}
-                  onChange={e => update('proofNote', e.target.value)}
-                  placeholder={tr("e.g. I teach chess at St. Mary's School, Chennai — 20 students, Saturdays.")}
-                  maxLength={500}
-                />
-              </label>
             </div>
 
             <label className="field">
@@ -539,6 +562,9 @@ export default function CoachOnboarding() {
               />
             </label>
 
+            {/* COACH FREE PROMO: the field is hidden, but a ?ref= code from the URL
+                is still captured in form state and saved with the coach. */}
+            {!COACH_FREE_PROMO && (
             <label className="field">
               <span>{tr("Referral code (optional)")}</span>
               <input
@@ -553,6 +579,7 @@ export default function CoachOnboarding() {
                 {tr("If a coach referred you, add their code — they'll earn")} {REWARD_PCT}{tr("% wallet credit when you first subscribe.")}
               </div>
             </label>
+            )}
 
             <label className="coach-onboard-terms">
               <input

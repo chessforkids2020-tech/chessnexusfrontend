@@ -15,10 +15,13 @@ import { t as tr } from '../../i18n/LanguageContext';
 
 const CANONICAL = "/chess-academy-software";
 
+// FREE ACADEMY PROMO (2026-11-26): academy copy rewritten for "free up to 10
+// coaches, Institute = paid unlimited". The paid Starter/Growth version of this
+// file is saved in frontend/backups/academy-paid-2026-11-26/.
 const FAQ = [
   {
     q: "What is a chess academy account on Chess Nexus?",
-    a: "An academy is an overlay over normal coach accounts. The head of the academy invites coaches in, pays for all of their plans in one place, and oversees every coach, student, class and assignment from one aggregated dashboard. Each coach keeps their own students and their own workspace — nothing is taken away from them.",
+    a: "An academy is an overlay over normal coach accounts. The head of the academy invites coaches in — up to 10 coaches free — and oversees every coach, student, class and assignment from one aggregated dashboard. Each coach keeps their own students and their own workspace — nothing is taken away from them.",
   },
   {
     q: "Can the head of the academy also coach their own students?",
@@ -26,27 +29,27 @@ const FAQ = [
   },
   {
     q: "How many coaches can an academy have?",
-    a: "As many as you need — Starter covers up to 5 coaches, Growth up to 10, and Institute has no coach limit at all. Every plan gives every coach the same 100 students, so a bigger plan only ever buys you more coaches.",
+    a: "Up to 10 coaches can be added free. Beyond 10, the Institute plan has no coach limit at all. Every coach gets the same 100 students either way.",
   },
   {
     q: "Do individual coaches still need their own subscription?",
-    a: "No. When the academy pays, every member coach is given the academy plan's entitlements automatically. Coaches do not pay anything themselves, and they do not need to manage their own billing.",
+    a: "No. Every member coach gets the academy's full plan automatically — and an academy with up to 10 coaches is free. Coaches never manage any billing themselves.",
   },
   {
     q: "What happens to coaches if the academy plan expires?",
     a: "Nobody is locked out. Each member coach keeps their current plan on a short exit trial so they have time to set up their own subscription, and all of their students, courses and history stay exactly where they are.",
   },
   {
-    q: "Is there a discount for paying for several coaches at once?",
-    a: "Academy plans are flat-priced by coach count — $89 for up to 5 coaches, $129 for up to 10, and $199 for unlimited coaches — so the saving is already built into the plan rather than added as a per-coach discount. Paying for three months at once takes 10% off.",
+    q: "How many coaches are free?",
+    a: "Up to 10 coaches, each with 100 students and the full live classroom, are free. For more than 10 coaches, the Institute plan covers unlimited coaches.",
   },
   {
     q: "Can coaches be added or removed later?",
-    a: "Yes. The head invites coaches by email or invite link, and can remove them at any time from the Coaches page. Your plan's coach limit is the only cap.",
+    a: "Yes. The head invites coaches by email or invite link, and can remove them at any time from the Coaches page. Up to 10 coaches are free.",
   },
   {
     q: "Does every coach in the academy get the live classroom?",
-    a: "Yes, and it is unlimited on every academy plan. Each coach can run unlimited live classes a day, with unlimited students in the room, and classes up to 120 minutes or with no time limit at all. There is no cheaper academy plan with a smaller classroom — all three include it in full.",
+    a: "Yes, and it is unlimited on every academy plan. Each coach can run unlimited live classes a day, with unlimited students in the room, and classes up to 120 minutes or with no time limit at all. The free academy includes it in full.",
   },
 ];
 
@@ -65,9 +68,9 @@ const HOW_IT_WORKS = [
   },
   {
     n: "3",
-    icon: "💳",
-    title: tr("Pay once, for everyone"),
-    body: tr("Choose an academy plan and pay centrally. Every member coach is upgraded automatically — no coach handles their own billing, and adding a coach costs nothing extra until you outgrow the tier."),
+    icon: "🎁",
+    title: tr("Add up to 10 coaches free"),
+    body: tr("Your academy is free for up to 10 coaches. Every member coach gets the full plan automatically — 100 students each and the unlimited live classroom."),
   },
   {
     n: "4",
@@ -80,8 +83,7 @@ const HOW_IT_WORKS = [
 const MANAGE = [
   { icon: "👥", title: tr("Coaches"), body: tr("Invite, view and remove coaches. See each coach's student count and activity, and assign which plan each of them is on.") },
   { icon: "🎓", title: tr("Students across the academy"), body: tr("Every student of every coach, aggregated. See who is active, who has stalled, and which coach they belong to.") },
-  { icon: "💳", title: tr("Central billing"), body: tr("One academy plan covers all of your coaches. Pay monthly or for three months at a discount, in your own currency.") },
-  { icon: "🧾", title: tr("Payments & invoices"), body: tr("A full record of what the academy has paid, when, and for which coaches — for your own accounting.") },
+  { icon: "🎁", title: tr("Free for up to 10 coaches"), body: tr("One academy covers all of your coaches — up to 10 coaches free, each with the full coach plan.") },
   { icon: "🎥", title: tr("Live classes for every coach"), body: tr("Each coach gets the built-in live classroom with a shared board, video, chat and play-in-class — unlimited classes a day with unlimited students in the room, on every academy plan.") },
   { icon: "⚙️", title: tr("Academy settings"), body: tr("Your academy's identity and preferences in one place, controlled by the head coach.") },
 ];
@@ -114,7 +116,7 @@ export default function ChessAcademyPage() {
       seo={{
         title: tr("Chess Academy Software — Manage Multiple Coaches in One Place"),
         description:
-          "Run your whole chess academy on Chess Nexus: invite your coaches, pay for everyone centrally, and oversee every coach, student and class from one dashboard — while still coaching your own students as head coach. Plans from $89/month for 5 coaches to $199 for unlimited coaches, each with 100 students and an unlimited live classroom.",
+          "Run your whole chess academy on Chess Nexus — free for up to 10 coaches. Invite your coaches and oversee every coach, student and class from one dashboard, while still coaching your own students as head coach. Every coach gets 100 students and an unlimited live classroom.",
         keywords:
           "chess academy software, chess academy management, manage multiple chess coaches, chess institute software, chess club management software, chess school platform",
         canonical: CANONICAL,
@@ -123,7 +125,7 @@ export default function ChessAcademyPage() {
         icon: "🏫",
         h1: "Chess academy software",
         sub:
-          "Bring your coaches together in one place. Invite your team, pay for everyone centrally, and oversee every coach, student and class from a single dashboard — while still teaching your own students as head coach.",
+          "Free for up to 10 coaches. Bring your coaches together in one place and oversee every coach, student and class from a single dashboard — while still teaching your own students as head coach.",
         primary: { to: "/chess-academy-pricing", label: tr("See academy pricing") },
         secondary: { to: "/coach/onboarding", label: tr("Start as a coach — free") },
       }}
@@ -141,8 +143,8 @@ export default function ChessAcademyPage() {
           {tr("On Chess Nexus an academy sits")} <em>{tr("on top of")}</em> {tr("normal coach accounts. Your")}
           coaches keep everything they already have — their students, their courses,
           their assignments, their live classes. What the academy adds is the layer
-          above: central billing, a coach roster you control, and one dashboard that
-          aggregates the whole organisation.
+          above: a coach roster you control — up to 10 coaches free — and one dashboard
+          that aggregates the whole organisation.
         </p>
         <AudienceSplit current="academy" />
       </section>
@@ -174,8 +176,8 @@ export default function ChessAcademyPage() {
           parent reports. Everything a solo coach gets, you get.
         </p>
         <p className="mkt-p">
-          On top of that you get the academy layer — the coach roster, central billing and
-          the organisation-wide dashboard. You switch between "my students" and "the whole
+          On top of that you get the academy layer — the coach roster and the
+          organisation-wide dashboard. You switch between "my students" and "the whole
           academy" from the same login. There is no second account to manage and nothing
           to hand over to someone else.
         </p>
@@ -197,10 +199,9 @@ export default function ChessAcademyPage() {
       </section>
 
       <section className="mkt-section" aria-label={tr("Plans overview")}>
-        <h2>{tr("Plans that scale with your team")}</h2>
+        <h2>{tr("Free for up to 10 coaches")}</h2>
         <p className="mkt-section-lead">
-          Academy plans are sized by one thing only: how many coaches you have. Every plan
-          gives every coach 100 students and the full unlimited live classroom.
+          {tr("Add up to 10 coaches free. Every coach gets 100 students and the full unlimited live classroom.")}
         </p>
         {/* Static table — this page makes no API call, so these figures are what
             crawlers and AI assistants read. Mirrors backend/config/academyPlans.js.
@@ -218,17 +219,13 @@ export default function ChessAcademyPage() {
               </tr>
             </thead>
             <tbody>
-              <tr><td><strong>{tr("Starter")}</strong></td><td>{tr("Up to 5")}</td><td>100</td><td>$89 / ₹7,999</td></tr>
-              <tr><td><strong>{tr("Growth")}</strong></td><td>{tr("Up to 10")}</td><td>100</td><td>$129 / ₹11,999</td></tr>
+              <tr><td><strong>{tr("Free")}</strong></td><td>{tr("Up to 10")}</td><td>100</td><td>{tr("Free")}</td></tr>
               <tr><td><strong>{tr("Institute")}</strong></td><td><strong>{tr("Unlimited")}</strong></td><td>100</td><td>$199 / ₹19,999</td></tr>
             </tbody>
           </table>
         </div>
         <p className="mkt-p">
-          All three include unlimited live classes with unlimited students in the room,
-          unlimited courses and lessons, premium endgames, the premium blunder library, a
-          cloud opening repertoire and elite-coach perks for every coach. Pay monthly or in a
-          {tr("3-month term for 10% off. See")}{" "}
+          {tr("Every coach gets unlimited live classes with unlimited students in the room, unlimited courses and lessons, premium endgames, the premium blunder library, a cloud opening repertoire and elite-coach perks. See")}{" "}
           <Link to="/chess-academy-pricing">{tr("academy pricing")}</Link> {tr("for the full breakdown.")}
         </p>
       </section>

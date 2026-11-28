@@ -88,15 +88,26 @@ export const FEATURES = [
     icon: "🆓",
     title: tr("Free Coach Plan"),
     blurb:
-      "Free forever for up to 30 students — no trial, no card. Exactly what is included, and exactly where the limits are.",
+      "Every coaching tool, free — no card needed. Exactly what is included.",
+  },
+  // COACH FREE PROMO (2026-11-26): the founding-coaches card ("Pro plan free for
+  // a full year") is hidden — every coach already gets the full plan free.
+  // Restore from frontend/backups/coach-paid-2026-11-26/ when paid plans return.
+  {
+    slug: "/chess-coach-software-features",
+    appPath: "/coach/onboarding",
+    icon: "🧰",
+    title: tr("Chess Coach Software"),
+    blurb:
+      "Every feature an individual coach gets, free — up to 150 students and an unlimited live classroom.",
   },
   {
-    slug: "/founding-chess-coaches",
-    appPath: "/coach-hub",
-    icon: "🏆",
-    title: tr("Founding Coaches"),
+    slug: "/free-chess-academy-software",
+    appPath: "/coach/onboarding",
+    icon: "🏛️",
+    title: tr("Free Chess Academy Software"),
     blurb:
-      "The first 50 coaches get the Pro plan free for a full year — unlimited live classes, 70 students, no card. Worth $228.",
+      "All about academies — free for up to 10 coaches, 100 students each, one dashboard over everything.",
   },
   {
     slug: "/chess-academy-software",
@@ -104,7 +115,7 @@ export const FEATURES = [
     icon: "🏫",
     title: tr("Chess Academy Software"),
     blurb:
-      "Run a multi-coach academy from one place — invite your coaches, pay for everyone centrally, and oversee every coach, student and class while still coaching your own.",
+      "Run a multi-coach academy from one place — free for up to 10 coaches. Invite your coaches and oversee every coach, student and class while still coaching your own.",
   },
   {
     slug: "/live-chess-classroom",
@@ -154,14 +165,8 @@ export const FEATURES = [
     blurb:
       "How everything works, step by step — onboarding, students, batches, assignments, courses, schedule, attendance, parent reports and the built-in live classroom.",
   },
-  {
-    slug: "/chess-coach-referral",
-    appPath: "/coach/profile",
-    icon: "💰",
-    title: tr("Coach Referral Program"),
-    blurb:
-      "Refer another coach and earn 25% of their first subscription as wallet credit toward your own plan — in your own currency, with no limit on referrals.",
-  },
+  // COACH FREE PROMO (2026-11-26): coach referral card removed while nothing is sold —
+  // restore from frontend/backups/coach-paid-2026-11-26/.
   {
     slug: "/chess-coaching-questions",
     appPath: "/coach/onboarding",

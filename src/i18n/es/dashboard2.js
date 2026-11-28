@@ -307,4 +307,6 @@ export default {
   // Calculation challenge → accepted alternative replies.
   "Puzzle move": "Jugada del problema",
   "Look at this move on the board": "Ver esta jugada en el tablero",
+  "New": "Nuevo",
+  "NEW": "NUEVO",
 };

@@ -139,20 +139,22 @@ const COACH_DEEP_LINKS = COACH_DEEP_SLUGS
   .map(slug => FEATURES.find(f => f.slug === slug))
   .filter(Boolean);   // a renamed slug drops out rather than rendering a dead link
 
-// ── WHAT'S FREE FOREVER ──────────────────────────────────────
-// Mirrors config/coachPlans.js (`free`). This is the single most asked
-// question about the product, so it gets its own section rather than a pill.
+// ── WHAT'S FREE ───────────────────────────────────────────────
+// COACH FREE PROMO (2026-11-26): mirrors the full `coach` plan in
+// config/coachPlans.js, which every coach gets free right now. Owner's rule: say
+// "free" — never "free forever", no free time period. Paid version of this page
+// is in frontend/backups/coach-paid-2026-11-26/.
 const FREE_INCLUDES = [
-  "Up to 30 students",
+  "Up to 150 students",
   "Unlimited batches",
   "All 7 assignment types",
-  "30 courses, 3 lessons each",
+  "Unlimited courses & lessons",
   "Class schedule & attendance",
   "Parent progress reports",
   "Fee & payment tracking",
   "Coach ↔ student chat",
-  "The live classroom",
-  "Premium tools for 90 days",
+  "Unlimited live classes — no time limit",
+  "Premium endgames & opening repertoire",
 ];
 
 // ── Player feature cards (image + copy) ──────────────────────
@@ -330,14 +332,14 @@ function HeroSlider({ user, onStartCoach, onBookDemo }) {
               <h1 className="hp-hero-title">{tr("Run your entire coaching in")} <span className="hp-hero-accent">{tr("one place.")}</span></h1>
               <p className="hp-hero-sub">
                 {tr("Students, assignments, courses, attendance, fees and parent reports — plus a")}
-                <b> {tr("live classroom built right in")}</b>. <b className="hp-hero-lt">{tr("Free forever up to 30 students.")}</b>
+                <b> {tr("live classroom built right in")}</b>. <b className="hp-hero-lt">{tr("Free. No card required.")}</b>
               </p>
               <div className="hp-hero-cta">
                 <button type="button" className="hp-hero-btn hp-hero-btn-primary" onClick={onStartCoach}>{primaryLabel}</button>
                 <button type="button" className="hp-hero-btn hp-hero-btn-ghost" onClick={onBookDemo}>{ghostLabel}</button>
               </div>
               <div className="hp-hero-trust">
-                <span className="hp-hero-trust-item">{tr("✓ Free forever — up to 30 students")}</span>
+                <span className="hp-hero-trust-item">{tr("✓ Free")}</span>
                 <span className="hp-hero-trust-dot">•</span>
                 <span className="hp-hero-trust-item">{tr("No card required")}</span>
               </div>
@@ -509,8 +511,8 @@ export default function HomePage() {
   return (
     <div className="hp-root">
       <SEO
-        title={tr("Chess Coaching Platform with a Built-In Live Classroom — Free for 30 Students")}
-        description={tr("Run your whole chess coaching business in one place: a built-in live classroom (no Zoom), 7 assignment types, a course builder, batches, attendance, fee tracking and parent progress reports. Free forever for up to 30 students — no card, no trial clock. Students get puzzles, endgames, analysis, studies and daily races.")}
+        title={tr("Chess Coaching Platform with a Built-In Live Classroom — Free")}
+        description={tr("Run your whole chess coaching business in one place: a built-in live classroom (no Zoom), 7 assignment types, a course builder, batches, attendance, fee tracking and parent progress reports. Free, with no card required. Students get puzzles, endgames, analysis, studies and daily races.")}
         keywords="chess coaching platform, chess academy software, online chess classroom, teach chess online without zoom, chess coach software free, chess assignments, chess attendance tracking, chess student progress reports, chess course builder, chess fee tracking"
         canonical="/"
       />
@@ -665,7 +667,7 @@ export default function HomePage() {
                   ))}
                 </div>
                 <div className="hp-cshow-foot">
-                  <div className="hp-cshow-trust"><span>{tr("✓ Free forever — up to 30 students")}</span><span>•</span><span>{tr("No card required")}</span></div>
+                  <div className="hp-cshow-trust"><span>{tr("✓ Free")}</span><span>•</span><span>{tr("No card required")}</span></div>
                   <div className="hp-cshow-btns">
                     <button type="button" className="hp-cshow-btn" onClick={goCoach}>
                       {(user && user.role !== 'guest') ? 'Start coaching free →' : 'Log in to start →'}
@@ -682,17 +684,15 @@ export default function HomePage() {
           );
         })()}
 
-        {/* ── FREE FOREVER — the most-asked question, answered in full ── */}
+        {/* ── FREE — the most-asked question, answered in full ── */}
         <div className="hp-glass hp-free">
           <div className="hp-free-head">
-            <span className="hp-free-badge">{tr("Free forever")}</span>
+            <span className="hp-free-badge">{tr("Free")}</span>
             <h2 className="hp-free-title">
-              {tr("Everything above is")} <em>{tr("free forever")}</em> {tr("for up to 30 students.")}
+              {tr("Everything above is")} <em>{tr("free")}</em>.
             </h2>
             <p className="hp-free-sub">
-              Not a 30-day trial. Not a card on file. If you coach 30 students or fewer,
-              you can run your entire coaching on Chess Nexus without ever paying us —
-              and that includes the live classroom.
+              {tr("Run your entire coaching on Chess Nexus for free — and that includes the live classroom.")}
             </p>
           </div>
 
@@ -702,15 +702,10 @@ export default function HomePage() {
             ))}
           </ul>
 
-          <p className="hp-free-note">
-            Growing past 30 students? Paid plans raise the cap and unlock unlimited live
-            classes with bigger rooms. Go over later and nothing is deleted — you simply
-            move back to the free limits, with every student, course and record intact.
-          </p>
 
           <div className="hp-free-btns">
             <Link to="/chess-coach-pricing" className="hp-free-btn hp-free-btn-primary">
-              See all plans &amp; prices →
+              {tr("See what's included →")}
             </Link>
             <Link to="/chess-academy-software" className="hp-free-btn hp-free-btn-ghost">
               {tr("Running an academy?")}
@@ -735,16 +730,14 @@ export default function HomePage() {
             <span className="hp-cshow-eyebrow">For academies &amp; institutions</span>
             <h2 className="hp-cshow-title">{tr("More than one coach? Run the")} <em>{tr("whole academy.")}</em></h2>
             <p>
-              An academy sits on top of normal coach accounts. Invite your coaches by email
-              {tr("or a join link, pay for all of them on")} <b>{tr("one central bill")}</b>{tr(", and oversee every")}
-              coach, student and live class from a single dashboard — while still teaching
-              your own students from the same login. No coach ever enters a card.
+              {tr("An academy sits on top of normal coach accounts. Add up to 10 coaches free, invite them by email or a join link, and oversee every coach, student and live class from a single dashboard — while still teaching your own students from the same login.")}
             </p>
             <ul className="hp-acad-list">
-              <li>{tr("Plans for")} <b>{tr("5, 10 or unlimited coaches")}</b> {tr("— 100 students each")}</li>
-              <li>{tr("Unlimited live classes for every coach, plus 10% for paying 3 months up front")}</li>
+              {/* FREE ACADEMY PROMO (2026-11-26). Paid version: {tr("Plans for")} <b>{tr("5, 10 or unlimited coaches")}</b> {tr("— 100 students each")} */}
+              <li><b>{tr("Free for up to 10 coaches")}</b> {tr("— 100 students each")}</li>
+              <li>{tr("Unlimited live classes for every coach")}</li>
               <li>{tr("The head coach is still a coach, not locked into admin")}</li>
-              <li>{tr("If a plan lapses, nobody is locked out and no data is lost")}</li>
+              <li>{tr("Every coach keeps their own students and data")}</li>
             </ul>
             <div className="hp-acad-btns">
               <Link to="/chess-academy-software" className="hp-cshow-btn">{tr("How academies work →")}</Link>

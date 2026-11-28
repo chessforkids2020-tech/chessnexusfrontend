@@ -105,7 +105,8 @@ export default function CoachSidebar({ onNavigate }) {
   const planId = plan?.coachSubscription?.plan;
   const isFree = !plan || planId === 'free' || planId === 'trial' || plan?.access?.downgraded;
   const reason = plan?.access?.reason;
-  const isPrivileged = isAdmin || reason === 'privileged' || reason === 'elite_free' || reason === 'comped';
+  // 'promo' = COACH FREE PROMO (every coach on the full plan free) — nothing to upgrade to.
+  const isPrivileged = isAdmin || reason === 'privileged' || reason === 'elite_free' || reason === 'comped' || reason === 'promo';
   // Academy-sponsored coaches don't buy their own plan — hide upgrade/manage.
   const sponsoredByAcademy = !!plan?.coachSubscription?.sponsoredByAcademy;
   const upgradeLabel = (isPrivileged || sponsoredByAcademy) ? null : (isFree ? tr('⚡ Upgrade') : tr('💳 Manage plan'));

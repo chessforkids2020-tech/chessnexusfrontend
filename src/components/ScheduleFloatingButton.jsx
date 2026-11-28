@@ -2,8 +2,9 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { t as tr } from '../i18n/LanguageContext';
 
-// Pages where the floating button is visible (exact match only)
-const ALLOWED_PATHS = new Set(['/', '/dashboard', '/puzzles-hub', '/race', '/arcade', '/study', '/games', '/game-analysis']);
+// Pages where the floating button is visible (exact match only).
+// Not /dashboard: the dock already fills that corner and the page felt crowded.
+const ALLOWED_PATHS = new Set(['/', '/puzzles-hub', '/race', '/arcade', '/study', '/games', '/game-analysis']);
 
 function msUntilNext(item) {
   const now = new Date();

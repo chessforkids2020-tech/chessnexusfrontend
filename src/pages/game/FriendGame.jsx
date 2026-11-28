@@ -59,7 +59,7 @@ const MOVE_MARKS = {
 // Clickable move list (Lichess-style): White/Black columns. `current` is the ply
 // being viewed (moves.length = live). onSelect(plyAfterThisMove) jumps the board.
 // `marks` (ply → blunder|mistake|inaccuracy) colours analysed moves.
-function MoveList({ moves, current, onSelect, marks = {} }) {
+function MoveList({ moves, current, onSelect, marks = {}, variations = [], activeVar = null, varIdx = null, onSelectVar }) {
   const rows = [];
   for (let i = 0; i < moves.length; i += 2) {
     rows.push({ no: i / 2 + 1, w: moves[i], wPly: i + 1, b: moves[i + 1], bPly: i + 2 });
@@ -75,7 +75,30 @@ function MoveList({ moves, current, onSelect, marks = {} }) {
     if (top < box.scrollTop || top > box.scrollTop + box.clientHeight - 24) {
       box.scrollTop = Math.max(0, top - box.clientHeight / 2);
     }
-  }, [current, moves.length]);
+  }, [current, moves.length, activeVar, varIdx]);
+  // A side line (post-game analysis) renders as an indented line under the
+  // mainline row holding its branch point, e.g. "12… Qxd5 13. Nc3" — the game
+  // itself is never overwritten. Same model as Healthy Mix.
+  const renderVar = (v, vi) => (
+    <div className="fg-var" key={`v${vi}`}>
+      {v.moves.map((m, i) => {
+        const ply = v.startPly + 1 + i;          // game ply this move would be
+        const white = ply % 2 === 1;
+        const on = activeVar === vi && varIdx === i;
+        return (
+          <React.Fragment key={i}>
+            {(white || i === 0) && <span className="fg-var-no">{Math.ceil(ply / 2)}{white ? '.' : '…'}</span>}
+            <button className={`fg-var-mv ${on ? 'active' : ''}`} onClick={() => onSelectVar && onSelectVar(vi, i)}>{m.san}</button>
+            {on && <span ref={endRef} />}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+  const varsAfter = (rowStart, rowEnd) => variations
+    .map((v, vi) => [v, vi])
+    .filter(([v]) => v.startPly >= rowStart && v.startPly <= rowEnd)
+    .map(([v, vi]) => renderVar(v, vi));
   const cell = (san, ply) => {
     if (!san) return <span className="fg-move-san" />;
     const mark = MOVE_MARKS[marks[ply]];
@@ -92,16 +115,22 @@ function MoveList({ moves, current, onSelect, marks = {} }) {
   };
   return (
     <div className="fg-moves-list" ref={listRef}>
+      {variations.map((v, vi) => (v.startPly === 0 ? renderVar(v, vi) : null))}
       {rows.length === 0 ? (
-        <div className="fg-moves-empty">{tr("No moves yet")}</div>
+        !variations.length && <div className="fg-moves-empty">{tr("No moves yet")}</div>
       ) : (
-        rows.map((r) => (
-          <div className="fg-move-row" key={r.no}>
-            <span className="fg-move-no">{r.no}.</span>
-            {cell(r.w, r.wPly)}
-            {cell(r.b, r.bPly)}
-            {(current === r.wPly || current === r.bPly) && <span ref={endRef} />}
-          </div>
+        rows.map((r, ri) => (
+          <React.Fragment key={r.no}>
+            <div className="fg-move-row">
+              <span className="fg-move-no">{r.no}.</span>
+              {cell(r.w, r.wPly)}
+              {cell(r.b, r.bPly)}
+              {(current === r.wPly || current === r.bPly) && <span ref={endRef} />}
+            </div>
+            {/* Side lines branching after this row's moves. The last row also
+                takes lines that continue past the end of the game. */}
+            {varsAfter(r.wPly, ri === rows.length - 1 ? Infinity : r.bPly)}
+          </React.Fragment>
         ))
       )}
     </div>
@@ -217,8 +246,14 @@ export default function FriendGame() {
   // { status: idle|running|done|error, done, total, marks: { ply: class } }
   const [analysis, setAnalysis] = useState({ status: 'idle' });
   const analysisRunRef = useRef(0);
-  // Free exploration from a game position: { fen, sans, lastMove }. Local only.
-  const [explore, setExplore] = useState(null);
+  // Post-game analysis side lines (local only, never sent). The game's moves
+  // stay the untouched mainline; a move played from any position starts a side
+  // line: { startPly, moves: [{ san, fen, from, to }] } where startPly is the
+  // mainline ply it branches from. activeVar/varIdx = the side-line move shown.
+  const [variations, setVariations] = useState([]);
+  const [activeVar, setActiveVar] = useState(null);
+  const [varIdx, setVarIdx] = useState(null);
+  const leaveVar = () => { setActiveVar(null); setVarIdx(null); };
   const [chatOpen, setChatOpen] = useState(false);
   const [chatUnread, setChatUnread] = useState(0);
   const chatOpenRef = useRef(false);
@@ -237,7 +272,7 @@ export default function FriendGame() {
   const resetPostGame = useCallback(() => {
     analysisRunRef.current++;               // cancels a running analysis
     setPopupHidden(false); setRematchState(null); setEngineOn(false); setSquaresOn(false);
-    setAnalysis({ status: 'idle' }); setExplore(null);
+    setAnalysis({ status: 'idle' }); setVariations([]); setActiveVar(null); setVarIdx(null);
   }, []);
   useEffect(() => () => { analysisRunRef.current++; }, []);
   const chessboardPremoveRef = useRef(null);            // queued premove, fired on opponent's move
@@ -483,7 +518,12 @@ export default function FriendGame() {
     if (piece && piece.type === 'p' && (to[1] === '8' || to[1] === '1')) promotion = promo || 'q';
 
     const test = new Chess(gameRef.current.fen());
-    const moved = test.move({ from, to, promotion });
+    // chess.js v1 THROWS on an illegal move (v0 returned null). Without this
+    // catch, a premove the opponent's reply made illegal crashed inside the
+    // setTimeout that fires it ("Uncaught Error: Invalid move"), and Chess960
+    // castling (king onto own rook) never reached its branch below.
+    let moved = null;
+    try { moved = test.move({ from, to, promotion }); } catch { moved = null; }
     if (!moved) {
       // Chess960 castling attempt (king onto own rook).
       if (room?.variant === 'chess960' && piece && piece.type === 'k') {
@@ -579,24 +619,60 @@ export default function FriendGame() {
       return c.fen();
     } catch (_) { return fen; }
   })();
-  const displayFen = explore ? explore.fen : gameFen;
+  const curVar = activeVar !== null ? variations[activeVar] : null;
+  const curVarMove = curVar && varIdx !== null ? curVar.moves[varIdx] : null;
+  const displayFen = curVarMove ? curVarMove.fen : gameFen;
+  const mainPly = viewPly === null ? moves.length : viewPly;
   const gotoPly = (ply) => {
-    setExplore(null);
+    leaveVar();
     const clamped = Math.max(0, Math.min(ply, moves.length));
     setViewPly(clamped >= moves.length ? null : clamped);
   };
-  const navFirst = () => { setExplore(null); setViewPly(moves.length === 0 ? null : 0); };
-  const navPrev = () => gotoPly((viewPly === null ? moves.length : viewPly) - (explore ? 0 : 1));
-  const navNext = () => gotoPly((viewPly === null ? moves.length : viewPly) + 1);
-  const navLast = () => { setExplore(null); setViewPly(null); };
+  const gotoVar = (vi, i) => { setActiveVar(vi); setVarIdx(i); };
+  const navFirst = () => { leaveVar(); setViewPly(moves.length === 0 ? null : 0); };
+  // In a side line, ◀ walks back through it, then to the move it branched from.
+  const navPrev = () => {
+    if (curVar) {
+      if (varIdx > 0) setVarIdx(varIdx - 1);
+      else gotoPly(curVar.startPly);
+      return;
+    }
+    gotoPly(mainPly - 1);
+  };
+  const navNext = () => {
+    if (curVar) { if (varIdx < curVar.moves.length - 1) setVarIdx(varIdx + 1); return; }
+    gotoPly(mainPly + 1);
+  };
+  const navLast = () => {
+    if (curVar) { setVarIdx(curVar.moves.length - 1); return; }
+    leaveVar(); setViewPly(null);
+  };
+  const atLineEnd = curVar ? varIdx >= curVar.moves.length - 1 : isLive;
+  const atLineStart = !curVar && mainPly <= 0;
 
-  // Post-game: try your own moves from any position (local, never sent).
+  // Post-game: play any move from any position, like an analysis board.
   const handleExploreDrop = (from, to, promo) => {
     let mv;
     const c = new Chess(displayFen);
     try { mv = c.move({ from, to, promotion: promo || 'q' }); } catch { return false; }
     if (!mv) return false;
-    setExplore(e => ({ fen: c.fen(), sans: [...(e?.sans || []), mv.san], lastMove: { from, to } }));
+    const node = { san: mv.san, fen: c.fen(), from: mv.from, to: mv.to };
+    if (curVar) {
+      // Same as the next move already in this line -> just step forward.
+      const nextInLine = curVar.moves[varIdx + 1];
+      if (nextInLine && nextInLine.san === mv.san) { setVarIdx(varIdx + 1); return true; }
+      // Otherwise continue the line from here (anything after it is replaced).
+      setVariations(vs => vs.map((v, i) => (i === activeVar ? { ...v, moves: [...v.moves.slice(0, varIdx + 1), node] } : v)));
+      setVarIdx(varIdx + 1);
+      return true;
+    }
+    // On the game line: the game's own next move just steps forward.
+    if (mainPly < moves.length && moves[mainPly] === mv.san) { gotoPly(mainPly + 1); return true; }
+    // A side line that already starts with this move -> go into it.
+    const existing = variations.findIndex(v => v.startPly === mainPly && v.moves[0]?.san === mv.san);
+    if (existing >= 0) { gotoVar(existing, 0); return true; }
+    setVariations(vs => [...vs, { startPly: mainPly, moves: [node] }]);
+    gotoVar(variations.length, 0);
     return true;
   };
 
@@ -612,8 +688,15 @@ export default function FriendGame() {
     setEngineOn(false); setSquaresOn(false); setPopupHidden(true);
     setAnalysis({ status: 'running', done: 0, total: moves.length });
     try {
+      // Lichess's exact judgement (5/10/15 win-% points, mate rules) — the
+      // same rules as the full game report, so the marks match Lichess. The
+      // old default rules used 10/20/30 at depth 12 and missed most mistakes.
+      // Depth 16 (not the report's 20) keeps the button quick; moveTime caps
+      // each position so a slow phone can't stall it.
       const { analysis: rows } = await analyzeGame(moves, {
-        depth: 12,
+        judge: 'lichess',
+        depth: 16,
+        moveTime: 3000,
         startFen: startFenRef.current,
         isCancelled: () => run !== analysisRunRef.current,
         onProgress: (done, total) => {
@@ -902,12 +985,6 @@ export default function FriendGame() {
               {engineOn && analysis.status !== 'running' && !isPhone && (
                 <EnginePanel fen={displayFen} numLines={3} enabled onToggle={toggleEngine} />
               )}
-              {explore && (
-                <p className="fg-post-hint">
-                  Exploring: {explore.sans.join(' ')}{' '}
-                  <button className="fg-link" onClick={() => setExplore(null)}>{tr("back to game")}</button>
-                </p>
-              )}
 
               {!isPhone ? (isSpectator
                 ? <button className="fg-secondary fg-post-btn" onClick={() => navigate('/games')}>{tr("🚪 Stop watching")}</button>
@@ -984,7 +1061,7 @@ export default function FriendGame() {
               orientation={orientation}
               onDrop={gameOver ? handleExploreDrop : (isLive ? handleDrop : () => false)}
               boardWidth={boardPx}
-              lastMove={explore ? explore.lastMove : (isLive ? lastMove : null)}
+              lastMove={curVarMove ? { from: curVarMove.from, to: curVarMove.to } : (isLive ? lastMove : null)}
               draggable={!isSpectator || gameOver}
               playerColor={myColor || 'white'}
               allowPremove={!isSpectator && isLive && phase === 'active'}
@@ -1047,12 +1124,13 @@ export default function FriendGame() {
         {/* RIGHT CARD: player strips (opponent top, you bottom) + clickable moves */}
         <div className="fg-card fg-right">
           {pbar(topPlayer, topColor, false)}
-          <MoveList moves={moves} current={explore ? -1 : (viewPly ?? moves.length)} onSelect={gotoPly}
-            marks={gameOver && analysis.status === 'done' ? analysis.marks : undefined} />
+          <MoveList moves={moves} current={curVar ? -1 : (viewPly ?? moves.length)} onSelect={gotoPly}
+            marks={gameOver && analysis.status === 'done' ? analysis.marks : undefined}
+            variations={variations} activeVar={activeVar} varIdx={varIdx} onSelectVar={gotoVar} />
           {/* Move navigation — attached below the moves list */}
           <div className="fg-nav">
             <button className="fg-nav-btn" onClick={navFirst} disabled={moves.length === 0} title={tr("First")}>⏮</button>
-            <button className="fg-nav-btn" onClick={navPrev} disabled={(viewPly ?? moves.length) <= 0} title={tr("Previous")}>◀</button>
+            <button className="fg-nav-btn" onClick={navPrev} disabled={atLineStart} title={tr("Previous")}>◀</button>
             {isPhone && gameOver && (
               <button className={`fg-nav-btn fg-nav-sf${engineOn ? ' on' : ''}`} data-testid="fg-nav-sf"
                 onClick={toggleEngine} aria-pressed={engineOn}
@@ -1060,8 +1138,8 @@ export default function FriendGame() {
                 🐟 {engineOn ? tr('On') : tr('Off')}
               </button>
             )}
-            <button className="fg-nav-btn" onClick={navNext} disabled={isLive && !explore} title={tr("Next")}>▶</button>
-            <button className="fg-nav-btn" onClick={navLast} disabled={isLive && !explore} title={tr("Latest")}>⏭</button>
+            <button className="fg-nav-btn" onClick={navNext} disabled={atLineEnd} title={tr("Next")}>▶</button>
+            <button className="fg-nav-btn" onClick={navLast} disabled={atLineEnd} title={tr("Latest")}>⏭</button>
           </div>
           {isPhone && gameOver && engineOn && analysis.status !== 'running' && (
             <div className="fg-engine-m" data-testid="fg-engine-m">

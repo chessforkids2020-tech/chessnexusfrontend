@@ -29,7 +29,7 @@ const FAQ = [
   },
   {
     q: "Is the repertoire trainer free?",
-    a: "It's a premium tool. It's free for Chess Nexus supporters and for coaches on a paid plan, and free coaches get it during their first three months. It can also be unlocked with XP earned by playing.",
+    a: "It's a premium tool. It's free for Chess Nexus supporters and for coaches. It can also be unlocked with XP earned by playing.",
   },
 ];
 

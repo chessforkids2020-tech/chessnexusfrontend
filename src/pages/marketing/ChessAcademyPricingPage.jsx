@@ -18,14 +18,17 @@ import { t as tr } from '../../i18n/LanguageContext';
 
 const CANONICAL = "/chess-academy-pricing";
 
+// FREE ACADEMY PROMO (2026-11-26): academy copy rewritten for "free up to 10
+// coaches, Institute = paid unlimited". The paid Starter/Growth version of this
+// file is saved in frontend/backups/academy-paid-2026-11-26/.
 const FAQ = [
   {
     q: "How much does chess academy software cost?",
-    a: "Chess Nexus academy plans are $89 per month (₹7,999) for up to 5 coaches, $129 (₹11,999) for up to 10 coaches, and $199 (₹19,999) for unlimited coaches. Every plan gives each coach 100 students and the full live classroom — unlimited classes a day with unlimited students in the room. One academy plan covers every coach; coaches never pay separately.",
+    a: "Running a chess academy on Chess Nexus is free for up to 10 coaches. For more than 10 coaches, the Institute plan is $199 per month (₹19,999) and covers unlimited coaches. Both plans give each coach 100 students and the full live classroom — unlimited classes a day with unlimited students in the room.",
   },
   {
     q: "How many coaches can join one academy?",
-    a: "Starter covers up to 5 coaches, Growth up to 10, and Institute has no coach limit at all — add as many as your academy needs. Every plan gives every coach the same 100 students, so moving up a plan only ever buys you more coaches.",
+    a: "Up to 10 coaches on the free plan, and Institute has no coach limit at all — add as many as your academy needs. Both plans give every coach the same 100 students, so moving up only ever buys you more coaches.",
   },
   {
     q: "What does each coach get in an academy?",
@@ -33,11 +36,11 @@ const FAQ = [
   },
   {
     q: "How does academy billing work?",
-    a: "The academy pays for all of its coaches in one place. You pick an academy plan sized to your number of coaches, pay monthly or for three months, and every member coach is given that plan's entitlements automatically. Individual coaches never handle their own billing.",
+    a: "An academy with up to 10 coaches is free — the free plan switches on by itself. Above 10 coaches, the Institute plan covers every coach, monthly or for three months, and every member coach gets its entitlements automatically.",
   },
   {
-    q: "Is there a discount for more coaches?",
-    a: "Academy plans are flat-priced by coach count, so the saving is built into the plan itself rather than applied as a per-coach discount: $199 covers unlimited coaches. Paying for three months at once takes 10% off.",
+    q: "How many coaches are free?",
+    a: "Up to 10 coaches are free. For more than 10, $199 a month covers unlimited coaches, and paying for three months at once takes 10% off.",
   },
   {
     q: "Which currencies can an academy pay in?",
@@ -48,12 +51,12 @@ const FAQ = [
   // academy plan carries the full classroom, so the only question left is what
   // actually changes as you move up the three plans.
   {
-    q: "What is the difference between the three plans?",
-    a: "Only the number of coaches. Starter covers up to 5 coaches, Growth up to 10, and Institute is unlimited. Everything else is identical on all three: 100 students for every coach, unlimited live classes a day with unlimited students in the room, classes up to 120 minutes or with no time limit, unlimited courses and lessons, premium endgames, the premium blunder library, a cloud opening repertoire and elite-coach perks for every coach.",
+    q: "What is the difference between the free and paid academy plans?",
+    a: "Only the number of coaches. Free covers up to 10 coaches, and Institute is unlimited. Everything else is identical on both: 100 students for every coach, unlimited live classes a day with unlimited students in the room, classes up to 120 minutes or with no time limit, unlimited courses and lessons, premium endgames, the premium blunder library, a cloud opening repertoire and elite-coach perks for every coach.",
   },
   {
     q: "What happens if the academy plan expires?",
-    a: "Coaches are not locked out. Each member coach keeps their current plan on a short exit trial so they have time to set up their own subscription, and every student, course and record stays exactly where it is.",
+    a: "If the academy has 10 coaches or fewer, it simply moves to the free plan. Otherwise coaches are not locked out: each member coach keeps their current plan on a short exit trial so they have time to set up their own subscription, and every student, course and record stays exactly where it is.",
   },
   {
     q: "Can the academy head still coach their own students?",
@@ -84,7 +87,7 @@ function classesPerDay(lc) {
 function liveSentence(lc) {
   if (!lc) return "—";
   const room = isUnlimited(lc.maxStudents) ? tr("unlimited students in one room") : tr("{maxStudents} students (+ coach) in one room", { maxStudents: lc.maxStudents });
-  const len = isUnlimited(lc.meetingsPerDay) ? tr("up to {durationMin} min each or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min each", { durationMin: lc.durationMin });
+  const len = lc.unlimitedLength ? tr("up to {durationMin} min each or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min each", { durationMin: lc.durationMin });
   return `${classesPerDay(lc)} · ${len} · ${room}`;
 }
 // Coach cap. Institute has NO coach limit, and academyPlansForWire() sends -1 for
@@ -138,8 +141,8 @@ function PlanCards({ plans }) {
             <strong>{p.name} — {money(p)} {tr("per month")}</strong>
             <span>
               {isUnlimited(p.maxCoaches)
-                ? <>{tr("Covers an")} <strong>{tr("unlimited number of coaches")}</strong> {tr("on one bill.")} </>
-                : <>{tr("Covers up to")} <strong>{p.maxCoaches} coaches</strong> {tr("on one bill.")} </>}
+                ? <>{tr("Covers an")} <strong>{tr("unlimited number of coaches")}</strong>. </>
+                : <>{tr("Covers up to")} <strong>{p.maxCoaches} coaches</strong>. </>}
               {tr("Each coach gets up to")} <strong>{p.studentsPerCoach} {tr("students")}</strong> {tr("of their own.")}
               {tr("Live classes for every coach:")} {liveSentence(p.liveClass)}.
               Every coach also gets their own course builder, assignments, attendance,
@@ -207,9 +210,9 @@ export default function ChessAcademyPricingPage() {
   return (
     <FeaturePageLayout
       seo={{
-        title: tr("Chess Academy Pricing — Multi-Coach Plans from $89/month"),
+        title: tr("Chess Academy Pricing — Free for up to 10 Coaches"),
         description:
-          "Chess Nexus academy pricing: $89/mo for up to 5 coaches, $129 for up to 10, $199 for unlimited coaches. Every plan gives every coach 100 students and unlimited live classes with unlimited students in the room. One plan covers every coach.",
+          "Chess Nexus academy pricing: free for up to 10 coaches, and $199/mo for unlimited coaches. Every plan gives every coach 100 students and unlimited live classes with unlimited students in the room. One plan covers every coach.",
         keywords:
           "chess academy pricing, chess academy software cost, chess institute software pricing, multi coach chess platform price, chess school software cost, how much does chess academy software cost",
         canonical: CANONICAL,
@@ -218,7 +221,7 @@ export default function ChessAcademyPricingPage() {
         icon: "🏫",
         h1: "Academy pricing",
         sub:
-          "One plan covers your whole team — 5, 10 or unlimited coaches, each with 100 students and an unlimited live classroom. Coaches never pay separately.",
+          "Free for up to 10 coaches, each with 100 students and an unlimited live classroom. More than 10? One plan covers unlimited coaches.",
         primary: { to: "/coach/onboarding", label: tr("Get started free") },
         secondary: { to: "/chess-academy-software", label: tr("How academies work") },
       }}
@@ -231,8 +234,7 @@ export default function ChessAcademyPricingPage() {
         <h2>{tr("First — are you an academy, or one coach?")}</h2>
         <p className="mkt-section-lead">
           {tr("Chess Nexus is sold two ways. This page covers")} <strong>{tr("academies and institutes")}</strong>{" "}
-          with several coaches. If you teach alone, individual coach plans are cheaper — and
-          free up to 30 students.
+          with several coaches. If you teach alone, the individual coach plan is free.
         </p>
         <AudienceSplit current="academy" />
       </section>
@@ -240,16 +242,14 @@ export default function ChessAcademyPricingPage() {
       <section className="mkt-section" aria-label={tr("How academy pricing works")}>
         <h2>{tr("How academy pricing works")}</h2>
         <p className="mkt-section-lead">
-          {tr("An academy buys")} <strong>{tr("one plan")}</strong>{tr(", and that plan decides exactly one thing:")}
-          how many coaches you can have. Everything each coach gets — 100 students and the
-          full unlimited live classroom — is identical on all three plans.
+          {tr("Up to 10 coaches are free. The only thing that changes above that is how many coaches you can have — everything each coach gets, 100 students and the full unlimited live classroom, is the same.")}
         </p>
         <ul className="mkt-featurelist">
           <li>
             <span className="mkt-feat-ic" aria-hidden="true">👥</span>
             <span className="mkt-feat-tx">
               <strong>{tr("Coaches")}</strong>
-              <span>Up to 5 on Starter, up to 10 on Growth, and unlimited on Institute. Invite them by email or link; remove them any time.</span>
+              <span>Up to 10 free, and unlimited on Institute. Invite them by email or link; remove them any time.</span>
             </span>
           </li>
           <li>
@@ -269,8 +269,8 @@ export default function ChessAcademyPricingPage() {
           <li>
             <span className="mkt-feat-ic" aria-hidden="true">💳</span>
             <span className="mkt-feat-tx">
-              <strong>{tr("One bill")}</strong>
-              <span>{tr("The academy pays centrally. No coach ever enters a card or manages a subscription.")}</span>
+              <strong>{tr("One academy")}</strong>
+              <span>{tr("Every coach is covered by the academy. No coach manages a subscription of their own.")}</span>
             </span>
           </li>
         </ul>
@@ -283,7 +283,7 @@ export default function ChessAcademyPricingPage() {
       <section className="mkt-section" aria-label={tr("Academy plans")}>
         <h2>{tr("Academy plans")}</h2>
         <p className="mkt-section-lead">
-          Three plans, all with the full live classroom. Every coach on every plan gets
+          Two plans, both with the full live classroom. Every coach on every plan gets
           100 students, unlimited live classes a day and unlimited students in the room —
           so the only question is how many coaches your academy has.
         </p>
@@ -312,16 +312,15 @@ export default function ChessAcademyPricingPage() {
                 </tr>
               </thead>
               <tbody>
-                <tr><td><strong>{tr("Starter")}</strong></td><td>$89</td><td>₹7,999</td><td>{tr("Up to 5")}</td><td>100</td><td>{tr("Unlimited · up to 120 min or no limit · unlimited students")}</td></tr>
-                <tr><td><strong>{tr("Growth")}</strong></td><td>$129</td><td>₹11,999</td><td>{tr("Up to 10")}</td><td>100</td><td>{tr("Unlimited · up to 120 min or no limit · unlimited students")}</td></tr>
+                <tr><td><strong>{tr("Free")}</strong></td><td>{tr("Free")}</td><td>{tr("Free")}</td><td>{tr("Up to 10")}</td><td>100</td><td>{tr("Unlimited · up to 120 min or no limit · unlimited students")}</td></tr>
                 <tr><td><strong>{tr("Institute")}</strong></td><td>$199</td><td>₹19,999</td><td><strong>{tr("Unlimited")}</strong></td><td>100</td><td>{tr("Unlimited · up to 120 min or no limit · unlimited students")}</td></tr>
               </tbody>
             </table>
             <p className="mkt-p">
               Every plan includes unlimited courses and lessons, the premium blunder library,
               premium endgames, a cloud opening repertoire and elite-coach perks for every
-              coach — on one central bill, so no coach ever enters a card. Plans are bought by
-              the month or in a 3-month term, and paying for 3 months up front takes 10% off.
+              coach. Up to 10 coaches are free; the Institute plan for unlimited coaches is
+              bought by the month or in a 3-month term (10% off for 3 months).
             </p>
           </div>
         )}
@@ -379,9 +378,8 @@ export default function ChessAcademyPricingPage() {
             <h2>{tr("Teaching on your own? You don't need an academy plan")}</h2>
             <p>
               Academy plans exist for organisations with several coaches. A single coach
-              {tr("teaching their own students is better off on an individual plan — those are")}{" "}
-              <strong>{tr("free forever for up to 30 students")}</strong>{tr(", with paid tiers from")}
-              {tr("$19/month and a live classroom on every plan.")}{" "}
+              {tr("teaching their own students is better off on the individual coach plan, which is")}{" "}
+              <strong>{tr("free")}</strong>{tr(", live classroom included.")}{" "}
               <Link to="/chess-coach-pricing">{tr("See individual coach pricing")}</Link>.
             </p>
           </div>

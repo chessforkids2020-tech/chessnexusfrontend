@@ -1,7 +1,7 @@
 // src/pages/SignupRequestForm.jsx
 import React, { useState } from "react";
 import api from '../api';
-import { validateUsername, USERNAME_HINT } from '../utils/usernameRules';
+import { validateUsername, validateDisplayName } from '../utils/usernameRules';
 import { trackEvent } from '../lib/analytics';
 import { useNavigate, useLocation } from "react-router-dom";
 import "./SignupRequestForm.css";
@@ -62,7 +62,9 @@ function SignupRequestForm() {
       if (usernameError) newErrors.username = usernameError;
     }
 
-    if (!formData.displayName.trim()) newErrors.displayName = "Display name is required";
+    // Same rules the server applies: 2-30 characters, at least 2 letters.
+    const displayNameError = validateDisplayName(formData.displayName);
+    if (displayNameError) newErrors.displayName = displayNameError;
 
     if (!formData.email.trim()) newErrors.email = "Email is required";
     else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) newErrors.email = "Invalid email format";
@@ -125,7 +127,7 @@ function SignupRequestForm() {
           <h1>{tr("Account Created Successfully!")}</h1>
           <p>
             {tr("Welcome to")} <strong>{tr("Chess Nexus")}</strong>,{' '}
-            <strong style={{ color: 'var(--color-accent-2)' }}>{formData.username}</strong>!
+            <strong style={{ color: 'var(--color-accent-2)' }}>{formData.displayName.trim()}</strong>!
             Your account is ready — you can log in now.
           </p>
           <button className="btn-primary" style={{ marginTop: 24 }} onClick={() => nav("/login")}>
@@ -164,7 +166,7 @@ function SignupRequestForm() {
                   className={errors.username ? "error" : ""}
                 />
                 {errors.username && <span className="error-msg">{errors.username}</span>}
-                <small>{USERNAME_HINT}</small>
+                <small>{tr("Private: only you and your coach see it. You use it to log in. 3-20 characters, at least 2 letters.")}</small>
               </div>
 
               <div className="form-group">
@@ -179,6 +181,7 @@ function SignupRequestForm() {
                   className={errors.displayName ? "error" : ""}
                 />
                 {errors.displayName && <span className="error-msg">{errors.displayName}</span>}
+                <small>{tr("Everyone sees this name in games, tournaments and leaderboards. At least 2 letters.")}</small>
               </div>
             </div>
 
@@ -258,6 +261,9 @@ function SignupRequestForm() {
               Both fields still exist in the profile for anyone who wants to
               link them later, and the backend still accepts them. */}
 
+          {/* Coach pitch, right above the button. Only plan facts that are
+              true on the FREE plan say "unlimited" — the free student roster
+              is capped, so students are named without a number. */}
           <div className="form-actions">
             <button type="button" className="btn-secondary" onClick={() => nav("/")}>
               {tr("Cancel")}
@@ -265,6 +271,23 @@ function SignupRequestForm() {
             <button type="submit" className="btn-primary" disabled={loading}>
               {loading ? tr("Signing up...") : tr("Sign Up")}
             </button>
+          </div>
+          {/* Coach pitch, below the Sign Up button (most sign-ups are players,
+              so it never sits between them and the button). Only plan facts
+              that are true on the FREE plan say "unlimited" — the free student
+              roster is capped, so students are named without a number. */}
+          <div className="signup-academy-pitch">
+            <p className="sap-lead">{tr("Chess Nexus is the complete solution for your chess academy.")}</p>
+            <p className="sap-sub">{tr("Add and teach your students, all in one place, absolutely free:")}</p>
+            <ul className="sap-list">
+              <li><strong>{tr("UNLIMITED")}</strong> {tr("live classes")}</li>
+              <li><strong>{tr("UNLIMITED")}</strong> {tr("assignments")}</li>
+              <li><strong>{tr("UNLIMITED")}</strong> {tr("batches")}</li>
+              <li><strong>{tr("UNLIMITED")}</strong> {tr("schedule")}</li>
+              <li><strong>{tr("Auto attendance")}</strong></li>
+              <li><strong>{tr("UNLIMITED")}</strong> {tr("activities")}</li>
+            </ul>
+            <p className="sap-tagline">“{tr("Your Chess Academy. Your Rules.")} <span className="sap-price">₹0</span>”</p>
           </div>
         </form>
       </div>

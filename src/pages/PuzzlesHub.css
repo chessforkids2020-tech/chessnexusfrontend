@@ -2401,6 +2401,25 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.hub-upcoming { margin-bottom: 18px; }
+.hub-upcoming-empty {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+/* Find the Blunder alone on its row. */
+.hub-bottom-row.hub-bottom-row--single { grid-template-columns: 1fr; }
+.hub-bottom-row--single .hub-mini--wide { grid-column: auto; }
+.hub-fun {
+  max-width: 1200px;
+  margin: 0 auto 22px;
+  position: relative;
+  z-index: 1;
+}
+.hub-fun .hub-bottom-row { margin-bottom: 0; grid-template-columns: 1fr 1fr; }
 .hub-upcoming-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -2408,4 +2427,182 @@
 }
 @media (max-width: 900px) {
   .hub-bottom-row.hub-races-row { grid-template-columns: 1fr; }
+}
+
+/* ══ Puzzles Hub top section (2026-11): upcoming races | Puzzles + Focus ══ */
+.hub-top {
+  max-width: 1200px;
+  margin: 0 auto 26px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+  position: relative;
+  z-index: 1;
+}
+.hub-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  padding: 18px;
+  margin: 0;
+}
+.hub-panel .hub-upcoming-title {
+  margin: 0 0 12px;
+  font-size: 17px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--color-text);
+}
+.hub-upcoming-list { display: grid; gap: 10px; }
+.hub-panel.hub-upcoming { display: flex; flex-direction: column; }
+.hub-panel .hub-upcoming-empty {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 10px; text-align: center; padding: 28px 18px;
+}
+.hub-upcoming-empty p { margin: 0; max-width: 360px; }
+.hub-upcoming-empty-ic { font-size: 34px; opacity: 0.8; }
+.hub-upcoming-empty-cta {
+  padding: 9px 16px; border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-strong); color: var(--color-text);
+  text-decoration: none; font-weight: 700; font-size: 13.5px;
+}
+.hub-upcoming-empty-cta:hover { border-color: var(--color-accent); }
+.hub-top-side { display: flex; flex-direction: column; gap: 14px; }
+
+.hub-quick {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  column-gap: 14px;
+  padding: 14px 16px;
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  border: 1px solid var(--color-accent-a30);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.hub-quick:hover { transform: translateY(-2px); border-color: var(--color-accent); }
+.hub-quick-icon { font-size: 28px; line-height: 1; }
+.hub-quick-body { display: flex; flex-direction: column; gap: 3px; }
+.hub-quick-title { font-size: 18px; font-weight: 800; }
+.hub-quick-sub { font-size: 13px; color: var(--color-text-muted); }
+.hub-quick-cta {
+  white-space: nowrap;
+  text-align: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--color-accent);
+  color: var(--color-on-accent, #04210f);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+@media (max-width: 900px) {
+  .hub-top { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  .hub-top-side { gap: 10px; }
+  .hub-quick { padding: 12px 14px; grid-template-columns: auto 1fr; row-gap: 10px; }
+  .hub-quick-cta { grid-column: 1 / -1; }
+  .hub-quick-icon { font-size: 24px; }
+  /* Race types: compact one-line rows on phones instead of tall tiles. */
+  .hub-bottom-row.hub-races-row { grid-template-columns: 1fr; gap: 8px; }
+  .hub-bottom-row.hub-races-row .hub-mini-card:not(.hub-mini--wide) {
+    flex-direction: row; align-items: center; padding: 12px 14px; gap: 12px;
+  }
+  .hub-bottom-row.hub-races-row .hub-mini-card:not(.hub-mini--wide) .hub-mini-arrow { display: inline; }
+  .hub-quick-title { font-size: 16px; }
+  .hub-quick-sub { font-size: 12px; }
+  .hub-quick-cta { font-size: 12.5px; padding: 8px 6px; }
+}
+
+/* Race types: compact rows in the right column. */
+.hub-race-modes {
+  flex: 1;
+  display: flex; flex-direction: column;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  padding: 14px 16px;
+}
+.hub-race-modes-title { margin: 0 0 10px; font-size: 15px; font-weight: 800; color: var(--color-text); }
+.hub-race-list { flex: 1; display: flex; flex-direction: column; gap: 8px; justify-content: space-evenly; }
+.hub-race-row {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--color-white-a04);
+  border: 1px solid var(--color-border);
+  color: var(--color-text); text-decoration: none;
+  transition: border-color 0.18s ease, transform 0.18s ease;
+}
+.hub-race-row:hover { border-color: rgb(var(--game-hue, 34 211 238) / 0.6); transform: translateX(2px); }
+.hub-race-row-ic { font-size: 22px; line-height: 1; width: 28px; text-align: center; }
+.hub-race-row-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.hub-race-row-body b { font-size: 14.5px; }
+.hub-race-row-body span { font-size: 12px; color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hub-race-row-tag {
+  font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
+  color: rgb(var(--game-hue, 34 211 238));
+}
+.hub-race-row-go { color: var(--color-text-muted); }
+
+/* ── Small motion (2026-11) ──────────────────────────────────────────────
+   Cards slide up in sequence when the page opens; open races pulse; icons
+   react on hover. All of it is switched off for reduced-motion users. */
+@keyframes hubRise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes hubPulse { 0% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0.7); } 70% { box-shadow: 0 0 0 7px rgb(52 211 153 / 0); } 100% { box-shadow: 0 0 0 0 rgb(52 211 153 / 0); } }
+@keyframes hubBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes hubWiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) scale(1.12); } 75% { transform: rotate(10deg) scale(1.12); } }
+@keyframes hubDash { from { transform: translateX(0); } 50% { transform: translateX(4px); } to { transform: translateX(0); } }
+
+.hub-top .hub-upcoming,
+.hub-top .hub-quick,
+.hub-top .hub-race-modes,
+.hub-race-card,
+.hub-race-row,
+.hub-bottom-row--single .hub-mini-card,
+.hub-fun .hub-mini-card { animation: hubRise 0.5s cubic-bezier(.2,.7,.3,1) both; }
+.hub-top .hub-upcoming        { animation-delay: 0s; }
+.hub-top .hub-quick:nth-child(1) { animation-delay: 0.06s; }
+.hub-top .hub-quick:nth-child(2) { animation-delay: 0.12s; }
+.hub-top .hub-race-modes      { animation-delay: 0.18s; }
+.hub-race-card:nth-child(1)   { animation-delay: 0.1s; }
+.hub-race-card:nth-child(2)   { animation-delay: 0.18s; }
+.hub-race-card:nth-child(3)   { animation-delay: 0.26s; }
+.hub-race-row:nth-child(1)    { animation-delay: 0.24s; }
+.hub-race-row:nth-child(2)    { animation-delay: 0.3s; }
+.hub-race-row:nth-child(3)    { animation-delay: 0.36s; }
+.hub-bottom-row--single .hub-mini-card { animation-delay: 0.32s; }
+.hub-fun .hub-mini-card:nth-child(1) { animation-delay: 0.4s; }
+.hub-fun .hub-mini-card:nth-child(2) { animation-delay: 0.46s; }
+
+/* "Open now": a live dot that pulses. */
+.hub-live-dot {
+  display: inline-block; width: 7px; height: 7px; margin-right: 6px; vertical-align: 1px;
+  border-radius: 50%; background: var(--color-success);
+  animation: hubPulse 1.6s ease-out infinite;
+}
+
+/* Puzzles / Focus icons bob gently; wiggle on hover. */
+.hub-quick-icon { display: inline-block; animation: hubBob 3.2s ease-in-out infinite; }
+.hub-quick--focus .hub-quick-icon { animation-delay: -1.6s; }
+.hub-quick:hover .hub-quick-icon { animation: hubWiggle 0.5s ease; }
+
+/* Race-type rows: icon pops and the arrow nudges on hover. */
+.hub-race-row-ic, .hub-race-row-go { display: inline-block; transition: transform 0.2s ease; }
+.hub-race-row:hover .hub-race-row-ic { transform: scale(1.2) rotate(-8deg); }
+.hub-race-row:hover .hub-race-row-go { animation: hubDash 0.6s ease infinite; color: rgb(var(--game-hue, 34 211 238)); }
+
+/* The empty-state flag waves. */
+.hub-upcoming-empty-ic { display: inline-block; transform-origin: 20% 90%; animation: hubWiggle 2.4s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-top .hub-upcoming, .hub-top .hub-quick, .hub-top .hub-race-modes, .hub-race-card, .hub-race-row,
+  .hub-bottom-row--single .hub-mini-card, .hub-fun .hub-mini-card,
+  .hub-live-dot, .hub-quick-icon, .hub-upcoming-empty-ic, .hub-race-row:hover .hub-race-row-go,
+  .hub-quick:hover .hub-quick-icon { animation: none; }
 }

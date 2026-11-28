@@ -7,7 +7,7 @@ const CANONICAL = "/masters-chess-games";
 const FAQ = [
   {
     q: "Are the masters games free to play through?",
-    a: "Yes. Every grandmaster game on Chess Nexus is completely free to replay, study and play along with, with no ads and no paywall. You can open any famous game and walk through it move by move without paying anything.",
+    a: "Yes. Every grandmaster game on Chess Nexus is completely free to replay, study and play along with, with no ads and no paywall. You can open any famous game and walk through it move by move, free.",
   },
   {
     q: "What are masters games?",

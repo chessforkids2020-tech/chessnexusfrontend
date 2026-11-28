@@ -223,7 +223,7 @@ export default function RepertoireTab() {
           {tr("🔓 Unlock (")}{access.xpPrice} {tr("XP)")}
         </button>
         {err && <div style={{ color: C.bad, marginTop: 10, fontSize: 13 }}>{err}</div>}
-        <div style={{ color: C.textFaint, fontSize: 12, marginTop: 10 }}>{tr("Supporters and subscribed coaches have free access. Free coaches get it free for their first 3 months.")}</div>
+        <div style={{ color: C.textFaint, fontSize: 12, marginTop: 10 }}>{tr("Supporters and coaches have free access.")}</div>
       </div>
     );
   }

@@ -21,12 +21,12 @@ function curSym(c) { return c === 'USD' ? '$' : c === 'EUR' ? '€' : '₹'; }
 // missing from the other.
 const MCP_TABS = [
   { id: 'overview',    icon: '📊', text: tr('Overview') },
-  { id: 'schedule',    icon: '📅', text: tr('Schedule') },
-  { id: 'activities',  icon: '🎯', text: tr('Activities') },
-  { id: 'leaderboard', icon: '🏆', text: tr('Leaderboard') },
-  { id: 'messages',    icon: '💬', text: tr('Messages') },
-  { id: 'courses',     icon: '📚', text: tr('My Syllabus') },
   { id: 'assignments', icon: '📋', text: tr('Assignments') },
+  { id: 'activities',  icon: '🎯', text: tr('Activities') },
+  { id: 'messages',    icon: '💬', text: tr('Messages') },
+  { id: 'schedule',    icon: '📅', text: tr('Schedule') },
+  { id: 'courses',     icon: '📚', text: tr('Syllabus') },
+  { id: 'leaderboard', icon: '🏆', text: tr('Leaderboard') },
   { id: 'player',      icon: '👤', text: tr('Player') },
   { id: 'attendance',  icon: '📝', text: tr('Attendance') },
   { id: 'payments',    icon: '💰', text: tr('Payments') },

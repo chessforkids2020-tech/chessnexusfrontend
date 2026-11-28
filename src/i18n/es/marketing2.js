@@ -117,7 +117,6 @@ export default {
   "Everything a chess coach needs, in one place": "Todo lo que necesita un entrenador de ajedrez, en un solo lugar",
   "Free forever for up to 30 students. No card required.": "Gratis para siempre hasta 30 alumnos. No hace falta tarjeta.",
   "Free (30 students)": "Gratis (30 alumnos)",
-  "1 a day": "1 al día",
   "up to 40 min": "hasta 40 min",
   "Pro (70 students)": "Pro (70 alumnos)",
   "up to 120 min, or no limit": "hasta 120 min, o sin límite",

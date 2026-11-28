@@ -20,9 +20,9 @@ const CANONICAL = "/live-chess-classroom";
 // The separate Live Basic / Live Pro / Live Coach rows are gone — those plans
 // no longer exist. The unlimited classroom they used to sell is now simply part
 // of Pro and Coach, so the only limited row left is Free.
+// COACH FREE PROMO (2026-11-26): coach-plan copy rewritten ("free", one plan). Paid copy:
+// frontend/backups/coach-paid-2026-11-26/
 const PLAN_ROWS = [
-  { plan: tr("Free"), perDay: tr("1 a day"), mins: tr("up to 40 min"), students: "4" },
-  { plan: tr("Pro (70 students)"), perDay: tr("Unlimited"), mins: tr("up to 120 min, or no limit"), students: tr("Unlimited") },
   { plan: tr("Coach (150 students)"), perDay: tr("Unlimited"), mins: tr("up to 120 min, or no limit"), students: tr("Unlimited") },
 ];
 
@@ -53,7 +53,7 @@ const FAQ = [
   },
   {
     q: "Is the live chess classroom free?",
-    a: "Yes. Every coach on Chess Nexus gets the live classroom, including free coaches — one class a day (up to 40 minutes) with up to 4 students plus you, the coach. Pro ($19 a month, 70 students) and Coach ($33 a month, 150 students) give you unlimited classes a day, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
+    a: "Yes. Every coach on Chess Nexus gets the live classroom free — unlimited classes, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
   },
   {
     q: "Can students move pieces on the shared board?",
@@ -179,7 +179,7 @@ export default function LiveClassroomMarketingPage() {
       <section className="mkt-section mkt-cta-section" aria-label={tr("Start")}>
         <h2>{tr("Run your next class here")}</h2>
         <p className="mkt-section-lead">
-          {tr("Free forever for up to 30 students. No card required.")}
+          {tr("Free. No card required.")}
         </p>
         <div className="mkt-cta-row">
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Start teaching free")}</Link>

@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from "react";
 import api from "./api";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
-import HomePage from "./pages/HomePage";
+// Homepage = HomePageV3 since 2026-11-28 (owner chose "preview 2"). The previous
+// homepage is backed up in pages/backup-homepage-2026-11-28/ (HomePage.jsx is
+// also still in pages/, unrouted). HomePageV2 ("preview 1") is kept, unrouted.
+import HomePageV3 from "./pages/HomePageV3";
 import LoginPage from "./pages/LoginPage";
 import Footer from "./components/Footer";
 // The homepage gets its own larger marketing footer; every other route keeps
@@ -60,7 +63,9 @@ import ImproveAtChessPage from "./pages/marketing/ImproveAtChessPage";
 import PracticeStreakPage from "./pages/marketing/PracticeStreakPage";
 import ChessCoachingPage from "./pages/marketing/ChessCoachingPage";
 import FreeCoachPlanPage from "./pages/marketing/FreeCoachPlanPage";
-import FoundingCoachesPage from "./pages/marketing/FoundingCoachesPage";
+import CoachSoftwareFeaturesPage from "./pages/marketing/CoachSoftwareFeaturesPage";
+import FreeAcademySoftwarePage from "./pages/marketing/FreeAcademySoftwarePage";
+import { COACH_FREE_PROMO } from './utils/coachPromo';
 import CoachGuidePage from "./pages/marketing/CoachGuidePage";
 import CoachPricingPage from "./pages/marketing/CoachPricingPage";
 import ChessAcademyPage from "./pages/marketing/ChessAcademyPage";
@@ -229,6 +234,7 @@ import TTTChoose from './pages/arcade/TTTChoose';
 import BingoChoose from './pages/arcade/BingoChoose';
 import ArcadeGame from './pages/arcade/ArcadeGame';
 import FriendGame from './pages/game/FriendGame';
+import FriendNew from './pages/game/FriendNew';
 import LiveGame from './pages/game/LiveGame';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SupporterProvider } from './context/SupporterContext';
@@ -540,11 +546,14 @@ export default function App() {
         <Route path="/" element={
           <div style={styles.container}>
             <div style={styles.content}>
-              <HomePage />
+              <HomePageV3 />
             </div>
             <HomeFooter />
           </div>
         } />
+        {/* Old preview links go to the real homepage now. */}
+        <Route path="/home-preview" element={<Navigate to="/" replace />} />
+        <Route path="/home-preview-2" element={<Navigate to="/" replace />} />
         <Route path="/schedule" element={<SchedulePage />} />
         {/* Public player profile — no login required; uses the SAME UserDashboard layout */}
         <Route path="/player/:displayName" element={
@@ -689,14 +698,25 @@ export default function App() {
             <FreeCoachPlanPage />
           </MarketingLayout>
         } />
+        {/* SEO pages (2026-11-28): every individual-coach feature, and all about
+            academies. Plain-text twins for AI tools live in public/ai/. */}
+        <Route path="/chess-coach-software-features" element={
+          <MarketingLayout>
+            <CoachSoftwareFeaturesPage />
+          </MarketingLayout>
+        } />
+        <Route path="/free-chess-academy-software" element={
+          <MarketingLayout>
+            <FreeAcademySoftwarePage />
+          </MarketingLayout>
+        } />
         {/* The founding-coach offer, as static text. /coach-hub carries the same
             offer with a LIVE spot counter, but that counter comes from an API
             call prerender aborts — so the crawlable version lives here. */}
-        <Route path="/founding-chess-coaches" element={
-          <MarketingLayout>
-            <FoundingCoachesPage />
-          </MarketingLayout>
-        } />
+        {/* The Founding Coaches page was REMOVED on 2026-11-27 (every coach is
+            free now). Old links redirect to coach pricing. Its full source is in
+            frontend/backups/coaching-and-payment-pages-2026-11-27.md. */}
+        <Route path="/founding-chess-coaches" element={<Navigate to="/chess-coach-pricing" replace />} />
         <Route path="/chess-coach-guide" element={
           <MarketingLayout>
             <CoachGuidePage />
@@ -720,10 +740,13 @@ export default function App() {
             <ChessAcademyPricingPage />
           </MarketingLayout>
         } />
+        {/* COACH FREE PROMO (2026-11-26): referral page redirects while nothing is sold. */}
         <Route path="/chess-coach-referral" element={
+          COACH_FREE_PROMO ? <Navigate to="/chess-coach-pricing" replace /> : (
           <MarketingLayout>
             <CoachReferralPage />
           </MarketingLayout>
+          )
         } />
         <Route path="/chess-coaching-questions" element={
           <MarketingLayout>
@@ -1712,8 +1735,10 @@ export default function App() {
         <Route path="/arcade/bingo" element={<BingoChoose />} />
         <Route path="/arcade/game" element={<ArcadeGame />} />
 
-        {/* Play with a Friend — guest-accessible (like arcade). /friend/new = create. */}
-        <Route path="/friend/new" element={<FriendGame />} />
+        {/* Play with a Friend — guest-accessible (like arcade). /friend/new = create.
+            FriendNew shows the Create/Join popup when opened by a plain link
+            (no create settings) instead of an empty board. */}
+        <Route path="/friend/new" element={<FriendNew />} />
         <Route path="/friend/:code" element={<FriendGame />} />
 
         <Route path="/play" element={

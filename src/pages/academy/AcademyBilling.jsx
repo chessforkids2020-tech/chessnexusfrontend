@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import api from '../../api';
 import './AcademyDashboard.css';
 import { t as tr } from '../../i18n/LanguageContext';
+import ProtectionFeeCard from '../../components/ProtectionFeeCard';
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -23,7 +24,7 @@ function liveLine(lc) {
   if (!lc) return 'Live classes included';
   const per = lc.meetingsPerDay === -1 ? 'Unlimited live classes' : tr("{meetingsPerDay} live class{v1}/day", { meetingsPerDay: lc.meetingsPerDay, v1: lc.meetingsPerDay === 1 ? '' : 'es' });
   const room = lc.maxStudents === -1 ? 'unlimited students' : tr("up to {maxStudents} students (+ coach)", { maxStudents: lc.maxStudents });
-  const len = lc.meetingsPerDay === -1 ? tr("up to {durationMin} min or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min", { durationMin: lc.durationMin });
+  const len = lc.unlimitedLength ? tr("up to {durationMin} min or unlimited", { durationMin: lc.durationMin }) : tr("up to {durationMin} min", { durationMin: lc.durationMin });
   return tr("{per} · {len} · {room} each", { per: per, len: len, room: room });
 }
 
@@ -94,6 +95,8 @@ export default function AcademyBilling() {
   return (
     <div className="acad-wrap">
       <h1 style={{ color: 'var(--color-text)', marginBottom: 6 }}>{tr("💳 Academy billing")}</h1>
+      {/* One-time protection fee — the head pays once for every coach. */}
+      <ProtectionFeeCard showPaid />
       <p className="acad-muted" style={{ marginBottom: 18 }}>
         {tr("Your academy buys ONE plan that covers all your coaches. You currently have")}{' '}
         <strong>{data.coachCount}</strong> {tr("coach")}{data.coachCount === 1 ? '' : 'es'}.
@@ -137,7 +140,9 @@ export default function AcademyBilling() {
           return (
             <div key={p.id} className={`acad-plan-card ${isCurrent ? 'is-current' : ''}`}>
               <div className="acad-plan-name">{p.name}</div>
-              <div className="acad-plan-price">{fmt(p.price, currency)}<span> / {months}{tr("mo")}</span></div>
+              <div className="acad-plan-price">
+                {p.free ? tr("Free") : <>{fmt(p.price, currency)}<span> / {months}{tr("mo")}</span></>}
+              </div>
 
               {/* Academy-level: how many coaches this ONE price covers */}
               <div className="acad-plan-coaches">
@@ -164,6 +169,12 @@ export default function AcademyBilling() {
 
               {isCurrent ? (
                 <button className="btn-ghost" disabled>{tr("Current plan")}</button>
+              ) : p.free ? (
+                // Free is never bought — the server switches it on by itself for
+                // academies with up to 10 coaches and no paid plan.
+                <button className="btn-ghost" disabled>
+                  {tooManyCoaches ? tr("Max {maxCoaches} coaches", { maxCoaches: p.maxCoaches }) : tr("Free — no card needed")}
+                </button>
               ) : (
                 <button
                   className="btn-primary"

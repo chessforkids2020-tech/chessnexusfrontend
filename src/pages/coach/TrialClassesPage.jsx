@@ -88,6 +88,7 @@ export default function TrialClassesPage({ embedded = false }) {
       setLabel('');
       setMsg(tr('Trial link created — copy it and send it to the parent.'));
     } catch (e) {
+      // PROTECTION_REQUIRED carries a friendly message; the pay card sits above.
       setErr(e.response?.data?.message || 'Could not create the trial link.');
     } finally {
       setCreating(false);

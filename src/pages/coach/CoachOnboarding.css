@@ -44,6 +44,14 @@
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
+/* "Your Rules. ₹0" stays together so ₹0 never drops onto a line alone. */
+.coach-onboard-title-line + .coach-onboard-title-line { white-space: nowrap; }
+.coach-onboard-zero {
+  display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 10px;
+  font-size: 0.9em; color: #04121a; -webkit-text-fill-color: #04121a;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.3); transform: rotate(-3deg);
+}
 
 .coach-onboard-sub {
   text-align: center;
@@ -60,77 +68,51 @@
   margin: -4px 0 22px;
 }
 
-.coach-onboard-perks {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  background: rgba(6, 182, 212, 0.06);
-  border: 1px solid rgba(6, 182, 212, 0.2);
-  border-radius: var(--radius-lg);
-  padding: 14px 18px;
-  margin-bottom: 28px;
+/* Free · No card required — two small pills under the subtitle. */
+.coach-onboard-pills {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 8px;
+  margin: 0 0 22px;
+}
+.coach-onboard-pill {
+  font-size: 12.5px; font-weight: 700; color: #5eead4;
+  background: rgba(45, 212, 191, 0.08); border: 1px solid rgba(45, 212, 191, 0.28);
+  padding: 5px 12px; border-radius: 999px;
 }
 
-.coach-onboard-perks .perk {
-  font-size: 14px;
-  color: #cbd5e1;
+/* "Included free" — four compact tiles, 2x2 (1 column on small phones). */
+.coach-onboard-tiles-label {
+  font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+  color: rgba(226, 232, 240, 0.5); text-align: left; margin: 0 0 8px 2px;
 }
-
-/* "Free for active coaches" benefits block */
-.coach-onboard-benefits {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  background: rgba(16, 185, 129, 0.06);
-  border: 1px solid rgba(16, 185, 129, 0.22);
-  border-radius: var(--radius-lg);
-  padding: 14px 18px;
-  margin-bottom: 16px;
+.coach-onboard-tiles {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  margin-bottom: 18px; text-align: left;
 }
-
-.coach-onboard-benefits-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #34d399;
-  margin-bottom: 2px;
+.coach-onboard-tile {
+  display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 2px;
+  align-items: start;
+  padding: 12px 14px; border-radius: var(--radius-lg);
+  background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08);
+  transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+  animation: coach-tile-in 0.7s cubic-bezier(.2,.7,.2,1) both;
 }
-
-/* Grouped feature list: a heading per capability, then its individual points —
-   so each feature is legible instead of several crammed onto one line. */
-.benefit-group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-top: 8px;
-  margin-top: 4px;
-  border-top: 1px solid rgba(16, 185, 129, 0.14);
+.coach-onboard-tile:hover {
+  border-color: rgba(45, 212, 191, 0.35); background: rgba(45, 212, 191, 0.05);
+  transform: translateY(-2px);
 }
-.benefit-group:first-of-type { border-top: none; padding-top: 2px; margin-top: 0; }
-
-.benefit-head {
-  font-size: 13px;
-  font-weight: 700;
-  color: #e6f7f0;
-  margin-bottom: 3px;
+.coach-onboard-tile-icon { grid-row: span 2; font-size: 20px; line-height: 1.2; }
+.coach-onboard-tile-title { font-size: 13.5px; font-weight: 700; color: #e2e8f0; }
+.coach-onboard-tile-line { font-size: 12px; line-height: 1.45; color: rgba(226, 232, 240, 0.6); }
+@keyframes coach-tile-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
 }
-
-/* Individual points sit under their heading with a subtle bullet. */
-.benefit-group .benefit {
-  position: relative;
-  padding-left: 14px;
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: rgba(226, 240, 234, 0.72);
+@media (max-width: 420px) {
+  .coach-onboard-tiles { grid-template-columns: 1fr; }
 }
-.benefit-group .benefit::before {
-  content: '';
-  position: absolute;
-  left: 3px;
-  top: 8px;
-  width: 4px;
-  height: 4px;
-  border-radius: var(--radius-circle);
-  background: rgba(52, 211, 153, 0.55);
+@media (prefers-reduced-motion: reduce) {
+  .coach-onboard-tile { animation: none; transition: none; }
+  .coach-onboard-tile:hover { transform: none; }
 }
 
 /* "Nexus Elite" upgrade block */
@@ -159,7 +141,6 @@
   margin-bottom: 6px;
 }
 
-.coach-onboard-benefits .benefit,
 .coach-onboard-elite .benefit {
   font-size: 13.5px;
   color: #cbd5e1;
@@ -201,40 +182,6 @@
 }
 .coach-onboard-wallet-note:last-child { margin-bottom: 0; }
 .coach-onboard-wallet-note strong { color: #fcd34d; }
-
-/* Collab offer — streamers / bloggers / titled players */
-.coach-onboard-collab {
-  background: linear-gradient(135deg, rgba(45, 212, 191, 0.10), rgba(45, 212, 191, 0.03));
-  border: 1px solid rgba(45, 212, 191, 0.35);
-  border-radius: var(--radius-lg);
-  padding: 14px 18px;
-  margin: 4px 0 16px;
-  text-align: left;
-}
-.coach-onboard-collab-text {
-  font-size: 12.5px;
-  color: rgba(226, 232, 240, 0.82);
-  line-height: 1.55;
-  margin-bottom: 8px;
-}
-.coach-onboard-collab-text strong { color: #5eead4; }
-.coach-onboard-collab-link {
-  display: inline-block;
-  font-size: 13px;
-  font-weight: 800;
-  color: #0f172a;
-  background: #2dd4bf;
-  padding: 7px 14px;
-  border-radius: var(--radius-md);
-  text-decoration: none;
-  transition: background 0.15s ease;
-}
-.coach-onboard-collab-link:hover { background: #5eead4; }
-.coach-onboard-collab-note {
-  font-size: 11.5px;
-  color: rgba(226, 232, 240, 0.6);
-  margin-top: 8px;
-}
 
 /* Coach reference page links */
 .coach-onboard-refs {
@@ -667,6 +614,25 @@
 .coach-onboard-videos {
   margin-bottom: 18px;
 }
+
+/* ONE "See how it works" button; opening it reveals the video list. */
+.cob-vids-toggle {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-radius: 12px; cursor: pointer;
+  font-family: inherit; text-align: left;
+  background: rgba(6, 182, 212, 0.07); border: 1px solid rgba(6, 182, 212, 0.3);
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+.cob-vids-toggle:hover { background: rgba(6, 182, 212, 0.12); border-color: rgba(6, 182, 212, 0.5); }
+.cob-vids-toggle:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }
+.cob-vids-toggle .cob-vid-title { flex: 1; }
+.cob-vids-count {
+  font-size: 12px; font-weight: 700; color: #67e8f9;
+  background: rgba(6, 182, 212, 0.14); padding: 3px 9px; border-radius: 999px;
+}
+.cob-vids-list { margin-top: 8px; animation: cob-vids-in 0.35s ease both; }
+@keyframes cob-vids-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cob-vids-list { animation: none; } }
 
 .cob-vid {
   border: 1px solid rgba(255, 255, 255, 0.1);

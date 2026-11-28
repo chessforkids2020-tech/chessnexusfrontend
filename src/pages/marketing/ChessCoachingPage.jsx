@@ -7,7 +7,7 @@ const CANONICAL = "/chess-coaching";
 const FAQ = [
   {
     q: "Is Chess Nexus free for chess coaches?",
-    a: "Yes — coaching on Chess Nexus is free forever for up to 30 students, no card required and no time limit. Beyond 30 students, or for premium tools like the endgame trainer and repertoire builder, a paid plan unlocks unlimited students and extra perks.",
+    a: "Yes — coaching on Chess Nexus is free, with no card required. Every coach gets up to 150 students, the built-in live classroom and premium tools like the endgame trainer and repertoire builder.",
   },
   {
     q: "What can a chess coach do on Chess Nexus?",
@@ -52,7 +52,7 @@ export default function ChessCoachingPage() {
       seo={{
         title: tr("Chess Coaching Platform — Run Your Academy on Chess Nexus"),
         description:
-          "Free chess coaching platform for coaches & academies: manage a student roster in batches, assign puzzles & Play-vs-Stockfish positions, build courses, run private class races, chat with students and send parents progress reports. Free forever up to 30 students.",
+          "Free chess coaching platform for coaches & academies: manage a student roster in batches, assign puzzles & Play-vs-Stockfish positions, build courses, run private class races, chat with students and send parents progress reports. Free.",
         keywords:
           "chess coaching platform, online chess academy software, chess coach dashboard, manage chess students, chess coaching tools, chess academy management, chess coach app, teach chess online, chess coaching for kids, chess coach assignments",
         canonical: CANONICAL,
@@ -155,14 +155,10 @@ export default function ChessCoachingPage() {
       </div>
 
       <section className="mkt-section">
-        <h2>{tr("Free forever — no catch")}</h2>
+        {/* COACH FREE PROMO (2026-11-26) — paid copy in frontend/backups/coach-paid-2026-11-26/ */}
+        <h2>{tr("Free — no catch")}</h2>
         <p className="mkt-section-lead">
-          Coach on Chess Nexus for free, permanently, for up to 30 students — no
-          card required and no trial countdown. Running a bigger academy or
-          want premium tools like the endgame trainer and repertoire builder
-          included free for your students? A paid coach plan unlocks unlimited
-          students and extra perks like more saved templates and admin blunder
-          libraries.
+          {tr("Coach on Chess Nexus for free, with no card required. Up to 150 students, the live classroom, premium tools like the endgame trainer and repertoire builder, 50 saved templates and the premium blunder library are all included.")}
         </p>
         <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">
@@ -186,8 +182,9 @@ export default function ChessCoachingPage() {
             <h2>{tr("Running an academy with several coaches?")}</h2>
             <p>
               Everything above is for one coach and their own students. If you have a team of
-              {tr("coaches, an academy plan covers")} <strong>{tr("5, 10 or unlimited coaches")}</strong> {tr("on a")}
-              single bill from $89/month — 100 students and an unlimited live classroom for
+              {/* FREE ACADEMY PROMO (2026-11-26) — paid copy in frontend/backups/academy-paid-2026-11-26/ */}
+              {tr("coaches, an academy is")} <strong>{tr("free for up to 10 coaches")}</strong>{tr(", with a paid plan for unlimited coaches")}
+              {" "}— 100 students and an unlimited live classroom for
               every one of them — with one dashboard over every coach, student and class. You
               {tr("still coach your own students as head of the academy.")}{" "}
               <Link to="/chess-academy-software">{tr("See how academies work")}</Link> {tr("or")}{" "}

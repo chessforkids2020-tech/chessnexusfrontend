@@ -23,14 +23,14 @@ const QA = [
     group: "Managing students & batches",
     q: "How do I manage chess students online?",
     plain:
-      "Chess Nexus gives coaches a single dashboard to manage their whole roster: add students, group them into batches, set assignments, track progress and chat with them directly. Coaching is free forever for up to 30 students.",
+      "Chess Nexus gives coaches a single dashboard to manage their whole roster: add students, group them into batches, set assignments, track progress and chat with them directly. Coaching is free.",
     a: (
       <>
         Chess Nexus gives you a single coach dashboard to manage your whole
         roster — add students, group them into <Link to="/chess-coaching">batches</Link>,
         {tr("set assignments, follow their")} <Link to="/chess-progress-reports">{tr("progress")}</Link>{" "}
         {tr("and chat with them directly. It's")}{" "}
-        <Link to="/chess-coaching">{tr("free forever for up to 30 students")}</Link>{tr(". See the")}{" "}
+        <Link to="/chess-coaching">{tr("free")}</Link>{tr(". See the")}{" "}
         <Link to="/chess-coach-guide">{tr("full coach guide")}</Link> {tr("for the step-by-step.")}
       </>
     ),
@@ -71,14 +71,14 @@ const QA = [
     group: "Running classes",
     q: "How do I run online chess classes?",
     plain:
-      "Chess Nexus has a built-in live classroom — no Zoom needed. You get a shared board, video and audio, and can push positions or endgames straight onto the board for the class. Every coach gets at least one live class a day free; paid plans raise the limits.",
+      "Chess Nexus has a built-in live classroom — no Zoom needed. You get a shared board, video and audio, and can push positions or endgames straight onto the board for the class. Every coach gets unlimited live classes a day free; paid plans raise the limits.",
     a: (
       <>
         {tr("Use the built-in")} <Link to="/live-chess-classroom">{tr("live classroom")}</Link> {tr("— no")}
         Zoom needed. You get a shared board, video and audio, and can push a position
         {tr("or an")} <Link to="/chess-endgame-training">{tr("endgame")}</Link> {tr("straight onto the board")}
-        for the whole class. Every coach gets at least one live class a day free;{" "}
-        <Link to="/chess-coach-pricing">{tr("paid plans")}</Link> {tr("raise the length, frequency")}
+        for the whole class. Every coach gets unlimited live classes a day free;{" "}
+        <Link to="/chess-coach-pricing">{tr("paid plans")}</Link> {tr("raise the class length")}
         and class size.
       </>
     ),
@@ -221,16 +221,16 @@ const QA = [
     group: "Automating & growing",
     q: "How do I start a chess academy online?",
     plain:
-      "Sign up as a coach (free forever for up to 30 students, no card), add your students, group them into batches, build a course as your curriculum, and set a weekly class schedule. Everything an academy needs — roster, lessons, homework, live classes, reports — is in one place. You can also earn credit by referring other coaches.",
+      "Sign up as a coach (free, no card), add your students, group them into batches, build a course as your curriculum, and set a weekly class schedule. Everything an academy needs — roster, lessons, homework, live classes, reports — is in one place.",
     a: (
       <>
-        <Link to="/coach/onboarding">{tr("Sign up as a coach")}</Link> {tr("— free forever for up to")}
-        {tr("30 students, no card — add your students, group them into batches, build a")}{" "}
+        <Link to="/coach/onboarding">{tr("Sign up as a coach")}</Link>{" "}
+        {tr("— free, no card — add your students, group them into batches, build a")}{" "}
         <Link to="/chess-courses">{tr("course")}</Link> {tr("as your curriculum, and set a weekly")}
         {tr("class schedule. Everything an academy needs — roster, lessons, homework,")}{" "}
         <Link to="/live-chess-classroom">{tr("live classes")}</Link>,{" "}
-        <Link to="/chess-progress-reports">{tr("reports")}</Link> {tr("— is in one place. You can")}
-        {tr("even")} <Link to="/chess-coach-referral">{tr("earn credit by referring other coaches")}</Link>.
+        <Link to="/chess-progress-reports">{tr("reports")}</Link> {tr("— is in one place.")}
+        {/* COACH FREE PROMO (2026-11-26): "You can even earn credit by referring other coaches" hidden */}
       </>
     ),
   },
@@ -290,7 +290,7 @@ export default function CoachFaqPage() {
 
       <section className="mkt-section mkt-cta-section" aria-label={tr("Start")}>
         <h2>{tr("Everything a chess coach needs, in one place")}</h2>
-        <p className="mkt-section-lead">{tr("Free forever for up to 30 students. No card required.")}</p>
+        <p className="mkt-section-lead">{tr("Free. No card required.")}</p>
         <div className="mkt-cta-row">
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Start coaching free")}</Link>
           <Link to="/chess-coach-guide" className="mkt-btn">{tr("Read the coach guide")}</Link>

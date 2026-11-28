@@ -15,11 +15,23 @@ import '../GameAnalysis.css';
 import './CoachDashboard.css';
 import './CoachOnboarding.css';
 import './CoachStudentDetail.css';
+import './CoachStudentDetail3.css';
+import StudentGamesCard from './StudentGamesCard';
+import { summarizeGames, gameInsights } from './studentGamesSummary';
 import { t as tr } from '../../i18n/LanguageContext';
 
 function fmt(n) { return n != null ? Number(n).toLocaleString() : '—'; }
 // Chess ratings are plain numbers — never thousands-separated (1200, not 1,200).
 function fmtRating(n) { return n != null ? String(Math.round(Number(n))) : '—'; }
+// "3 hours ago" / "yesterday" / "Nov 12" for a past moment.
+function relTime(d) {
+  const m = Math.round((Date.now() - new Date(d).getTime()) / 60000);
+  if (m < 60) return m <= 1 ? tr('just now') : tr('{m} min ago', { m });
+  const h = Math.round(m / 60);
+  if (h < 24) return h === 1 ? tr('1 hour ago') : tr('{h} hours ago', { h });
+  const days = Math.round(h / 24);
+  return days === 1 ? tr('yesterday') : days < 7 ? tr('{d} days ago', { d: days }) : fmtDate(d);
+}
 function fmtDate(d) { return d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '—'; }
 
 // Race topic SLUG -> readable title.
@@ -243,6 +255,9 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
   const [showFullReport, setShowFullReport] = useState(false);
   // Lichess / Chess.com rating curves, one series per time control.
   const [ratings, setRatings] = useState(null);
+  // Every game in the last 30 days, all sites (Games section + brief).
+  const [games, setGames] = useState(null);
+  const [gamesLoading, setGamesLoading] = useState(true);
   const [analyzing, setAnalyzing] = useState(false);   // job running / polling
   const [analyzeErr, setAnalyzeErr] = useState('');
   const [analyzeProgress, setAnalyzeProgress] = useState(null); // { current, total, stage }
@@ -357,6 +372,14 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
 
     // External rating curves. Absent unless the student linked an account, and
     // it calls two public APIs, so a failure is silent rather than an error.
+    // Games from ChessNexus + linked Lichess / Chess.com. Slower than the rest
+    // (two public APIs), so it loads on its own and the card shows a spinner.
+    setGames(null); setGamesLoading(true);
+    api.get(`/api/coach/students/${studentLinkId}/games`)
+      .then(r => setGames(r.data || null))
+      .catch(() => {})
+      .finally(() => setGamesLoading(false));
+
     setRatings(null);
     api.get(`/api/coach/students/${studentLinkId}/rating-history`)
       .then(r => setRatings(r.data || null))
@@ -418,280 +441,291 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
   if (error) return <div className="coach-error">⚠️ {error}</div>;
   if (!data) return null;
 
-  const { student, link, gameRatings, activity = [], raceResults = [], testResults = [], arenaGames = [], assignments = [], totals = {}, calculation = null, puzzleLevel = null } = data;
-  const maxSeconds = Math.max(1, ...activity.map(a => a.totalSeconds || 0));
+  const { student, link, gameRatings, activity = [], raceResults = [], testResults = [], arenaGames = [], assignments = [], totals = {}, calculation = null, puzzleLevel = null, puzzleChange30 = null } = data;
+
+  const studentName = link?.studentName || student?.displayName || student?.username || tr('Unnamed student');
+
+  // ── Games (all sites) for the brief and the rating column ──
+  const gameRows = games ? [
+    ...(games.sites?.chessnexus?.rows || []), ...(games.sites?.lichess?.rows || []), ...(games.sites?.chesscom?.rows || []),
+  ] : [];
+  const gamesSummary = games ? summarizeGames(gameRows, games.since) : null;
+  const gameFlags = gamesSummary ? gameInsights(gamesSummary) : [];
+  // ChessNexus rating change per time control over the 30 days (rated games carry it).
+  const nexusChange = {};
+  for (const r of games?.sites?.chessnexus?.rows || []) {
+    if (r.rated && r.ratingChange != null && r.speed) nexusChange[r.speed] = (nexusChange[r.speed] || 0) + r.ratingChange;
+  }
+  const chg = (v) => (v == null ? <span className="c3-flat">—</span>
+    : v > 0 ? <span className="c3-up">▲ {v}</span> : v < 0 ? <span className="c3-dn">▼ {-v}</span> : <span className="c3-flat">±0</span>);
+
+  // ── "Before your next class": the few things worth knowing, from real data ──
+  const mineOf = (a) => a.completions?.find(c => String(c.studentId) === String(student?._id));
+  const openAssign = assignments.filter(a => (mineOf(a)?.status || 'pending') !== 'completed');
+  const byDue = (a, b) => new Date(a.dueDate || 8.64e15) - new Date(b.dueDate || 8.64e15);
+  const notStarted = openAssign.filter(a => (mineOf(a)?.status || 'pending') === 'pending').sort(byDue);
+  const inProgress = openAssign.filter(a => mineOf(a)?.status === 'in_progress').sort(byDue);
+  const flags = [];
+  const rep = streakReport?.payload;
+  if (rep?.phases) {
+    const withAcc = ['opening', 'middlegame', 'endgame'].filter(p => rep.phases[p]?.accuracy != null);
+    const best = withAcc.length ? withAcc.reduce((a, b) => (rep.phases[a].accuracy >= rep.phases[b].accuracy ? a : b)) : null;
+    const weak = weakestPhaseOf(rep.phases);
+    if (best && rep.phases[best].accuracy >= 75) {
+      flags.push({ tone: 'good', title: tr('{phase} play is strong', { phase: tr(best.charAt(0).toUpperCase() + best.slice(1)) }),
+        text: tr('{acc}% accuracy in their practice report games', { acc: rep.phases[best].accuracy }) });
+    }
+    if (weak && weak !== best) {
+      const topCat = [...(rep.moments?.categories || [])].filter(c => c.count > 0).sort((a, b) => b.count - a.count)[0];
+      flags.push({ tone: 'watch',
+        title: topCat ? tr('Watch: {what}', { what: String(topCat.label).toLowerCase() }) : tr('Watch: the {phase}', { phase: tr(weak) }),
+        text: tr('{phase} accuracy {acc}%', { phase: tr(weak.charAt(0).toUpperCase() + weak.slice(1)), acc: rep.phases[weak].accuracy })
+          + (topCat ? tr(' · {n} in the practice report', { n: topCat.count }) : '') });
+    }
+  }
+  if (puzzleChange30 != null && puzzleChange30 >= 30) flags.push({ tone: 'good', title: tr('Puzzle rating up {n}', { n: puzzleChange30 }), text: tr('Over the last 30 days') });
+  if (puzzleChange30 != null && puzzleChange30 <= -30) flags.push({ tone: 'watch', title: tr('Puzzle rating down {n}', { n: -puzzleChange30 }), text: tr('Over the last 30 days') });
+  const dueTxt = (a) => (a.dueDate ? tr('Due {d}', { d: fmtDate(a.dueDate) }) : tr('No due date'));
+  if (notStarted[0]) {
+    const ip = inProgress[0];
+    flags.push({ tone: 'todo', title: tr('{title} not started', { title: notStarted[0].title }),
+      text: dueTxt(notStarted[0]) + (ip ? ` · ${ip.title} ${Math.round(mineOf(ip)?.progress || 0)}%` : '') });
+  } else if (inProgress[0]) {
+    flags.push({ tone: 'todo', title: tr('{title} in progress', { title: inProgress[0].title }),
+      text: `${Math.round(mineOf(inProgress[0])?.progress || 0)}% ${tr('done')} · ${dueTxt(inProgress[0])}` });
+  }
+  if ((totals.activeDays || 0) === 0 && (gamesSummary?.n || 0) === 0) {
+    flags.push({ tone: 'watch', title: tr('No practice in 30 days'), text: tr('No puzzles, studies or games this month') });
+  }
+  const gameFlag = gameFlags.find(f => f.tone === 'watch') || gameFlags[0];
+  if (gameFlag) flags.push(gameFlag);
+
+  // ── Time on app, one bar per day (days with no record are 0) ──
+  const actByDay = new Map(activity.map(a => [new Date(a.date).toDateString(), a.totalSeconds || 0]));
+  const actDays = Array.from({ length: 30 }, (_, i) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (29 - i));
+    return { d, secs: actByDay.get(d.toDateString()) || 0 };
+  });
+  const actMax = Math.max(1, ...actDays.map(x => x.secs));
+  const totalMins = Math.round(actDays.reduce((s, x) => s + x.secs, 0) / 60);
+
+  // ── Puzzle level: rating range scale ──
+  const lvl = puzzleLevel;
+  const rangeVals = [lvl?.recent?.minRating, lvl?.recent?.maxRating, lvl?.standard?.min, lvl?.standard ? lvl.standard.max + 1 : null, student?.liveRating]
+    .filter(v => v != null);
+  const rLo = rangeVals.length ? Math.floor((Math.min(...rangeVals) - 100) / 200) * 200 : 0;
+  const rHi = rangeVals.length ? Math.ceil((Math.max(...rangeVals) + 100) / 200) * 200 : 1;
+  const rX = (v) => 20 + ((v - rLo) / (rHi - rLo || 1)) * 480;
+  const rTicks = []; for (let v = rLo; v <= rHi; v += 200) rTicks.push(v);
+
+  const showAnalysisWide = !!analysis || analyzing || !rep;
 
   return (
-    <div className="coach-dash">
-      <div className="csd-back">
-        <button onClick={() => (embedded && onBack ? onBack() : navigate(-1))} className="btn-ghost">{tr("← Back")}</button>
-      </div>
+    <div className="coach-dash csd3">
+      <div className="c3-wrap">
+        {/* ── Left column: who the student is + the coach's own tools ── */}
+        <aside className="c3-rail">
+          <button type="button" className="c3-back" onClick={() => {
+            // This page has no sidebar, so Back is the way out: opened straight
+            // from a link (no in-app history), it goes to the coach dashboard
+            // instead of leaving the app.
+            if (embedded && onBack) onBack();
+            else if ((window.history.state?.idx ?? 0) > 0) navigate(-1);
+            else navigate('/coach/dashboard');
+          }}>{tr('← Back to students')}</button>
 
-      {/* ── Header ─────────────────── */}
-      <div className="csd-header">
-        <UserAvatar
-          user={student}
-          displayName={link?.studentName || student?.displayName || student?.username}
-          size={64}
-          className="csd-avatar"
-        />
-        <div className="csd-meta">
-          <h1>{link?.studentName || student?.displayName || student?.username || tr('Unnamed student')}</h1>
-          <p>
-            {student?.username && <>@{student.username} · </>}
-            {student?.country || tr('Unknown country')}
-            {/* Also in the header, not only on the rating cards: those cards
-                need enough games to draw a chart, so a student who has just
-                linked an account would otherwise have no way through to it. */}
-            {student?.lichessUsername && (
-              <a
-                className="csd-ext-link"
-                href={profileUrl('Lichess', student.lichessUsername)}
-                target="_blank" rel="noopener noreferrer"
-                title={tr("Open @{lichessUsername} on Lichess", { lichessUsername: student.lichessUsername })}
-              >
-                {tr("Lichess ↗")}
-              </a>
+          <div className="c3-card c3-profile">
+            <UserAvatar user={student} displayName={studentName} size={80} className="c3-ava" />
+            <h1 className="c3-name">{studentName}</h1>
+            <span className="c3-sub">
+              {student?.username && <>@{student.username} · </>}
+              {student?.country || tr('Unknown country')}
+              {student?.createdAt && <> · {tr('joined {d}', { d: new Date(student.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' }) })}</>}
+            </span>
+            {student?.lastActivity && (
+              <span className={`c3-online${Date.now() - Date.parse(student.lastActivity) < 5 * 60000 ? ' is-now' : ''}`}>
+                <i />{Date.now() - Date.parse(student.lastActivity) < 5 * 60000 ? tr('Online now') : tr('Active {when}', { when: relTime(student.lastActivity) })}
+              </span>
             )}
-            {student?.chessComUsername && (
-              <a
-                className="csd-ext-link"
-                href={profileUrl('Chess.com', student.chessComUsername)}
-                target="_blank" rel="noopener noreferrer"
-                title={tr("Open @{chessComUsername} on Chess.com", { chessComUsername: student.chessComUsername })}
-              >
-                {tr("Chess.com ↗")}
-              </a>
+            {(student?.lichessUsername || student?.chessComUsername) && (
+              <div className="c3-pills">
+                {student?.lichessUsername && (
+                  <a className="c3-pill" href={profileUrl('Lichess', student.lichessUsername)} target="_blank" rel="noopener noreferrer"
+                    title={tr("Open @{lichessUsername} on Lichess", { lichessUsername: student.lichessUsername })}>{tr("Lichess ↗")}</a>
+                )}
+                {student?.chessComUsername && (
+                  <a className="c3-pill" href={profileUrl('Chess.com', student.chessComUsername)} target="_blank" rel="noopener noreferrer"
+                    title={tr("Open @{chessComUsername} on Chess.com", { chessComUsername: student.chessComUsername })}>{tr("Chess.com ↗")}</a>
+                )}
+              </div>
             )}
-            {!editingGroup && (
-              <button
-                type="button"
-                className="tag"
-                style={{ marginLeft: 8, cursor: 'pointer', border: 'none' }}
-                title={tr("Click to change this student's group / batch")}
-                onClick={() => setEditingGroup(true)}
-              >
-                {groupTag ? `🏷️ ${groupTag}` : tr('＋ Add group')} ✎
+            {!editingGroup ? (
+              <button type="button" className="c3-pill c3-batch" title={tr("Click to change this student's group / batch")} onClick={() => setEditingGroup(true)}>
+                {groupTag ? tr('Batch: {g}', { g: groupTag }) : tr('＋ Add batch')} ✎
               </button>
-            )}
-            {editingGroup && (
-              <span style={{ marginLeft: 8, display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                <input
-                  type="text"
-                  value={groupTag}
-                  autoFocus
-                  placeholder={tr("e.g. Batch A")}
+            ) : (
+              <span className="c3-batch-edit">
+                <input type="text" value={groupTag} autoFocus placeholder={tr("e.g. Batch A")} aria-label={tr('Batch')}
                   onChange={e => setGroupTag(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') saveGroup(); if (e.key === 'Escape') { setEditingGroup(false); setGroupTag(data?.link?.groupTag || ''); } }}
-                  style={{ padding: '2px 8px', borderRadius: 'var(--radius-sm)' }}
-                />
-                <button type="button" className="btn-ghost" onClick={saveGroup} disabled={savingGroup}>
-                  {savingGroup ? tr('Saving…') : tr('Save')}
-                </button>
-                <button type="button" className="btn-ghost" onClick={() => { setEditingGroup(false); setGroupTag(data?.link?.groupTag || ''); }}>
-                  {tr("Cancel")}
-                </button>
+                  onKeyDown={e => { if (e.key === 'Enter') saveGroup(); if (e.key === 'Escape') { setEditingGroup(false); setGroupTag(data?.link?.groupTag || ''); } }} />
+                <button type="button" className="c3-btn c3-btn-s" onClick={saveGroup} disabled={savingGroup}>{savingGroup ? tr('Saving…') : tr('Save')}</button>
+                <button type="button" className="c3-btn c3-btn-s" onClick={() => { setEditingGroup(false); setGroupTag(data?.link?.groupTag || ''); }}>{tr("Cancel")}</button>
               </span>
             )}
-          </p>
 
-        </div>
-        {/* Every rating in one place, as compact chips. Empty ones are left
-            out rather than shown as a "—" card. */}
-        <div className="csd-hratings">
-          {[
-            ['🧩 Puzzle', student?.liveRating, true],
-            ['♟ Bullet', gameRatings?.bullet],
-            ['⚡ Blitz', gameRatings?.blitz],
-            ['⏱ Rapid', gameRatings?.rapid],
-            ['♚ Classical', gameRatings?.classical],
-          ].filter(([, v, always]) => always || v != null).map(([label, v, main]) => (
-            <div key={label} className={`csd-hrating${main ? ' is-main' : ''}`}>
-              <span>{label}</span>
-              <strong>{fmtRating(v)}</strong>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="csd-layout">
-        {/* ── Coach tools column (right on desktop, after the progress on phones) ── */}
-        <aside className="csd-side">
-          <div className="csd-card">
-            <div className="csd-card-head">
-              <h2>{tr("📝 Notes")}<InfoTip>{tr("Private — only you see these notes. The student and parents never do.")}</InfoTip></h2>
-            </div>
-            <textarea
-              className="csd-textarea"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              maxLength={1000}
-              rows={4}
-              placeholder={tr("Private notes about this student…")}
-            />
-            <div className="csd-card-foot">
-              <span className="csd-muted">{notesSaved}</span>
-              <button className="btn-ghost csd-save" onClick={saveNotes} disabled={savingNotes}>
-                {savingNotes ? tr('Saving…') : tr('Save')}
-              </button>
+            <div className="c3-ratings">
+              <div className="c3-rl c3-rl-head"><span className="c3-lbl">{tr('Rating')}</span><span className="c3-lbl">{tr('Now')}</span><span className="c3-lbl">{tr('30 days')}</span></div>
+              <div className="c3-rl is-main"><span>{tr('Puzzle')}</span><strong>{fmtRating(student?.liveRating)}</strong>{chg(puzzleChange30)}</div>
+              {[['bullet', tr('Bullet')], ['blitz', tr('Blitz')], ['rapid', tr('Rapid')], ['classical', tr('Classical')]]
+                .filter(([k]) => gameRatings?.[k] != null)
+                .map(([k, label]) => (
+                  <div key={k} className="c3-rl"><span>{label}</span><strong>{fmtRating(gameRatings[k])}</strong>{chg(nexusChange[k] ?? null)}</div>
+                ))}
+              <span className="c3-sub c3-ratings-note">{tr('ChessNexus ratings. Lichess and Chess.com are in the charts.')}</span>
             </div>
           </div>
 
-          {/* ── Parent report ──────────────────────────────────────────────
-              The share buttons and the note that appears ON that report live in
-              one card. Styled differently from the private notes above on
-              purpose: this text is published to anyone holding the link. */}
-          <div className="csd-card coach-parent-note">
-            <div className="csd-card-head">
-              <h2>{tr("💬 Parent report")}<InfoTip>
-                Copy a private link to this student's progress report and send it to
-                the parent. The note below is printed on that report — write it for
-                someone who may not play chess.
-              </InfoTip></h2>
+          <section className="c3-card">
+            <div className="c3-head">
+              <h2 className="c3-h2">{tr('Notes')}<InfoTip>{tr("Private — only you see these notes. The student and parents never do.")}</InfoTip></h2>
+              <span className="c3-sub">{notesSaved || tr('Only you')}</span>
             </div>
-            <div className="csd-share-row">
-              <button
-                type="button"
-                className="csd-share-progress"
-                title={tr("Copy a private progress link to send to this student's parent")}
-                onClick={copyReportLink}
-              >
-                {tr("📋 Copy link")}
-              </button>
-              <button
-                type="button"
-                className="csd-share-progress csd-share-open"
-                title={tr("Open the parent's progress report in a new tab")}
-                onClick={openReport}
-              >
-                {tr("↗ Open report")}
-              </button>
+            <textarea className="c3-ta" value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={1000} rows={4}
+              aria-label={tr('Private notes')} placeholder={tr("Private notes about this student…")} />
+            <button type="button" className="c3-btn c3-self-end" onClick={saveNotes} disabled={savingNotes}>{savingNotes ? tr('Saving…') : tr('Save')}</button>
+          </section>
+
+          {/* Styled apart from the private notes on purpose: this text is
+              published to anyone holding the parent link. */}
+          <section className="c3-card c3-parent">
+            <h2 className="c3-h2">{tr('Parent report')}<InfoTip>
+              {tr("Copy a private link to this student's progress report and send it to the parent. The note below is printed on that report — write it for someone who may not play chess.")}
+            </InfoTip></h2>
+            <p className="c3-sub c3-m0">{tr('Private link. The note below is printed on it.')}</p>
+            <div className="c3-pills c3-left">
+              <button type="button" className="c3-btn c3-btn-p" onClick={copyReportLink} title={tr("Copy a private progress link to send to this student's parent")}>{tr('Copy link')}</button>
+              <button type="button" className="c3-btn" onClick={openReport} title={tr("Open the parent's progress report in a new tab")}>{tr('Open ↗')}</button>
             </div>
-            {shareMsg && <div className="csd-share-msg">{shareMsg}</div>}
-            <textarea
-              className="csd-textarea csd-textarea--parent"
-              value={reportNote}
-              onChange={(e) => setReportNote(e.target.value)}
-              maxLength={1500}
-              rows={5}
-              placeholder={tr("e.g. Aarav has worked hard this month and his tactics have improved a lot. He needs to slow down in longer games — we are working on that.")}
-            />
-            <div className="csd-card-foot">
-              <span className="coach-parent-note-foot">
-                {reportNoteSaved || <>
-                  {reportNote.length}/1500
-                  {reportNoteAt && tr(" · updated {v0}", { v0: new Date(reportNoteAt).toLocaleDateString() })}
-                </>}
-              </span>
-              <button className="btn-ghost csd-save" onClick={saveReportNote} disabled={savingReportNote}>
-                {savingReportNote ? tr('Saving…') : tr('Save')}
-              </button>
+            {shareMsg && <div className="c3-sub">{shareMsg}</div>}
+            <label className="c3-h3" htmlFor="c3-parent-note">{tr('Note for parents')}</label>
+            <textarea id="c3-parent-note" className="c3-ta" value={reportNote} onChange={(e) => setReportNote(e.target.value)} maxLength={1500} rows={5}
+              placeholder={tr("e.g. Aarav has worked hard this month and his tactics have improved a lot. He needs to slow down in longer games — we are working on that.")} />
+            <div className="c3-head">
+              <span className="c3-sub">{reportNoteSaved || <>{reportNote.length}/1500{reportNoteAt && tr(" · updated {v0}", { v0: new Date(reportNoteAt).toLocaleDateString() })}</>}</span>
+              <button type="button" className="c3-btn" onClick={saveReportNote} disabled={savingReportNote}>{savingReportNote ? tr('Saving…') : tr('Save')}</button>
             </div>
-          </div>
+          </section>
         </aside>
 
-        <div className="csd-main">
-      {/* ── Summary stats (last 30 days) ─────────── */}
-      <div className="csd-stats">
-        <div className="csd-stat">
-          <span>{tr("Puzzles solved")}</span>
-          <strong>{fmt(totals.puzzlesSolved)}</strong>
-          <em>{tr("last 30 days")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Avg accuracy")}</span>
-          <strong>{totals.avgAccuracy != null ? Math.round(totals.avgAccuracy) + '%' : '—'}</strong>
-          <em>{tr("last 30 days")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Active days")}</span>
-          <strong>{totals.activeDays || 0}<small> / 30</small></strong>
-          <em>{tr("last 30 days")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Best race score")}</span>
-          <strong>{fmt(student?.highestArenaRaceScore)}</strong>
-          <em>{tr("all time")}</em>
-        </div>
-      </div>
-
-      {/* ── Puzzle level + calculation ─────────────
-          Same numbers the student sees on their Guide: the level, the
-          ratings of the puzzles they are actually solving now, the range
-          they reliably solve (70%+ in Healthy Mix, topic hidden) and the
-          Calculation challenge strength. */}
-      <div className="coach-section-head csd-level-head">
-        <h2>{tr("🎯 Puzzle level & calculation")}<InfoTip>
-          {tr("Level is the student's Nexus Guide level. \"Solving now\" is the rating of their last 20 puzzles. \"Solid at\" is the highest range they solve 70% or more of in Healthy Mix, where the topic is hidden. Calculation is the Calculation challenge score, separate from the puzzle rating.")}
-        </InfoTip></h2>
-      </div>
-      <div className="csd-stats">
-        <div className="csd-stat">
-          <span>{tr("Guide level")}</span>
-          <strong>{puzzleLevel?.level ? <>{puzzleLevel.level.n}<small> / {puzzleLevel.level.of}</small></> : '—'}</strong>
-          <em>{puzzleLevel?.level ? tr(puzzleLevel.level.title) : tr("level test not taken")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Solving now")}</span>
-          <strong>{puzzleLevel?.recent ? puzzleLevel.recent.avgRating : '—'}</strong>
-          <em>{puzzleLevel?.recent
-            ? `${puzzleLevel.recent.minRating}–${puzzleLevel.recent.maxRating} · ${puzzleLevel.recent.accuracy}% ${tr("right")} · ${fmtDate(puzzleLevel.recent.lastAt)}`
-            : tr("no puzzles yet")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Solid at")}</span>
-          <strong>{puzzleLevel?.standard ? `${puzzleLevel.standard.min}–${puzzleLevel.standard.max + 1}` : '—'}</strong>
-          <em>{puzzleLevel?.standard ? `${puzzleLevel.standard.accuracy}% ${tr("right")}` : tr("not enough Healthy Mix yet")}</em>
-        </div>
-        <div className="csd-stat">
-          <span>{tr("Calculation")}</span>
-          <strong>{calculation ? `${calculation.strength}%` : '—'}</strong>
-          <em>{calculation
-            ? `${tr("band")} ${calculation.band}–${calculation.bandTop + 1} · ${calculation.bandCorrect}/${calculation.bandToPass} · ${tr("last 10:")} ${calculation.last10.correct}/${calculation.last10.total}`
-            : tr("not started")}</em>
-        </div>
-      </div>
-
-
-      {/* ── Rating over recent games, per platform ─────
-          Reconstructed from the ratings attached to each fetched game, so it
-          covers roughly the last 100 games rather than a full career — said
-          plainly under the charts rather than implied otherwise. */}
-      {(ratings?.lichess || ratings?.chesscom) && (
-        <div className="coach-section">
-          <div className="coach-section-head">
-            <h2>{tr("📈 Rating over recent games")}<InfoTip>
-              Built from this student's most recent games on each site, so it shows
-              the current trend rather than their whole history.
-            </InfoTip></h2>
-          </div>
-          <div className="csd-rating-grid">
-            {ratings.lichess && (
-              <RatingChart
-                title={tr("Lichess")}
-                accent="#a78bfa"
-                who={ratings.lichessName}
-                series={ratings.lichess}
-              />
+        <main className="c3-grid">
+          {/* ── 1. Brief ── */}
+          <section className="c3-card c3-s12 c3-brief">
+            <div className="c3-head"><h2 className="c3-h2">{tr('Before your next class')}</h2><span className="c3-sub">{tr('Built from the last 30 days')}</span></div>
+            {flags.length === 0 ? (
+              <span className="c3-sub">{gamesLoading ? tr('Loading…') : tr('Nothing to flag yet — there is not enough activity this month.')}</span>
+            ) : (
+              <div className="c3-flags">
+                {flags.slice(0, 4).map(f => (
+                  <div key={f.title} className={`c3-flag is-${f.tone}`}>
+                    <span className="c3-flag-ic" aria-hidden="true">{f.tone === 'good' ? '✓' : f.tone === 'todo' ? '→' : '!'}</span>
+                    <div><b>{f.title}</b><span className="c3-sub">{f.text}</span></div>
+                  </div>
+                ))}
+              </div>
             )}
-            {ratings.chesscom && (
-              <RatingChart
-                title={tr("Chess.com")}
-                accent="#86efac"
-                who={ratings.chesscomName}
-                series={ratings.chesscom}
-              />
-            )}
-          </div>
-        </div>
-      )}
+          </section>
 
-      {/* ── The student's weekly practice report ───────
-          Everything the student earned by practising five days running, shown
-          to their coach in one place: which phase is weakest, how they defend,
-          and the study plan built from their own mistakes. */}
-      {streakReport?.payload && (
-        <div className="coach-section">
+          {/* ── 2. Games ── */}
+          <StudentGamesCard data={games} loading={gamesLoading} studentName={studentName} />
+
+          {/* ── 3. Last 30 days + time on app ── */}
+          <section className="c3-card c3-s6">
+            <div className="c3-head"><h2 className="c3-h2">{tr('Last 30 days')}</h2><span className="c3-sub">{fmtDate(actDays[0].d)} – {fmtDate(actDays[29].d)}</span></div>
+            <div className="c3-g4">
+              <div className="c3-stat"><span className="c3-lbl">{tr('Puzzles solved')}</span><span className="c3-big">{fmt(totals.puzzlesSolved)}</span><span className="c3-sub">{tr('races and studies')}</span></div>
+              <div className="c3-stat"><span className="c3-lbl">{tr('Accuracy')}</span><span className="c3-big">{totals.avgAccuracy != null ? Math.round(totals.avgAccuracy) + '%' : '—'}</span><span className="c3-sub">{tr('races and studies')}</span></div>
+              <div className="c3-stat"><span className="c3-lbl">{tr('Active days')}</span><span className="c3-big">{totals.activeDays || 0}<small> / 30</small></span><span className="c3-sub">{tr('on the app')}</span></div>
+              <div className="c3-stat"><span className="c3-lbl">{tr('Games played')}</span><span className="c3-big">{gamesSummary ? gamesSummary.n : '…'}</span><span className="c3-sub">{gamesSummary?.n ? tr('score {s}%', { s: gamesSummary.score }) : tr('all sites')}</span></div>
+            </div>
+            <div className="c3-divv c3-col">
+              <div className="c3-head"><span className="c3-h3">{tr('Time on app · per day')}</span><span className="c3-sub"><b>{totalMins}</b> {tr('min')} · {tr('best day')} <b>{Math.round(actMax / 60)}</b></span></div>
+              <div className="c3-bars">
+                {actDays.map((x, i) => (
+                  <div key={i} className={`c3-bar${x.secs ? (x.secs === actMax ? ' is-best' : ' is-on') : ''}`}
+                    style={{ height: x.secs ? Math.max(4, Math.round((x.secs / actMax) * 66)) : 3 }}
+                    title={tr("{v0} · {v1} min", { v0: fmtDate(x.d), v1: Math.round(x.secs / 60) })} />
+                ))}
+              </div>
+              <div className="c3-head c3-sub"><span>{fmtDate(actDays[0].d)}</span><span>{tr('Today')}</span></div>
+            </div>
+          </section>
+
+          {/* ── 4. Puzzle level ── same numbers the student sees on their Guide. */}
+          <section className="c3-card c3-s6">
+            <div className="c3-head">
+              <h2 className="c3-h2">{tr('Puzzle level')}<InfoTip>
+                {tr("Level is the student's Nexus Guide level. \"Solving now\" is the rating of their last 20 puzzles. \"Solid at\" is the highest range they solve 70% or more of in Healthy Mix, where the topic is hidden. Calculation is the Calculation challenge score, separate from the puzzle rating.")}
+              </InfoTip></h2>
+              {lvl?.recent?.lastAt && <span className="c3-sub">{tr('last solved {d}', { d: fmtDate(lvl.recent.lastAt) })}</span>}
+            </div>
+            <div className="c3-col">
+              <div className="c3-head"><span className="c3-h3">{tr('Guide level')}</span>
+                <span>{lvl?.level ? <><b>{lvl.level.n} / {lvl.level.of}</b> <span className="c3-sub">{tr(lvl.level.title)}</span></> : <span className="c3-sub">{tr('level test not taken')}</span>}</span></div>
+              <div className="c3-ladder" role="img" aria-label={lvl?.level ? tr('Level {n} of {of}', { n: lvl.level.n, of: lvl.level.of }) : tr('Level test not taken')}>
+                {Array.from({ length: lvl?.level?.of || 8 }, (_, i) => i + 1).map(n => (
+                  <div key={n} className={`c3-sq${lvl?.level ? (n < lvl.level.n ? ' is-done' : n === lvl.level.n ? ' is-now' : '') : ''}${n % 2 ? ' is-l' : ''}`}>{n}</div>
+                ))}
+              </div>
+            </div>
+            <div className="c3-divv c3-col">
+              <div className="c3-head"><span className="c3-h3">{tr('Puzzles they are solving now')}</span>
+                {lvl?.recent && <span className="c3-sub">{tr('last {n} puzzles · {a}% right', { n: lvl.recent.count, a: lvl.recent.accuracy })}</span>}</div>
+              {lvl?.recent ? (<>
+                <svg viewBox="0 0 520 64" className="c3-range" role="img"
+                  aria-label={tr('Solving puzzles around {avg}, range {min} to {max}.', { avg: lvl.recent.avgRating, min: lvl.recent.minRating, max: lvl.recent.maxRating })}>
+                  {lvl.standard && <rect x={rX(lvl.standard.min)} y="14" width={Math.max(2, rX(lvl.standard.max + 1) - rX(lvl.standard.min))} height="22" rx="4" className="c3-range-solid" />}
+                  <line x1={rX(lvl.recent.minRating)} y1="25" x2={rX(lvl.recent.maxRating)} y2="25" className="c3-range-line" />
+                  <circle cx={rX(lvl.recent.avgRating)} cy="25" r="8" className="c3-range-now" />
+                  {student?.liveRating != null && <line x1={rX(student.liveRating)} y1="8" x2={rX(student.liveRating)} y2="42" className="c3-range-rating" />}
+                  {rTicks.map(v => <text key={v} x={rX(v)} y="60" textAnchor="middle" className="c3-range-tick">{v}</text>)}
+                </svg>
+                <div className="c3-legend">
+                  <span><i className="c3-dot is-accent" />{tr('Solving now')} <b>~{lvl.recent.avgRating}</b> ({lvl.recent.minRating}–{lvl.recent.maxRating})</span>
+                  {lvl.standard && <span><i className="c3-dot is-win" />{tr('Solid at')} <b>{lvl.standard.min}–{lvl.standard.max + 1}</b> · {lvl.standard.accuracy}%</span>}
+                  {student?.liveRating != null && <span><i className="c3-dot is-rating" />{tr('Rating')} <b>{fmtRating(student.liveRating)}</b></span>}
+                </div>
+              </>) : <span className="c3-sub">{tr('no puzzles yet')}</span>}
+            </div>
+            <div className="c3-divv c3-calc">
+              <div className="c3-stat"><span className="c3-h3">{tr('Calculation')}</span><span className="c3-big">{calculation ? `${calculation.strength}%` : '—'}</span>
+                <span className="c3-sub">{calculation ? `${tr('band')} ${calculation.band}–${calculation.bandTop + 1} · ${tr('last 10:')} ${calculation.last10.correct}/${calculation.last10.total}` : tr('not started')}</span></div>
+              {calculation && (
+                <div className="c3-stat c3-calc-pips">
+                  <span className="c3-pips" role="img" aria-label={tr('{a} of {b} correct to move up', { a: calculation.bandCorrect, b: calculation.bandToPass })}>
+                    {Array.from({ length: calculation.bandToPass }, (_, i) => <i key={i} className={i < calculation.bandCorrect ? 'on' : ''} />)}
+                  </span>
+                  <span className="c3-sub">{tr('{a} of {b} right to move up a band', { a: calculation.bandCorrect, b: calculation.bandToPass })}</span>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ── 5. Rating over recent games (Lichess / Chess.com) ── */}
+          {(ratings?.lichess || ratings?.chesscom) && (
+            <section className="c3-card c3-s12">
+              <div className="c3-head"><h2 className="c3-h2">{tr('Rating over recent games')}<InfoTip>
+                {tr("Built from this student's most recent games on each site, so it shows the current trend rather than their whole history.")}
+              </InfoTip></h2><span className="c3-sub">{tr('last ~100 games per site')}</span></div>
+              <div className="csd-rating-grid">
+                {ratings.lichess && <RatingChart title={tr("Lichess")} accent="#a78bfa" who={ratings.lichessName} series={ratings.lichess} />}
+                {ratings.chesscom && <RatingChart title={tr("Chess.com")} accent="#86efac" who={ratings.chesscomName} series={ratings.chesscom} />}
+              </div>
+            </section>
+          )}
+
+          {/* ── 6. Practice report ── */}
+          {rep && (
+            <section className="c3-card c3-s6 c3-legacy">
           <div className="coach-section-head">
             <h2>{tr("🔥 Practice report")}<InfoTip>
               The student earns this report by practising several days in a row. It is
@@ -802,11 +836,12 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
               ))}
             </div>
           )}
-        </div>
-      )}
+            </section>
+          )}
 
-      {/* ── Game analysis (deep Stockfish report) ───── */}
-      <div className="coach-section">
+          {/* ── 7. Game analysis ── full width once a report is open: it carries
+              charts, a per-game table and the move-by-move replay. */}
+          <section className={`c3-card c3-legacy ${showAnalysisWide ? 'c3-s12' : 'c3-s6'}`}>
         <div className="coach-section-head csd-analyze-head">
           <h2>{tr("🔎 Game analysis")}<InfoTip>
             {tr("Runs a deep Stockfish review of")} {student?.displayName || student?.username || tr('the student')}'s
@@ -868,113 +903,10 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
         {!analysis && !analyzing && !analyzeErr && (
           <div className="coach-empty">{tr("No analysis yet — pick a platform above.")}</div>
         )}
-      </div>
+          </section>
 
-      {/* ── Daily activity chart ───── */}
-      <div className="coach-section">
-        <div className="coach-section-head">
-          <h2>{tr("⏱️ Time on app (last 30 days)")}<InfoTip>
-            {tr("Minutes")} {student?.displayName || student?.username || tr('the student')} {tr("spent practising")}
-            each day. A higher line means more time that day; dots mark the days they practised.
-          </InfoTip></h2>
-        </div>
-        {activity.length === 0 ? (
-          <div className="coach-empty">{tr("No activity recorded yet.")}</div>
-        ) : (() => {
-          const totalMins = Math.round(activity.reduce((s, a) => s + (a.totalSeconds || 0), 0) / 60);
-          const activeDays = activity.filter(a => (a.totalSeconds || 0) > 0).length;
-          const peakMins = Math.round(maxSeconds / 60);
-          const first = activity[0]?.date;
-          const mid = activity[Math.floor(activity.length / 2)]?.date;
-          const last = activity[activity.length - 1]?.date;
-          return (
-            <>
-              <div className="csd-chart-summary">
-                <span><strong>{totalMins}</strong> {tr("min total")}</span>
-                <span><strong>{activeDays}</strong> {tr("active day")}{activeDays === 1 ? '' : 's'}</span>
-                <span>{tr("Best day:")} <strong>{peakMins}</strong> {tr("min")}</span>
-              </div>
-              <div className="csd-chart-plot">
-                {/* Y-axis: peak value at top, 0 at bottom */}
-                <div className="csd-chart-yaxis">
-                  <span>{peakMins}m</span>
-                  <span>0</span>
-                </div>
-                {/* Line rather than bars. Over 30 days the shape of the habit —
-                    building, holding, dropping off — is the thing a coach reads,
-                    and thirty separate bars make that harder to see, not easier. */}
-                <svg
-                  className="csd-line-chart"
-                  viewBox="0 0 300 100"
-                  preserveAspectRatio="none"
-                  role="img"
-                  aria-label={tr("Practice minutes per day over the last {length} days", { length: activity.length })}
-                >
-                  <defs>
-                    {/* Follows the theme — was the old brand cyan hardcoded,
-                        which left this chart cyan in every theme. */}
-                    <linearGradient id="csdFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.34" />
-                      <stop offset="100%" stopColor="var(--color-accent)" stopOpacity="0" />
-                    </linearGradient>
-                  </defs>
-                  {(() => {
-                    const n = activity.length;
-                    const x = (i) => (n <= 1 ? 0 : (i / (n - 1)) * 300);
-                    // Invert: SVG y grows downward, and leave 4px of headroom so
-                    // the peak is not clipped by the viewBox edge.
-                    const y = (sec) => 96 - ((sec || 0) / (maxSeconds || 1)) * 92;
-                    const pts = activity.map((a, i) => `${x(i)},${y(a.totalSeconds)}`).join(' ');
-                    return (
-                      <>
-                        {/* Soft fill under the line, so a flat stretch still reads
-                            as "little practice" rather than as a missing line. */}
-                        <polygon points={`0,100 ${pts} 300,100`} fill="url(#csdFill)" />
-                        <polyline
-                          points={pts}
-                          fill="none"
-                          stroke="#22d3ee"
-                          strokeWidth="2"
-                          strokeLinejoin="round"
-                          strokeLinecap="round"
-                          vectorEffect="non-scaling-stroke"
-                        />
-                        {/* A marker on each active day. Drawn as a zero-length
-                            stroked line with a round cap rather than a <circle>:
-                            preserveAspectRatio="none" stretches the viewBox to
-                            fill the width, which squashes any circle into an
-                            oval, whereas a non-scaling stroke stays round. */}
-                        {activity.map((a, i) => ((a.totalSeconds || 0) > 0 ? (
-                          <line
-                            key={i}
-                            x1={x(i)} y1={y(a.totalSeconds)}
-                            x2={x(i)} y2={y(a.totalSeconds)}
-                            stroke="#22d3ee"
-                            strokeWidth="6"
-                            strokeLinecap="round"
-                            vectorEffect="non-scaling-stroke"
-                          >
-                            <title>{tr("{v0} · {v1} min", { v0: fmtDate(a.date), v1: Math.round((a.totalSeconds || 0) / 60) })}</title>
-                          </line>
-                        ) : null))}
-                      </>
-                    );
-                  })()}
-                </svg>
-              </div>
-              {/* X-axis: date range */}
-              <div className="csd-chart-xaxis">
-                <span>{fmtDate(first)}</span>
-                {activity.length > 4 && <span>{fmtDate(mid)}</span>}
-                <span>{fmtDate(last)}</span>
-              </div>
-            </>
-          );
-        })()}
-      </div>
-
-      {/* ── Activity (races / arena / studies / assignments) in TABS ── */}
-      <div className="coach-section">
+          {/* ── 8. Activity tabs ── */}
+          <section className="c3-card c3-s12 c3-legacy">
         <div className="csd-tabs">
           {[
             { id: 'races', label: tr('🏁 Races'), n: raceResults.length },
@@ -1166,9 +1098,9 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
           </div>
         )}
         </>)}
+          </section>
+        </main>
       </div>
-        </div>{/* /csd-main */}
-      </div>{/* /csd-layout */}
 
       {arenaGamePopup && (
         <ArenaGameReplayModal

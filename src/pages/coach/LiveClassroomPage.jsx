@@ -2290,6 +2290,15 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // Training puzzles in the classroom (practice, no ratings written).
   const [puzzle, setPuzzle] = useState(null);        // { id, fen, solution:[SAN] } (host only)
   const [puzzleStep, setPuzzleStep] = useState(0);   // index into solution (solver moves at even steps)
+  // Pending opponent reply in a puzzle. The reply plays ~half a second AFTER the
+  // coach's move (as Healthy Mix does) — played in the same instant, the coach
+  // never saw the opponent move, thought the puzzle had stopped, and every move
+  // they tried after that was marked wrong. Board moves are ignored while set.
+  const puzzleReplyTimerRef = useRef(null);
+  const cancelPuzzleReply = () => {
+    if (puzzleReplyTimerRef.current) { clearTimeout(puzzleReplyTimerRef.current); puzzleReplyTimerRef.current = null; }
+  };
+  useEffect(() => cancelPuzzleReply, []);
   const [puzzleStatus, setPuzzleStatus] = useState(''); // '', 'correct', 'wrong', 'solved'
   const [puzzleMode, setPuzzleMode] = useState(null);   // 'healthymix' | 'theme' | 'pieces' | 'rating'
   const [puzzleTheme, setPuzzleTheme] = useState('');
@@ -3300,6 +3309,16 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // On narrow screens the stage + rail can't sit side by side, so let them stack
   // (wrap) instead of forcing the video rail off-screen.
   const isNarrow = vpW < 1000;
+  // PHONE LAYOUT (owner's spec 2026-11-27): stacked, top to bottom —
+  //   1. the chessboard, as big as the screen allows (full width, capped by
+  //      the screen height),
+  //   2. the moves card under it, same width,
+  //   3. the class videos in the remaining space: a flexible grid that fills the
+  //      width and adds columns as more students join (not a fixed 300px rail,
+  //      which used to stack every student one-per-row bigger than the board).
+  const isPhone = vpW < 700;
+  // Board box adds 34px of padding; page padding 8px each side + a little slack.
+  const phoneBoardMax = vpW - (34 + 16 + 6);
   // The host/controller keeps their draggable size. A VIEWER (student) can't drag,
   // so their board AUTO-FITS the available height — and grows big in fullscreen.
   // vpW/vpH (not window.*) so this recomputes on resize and fullscreen changes.
@@ -3321,6 +3340,9 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   const movesCardW = videosDetached ? (posListShown ? 340 : 400)
                                     : (posListShown ? 250 : 300);
   const movesColW = movesCollapsed ? 60 : movesCardW + 54;   // + card padding
+  // On a phone the moves card sits UNDER the board at the full page width
+  // (vpW-based; isPhone is computed further down).
+  const phoneMovesW = Math.max(200, vpW - (16 + 6));
   // The video rail's own width — zero once the videos are detached, since the rail
   // then has no thumbnails to hold.
   const railW = videosDetached ? 0 : (movesCollapsed ? 380 : 300) + 16;
@@ -3339,7 +3361,9 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // Vertical reserve: ~62px topbar + 28px body padding + ~26px caption row under
   // the board. The old 170 was over-generous and left visible dead space below.
   const barGain = barCollapsed ? Math.max(barH, 62) - 6 : 0;   // height freed by collapsing the bar
-  const viewerFit = Math.max(320, Math.min(vpH - 118 + barGain, vpW - viewerSideCols, 900));
+  const viewerFit = isPhone
+    ? Math.max(220, Math.min(vpH - 118 + barGain, phoneBoardMax))
+    : Math.max(320, Math.min(vpH - 118 + barGain, vpW - viewerSideCols, 900));
   // The host/controller's dragged width is CLAMPED to what actually fits on screen.
   // Without this a stored/dragged size larger than the viewport pushed the top rank
   // off the top of the stage, and shrinking the board couldn't recover it.
@@ -3356,7 +3380,9 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // own starting size — so the board hit an invisible wall part-way through a drag.
   // The stage scrolls horizontally instead, which is the coach's choice to make.
   // `sideCols` still drives the VIEWER auto-fit below, where the layout decides.
-  const controlFit = Math.max(280, Math.min(boardWidth, vpH - 120 + barGain, vpW - 120));
+  const controlFit = isPhone
+    ? Math.max(220, Math.min(vpH - 120 + barGain, phoneBoardMax))
+    : Math.max(280, Math.min(boardWidth, vpH - 120 + barGain, vpW - 120));
   const shownBoardW = iControl ? controlFit : viewerFit;
 
   // When the positions list first appears, shrink the board ONCE to make room for
@@ -3417,6 +3443,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // tree and enters "puzzle mode" so moves are checked against the solution.
   const loadPuzzle = async (mode) => {
     if (!isHost) return;
+    cancelPuzzleReply();
     broadcastPuzzleStatus(''); setPuzzleStep(0);
     const params = new URLSearchParams({ min: String(ratingMin), max: String(ratingMax) });
     if (mode === 'theme' && puzzleTheme) params.set('theme', puzzleTheme);
@@ -3437,7 +3464,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   const puzzleDone = !!puzzle && (puzzleStatus === 'solved' || puzzleStep >= (puzzle.solution?.length || 0));
 
   // Exit puzzle mode back to free study.
-  const exitPuzzle = () => { setPuzzle(null); setPuzzleMode(null); broadcastPuzzleStatus(''); setPuzzleStep(0); };
+  const exitPuzzle = () => { cancelPuzzleReply(); setPuzzle(null); setPuzzleMode(null); broadcastPuzzleStatus(''); setPuzzleStep(0); };
   // Loading ANY other content (study position, game, FEN/PGN, reset) ends the
   // puzzle. Previously only the Exit button did: after going back to Studies the
   // old puzzle stayed active, so onDrop checked every coach move against its
@@ -3455,6 +3482,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // right/wrong. Otherwise: free-style move that branches into the shared tree.
   const onDrop = (from, to, promotion) => {
     if (!iControl) return false;
+    if (puzzleReplyTimerRef.current) return false; // opponent's reply is on its way
     const c = new Chess(curFen);
     let mv;
     try { mv = c.move({ from, to, promotion: promotion || 'q' }); } catch { return false; }
@@ -3473,26 +3501,41 @@ export default function LiveClassroomPage({ mode = 'host' }) {
         setTimeout(() => broadcastPuzzleStatus(''), 1200);
         return false;
       }
-      // Correct solver move — commit it, then auto-play the opponent's reply.
-      let stepAfter = puzzleStep + 1;
-      let node = { san: mv.san, fen: c.fen(), from: mv.from, to: mv.to };
-      let cloned = JSON.parse(JSON.stringify(tree));
-      let res = addMove(cloned, treePath, node);
-      // Opponent reply (next solution move), if the line continues.
-      if (stepAfter < puzzle.solution.length && !c.isCheckmate()) {
-        const reply = puzzle.solution[stepAfter];
-        try {
-          const rmv = c.move(reply);
-          if (rmv) {
-            res = addMove(res.root, res.path, { san: rmv.san, fen: c.fen(), from: rmv.from, to: rmv.to });
-            stepAfter += 1;
-          }
-        } catch { /* no reply */ }
+      // Correct solver move — commit it now; the opponent's reply follows after
+      // a short pause so everyone sees it as its own move.
+      const stepAfter = puzzleStep + 1;
+      const cloned = JSON.parse(JSON.stringify(tree));
+      const res = addMove(cloned, treePath, { san: mv.san, fen: c.fen(), from: mv.from, to: mv.to });
+      applyTree(res.root, res.path, true);
+      const finished = stepAfter >= puzzle.solution.length || c.isCheckmate();
+      if (finished) {
+        setPuzzleStep(puzzle.solution.length);
+        broadcastPuzzleStatus('solved');
+        return true;
       }
       setPuzzleStep(stepAfter);
-      applyTree(res.root, res.path, true);
-      broadcastPuzzleStatus(stepAfter >= puzzle.solution.length || c.isCheckmate() ? 'solved' : 'correct');
-      if (!(stepAfter >= puzzle.solution.length || c.isCheckmate())) setTimeout(() => broadcastPuzzleStatus(''), 900);
+      broadcastPuzzleStatus('correct');
+      const reply = puzzle.solution[stepAfter];
+      const afterFen = c.fen();
+      puzzleReplyTimerRef.current = setTimeout(() => {
+        puzzleReplyTimerRef.current = null;
+        let rmv = null;
+        const rc = new Chess(afterFen);
+        try { rmv = rc.move(reply); } catch { rmv = null; }
+        if (!rmv) {
+          // The reply can't be played — end the puzzle instead of leaving the
+          // class waiting for a move that will never come.
+          setPuzzleStep(puzzle.solution.length);
+          broadcastPuzzleStatus('solved');
+          return;
+        }
+        const withReply = addMove(JSON.parse(JSON.stringify(res.root)), res.path,
+          { san: rmv.san, fen: rc.fen(), from: rmv.from, to: rmv.to });
+        applyTree(withReply.root, withReply.path, true);
+        const done = stepAfter + 1 >= puzzle.solution.length || rc.isCheckmate();
+        setPuzzleStep(done ? puzzle.solution.length : stepAfter + 1);
+        broadcastPuzzleStatus(done ? 'solved' : '');
+      }, 550);
       return true;
     }
 
@@ -4407,19 +4450,25 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // Opens a REAL separate window and attaches each participant's live LiveKit video
   // track to a <video> inside it — so the host can drag it to a 2nd monitor while the
   // board fills the main screen. Closing the window pins the videos back into the page.
+  // TWO effects, on purpose (fixed 2026-11-27):
+  //   (A) OPEN the window once when the coach picks "pop", keep it open, close it
+  //       only when the mode changes or the page unmounts.
+  //   (B) REFRESH the tiles INSIDE that window whenever people or their camera
+  //       tracks change.
+  // It used to be ONE effect keyed on every participant's video-track sid, so a
+  // student turning their camera on/off (or a black camera restarting) CLOSED the
+  // window and called window.open again. That second open has no click behind it,
+  // so the browser blocked it, the code treated "blocked" as failure and pinned the
+  // videos back into the page — mid screen-share. Never reopen; only re-render.
   const popWinRef = useRef(null);
+  const popGridRef = useRef(null);
+  const [popReady, setPopReady] = useState(0);   // bumps when a fresh window is ready
+
+  // (A) open / keep / close the window
   useEffect(() => {
-    if (!isHost || videoMode !== 'pop') { try { popWinRef.current?.close(); } catch { /* */ } popWinRef.current = null; return; }
+    if (!isHost || videoMode !== 'pop') return undefined;
     const dpip = window.documentPictureInPicture;
-
-    // Derive the people directly from LiveKit here (this hook runs before `tiles` is
-    // defined, so we must NOT reference it — that caused a "before initialization" crash).
-    const popTiles = (lk.connected && lk.participants.length > 0)
-      ? lk.participants
-      : [{ identity: '__me__', isLocal: true, name: (user?.displayName || user?.username || tr('You')), videoTrack: null, avatar: user?.profilePhotoUrl || null }];
-
     let cancelled = false;
-    const attached = []; // [{track, el}] to detach on teardown
     (async () => {
       try {
         // A tall, narrow VERTICAL window (like Zoom's video panel) to park beside the
@@ -4462,58 +4511,79 @@ export default function LiveClassroomPage({ mode = 'host' }) {
           doc.addEventListener('fullscreenchange', () => { fsBtn.textContent = doc.fullscreenElement ? '🡼' : '⛶'; });
           doc.body.appendChild(fsBtn);
         }
-
-        // NOTE: a detached PiP window CANNOT be made fullscreen or script-resized to
-        // fill the screen — Chromium blocks both. So this pop-out is for dragging to a
-        // SECOND MONITOR (its real purpose). For big edge-to-edge video on THIS screen,
-        // the host uses the "⛶ Fullscreen" button on the in-page (docked) video grid,
-        // which uses the main tab's Fullscreen API and actually works.
-        // A self-adjusting CSS grid: as many ≥220px columns as fit. A narrow window
-        // is one column (a vertical strip), a wide one becomes a grid — and it
-        // re-flows live when the coach resizes the window (the old layout was
-        // computed once, so resizing just left a gap or clipped tiles).
+        // The tile grid. Effect (B) fills it and refills it — this element itself
+        // lives as long as the window does.
         const grid = doc.createElement('div');
-        grid.style.cssText = `flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(${videoCols === 1 ? 200 : 260}px,1fr));grid-auto-rows:max-content;gap:8px;padding:10px;align-content:start;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;min-height:0`;
         doc.body.appendChild(grid);
+        popGridRef.current = grid;
 
-        popTiles.forEach(p => {
-          const cell = doc.createElement('div');
-          cell.style.cssText = 'position:relative;width:100%;aspect-ratio:4/3;background:linear-gradient(135deg,#141a24,#0f141c);border-radius:8px;overflow:hidden;display:grid;place-items:center';
-          if (p.videoTrack) {
-            const v = doc.createElement('video');
-            v.autoplay = true; v.playsInline = true; v.muted = true;
-            v.style.cssText = 'width:100%;height:100%;object-fit:cover';
-            try { p.videoTrack.attach(v); attached.push({ track: p.videoTrack, el: v }); } catch { /* */ }
-            cell.appendChild(v);
-          } else {
-            // Camera-off avatar — scale it to the tile (min of width/height) so it's a
-            // big readable circle, not a lost 44px dot in a large cell.
-            const av = doc.createElement('div');
-            av.style.cssText = 'width:min(28vw,28vh);height:min(28vw,28vh);max-width:180px;max-height:180px;border-radius: var(--radius-circle);background:linear-gradient(135deg,#06b6d4,#10b981);color:#04211d;display:grid;place-items:center;font-weight:800;font-size:min(12vw,12vh);line-height:1';
-            av.textContent = (p.name || '?').charAt(0).toUpperCase();
-            cell.appendChild(av);
-          }
-          const nm = doc.createElement('span');
-          nm.textContent = p.name + (p.isLocal ? ' (you)' : '');
-          nm.style.cssText = 'position:absolute;left:10px;bottom:10px;font-size:min(2.4vw,15px);font-weight:600;background:rgba(0,0,0,0.6);padding:4px 11px;border-radius: var(--radius-md);max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
-          cell.appendChild(nm);
-          grid.appendChild(cell);
+        // Closing the pop-out window (by the coach) pins the videos back into the page.
+        pip.addEventListener('pagehide', () => {
+          if (cancelled) return;
+          popWinRef.current = null; popGridRef.current = null;
+          setVideoMode('dock');
         });
-
-        // Closing the pop-out window pins the videos back into the page.
-        pip.addEventListener('pagehide', () => { if (!cancelled) setVideoMode('dock'); });
+        setPopReady(n => n + 1);
       } catch { setVideoMode('dock'); }
     })();
     return () => {
       cancelled = true;
-      attached.forEach(({ track, el }) => { try { track.detach(el); } catch { /* */ } });
       try { popWinRef.current?.close(); } catch { /* */ }
       popWinRef.current = null;
+      popGridRef.current = null;
     };
-    // Rebuild only when the pop-out opens/closes or the SET of people (or their video
-    // tracks) changes — not on every render, which would flicker the window.
+    // ONLY the mode opens/closes the window — never participants or tracks.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isHost, videoMode, videoCols, lk.connected, lk.participants.map(p => `${p.identity}:${p.videoTrack?.sid || 'none'}`).join('|')]);
+  }, [isHost, videoMode]);
+
+  // (B) (re)render the tiles inside the already-open window
+  useEffect(() => {
+    const grid = popGridRef.current;
+    const pip = popWinRef.current;
+    if (!isHost || videoMode !== 'pop' || !grid || !pip) return undefined;
+    const doc = pip.document;
+    // Derive the people directly from LiveKit here (this hook runs before `tiles` is
+    // defined, so we must NOT reference it — that caused a "before initialization" crash).
+    const popTiles = (lk.connected && lk.participants.length > 0)
+      ? lk.participants
+      : [{ identity: '__me__', isLocal: true, name: (user?.displayName || user?.username || tr('You')), videoTrack: null, avatar: user?.profilePhotoUrl || null }];
+
+    // NOTE: a detached PiP window CANNOT be made fullscreen or script-resized to
+    // fill the screen — Chromium blocks both. So this pop-out is for dragging to a
+    // SECOND MONITOR (its real purpose). A self-adjusting CSS grid: as many ≥220px
+    // columns as fit; it re-flows live when the coach resizes the window.
+    grid.style.cssText = `flex:1 1 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(${videoCols === 1 ? 200 : 260}px,1fr));grid-auto-rows:max-content;gap:8px;padding:10px;align-content:start;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;min-height:0`;
+    grid.innerHTML = '';
+    const attached = []; // [{track, el}] to detach before the next refresh
+    popTiles.forEach(p => {
+      const cell = doc.createElement('div');
+      cell.style.cssText = 'position:relative;width:100%;aspect-ratio:4/3;background:linear-gradient(135deg,#141a24,#0f141c);border-radius:8px;overflow:hidden;display:grid;place-items:center';
+      if (p.videoTrack) {
+        const v = doc.createElement('video');
+        v.autoplay = true; v.playsInline = true; v.muted = true;
+        v.style.cssText = 'width:100%;height:100%;object-fit:cover';
+        try { p.videoTrack.attach(v); attached.push({ track: p.videoTrack, el: v }); } catch { /* */ }
+        cell.appendChild(v);
+      } else {
+        // Camera-off avatar — scale it to the tile so it's a big readable circle.
+        const av = doc.createElement('div');
+        av.style.cssText = 'width:min(28vw,28vh);height:min(28vw,28vh);max-width:180px;max-height:180px;border-radius: var(--radius-circle);background:linear-gradient(135deg,#06b6d4,#10b981);color:#04211d;display:grid;place-items:center;font-weight:800;font-size:min(12vw,12vh);line-height:1';
+        av.textContent = (p.name || '?').charAt(0).toUpperCase();
+        cell.appendChild(av);
+      }
+      const nm = doc.createElement('span');
+      nm.textContent = p.name + (p.isLocal ? ' (you)' : '');
+      nm.style.cssText = 'position:absolute;left:10px;bottom:10px;font-size:min(2.4vw,15px);font-weight:600;background:rgba(0,0,0,0.6);padding:4px 11px;border-radius: var(--radius-md);max-width:calc(100% - 40px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+      cell.appendChild(nm);
+      grid.appendChild(cell);
+    });
+    return () => {
+      attached.forEach(({ track, el }) => { try { track.detach(el); } catch { /* */ } });
+    };
+    // Refresh when the window becomes ready, or the SET of people / their video
+    // tracks changes — never on every render (that would flicker the window).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isHost, videoMode, popReady, videoCols, lk.connected, lk.participants.map(p => `${p.identity}:${p.videoTrack?.sid || 'none'}`).join('|')]);
 
   // When the meeting ends, a STUDENT is auto-sent to their own portal after a short
   // beat (they can't stay in the coach's classroom, and must not land on the coach's
@@ -5238,7 +5308,8 @@ export default function LiveClassroomPage({ mode = 'host' }) {
         </div>
       )}
 
-      <div style={{ ...s.body, flexWrap: isNarrow ? 'wrap' : 'nowrap' }}>
+      <div style={{ ...s.body, flexWrap: isNarrow ? 'wrap' : 'nowrap',
+        ...(isPhone ? { gap: 8, padding: '8px 8px 12px' } : {}) }}>
         {/* ── STAGE: a REMOTE screen wins; else board (if toggled); else big Zoom grid ── */}
         <div style={s.stage}>
           {activitiesOnStage ? (
@@ -5891,7 +5962,11 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                           {tr("💾 Save to my study")}
                         </button>
                         {/* Capture-as-you-teach: grab the board into the homework set.
-                            One click, no dialog, so it doesn't interrupt the lesson. */}
+                            One click, no dialog, so it doesn't interrupt the lesson.
+                            HIDDEN in a TRIAL class (trialMeetingId set): the guest is
+                            not a student on the coach's roster, so homework could
+                            never reach them. */}
+                        {!trialMeetingId && (<>
                         <button style={s.ghostSm} onClick={addPositionToHomework}
                           title={tr("Add the position on the board to this class's homework")}>
                           {tr("📌 Add to homework")}
@@ -5902,9 +5977,10 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                           title={tr("Review and send the homework you've collected")}>
                           📚 Homework{hwPositions.length ? ` (${hwPositions.length})` : ''}
                         </button>
+                        </>)}
                       </div>
 
-                      {hwOpen && (
+                      {hwOpen && !trialMeetingId && (
                         <div style={s.savePanel}>
                           <div style={{ fontSize: 12.5, fontWeight: 800, color: '#67e8f9' }}>
                             {tr("Homework — play vs Stockfish")}
@@ -6036,7 +6112,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                 {isHost && (
                   // Same width as the Moves card below — they were mismatched by 40px,
                   // so the two stacked cards had visibly different edges.
-                  <div style={{ width: movesCardW }}>
+                  <div style={{ width: isPhone ? phoneMovesW : movesCardW }}>
                     <EnginePanel fen={curFen} numLines={3} enabled={engineOn} onToggle={() => setEngineOn(v => !v)} />
                     {/* Opening explorer: host-only, off by default. Hidden when the
                         tree doesn't start from the initial position, since the SAN
@@ -6054,7 +6130,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                 )}
                 <MoveTreeNotation tree={tree} path={treePath} onJump={goToPath} canNavigate={iControl}
                   height={!isHost && puzzleStatus ? boardBoxSize - 52 : boardBoxSize}
-                  width={movesCardW}
+                  width={isPhone ? phoneMovesW : movesCardW}
                   collapsed={movesCollapsed} onToggle={() => setMovesCollapsed(c => !c)} />
                 {!isHost && (puzzleStatus === 'wrong' || puzzleStatus === 'correct' || puzzleStatus === 'solved') && (
                   <div style={{
@@ -6062,7 +6138,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                     padding: '10px 16px', borderRadius: 10,
                     background: puzzleStatus === 'wrong' ? 'rgba(239,68,68,0.18)' : 'rgba(34,197,94,0.18)',
                     border: `1.5px solid ${puzzleStatus === 'wrong' ? 'rgba(239,68,68,0.5)' : 'rgba(34,197,94,0.5)'}`,
-                    width: movesCardW,
+                    width: isPhone ? phoneMovesW : movesCardW,
                   }}>
                     <span style={{
                       width: 28, height: 28, borderRadius: '50%', display: 'grid', placeItems: 'center',
@@ -6082,6 +6158,16 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                 {/* Shown on EVERY tab while a puzzle is active — it was Puzzles-tab
                     only, so after switching tabs the coach couldn't see why moves
                     were rejected, nor reach Exit. */}
+                {/* Coach-only: the loaded puzzle's rating, on its own line above
+                    the Next/Exit bar (inside the bar it squeezed the status text
+                    at the narrow card widths). Students never receive it. */}
+                {isHost && puzzle && puzzle.rating != null && (
+                  <div title={tr("Puzzle rating")} style={{
+                    alignSelf: 'flex-start', fontSize: 13, fontWeight: 800, color: '#fcd34d',
+                    background: 'rgba(252,211,77,0.12)', border: '1px solid rgba(252,211,77,0.35)',
+                    borderRadius: 999, padding: '3px 11px',
+                  }}>★ {puzzle.rating}</div>
+                )}
                 {isHost && puzzle && (
                   <div style={s.puzBar}>
                     <span style={{ fontSize: 12.5, fontWeight: 700,
@@ -6118,9 +6204,11 @@ export default function LiveClassroomPage({ mode = 'host' }) {
             panel). When videos are detached AND the panel is closed the rail is omitted
             entirely, so the board + moves flex to the FULL page width. */}
         {railHasContent && (
-        <div style={{ ...s.side, flexShrink: 0, ...(movesCollapsed
-          ? { flexBasis: 380, width: 380 }   // collapsed → wider rail, videos get bigger (2 per row)
-          : { flexBasis: 300, width: 300 }) }}>
+        <div style={{ ...s.side, flexShrink: 0, ...(isPhone
+          ? { flexBasis: '100%', width: '100%', minWidth: 0 }   // phone → full width under the board + moves
+          : movesCollapsed
+            ? { flexBasis: 380, width: 380 }   // collapsed → wider rail, videos get bigger (2 per row)
+            : { flexBasis: 300, width: 300 }) }}>
           {/* Zoom-style single panel: WAITING ROOM (top) + IN THE CLASS (below),
               in ONE card. Shown ONLY when the coach opens Participants — it does NOT
               sit permanently beside the shared board. New arrivals are still flagged by
@@ -6264,12 +6352,19 @@ export default function LiveClassroomPage({ mode = 'host' }) {
           {/* Docked video thumbnails — only when the host keeps videos docked AND the
               stage is showing the board/screen (so faces sit beside the teaching view).
               Floated / popped / hidden videos render elsewhere, not here. */}
-          {railHasThumbs && (
+          {railHasThumbs && (isPhone ? (
+            // Phone: the videos fill the remaining space under the board and
+            // moves card — a grid that stretches tiles to the full width and adds
+            // columns as students join (1 → 1 col, 2–4 → 2, 5+ → 3).
+            <div style={{ ...s.thumbPhoneGrid, gridTemplateColumns: `repeat(${tiles.length <= 1 ? 1 : tiles.length <= 4 ? 2 : 3}, 1fr)` }}>
+              {tiles.map(p => renderTile(p, { small: true, width: '100%' }))}
+            </div>
+          ) : (
             // Wider rail (Moves collapsed) OR >5 people → 2 per line; else 1 (bigger).
             <div style={{ ...s.thumbCol, gridTemplateColumns: (movesCollapsed || tiles.length > 5) ? '1fr 1fr' : '1fr' }}>
               {tiles.map(p => renderTile(p, { small: true }))}
             </div>
-          )}
+          ))}
         </div>
         )}
       </div>
@@ -6554,18 +6649,10 @@ export default function LiveClassroomPage({ mode = 'host' }) {
 
             <div style={{ height: 1, background: 'rgba(255,255,255,0.08)', margin: '14px 0' }} />
 
-            {/* Free AI noise suppression (RNNoise) — cleans mic audio like Zoom. */}
-            <label style={s.fxRow}>
-              <span style={s.fxLabel}>{tr("🎙️ Clean up background noise (AI)")}</span>
-              <input
-                type="checkbox"
-                checked={lk.noiseSuppression}
-                onChange={e => lk.toggleNoiseSuppression(e.target.checked)}
-              />
-            </label>
-            <p style={s.fxHint}>
-              Removes fan hum, keyboard clicks and background chatter from your mic so your voice is clear —
-              like Zoom. Runs on your device (free). If your voice sounds odd on older phones, turn it off.
+            {/* Noise cleanup is AUTOMATIC (no switch): RNNoise + the closest-voice
+                gate always run — see lib/noiseSuppression.js. */}
+            <p style={{ ...s.fxHint, marginTop: 0, color: '#9ca3af' }}>
+              {tr("🎙️ Background noise and far-away voices are removed from your mic automatically.")}
             </p>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 14 }}>
@@ -6577,6 +6664,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
     </div>
   );
 }
+
 
 const s = {
   // Root: match the rest of the coach app — #0b0f14 bg, #e2e8f0 text, 15px base font
@@ -6710,6 +6798,8 @@ const s = {
   // it with viewport width) so the docked coach video isn't an ant on a 32" screen.
   side: { flex: '0 1 clamp(320px, 24vw, 560px)', minWidth: 260, display: 'flex', flexDirection: 'column', gap: 12 },
   thumbCol: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, width: '100%', minWidth: 0 },
+  // Phone video grid under the board + moves card (see isPhone).
+  thumbPhoneGrid: { display: 'grid', gap: 6, width: '100%', minWidth: 0 },
   camSelect: { padding: '6px 8px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.12)', background: '#151a22', color: '#e2e8f0', fontSize: 12, maxWidth: 170, cursor: 'pointer' },
   waitCard: { background: 'rgba(23,23,23,0.72)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 'var(--radius-lg)', padding: 12 },
   waitCardHot: { border: '1px solid rgba(245,158,11,0.45)', boxShadow: '0 0 14px rgba(245,158,11,0.15)' },

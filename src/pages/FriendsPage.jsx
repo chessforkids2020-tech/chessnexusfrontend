@@ -117,7 +117,6 @@ export default function FriendsPage() {
                   <div style={s.avatar}>{(f.user?.displayName || f.user?.username || '?')[0].toUpperCase()}</div>
                   <div style={s.cardInfo}>
                     <div style={s.cardName}><PlayerName displayName={f.user?.displayName} username={f.user?.username} /></div>
-                    <div style={s.cardSub}>@{f.user?.username}</div>
                   </div>
                   <button style={s.btnDanger} onClick={() => unfriend(f.friendshipId)}>{tr("Unfriend")}</button>
                 </div>
@@ -141,7 +140,6 @@ export default function FriendsPage() {
                   <div style={s.avatar}>{(r.user?.displayName || r.user?.username || '?')[0].toUpperCase()}</div>
                   <div style={s.cardInfo}>
                     <div style={s.cardName}><PlayerName displayName={r.user?.displayName} username={r.user?.username} /></div>
-                    <div style={s.cardSub}>@{r.user?.username}</div>
                   </div>
                   <div style={{ display: 'flex', gap: 8 }}>
                     <button style={s.btnAccept} onClick={() => acceptRequest(r.friendshipId)}>{tr("Accept")}</button>

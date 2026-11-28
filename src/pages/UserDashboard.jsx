@@ -709,130 +709,94 @@ function TodayStrip() {
 
   const chips = [];
 
-  if (streak) {
-    const n = streak.current || 0;
-    chips.push(
-      <div
-        key="streak"
-        className={`today-chip ${n > 0 ? 'today-chip--done' : ''}`}
-        title={n > 0
-          ? tr("{daysToNextReport} more day(s) until your next report", { daysToNextReport: streak.daysToNextReport })
-          : 'Practise today to start a streak'}
-      >
-        <span className="today-chip-emoji">&#128293;</span>
-        <span className="today-chip-text">
-          <strong>{n}</strong>{tr("-day streak")}{n > 0 ? '' : tr(' — start one!')}
-        </span>
-      </div>
-    );
-
-    // Missed yesterday but the run is otherwise alive? Offer to buy it back.
-    // Only rendered when the SERVER says it is eligible — the cost, the
-    // per-block cap and the "is there a streak to save" test all live there, so
-    // this cannot offer a repair the API would refuse.
-    if (streak.repair?.eligible) {
-      const r = streak.repair;
-      const left = Math.max(0, (r.maxPerBlock || 0) - (r.usedInBlock || 0));
-      chips.push(
-        <button
-          key="streak-repair"
-          type="button"
-          className="today-chip today-chip--todo"
-          disabled={repairBusy}
-          onClick={onRepair}
-          title={tr("Buy back {istDate} for {cost} XP — {left} of {maxPerBlock} left in this 5-day block", { istDate: r.istDate, cost: r.cost, left: left, maxPerBlock: r.maxPerBlock })}
-        >
-          <span className="today-chip-emoji">&#129517;</span>
-          <span className="today-chip-text">
-            {repairBusy ? tr('Restoring…') : <>{tr("Missed yesterday — restore for")} <strong>{r.cost}</strong> {"XP"}</>}
-          </span>
-        </button>
-      );
-    }
-  }
-
-  // ALWAYS shown, in one of THREE states:
-  //
-  //   1. a report is being generated  → "Being prepared…" (no dead end while waiting)
-  //   2. a report is ready            → opens it
-  //   3. one is EARNED but not claimed→ "Unlock · N XP", reopens the offer
-  //   4. nothing yet                  → explains how to earn one
-  //
-  // State 3 is the important one. The unlock button used to exist ONLY inside the
-  // milestone modal, which fired once per browser — so a student who reached day 5
-  // while short of the XP price had no route back to their own reward, however much
-  // XP they later earned. The chip is now a permanent way in.
+  // ONE chip for the streak AND the weekly report it earns — they are the same
+  // journey, and the dock below already holds the page links. Its action
+  // follows the report's state:
+  //   1. being generated  → "report being prepared…" (not clickable)
+  //   2. EARNED, unclaimed → "Unlock weekly report · N XP" (reopens the offer —
+  //      the milestone modal fires once per browser, so this is the way back in)
+  //   3. a report is ready → opens it
+  //   4. nothing yet       → "?" explains how to earn one
+  const n = streak?.current || 0;
   const reportDue = streak?.reportDue && !jobRunning;
-  chips.push(
-    jobRunning ? (
-      <span key="report" className="today-chip today-chip--todo">
-        <span className="today-chip-emoji">&#128202;</span>
-        <span className="today-chip-text">{tr("Weekly report — being prepared…")}</span>
+  const streakTxt = streak
+    ? <><span className="today-chip-emoji">&#128293;</span><span className="today-chip-text"><strong>{n}</strong>{tr("-day streak")}</span><span className="today-chip-sep" aria-hidden="true">·</span></>
+    : null;
+  if (jobRunning) {
+    chips.push(
+      <span key="streak" className="today-chip today-chip--todo">
+        {streakTxt}<span className="today-chip-text">{tr("Weekly report — being prepared…")}</span>
       </span>
-    ) : reportDue ? (
-      <button
-        key="report"
-        type="button"
-        className="today-chip today-chip--todo"
+    );
+  } else if (reportDue) {
+    chips.push(
+      <button key="streak" type="button" className="today-chip today-chip--todo"
         onClick={() => {
           setMilestone(streak?.milestoneDay || streak?.current);
           if (!me) api.get('/api/auth/me').then(r => setMe(r.data?.user || r.data || null)).catch(() => {});
-        }}
-      >
-        <span className="today-chip-emoji">&#127873;</span>
+        }}>
+        {streakTxt}
         <span className="today-chip-text">
-          Unlock weekly report{reportPrice && !reportPrice.free ? tr(" · {price} XP", { price: reportPrice.price }) : ''}
+          {tr("Unlock weekly report")}{reportPrice && !reportPrice.free ? tr(" · {price} XP", { price: reportPrice.price }) : ''}
         </span>
         <span className="today-chip-go">&rarr;</span>
       </button>
-    ) : report ? (
-      <Link key="report" to={`/streak-report/${report.id}`} className="today-chip today-chip--done">
-        <span className="today-chip-emoji">&#128202;</span>
-        <span className="today-chip-text">{tr("Weekly report")}</span>
+    );
+  } else if (report) {
+    chips.push(
+      <Link key="streak" to={`/streak-report/${report.id}`} className={`today-chip ${n > 0 ? 'today-chip--done' : 'today-chip--todo'}`}>
+        {streakTxt}<span className="today-chip-text">{tr("Weekly report")}</span>
         <span className="today-chip-go">&rarr;</span>
       </Link>
-    ) : (
-      <button
-        key="report"
-        type="button"
-        className="today-chip today-chip--todo"
-        onClick={() => setShowHow(v => !v)}
-        aria-expanded={showHow}
-      >
-        <span className="today-chip-emoji">&#128202;</span>
-        <span className="today-chip-text">{tr("Weekly report")}</span>
+    );
+  } else {
+    chips.push(
+      <button key="streak" type="button" className={`today-chip ${n > 0 ? 'today-chip--done' : 'today-chip--todo'}`}
+        onClick={() => setShowHow(v => !v)} aria-expanded={showHow}
+        title={n > 0
+          ? tr("{daysToNextReport} more day(s) until your next report", { daysToNextReport: streak?.daysToNextReport })
+          : tr('Practise today to start a streak')}>
+        {streakTxt}<span className="today-chip-text">{tr("Weekly report")}</span>
         <span className="today-chip-go">?</span>
       </button>
-    )
-  );
+    );
+  }
 
-  // Help sits directly after the weekly report: it moved off the sidebar, and
-  // the dashboard is where people already are when they get stuck.
+  // Missed yesterday but the run is otherwise alive? Offer to buy it back.
+  // Only rendered when the SERVER says it is eligible — the cost, the per-block
+  // cap and the "is there a streak to save" test all live there.
+  if (streak?.repair?.eligible) {
+    const r = streak.repair;
+    const left = Math.max(0, (r.maxPerBlock || 0) - (r.usedInBlock || 0));
+    chips.push(
+      <button key="streak-repair" type="button" className="today-chip today-chip--todo"
+        disabled={repairBusy} onClick={onRepair}
+        title={tr("Buy back {istDate} for {cost} XP — {left} of {maxPerBlock} left in this 5-day block", { istDate: r.istDate, cost: r.cost, left: left, maxPerBlock: r.maxPerBlock })}>
+        <span className="today-chip-emoji">&#129517;</span>
+        <span className="today-chip-text">
+          {repairBusy ? tr('Restoring…') : <>{tr("Missed yesterday — restore for")} <strong>{r.cost}</strong> {"XP"}</>}
+        </span>
+      </button>
+    );
+  }
+
+  // Help: it moved off the sidebar, and the dashboard is where people are when
+  // they get stuck.
   chips.push(
     <Link key="help" to="/help" className="today-chip today-chip--todo">
       <span className="today-chip-emoji">&#128161;</span>
       <span className="today-chip-text">{tr("Help")}</span>
-      <span className="today-chip-go">&rarr;</span>
     </Link>
   );
 
-  // Monthly Focus chip removed from this strip — it still has its own page and
-  // sidebar entry, and the strip is meant to be short.
-
-  if (hasAdminCoach) {
+  // "My Coach" is gone: the dock's Coach tab opens the same page. "My Classes"
+  // stays only for a student with BOTH kinds of coach — the dock then opens
+  // My Coach, and this is their only route to the academy's classes.
+  if (hasAdminCoach && hasPrivateCoach) {
     chips.push(
       <Link key="myclasses" to="/attendance" className="today-chip today-chip--todo">
         <span className="today-chip-emoji">&#127891;</span>
         <span className="today-chip-text">{tr("My Classes")}</span>
-        <span className="today-chip-go">&rarr;</span>
-      </Link>
-    );
-  }
-  if (hasPrivateCoach) {
-    chips.push(
-      <Link key="mycoach" to="/my-coach" className="today-chip today-chip--todo">
-        <span className="today-chip-emoji">&#127891;</span>
-        <span className="today-chip-text">{tr("My Coach")}</span>
         <span className="today-chip-go">&rarr;</span>
       </Link>
     );
@@ -950,7 +914,13 @@ const DOCK_VIEWS = [
   { id: 'coach',    icon: '🎓', label: tr('Coach') },
 ];
 
-function DashDock({ views, active, onChange }) {
+// "NEW" badge on the Guide button after the Guide redesign. Shown until this
+// user opens the Guide once (scoped per user id — coaches share one browser
+// across many student accounts), and never after GUIDE_NEW_UNTIL.
+const GUIDE_NEW_UNTIL = new Date('2027-01-31T23:59:59+05:30').getTime();
+const guideSeenKey = (uid) => `guideNewSeen:${uid}`;
+
+function DashDock({ views, active, onChange, badges = {} }) {
   // Lets the app-wide Schedule button (main.jsx) lift itself above the dock.
   useEffect(() => {
     document.body.classList.add('has-dash-dock');
@@ -964,12 +934,13 @@ function DashDock({ views, active, onChange }) {
         <button
           key={v.id}
           type="button"
-          className={active === v.id ? 'on' : ''}
+          className={[active === v.id ? 'on' : '', badges[v.id] ? 'has-new' : ''].filter(Boolean).join(' ')}
           aria-current={active === v.id ? 'page' : undefined}
           onClick={() => onChange(v.id)}
         >
           <span className="dk-ic" aria-hidden="true">{v.icon}</span>
           <span className="dk-lb">{v.label}</span>
+          {badges[v.id] && <span className="dk-new" aria-label={tr("New")}>{tr("NEW")}</span>}
         </button>
       ))}
     </nav>,
@@ -1465,6 +1436,19 @@ export default function UserDashboard() {
     : DOCK_VIEWS;
   const requestedView = searchParams.get('view');
   const activeView = dockViews.some(v => v.id === requestedView) ? requestedView : 'home';
+  // ── "NEW" badge on Guide ──
+  const viewerUid = !routeDisplayName ? (user?._id || user?.id) : null;
+  const [guideSeen, setGuideSeen] = useState(true);
+  useEffect(() => {
+    if (!viewerUid) return;
+    let seen = Date.now() > GUIDE_NEW_UNTIL;
+    if (!seen) { try { seen = localStorage.getItem(guideSeenKey(viewerUid)) === '1'; } catch { /* storage blocked */ } }
+    if (!seen && activeView === 'guide') {
+      seen = true;
+      try { localStorage.setItem(guideSeenKey(viewerUid), '1'); } catch { /* storage blocked */ }
+    }
+    setGuideSeen(seen);
+  }, [viewerUid, activeView]);
   // Views mount on first visit and then stay mounted (just hidden), so going
   // back to one doesn't refetch it.
   const [visitedViews, setVisitedViews] = useState(() => new Set([activeView]));
@@ -2391,7 +2375,7 @@ export default function UserDashboard() {
               </div>
             )}
 
-            <DashDock views={dockViews} active={activeView} onChange={selectView} />
+            <DashDock views={dockViews} active={activeView} onChange={selectView} badges={{ guide: !guideSeen }} />
 
             <DetailedRaceStatsModal
               isOpen={raceModalOpen}

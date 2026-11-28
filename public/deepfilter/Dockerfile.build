@@ -1,0 +1,17 @@
+# Builds the DeepFilterNet3 browser engine (WebAssembly) from the OFFICIAL source.
+# Pinned commit for reproducibility.
+FROM rust:1.83-bookworm
+RUN rustup target add wasm32-unknown-unknown \
+ && cargo install wasm-pack --version 0.13.1 --locked
+WORKDIR /src
+RUN git clone https://github.com/Rikorose/DeepFilterNet.git . \
+ && git checkout 7b14b895fe7fc42cab72b4a4c1e49c982bd6404b
+WORKDIR /src/libDF
+# WebAssembly SIMD: ~2x faster DSP/NN maths; supported by all current desktop browsers.
+ENV RUSTFLAGS="-C target-feature=+simd128"
+ENV CARGO_NET_GIT_FETCH_WITH_CLI=true CARGO_NET_RETRY=10
+# no-modules target → a plain script exposing `wasm_bindgen` + initSync, which we
+# can put straight into an AudioWorklet. Only the `wasm` feature (tract + model).
+RUN wasm-pack build --release --no-opt --target no-modules --out-dir /out/pkg . -- --no-default-features --features wasm \
+ && cp /src/models/DeepFilterNet3_onnx.tar.gz /out/ \
+ && ls -la /out /out/pkg

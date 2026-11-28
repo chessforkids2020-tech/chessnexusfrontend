@@ -5,6 +5,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import TrialClassesPanel from './TrialClassesPage';
+import ProtectionFeeCard from '../../components/ProtectionFeeCard';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { t as tr } from '../../i18n/LanguageContext';
@@ -66,6 +67,9 @@ export default function MyMeetingsPage() {
   // not students yet. Tabs rather than a second sidebar entry: both are the
   // same room doing the same job, so they belong on the same page.
   const [tab, setTab] = useState('meeting');
+  // Bumped when a start is refused for the one-time protection fee, so the card
+  // re-reads its status and the coach is scrolled to it.
+  const [protKey, setProtKey] = useState(0);
   // The "?" explainer beside the Trial tab. Collapsed by default — a coach who
   // already knows what a trial is should not have to scroll past the pitch.
 
@@ -99,9 +103,10 @@ export default function MyMeetingsPage() {
 
   // Durations the plan allows (≤ the plan's max). Falls back to all if unknown.
   const allowedDurations = DURATIONS.filter(d => !limits || d <= (limits.durationMin || 60));
-  // Unlimited length rides on the same entitlement as unlimited classes a day
-  // (limitToday === -1), which is exactly what the server checks.
-  const canPickUnlimited = limits?.limitToday === -1;
+  // No-time-limit classes are a paid-plan feature (liveClass.unlimitedLength),
+  // exactly what the server checks. NOT "unlimited classes a day": Free has
+  // that too since 2026-11-24, but every free class stays capped at 40 min.
+  const canPickUnlimited = limits?.unlimitedLength === true;
 
   const create = async () => {
     setCreating(true); setMsg('');
@@ -124,7 +129,14 @@ export default function MyMeetingsPage() {
       const r = await api.post(`/api/coach-live/meetings/${id}/start`);
       const sid = r.data?.session?.id;
       nav(`/coach/live/session/${sid}`);
-    } catch (e) { alert(e.response?.data?.message || tr('Could not start the class.')); }
+    } catch (e) {
+      if (e.response?.data?.code === 'PROTECTION_REQUIRED') {
+        setProtKey(k => k + 1);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      alert(e.response?.data?.message || tr('Could not start the class.'));
+    }
   };
 
   const copy = async (link, id) => {
@@ -238,6 +250,9 @@ export default function MyMeetingsPage() {
         {/* ── TABS ── Classroom meeting vs Trial classroom. Deliberately NOT a
             second sidebar item: a trial is the same live room with the roster
             check removed, and splitting them in the nav implied two products. */}
+        {/* One-time protection fee — required before starting any live class. */}
+        <ProtectionFeeCard key={protKey} style={{ marginTop: 16 }} />
+
         <div style={s.tabs} role="tablist">
           <button
             role="tab" aria-selected={tab === 'meeting'}
@@ -293,9 +308,8 @@ export default function MyMeetingsPage() {
           </div>
           {limits && !canPickUnlimited && (
             <p style={s.upsell}>
-              💡 Unlimited-length classes, unlimited students in the room and more
-              {tr("classes per day come with the")}{' '}
-              <a href="/coach/subscription" style={s.upsellLink}>{tr("With Live Classroom")}</a> {tr("plans.")}
+              💡 {tr("Longer classes (up to 120 minutes, or no time limit) and unlimited students in the room come with the")}{' '}
+              <a href="/coach/subscription" style={s.upsellLink}>{tr("Pro and Coach")}</a> {tr("plans.")}
             </p>
           )}
           {msg && <p style={{ color: C.red, fontSize: 13, marginTop: 10 }}>{msg}</p>}

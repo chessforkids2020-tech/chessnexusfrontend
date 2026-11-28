@@ -16,7 +16,7 @@ const MAX_DISCOUNT_PCT = 50;
 
 const STEPS = [
   { icon: "🔗", t: tr("Share your link"), d: tr("Every coach gets a personal referral link. Send it to another coach or academy you know.") },
-  { icon: "🎓", t: tr("They join & coach"), d: tr("They sign up as a coach with your link — free forever for up to 30 students, no card required.") },
+  { icon: "🎓", t: tr("They join & coach"), d: tr("They sign up as a coach with your link — free, no card required.") },
   { icon: "💳", t: tr("They subscribe"), d: tr("When they take their first paid plan to grow beyond the free tier, your reward unlocks.") },
   { icon: "💰", t: tr("You earn credit"), d: tr("You get {REWARD_PCT}% of what they paid as wallet credit, in your own currency.", { REWARD_PCT: REWARD_PCT }) },
 ];
@@ -44,7 +44,7 @@ const FAQ = [
   },
   {
     q: "Is there a catch or a cost to refer?",
-    a: "No. Referring is free, sharing your link takes seconds, and both you and the coaches you invite start on the free-forever plan. You only ever earn — there's nothing to lose.",
+    a: "No. Referring is free, sharing your link takes seconds, and both you and the coaches you invite coach for free. You only ever earn — there's nothing to lose.",
   },
 ];
 
@@ -127,7 +127,7 @@ export default function CoachReferralPage() {
       <section className="mkt-section" aria-label={tr("For coaches")}>
         <h2>{tr("New to coaching on Chess Nexus?")}</h2>
         <p className="mkt-p">
-          {tr("Coaching is")} <Link to="/chess-coaching">{tr("free forever for up to 30 students")}</Link>{" "}
+          {tr("Coaching is")} <Link to="/chess-coaching">{tr("free")}</Link>{" "}
           {tr("— manage a roster, set assignments, build")}{" "}
           <Link to="/chess-courses">{tr("courses")}</Link>{tr(", run a")}{" "}
           <Link to="/live-chess-classroom">{tr("live classroom")}</Link> {tr("and send parents")}{" "}

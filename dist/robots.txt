@@ -5,7 +5,8 @@
 # with no Allow of its own. Public marketing + feature pages are open to them;
 # private/app routes stay closed (repeated per group, since rules don't inherit).
 #
-# See also /llms.txt for a plain-text summary of what this site offers.
+# See also /llms.txt (summary), /llms-full.txt (full detail) and the plain
+# Markdown pages /ai/chess-coaches.md and /ai/chess-academies.md.
 
 # OpenAI — ChatGPT browsing + search, and training
 User-agent: GPTBot

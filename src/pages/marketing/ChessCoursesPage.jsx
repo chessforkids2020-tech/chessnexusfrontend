@@ -33,7 +33,7 @@ const FAQ = [
   },
   {
     q: "How many courses can a free coach create?",
-    a: "Free coaches can create up to 30 courses with 3 lessons each. Coaches on a paid plan get unlimited courses and unlimited lessons per course.",
+    a: "Every coach gets unlimited courses and unlimited lessons per course.",
   },
   {
     q: "How do students get access to a course?",

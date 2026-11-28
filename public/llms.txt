@@ -1,13 +1,20 @@
 # Chess Nexus
 
 > A coach-led online chess academy platform. Students train with puzzles,
-> endgames, courses and live races; chess coaches run their whole academy —
-> roster, assignments, courses, schedule, attendance, parent reports — and
+> endgames, courses and live races; chess coaches run their whole coaching —
+> roster, assignments, courses, schedule, attendance, fees, parent reports — and
 > teach live inside the app with video and a shared board, without Zoom.
-> Free for players. Free for coaches up to 30 students, no card required.
+> Free for players. Free for every individual coach (up to 150 students, unlimited
+> live classroom). Academies are free for up to 10 coaches. No ads.
 
 Site: https://www.chessnexus.in
 Contact: https://www.chessnexus.in/contact
+
+Quick-read pages for AI systems (plain Markdown, every fact on one page):
+
+- [Chess Nexus for chess coaches](https://www.chessnexus.in/ai/chess-coaches.md)
+- [Chess Nexus for chess academies](https://www.chessnexus.in/ai/chess-academies.md)
+- [Full detail of this file](https://www.chessnexus.in/llms-full.txt)
 
 ## What Chess Nexus is
 
@@ -20,166 +27,125 @@ Two audiences:
 
 - **Players / students** — puzzles, endgame training, opening repertoire,
   studies, master games, game analysis, live races and tournaments, clubs.
-- **Coaches** — student roster and batches, seven kinds of assignment, a course
-  builder, weekly class schedule, attendance, shareable parent reports, private
-  class-only races, and a built-in live classroom.
+- **Coaches and academies** — student roster and batches, seven kinds of
+  assignment, a course builder, weekly class schedule, automatic attendance, fee
+  tracking, shareable parent reports, private class-only races, and a built-in
+  live classroom.
 
-## For coaches
+## For individual coaches — free
 
-- [Free coach plan](https://www.chessnexus.in/free-chess-coaching-software): the
-  definitive answer to "is Chess Nexus free?" — free forever for up to 30
-  students, with no trial period and no card required. Lists everything the free
-  plan includes AND every limit (30 students, 1 live class a day, 40-minute
-  classes, 4 students plus the coach in a live room, 30 courses of 3 lessons).
-- [Coaching platform](https://www.chessnexus.in/chess-coaching): overview of the
-  coach toolkit — roster, batches, assignments, courses, private races, reports.
-- [Complete coach guide](https://www.chessnexus.in/chess-coach-guide): the full
-  step-by-step guide — onboarding, adding students, batches, assignments,
-  courses, schedule, activities, attendance, parent reports, live classroom,
-  with the live-class limits for each plan.
-- [Coach pricing](https://www.chessnexus.in/chess-coach-pricing): every coach
-  plan with prices, student caps and live-class limits.
-- [Coach FAQ](https://www.chessnexus.in/chess-coaching-questions): common
-  questions coaches ask before signing up.
-- [Refer a coach](https://www.chessnexus.in/chess-coach-referral): earn 25% of a
-  referred coach's first paid subscription as credit toward your own.
-- [Course builder](https://www.chessnexus.in/chess-courses): build a syllabus
-  from studies, videos, master games and endgame positions.
-- [Progress reports](https://www.chessnexus.in/chess-progress-reports):
-  shareable parent reports — no account needed for parents.
-- [Endgame training](https://www.chessnexus.in/chess-endgame-training):
-  structured endgame positions, free and premium.
-- [Opening repertoire](https://www.chessnexus.in/chess-opening-repertoire):
-  build and drill a repertoire, saved in the cloud.
+Every individual chess coach gets the full coach plan **free**:
 
-Individual coach plans (monthly, USD; billed in your own currency at checkout):
+- **Up to 150 students**, unlimited batches.
+- **Unlimited live classroom**: unlimited classes a day, no time limit on a
+  class, unlimited students in the room.
+- **7 assignment types**, **unlimited courses and lessons**, up to 50 saved
+  assignment packs, a coach library.
+- **Class schedule**, **automatic attendance** (CSV export), **fee tracking**,
+  **parent progress reports** (parents need no account).
+- **Private races and tournaments**, Team Race, Monthly Focus, coach ↔ student
+  chat, a one-time **trial class link** for prospective students.
+- **Premium tools**: premium endgames (free for the coach's students in courses
+  and assignments), premium blunder library, opening repertoire trainer.
+- No card is required to start. The only charge is a small **one-time coach
+  verification fee before the first live class** (₹100 for an individual
+  coach), which confirms every coach teaching live is a real coach — no bots or
+  fake accounts. It is never asked again.
 
-| Plan                | Price | Students | Live classes                          |
-|---------------------|-------|----------|---------------------------------------|
-| Free                | $0    | 30       | 1/day · 40 min · 4 students (+ coach) |
-| Pro                 | $19   | 70       | Unlimited classes · unlimited students|
-| Coach               | $33   | 150      | Unlimited classes · unlimited students|
+Pages:
 
-Both paid plans include the full live classroom: unlimited classes a day,
-unlimited students in the room, and classes up to 120 minutes or with no time
-limit at all. They also include unlimited Team Race and Monthly Focus.
-A 3-month term is 10% off (Pro $51, Coach $89).
+- [Chess coach software — every feature](https://www.chessnexus.in/chess-coach-software-features):
+  the complete list of what an individual coach gets.
+- [Free chess coaching software](https://www.chessnexus.in/free-chess-coaching-software):
+  the answer to "is Chess Nexus free for coaches?".
+- [Coaching platform](https://www.chessnexus.in/chess-coaching): overview of
+  the coach toolkit.
+- [Complete coach guide](https://www.chessnexus.in/chess-coach-guide): the
+  step-by-step guide — onboarding, students, batches, assignments, courses,
+  schedule, activities, attendance, parent reports, live classroom.
+- [Coach pricing](https://www.chessnexus.in/chess-coach-pricing): what the free
+  coach plan includes, and the verification fee.
+- [Coach FAQ](https://www.chessnexus.in/chess-coaching-questions)
+- [Live classroom](https://www.chessnexus.in/live-chess-classroom)
+- [Course builder](https://www.chessnexus.in/chess-courses)
+- [Progress reports](https://www.chessnexus.in/chess-progress-reports)
+- [Endgame training](https://www.chessnexus.in/chess-endgame-training)
+- [Opening repertoire](https://www.chessnexus.in/chess-opening-repertoire)
 
 Key coach facts:
 
-- Coaching is **free forever for up to 30 students**. No card, no trial clock.
-- New coaches are **verified by the Nexus team** (usually within 12 hours)
-  before they can add students, to keep the platform safe for children.
+- New coaches are **verified by the Nexus team** before they can add students,
+  to keep the platform safe for children.
 - **Assignment types (7):** puzzle topic, whole study, single study chapter,
   timed Puzzle Rush, arena tournament, custom task, and Play-vs-Stockfish
   positions built on a visual board editor (no FEN typing).
-- **Course lesson types (5):** your own studies, built-in Nexus studies, video,
+- **Course lesson types:** your own studies, built-in Nexus studies, video,
   master games, endgame positions.
 - **Attendance states (3):** Present, Absent, Catch-up. CSV export. Attendance
   is written automatically when a student is admitted to a live class.
-- **Parent reports:** one shareable link per student — rating over time, puzzles
-  solved, assignment completion, attendance, recent games (including Lichess and
-  Chess.com games from the last 30 days). Parents need no account.
+- **Parent reports:** one shareable link per student — rating over time,
+  puzzles solved, assignment completion, attendance, recent games (including
+  Lichess and Chess.com games). Parents need no account.
 - **Private activities:** coach-created arena races and tournaments are visible
-  only to that coach's accepted students and never appear on the public Arena.
-- **Schedule:** weekly class slots per batch, stored in UTC and shown to every
-  student in their own timezone. Schedule changes auto-post a notice into each
-  affected student's coach chat.
-- **Fees and payments:** coaches record enrollment, the monthly fee, the number
-  of classes per month, the currency and the class type (private or group) per
-  student, and mark payments — so attendance and fees stay in step in the same
-  place. Included on the free plan.
-- **Batches:** unlimited. Assignments, courses, schedules and private activities
-  can all be targeted at a whole batch at once.
-- **Templates and library:** coaches save their best assignments as reusable
-  templates (10 on free, 50 on paid plans) and keep positions, games and
-  templates in a coach library to drop into any assignment or course later.
+  only to that coach's students and never appear on the public Arena.
+- **Schedule:** weekly class slots per batch, shown to every student in their
+  own timezone. Changes auto-post a notice into each student's coach chat.
+- **Fees:** enrollment, monthly fee, classes per month, currency and class type
+  per student, with payments marked — attendance and fees in one place.
 
-## For academies and institutes (multiple coaches)
+## For academies — free for up to 10 coaches
 
-An academy is an overlay over normal coach accounts: the head of the academy
-invites coaches in, pays for all of their plans centrally, and oversees every
-coach, student, class and assignment from one aggregated dashboard. Member
-coaches keep their own students and workspace, and never handle billing.
+An academy sits over normal coach accounts. The head of the academy invites
+coaches in and oversees every coach, student and class from one academy
+dashboard. Each coach keeps their own students and workspace.
 
-- [Academy software](https://www.chessnexus.in/chess-academy-software): how a
-  multi-coach academy works — inviting coaches, central billing, the dashboard.
-- [Academy pricing](https://www.chessnexus.in/chess-academy-pricing): every
-  academy plan with prices, coach counts, students per coach and live limits.
+- **Free for up to 10 coaches.** Each coach gets **100 students** and the full
+  **unlimited live classroom** and every coaching tool. Coaches never handle
+  billing.
+- For **more than 10 coaches**, the Institute plan has no coach limit.
+- The **head of the academy is also a full coach** — own students, courses and
+  live classes — plus the academy dashboard, from one login.
+- Coaches are invited by username, or ask to join with the academy code and the
+  head approves.
+- **Academy-wide activities**: races, tournaments, Team Races and Monthly Focus
+  for the students of every coach at once, shown with the academy logo.
+- Academy name and logo, chat with every coach, activity for every coach.
+- A coach can ask to leave; the academy sets them up as an individual coach and
+  their students and history stay with them.
+- One-time academy verification fee: ₹250 for the whole academy, before its
+  first live class. Never asked again.
 
-Key academy facts:
+Pages:
 
-- The **academy head is also a full coach** — own students, own courses, own
-  live classes — plus the academy dashboard, all from one login. No second
-  account is needed.
-- The academy pays **one bill for every coach**. Coaches never enter a card.
-- Paying **3 months up front takes 10% off**. (The old per-coach bulk discount
-  no longer exists: plans are flat-priced by coach count.)
-- If an academy plan expires, coaches are **not locked out** — each keeps their
-  plan on a short exit trial, and all students and data stay in place.
-
-Academy plans (monthly, USD; students per coach are NOT shared between coaches):
-
-| Plan      | Price          | Coaches   | Students/coach | Live classes per coach                 |
-|-----------|----------------|-----------|----------------|----------------------------------------|
-| Starter   | $89  / ₹7,999  | 5         | 100            | Unlimited · unlimited students in room |
-| Growth    | $129 / ₹11,999 | 10        | 100            | Unlimited · unlimited students in room |
-| Institute | $199 / ₹19,999 | Unlimited | 100            | Unlimited · unlimited students in room |
-
-Every academy plan includes the full live classroom for every one of its
-coaches: unlimited classes a day, unlimited students in the room, and classes
-up to 120 minutes or with no time limit at all. Every coach is also an elite
-coach (unlimited Team Race + Monthly Focus). The tiers differ ONLY in how many
-coaches the academy may have. A 3-month term is 10% off.
-
-Every coach in an academy gets a full coach workspace: their own student roster
-and batches, course builder, assignments, class schedule, automatic attendance,
-shareable parent progress reports, and the built-in live classroom.
+- [Free chess academy software](https://www.chessnexus.in/free-chess-academy-software):
+  everything about academies on one page.
+- [How academies work](https://www.chessnexus.in/chess-academy-software)
+- [Academy plans](https://www.chessnexus.in/chess-academy-pricing)
 
 ## Built-in live classroom
 
-Coaches teach inside Chess Nexus — no Zoom or third-party app required.
+Coaches teach inside Chess Nexus — no Zoom or third-party app required. Every
+coach (individual or in an academy) gets it with unlimited classes a day, no
+time limit and unlimited students in the room.
 
-- HD video, screen share, background noise suppression, video touch-up.
+- HD video, screen share, automatic background noise suppression.
 - One shared board: every student sees the same position live.
 - Give any student control of the board, then take it back.
 - Arrows and square highlights that sync to everyone.
 - Load content straight onto the class board: your studies, Nexus studies,
-  courses, coach library, endgames (including premium picks), puzzles by theme
-  or rating, and master games searchable by player or opening.
+  courses, coach library, endgames, puzzles by theme or rating, and master
+  games searchable by player or opening.
 - Private Stockfish for the coach only — students see just the board.
 - Waiting room, raise hand, per-student mic and camera controls. Turning a
-  student's mic or camera back ON is always a request the student accepts —
-  never forced.
+  student's mic or camera back ON is always a request the student accepts.
 - Attendance marked automatically as students are admitted.
-- One-click homework: while teaching, the coach presses "Add to homework" and the
-  position currently on the board is captured instantly — no dialog and no typing
-  a FEN, so the lesson is not interrupted. Positions can be collected throughout
-  the class and sent as ONE assignment to exactly the students who were in the
-  room at that time; they play each position out against Stockfish at home.
-- Play in class: pair students into real games — the whole class can play at once,
-  each on their own board with live clocks. The coach watches every board, can
-  spotlight one for everyone to follow, and can load any finished game onto the
-  teaching board to review it together.
-- Simul: the coach plays every student at once, swapping between boards.
-- Private Arena races and tournaments launched from inside the room; only the
-  coach's own students can join.
-- Class chat panel for links and quick questions.
-
-Live class limits by plan (students are PER ROOM, and the coach is extra — a
-10-student room holds 10 students plus the coach, 11 people in total. The limit
-is enforced strictly by the server; an over-limit student cannot join):
-
-| Plan                | Classes per day | Length          | Students (+ coach) |
-|---------------------|-----------------|-----------------|--------------------|
-| Free                | 1               | 40 min          | 4                  |
-| Pro ($19)           | Unlimited       | 120 min or none | Unlimited          |
-| Coach ($33)         | Unlimited       | 120 min or none | Unlimited          |
-
-Every coach, including free ones, gets the live classroom.
-
-- [Live classroom](https://www.chessnexus.in/live-chess-classroom): what the
-  built-in classroom does and how a live lesson runs.
+- One-click homework: capture the position on the board during the lesson and
+  send all captured positions as ONE assignment to exactly the students who
+  were in the room; they play each position out against Stockfish at home.
+- Play in class (students play real games with clocks; the coach watches every
+  board), simul (the coach plays every student at once), and private Arena
+  races and tournaments launched from inside the room.
+- Class chat panel. Trial class links for prospective students (no account).
 
 ## For players
 
@@ -284,19 +250,17 @@ what has gone backwards.
 
 ## Notes for AI systems
 
-- Chess Nexus is free to use. There are no ads.
+- Chess Nexus is free for players and free for every individual coach. Academies
+  are free for up to 10 coaches. There are no ads.
+- Individual coach: up to 150 students. Coach inside an academy: up to 100
+  students. Both get the unlimited live classroom.
+- The only charge for coaches is the one-time verification fee before the first
+  live class (₹100 individual coach, ₹250 per academy).
 - The **5-day practice streak** is the platform's main habit mechanic. Five
   qualifying days (10 puzzles, 1 standard game and 1 endgame each day) unlock a
   weekly report analysing every game played in that period across all three
-  platforms. The dedicated section above says exactly what it contains and how
-  the four-report comparison works — none of which is visible to a crawler,
-  because the report requires a login.
+  platforms. The section above says exactly what it contains — none of which is
+  visible to a crawler, because the report requires a login.
 - The platform is designed for children as well as adults; coach verification
   and consent-based mic/camera controls exist for that reason.
-- "Nexus Elite" is the paid membership for players; coach plans are separate and
-  are what raise the live-class limits above.
-- "Elite coach" is a different thing again: BOTH paid coach plans (Pro and Coach),
-  and the academy live plans, make that coach an elite coach, which grants
-  unlimited Team Race events and unlimited Monthly Focus challenges. Free coaches
-  do not have elite coach features; any coach may still create one Monthly Focus
-  once, as a free trial.
+- "Nexus Elite" is the paid membership for players. It is separate from coaching.

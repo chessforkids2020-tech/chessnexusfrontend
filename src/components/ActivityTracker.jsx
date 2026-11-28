@@ -123,6 +123,7 @@ function LineChart({ points, yMax, labels, compact = false }) {
   const chartWidth = width - padLeft - padRight;
   const chartHeight = height - padTop - padBottom;
   const count = points.length;
+  const dense = count > 14;
   const ticks = Array.from({ length: 5 }, (_, index) => Math.round((yMax / 4) * index));
 
   const xOf = (index) => padLeft + (count > 1 ? (index / (count - 1)) * chartWidth : chartWidth / 2);
@@ -191,10 +192,11 @@ function LineChart({ points, yMax, labels, compact = false }) {
       />
 
       {points.map((value, index) => (
-        <g key={labels[index]}>
-          <circle cx={xOf(index)} cy={yOf(value)} r="8" fill="var(--color-accent-a15)" />
-          <circle cx={xOf(index)} cy={yOf(value)} r="4" fill="var(--color-text)" stroke="var(--color-accent)" strokeWidth="2.5" />
-          <text
+        <g key={index}>
+          {/* 30 dots at full size merge into a bead chain — shrink them when dense. */}
+          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 4.5 : 8} fill="var(--color-accent-a15)" />
+          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 2.2 : 4} fill="var(--color-text)" stroke="var(--color-accent)" strokeWidth={dense ? 1.5 : 2.5} />
+          {labels[index] && <text
             x={xOf(index)}
             y={padTop + chartHeight + 24}
             textAnchor="middle"
@@ -202,7 +204,7 @@ function LineChart({ points, yMax, labels, compact = false }) {
             fontSize="11"
           >
             {labels[index]}
-          </text>
+          </text>}
         </g>
       ))}
     </svg>
@@ -224,7 +226,7 @@ function MetricRow({ icon, value, label, compactValue = false }) {
 export default function ActivityTracker({ publicData = null }) {
   const [data, setData] = useState(publicData);
   const [loading, setLoading] = useState(!publicData);
-  const [view, setView] = useState('week');
+  const [range, setRange] = useState(7); // 7 | 30 | 90 days
 
   useEffect(() => {
     if (publicData) {
@@ -276,33 +278,35 @@ export default function ActivityTracker({ publicData = null }) {
     return `${hours}h ${minutes}m`;
   };
 
-  const weekDays = buildLastNDays(7);
-  const weekData = weekDays.map(({ date, dateStr }) => ({
-    date,
-    dateStr,
-    minutes: minuteMap[dateStr] || 0,
-  }));
-  const weekPoints = weekData.map(({ minutes }) => minutes);
-  const weekLabels = weekData.map(({ date }) => DAY_ABBR[date.getUTCDay()]);
-  const activeThisWeek = weekData.filter(({ minutes }) => minutes > 0).length;
-  const weekTotalMinutes = weekData.reduce((sum, { minutes }) => sum + minutes, 0);
-  const weekPeakMinutes = Math.max(0, ...weekPoints);
+  // 7D and 30D plot one point per day; 90D one point per week (90 daily dots
+  // would be unreadable). Totals always count the exact number of days.
+  const days = buildLastNDays(range).map(({ date, dateStr }) => ({ date, minutes: minuteMap[dateStr] || 0 }));
+  const activeDays = days.filter(d => d.minutes > 0).length;
+  const rangeMinutes = days.reduce((sum, d) => sum + d.minutes, 0);
+  const peakMinutes = Math.max(0, ...days.map(d => d.minutes));
 
-  const monthWeeks = buildWeekBuckets(minuteMap, 8);
-  const monthPoints = monthWeeks.map((week) => week.totalMinutes);
-  const monthLabels = monthWeeks.map((week) => week.label);
-  const activeWeeks = monthWeeks.filter((week) => week.activeCount > 0).length;
-  const monthTotalMinutes = monthPoints.reduce((sum, value) => sum + value, 0);
+  let points, labels;
+  if (range === 7) {
+    points = days.map(d => d.minutes);
+    labels = days.map(d => DAY_ABBR[d.date.getUTCDay()]);
+  } else if (range === 30) {
+    points = days.map(d => d.minutes);
+    // A label every 5th day, ending on today, so they never overlap.
+    labels = days.map((d, i) => ((days.length - 1 - i) % 5 === 0
+      ? (i === days.length - 1 ? tr('Today') : `${MONTH_NAMES[d.date.getUTCMonth()]} ${d.date.getUTCDate()}`)
+      : ''));
+  } else {
+    const weeks = buildWeekBuckets(minuteMap, 13);
+    points = weeks.map(w => w.totalMinutes);
+    labels = weeks.map((w, i) => ((weeks.length - 1 - i) % 2 === 0 ? (w.label === 'Now' ? tr('Now') : w.label) : ''));
+  }
 
-  const points = view === 'week' ? weekPoints : monthPoints;
-  const labels = view === 'week' ? weekLabels : monthLabels;
-  const yMax = getAxisMax(points, view === 'week' ? 10 : 30);
-  const caption = view === 'week'
-    ? tr("{activeThisWeek} active day{v1} • {v2} this week", { activeThisWeek: activeThisWeek, v1: activeThisWeek === 1 ? '' : 's', v2: fmtTime(weekTotalMinutes) })
-    : tr("{activeWeeks} active week{v1} • {v2} in the last 8 weeks", { activeWeeks: activeWeeks, v1: activeWeeks === 1 ? '' : 's', v2: fmtTime(monthTotalMinutes) });
-  const badge = view === 'week'
-    ? (weekPeakMinutes > 0 ? tr("Peak {v0}", { v0: fmtTime(weekPeakMinutes) }) : tr('No activity yet'))
-    : tr("{activeWeeks} active weeks", { activeWeeks: activeWeeks });
+  const yMax = getAxisMax(points, range === 90 ? 30 : 10);
+  const caption = tr("{n} active day{s} • {t} in the last {d} days", {
+    n: activeDays, s: activeDays === 1 ? '' : 's', t: fmtTime(rangeMinutes), d: range,
+  });
+  const badge = peakMinutes > 0 ? tr("Best day {v0}", { v0: fmtTime(peakMinutes) }) : tr('No activity yet');
+  const RANGES = [[7, tr('7D')], [30, tr('30D')], [90, tr('90D')]];
 
   return (
     <div className="activity-tracker">
@@ -315,23 +319,19 @@ export default function ActivityTracker({ publicData = null }) {
             <h2 className="at-title">{tr("Practice Activity")}</h2>
           </div>
 
-          <div className="at-tabs">
-            <button
-              className={`at-tab${view === 'week' ? ' at-tab--active' : ''}`}
-              onClick={() => setView('week')}
-              type="button"
-              aria-pressed={view === 'week'}
-            >
-              {tr("Week")}
-            </button>
-            <button
-              className={`at-tab${view === 'month' ? ' at-tab--active' : ''}`}
-              onClick={() => setView('month')}
-              type="button"
-              aria-pressed={view === 'month'}
-            >
-              {tr("Month")}
-            </button>
+          <div className="at-tabs" role="group" aria-label={tr("Time range")}>
+            {RANGES.map(([d, label]) => (
+              <button
+                key={d}
+                className={`at-tab${range === d ? ' at-tab--active' : ''}`}
+                onClick={() => setRange(d)}
+                type="button"
+                aria-pressed={range === d}
+                title={tr("Last {d} days", { d })}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -339,7 +339,7 @@ export default function ActivityTracker({ publicData = null }) {
           <div className="at-chart-card">
             <div className="at-chart-header">
               <div>
-                <p className="at-kicker">{view === 'week' ? 'Last 7 days' : 'Last 8 weeks'}</p>
+                <p className="at-kicker">{tr("Last {d} days", { d: range })}</p>
                 <p className="at-chart-caption">{caption}</p>
               </div>
               <div className="at-chart-badge">{badge}</div>

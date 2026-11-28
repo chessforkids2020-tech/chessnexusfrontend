@@ -13,6 +13,8 @@ import './CoachDashboard.css';
 import './CoachOnboarding.css'; // .btn-ghost / .btn-primary live here
 import './CoachProfile.css';
 import { t as tr } from '../../i18n/LanguageContext';
+import { COACH_FREE_PROMO } from '../../utils/coachPromo';
+import ProtectionFeeCard from '../../components/ProtectionFeeCard';
 
 // Only these are editable server-side (routes/coach.js `allowed`). Keep in sync.
 const EDITABLE = ['coachName', 'coachCountry', 'hourlyRate', 'monthlyRate', 'rateCurrency',
@@ -364,7 +366,7 @@ export default function CoachProfile() {
               <span className="cp-code">
                 {p.coachCode}
                 <button onClick={copyCode}>{codeCopied ? tr('✓ Copied') : tr('Copy')}</button>
-                <button onClick={copyReferralLink}>{linkCopied ? tr('✓ Copied') : tr('🔗 Copy referral link')}</button>
+                {!COACH_FREE_PROMO && <button onClick={copyReferralLink}>{linkCopied ? tr('✓ Copied') : tr('🔗 Copy referral link')}</button>}
               </span>
             )}
           </div>
@@ -397,8 +399,9 @@ export default function CoachProfile() {
             <div className="stat-label">{tr("Plan")}</div>
             <div className="stat-value" style={{ textTransform: 'capitalize' }}>{access.plan || 'free'}</div>
           </div>
-          {/* Wallet card with a "?" that pops the referral explainer. */}
-          {(() => {
+          {/* Wallet card with a "?" that pops the referral explainer.
+              COACH FREE PROMO (2026-11-26): hidden while nothing is sold. */}
+          {!COACH_FREE_PROMO && (() => {
             const balances = (wallet?.balances || []).filter(b => b.amount > 0);
             const rewardPct = Math.round((wallet?.rewardPct ?? 0.25) * 100);
             const maxPct = Math.round((wallet?.maxDiscountPct ?? 0.5) * 100);
@@ -435,6 +438,9 @@ export default function CoachProfile() {
           })()}
         </div>
       )}
+
+      {/* One-time protection fee: receipt once paid, pay card until then. */}
+      <ProtectionFeeCard showPaid />
 
       {/* ── Profile details ──────────────────────── */}
       <div className="cp-card">
@@ -899,7 +905,8 @@ export default function CoachProfile() {
                 )
               )}
             </div>
-          ) : (
+          ) : COACH_FREE_PROMO ? null : (
+            // COACH FREE PROMO (2026-11-26): nothing to manage while every coach is free.
             <div style={{ marginTop: 16 }}>
               <Link to="/coach/subscription" className="btn-primary">{tr("Manage subscription")}</Link>
             </div>

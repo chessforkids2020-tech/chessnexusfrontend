@@ -17,7 +17,7 @@
 //   4. admitted                  → hand over to the classroom
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import api from '../api';
+import api, { resolveApiAssetUrl } from '../api';
 import { t as tr } from '../i18n/LanguageContext';
 
 const C = {
@@ -48,6 +48,8 @@ export default function TrialJoinPage() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const pollRef = useRef(null);
+  // Images that failed to load — skipped, falling to the next in line.
+  const [failedImgs, setFailedImgs] = useState({});
 
   // ── 1. Resolve the link (public, no auth needed) ──────────────────────────
   useEffect(() => {
@@ -127,11 +129,23 @@ export default function TrialJoinPage() {
   }
 
   const coach = info?.coachName || tr('Your coach');
+  // Card image, first that exists and loads: academy logo → the coach's own
+  // profile photo → the Chess Nexus logo.
+  const cardImg = [
+    info?.academyLogoUrl && { key: 'academy', src: resolveApiAssetUrl(info.academyLogoUrl), alt: info?.academyName || tr('Academy logo'), radius: 14 },
+    info?.coachPhotoUrl && { key: 'coach', src: resolveApiAssetUrl(info.coachPhotoUrl), alt: coach, radius: '50%', cover: true },
+  ].find(c => c && !failedImgs[c.key]) || { key: 'nexus', src: '/logo.png', alt: 'Chess Nexus', radius: 0 };
 
   return (
     <div style={wrap}>
       <div style={card}>
-        <div style={{ fontSize: 40 }}>♟️</div>
+        <img key={cardImg.key} src={cardImg.src} alt={cardImg.alt} width={88} height={88}
+          onError={cardImg.key === 'nexus' ? undefined : () => setFailedImgs(f => ({ ...f, [cardImg.key]: true }))}
+          style={{
+            display: 'block', margin: '0 auto', width: 88, height: 88,
+            objectFit: cardImg.cover ? 'cover' : 'contain', borderRadius: cardImg.radius,
+            ...(cardImg.cover ? { border: `2px solid ${C.border}` } : null),
+          }} />
         <h1 style={{ fontSize: 20, fontWeight: 800, margin: '10px 0 4px' }}>
           {tr("Trial class with")} {coach}
         </h1>

@@ -158,7 +158,7 @@ export default function CoachAssignments() {
       setLibrary(lib.data?.library || []);
       setThemes(th.data?.themes || []);
       const reason = status.data?.access?.reason;
-      setSubscribed(!!status.data?.isElite || reason === 'paid' || reason === 'privileged' || reason === 'elite_free');
+      setSubscribed(!!status.data?.isElite || reason === 'paid' || reason === 'privileged' || reason === 'elite_free' || reason === 'comped' || reason === 'promo');
       setError('');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load assignments.');

@@ -373,10 +373,13 @@ export default function useLiveKitRoom() {
   // Free AI noise suppression (RNNoise). Persisted so "set once, always used".
   // Defaults ON: this is the only thing standing between a class and a student's
   // kitchen/TV/sibling noise, and nobody thinks to switch it on before joining —
-  // it was previously opt-in, so in practice it was off for everyone. Anyone who
-  // dislikes it can still turn it off, and that choice is remembered ('off').
+  // it was previously opt-in, so in practice it was off for everyone. Since
+  // 2026-11-27 it is always on, with no user switch (see below).
   const [noiseSuppression, setNoiseSuppressionState] = useState(() => {
-    try { return localStorage.getItem('cn_noise_suppression') !== 'off'; } catch { return true; }
+    // AUTOMATIC (owner, 2026-11-27): the AI noise cleanup + closest-voice gate run
+    // for everyone in the classroom and there is no switch. An old saved 'off'
+    // from when there was a toggle is ignored.
+    return true;
   });
   const noiseSuppressionRef = useRef(noiseSuppression);
   noiseSuppressionRef.current = noiseSuppression;

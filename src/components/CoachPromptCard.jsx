@@ -108,7 +108,8 @@ export default function CoachPromptCard() {
         </div>
         <div style={{ color: 'rgba(226,232,240,0.7)', fontSize: '13.5px', lineHeight: 1.5 }}>
           {tr("Manage your students, give assignments, and track progress — all in one place.")}
-          <strong style={{ color: 'var(--color-warning)' }}> {tr("Free forever")}</strong> {tr("for up to 30 students. No card required.")}
+          {/* COACH FREE PROMO (2026-11-26): was "Free forever for up to 30 students" */}
+          <strong style={{ color: 'var(--color-warning)' }}> {tr("Free.")}</strong> {tr("No card required.")}
         </div>
       </div>
       <button

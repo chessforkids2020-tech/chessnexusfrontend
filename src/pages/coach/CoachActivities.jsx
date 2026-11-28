@@ -54,7 +54,9 @@ export default function CoachActivities() {
     api.get('/api/coach/status')
       .then(r => {
         const reason = r.data?.access?.reason;
-        setIsEliteCoach(!!r.data?.isElite || reason === 'privileged' || reason === 'elite_free');
+        // isEliteCoach comes from the server's isEliteCoach() — true for every coach
+        // during the COACH FREE PROMO ('promo'), and for paid elite-coach plans.
+        setIsEliteCoach(!!r.data?.isElite || !!r.data?.isEliteCoach || reason === 'privileged' || reason === 'elite_free' || reason === 'promo');
       })
       .catch(() => {});
     // Monthly Focus: is this coach allowed to create one now?

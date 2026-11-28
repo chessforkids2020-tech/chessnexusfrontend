@@ -204,8 +204,8 @@ export default function PrivacyPolicyPage() {
                 <strong>Our administrators do not access individual coach or
                 student records.</strong> The operator’s dashboard shows only
                 aggregate statistics — for example how many coaches have joined, how
-                many have an active subscription, the total number of students, and
-                how many payments were made — and never the names, emails, notes or
+                many have an active subscription, and the total number of students —
+                and never the names, emails, notes or
                 other details of any specific coach or student.
               </li>
               <li>

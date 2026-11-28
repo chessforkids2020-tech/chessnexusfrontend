@@ -683,3 +683,38 @@ a.mkt-card:hover {
   border-radius: var(--radius-pill);
   padding: 6px 13px;
 }
+
+/* Free-for-all-coaches line + box on every feature page (coach/academy free promo) */
+.mkt-free-coaches {
+  margin: 12px auto 0;
+  max-width: 640px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text);
+  opacity: 0.92;
+}
+.mkt-free-coaches-box {
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(6, 182, 212, 0.05));
+  border-radius: var(--radius-lg, 16px);
+  padding: 22px 24px;
+}
+.mkt-free-coaches-box h2 { margin-top: 0; }
+.mkt-free-coaches-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+  margin: 10px 0 16px;
+}
+.mkt-free-coaches-grid > div {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.mkt-free-coaches-grid strong { font-size: 16px; color: var(--color-text); }
+.mkt-free-coaches-grid span { font-size: 14px; line-height: 1.5; color: var(--color-text-muted, #9aa4ad); }
+@media (max-width: 600px) {
+  .mkt-free-coaches { font-size: 13.5px; }
+  .mkt-free-coaches-box { padding: 16px 14px; }
+}

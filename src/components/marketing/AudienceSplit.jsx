@@ -29,12 +29,13 @@ export default function AudienceSplit({ current }) {
         <li>{tr("Courses, assignments, attendance, parent reports")}</li>
         {/* "on the live plans" is gone — the separate live plans no longer
             exist; the classroom is in every coach plan (see coachPlans.js). */}
-        <li>{tr("Live classroom — unlimited students (+ you) on the paid plans")}</li>
-        <li>{tr("You pay for yourself")}</li>
+        {/* COACH FREE PROMO (2026-11-26) — paid copy in frontend/backups/coach-paid-2026-11-26/ */}
+        <li>{tr("Live classroom — unlimited students (+ you) in every class")}</li>
+        <li>{tr("Your own workspace and students")}</li>
       </ul>
       <div className="mkt-aud-price">
-        {tr("Free forever up to 30 students")}
-        <span>{tr("Paid plans from $19/month")}</span>
+        {tr("Free")}
+        <span>{tr("Every coaching tool included")}</span>
       </div>
     </>
   );
@@ -50,13 +51,14 @@ export default function AudienceSplit({ current }) {
       {/* No academy-wide student total here any more: Institute has UNLIMITED
           coaches, so there is no finite "students across the academy" figure. */}
       <ul>
-        <li>{tr("5, 10 or unlimited coaches under one academy")}</li>
+        {/* FREE ACADEMY PROMO (2026-11-26) — paid copy saved in frontend/backups/academy-paid-2026-11-26/ */}
+        <li>{tr("Free for up to 10 coaches — unlimited coaches on the paid plan")}</li>
         <li>{tr("100 students for every coach, on every plan")}</li>
         <li>{tr("One dashboard over every coach, student and class")}</li>
-        <li>{tr("You pay once for everyone — coaches never pay")}</li>
+        <li>{tr("Every coach covered by the academy")}</li>
       </ul>
       <div className="mkt-aud-price">
-        {tr("From $89/month for 5 coaches")}
+        {tr("Free for up to 10 coaches")}
         <span>{tr("Unlimited live classes on every plan")}</span>
       </div>
     </>

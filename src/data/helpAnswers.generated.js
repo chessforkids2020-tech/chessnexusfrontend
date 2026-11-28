@@ -17,15 +17,21 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Are the chess puzzles free?",
-    "a": "Yes. Every puzzle mode on Chess Nexus — daily puzzles, the Monthly Focus challenge, TTT and Bingo — is 100% free with no ads. There is nothing to pay and no premium paywall on training.",
+    "a": "Yes. Every puzzle mode on Chess Nexus — daily puzzles, the Monthly Focus challenge, TTT and Bingo — is 100% free with no ads and no premium paywall on training.",
     "audience": "player",
     "source": "ChessPuzzlesPage"
   },
   {
     "q": "Are the masters games free to play through?",
-    "a": "Yes. Every grandmaster game on Chess Nexus is completely free to replay, study and play along with, with no ads and no paywall. You can open any famous game and walk through it move by move without paying anything.",
+    "a": "Yes. Every grandmaster game on Chess Nexus is completely free to replay, study and play along with, with no ads and no paywall. You can open any famous game and walk through it move by move, free.",
     "audience": "player",
     "source": "MastersGamesPage"
+  },
+  {
+    "q": "Can a coach leave the academy later?",
+    "a": "Yes. A coach can ask to leave; the academy reviews the request and sets them up as an individual coach. Their students and history stay with them.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
   },
   {
     "q": "Can a coach use endgames in lessons?",
@@ -35,7 +41,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Can coaches be added or removed later?",
-    "a": "Yes. The head invites coaches by email or invite link, and can remove them at any time from the Coaches page. Your plan's coach limit is the only cap.",
+    "a": "Yes. The head invites coaches by email or invite link, and can remove them at any time from the Coaches page. Up to 10 coaches are free.",
     "audience": "coach",
     "source": "ChessAcademyPage"
   },
@@ -52,18 +58,6 @@ export const GENERATED_ANSWERS = [
     "source": "ChessCommunityPage"
   },
   {
-    "q": "Can I earn credit by referring other coaches?",
-    "a": "Yes. Every coach has a personal referral link on their profile. Refer another coach and, when they take their first paid subscription, you earn 25% of it as wallet credit toward your own plan — in your own currency, with no limit on referrals.",
-    "audience": "coach",
-    "source": "CoachGuidePage"
-  },
-  {
-    "q": "Can I earn credit toward my subscription?",
-    "a": "Yes. Refer another coach and, when they take their first paid plan, you earn 25% of it as wallet credit toward your own subscription — in your own currency, with no limit on referrals. See the coach referral program for details.",
-    "audience": "coach",
-    "source": "CoachPricingPage"
-  },
-  {
     "q": "Can I guess the moves like the master did?",
     "a": "Yes. In the play-along mode you try to find the move the master chose in each position. It turns passive replaying into active training — you predict, then compare your idea with what the grandmaster actually played and why.",
     "audience": "player",
@@ -74,12 +68,6 @@ export const GENERATED_ANSWERS = [
     "a": "Yes. Chess Nexus study covers tactics, openings, endgames and positional play in structured lessons — all completely free with no ads.",
     "audience": "player",
     "source": "ChessStudyPage"
-  },
-  {
-    "q": "Can I move students from another platform?",
-    "a": "Yes. You can invite students by link or username, and they keep their own Chess Nexus account for puzzles, endgames and games. There is no import fee and no limit on how many you bring across, up to the 70 the Pro plan allows.",
-    "audience": "coach",
-    "source": "FoundingCoachesPage"
   },
   {
     "q": "Can I mute a student or turn their camera off?",
@@ -122,6 +110,12 @@ export const GENERATED_ANSWERS = [
     "a": "Yes, in one click. While you teach, press Add to homework whenever the board shows a position worth practising — it is captured instantly with no dialog, so the lesson isn't interrupted. Capture as many positions as you like across the class, then send the whole set as a single assignment. It goes only to the students who were actually in the room at that moment, and they play each position out against Stockfish at home. You never have to type a FEN or rebuild the position afterwards.",
     "audience": "coach",
     "source": "LiveClassroomPage"
+  },
+  {
+    "q": "Can I start as an individual coach and create an academy later?",
+    "a": "Yes. Start as a coach, then create your academy when you are ready to invite your team. Your own students, courses and history stay exactly where they are.",
+    "audience": "coach",
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "Can I teach chess online without Zoom?",
@@ -172,22 +166,22 @@ export const GENERATED_ANSWERS = [
     "source": "ChessAcademyPage"
   },
   {
+    "q": "Can the head of the academy teach their own students?",
+    "a": "Yes. The head of the academy is a full coach with their own students, courses and live classes, and switches between 'my students' and 'the whole academy' from the same login.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
+  },
+  {
     "q": "Can two players play chess on the same device?",
     "a": "Yes. Chess Nexus supports 2-player chess, so you and a friend can play on one screen, passing the device between moves, or play remotely from two devices using a shared room link.",
     "audience": "player",
     "source": "PlayWithFriendsPage"
   },
   {
-    "q": "Do free coaches get the live classroom?",
-    "a": "Yes. Every coach gets the built-in live classroom, including free ones. On the free plan that is one live class per day, up to 40 minutes, with up to 4 students plus the coach — 5 people in a room. You get the full room: HD video, screen share, one shared board that every student sees, giving a student control of the board, drawing arrows, a waiting room, raise hand, automatic attendance and one-click homework.",
+    "q": "Do coaches get the live classroom?",
+    "a": "Yes. Every coach gets the built-in live classroom: unlimited live classes, with no time limit and unlimited students in the room. You get the full room — HD video, screen share, one shared board that every student sees, giving a student control of the board, drawing arrows, a waiting room, raise hand, automatic attendance and one-click homework.",
     "audience": "coach",
     "source": "FreeCoachPlanPage"
-  },
-  {
-    "q": "Do I have to be a titled or full-time coach?",
-    "a": "No. Club coaches, academy coaches and independent coaches all qualify. Every coach is verified by the Chess Nexus team before they can add students, usually within 12 hours — that check keeps the platform safe for children, and is not a judgement of your rating.",
-    "audience": "coach",
-    "source": "FoundingCoachesPage"
   },
   {
     "q": "Do I have to write every lesson myself?",
@@ -197,7 +191,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Do I need a paid plan to teach live?",
-    "a": "No. Every coach gets the built-in live classroom, including free coaches — one class a day (up to 40 minutes) with up to 4 students plus you, the coach. Pro and Coach give you unlimited classes a day, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
+    "a": "No. Every coach gets the built-in live classroom: unlimited classes, no time limit and unlimited students in the room.",
     "audience": "coach",
     "source": "CoachPricingPage"
   },
@@ -233,9 +227,15 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Do individual coaches still need their own subscription?",
-    "a": "No. When the academy pays, every member coach is given the academy plan's entitlements automatically. Coaches do not pay anything themselves, and they do not need to manage their own billing.",
+    "a": "No. Every member coach gets the academy's full plan automatically — and an academy with up to 10 coaches is free. Coaches never manage any billing themselves.",
     "audience": "coach",
     "source": "ChessAcademyPage"
+  },
+  {
+    "q": "Do my coaches need to pay or enter a card?",
+    "a": "No. Coaches join the academy and get the full plan automatically. They never handle billing.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
   },
   {
     "q": "Do my friends need an account to play?",
@@ -244,14 +244,26 @@ export const GENERATED_ANSWERS = [
     "source": "PlayWithFriendsPage"
   },
   {
+    "q": "Do my students pay anything?",
+    "a": "No. Students train free — puzzles, races, tournaments, studies, endgames and game analysis, with no ads.",
+    "audience": "coach",
+    "source": "CoachPricingPage"
+  },
+  {
     "q": "Do parents need a Chess Nexus account?",
     "a": "No. The report is a link. That's deliberate: asking a parent to create an account to see their child's progress is the fastest way to ensure they never look at it.",
     "audience": "player",
     "source": "ProgressReportsPage"
   },
   {
+    "q": "Do the coaches in my academy get the live classroom?",
+    "a": "Yes. Every coach in the academy gets the built-in live classroom with unlimited classes a day, no time limit and unlimited students in the room.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
+  },
+  {
     "q": "Does every coach in the academy get the live classroom?",
-    "a": "Yes, and it is unlimited on every academy plan. Each coach can run unlimited live classes a day, with unlimited students in the room, and classes up to 120 minutes or with no time limit at all. There is no cheaper academy plan with a smaller classroom — all three include it in full.",
+    "a": "Yes, and it is unlimited on every academy plan. Each coach can run unlimited live classes a day, with unlimited students in the room, and classes up to 120 minutes or with no time limit at all. The free academy includes it in full.",
     "audience": "coach",
     "source": "ChessAcademyPage"
   },
@@ -299,7 +311,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "How do I become a chess coach on Chess Nexus?",
-    "a": "Open the Coach section and confirm you're a coach. New coaches are verified by the Nexus team, usually within 12 hours, before they can add students — this keeps the platform safe for kids. Coaching is free forever for up to 30 students, with no card required.",
+    "a": "Open the Coach section and confirm you're a coach. New coaches are verified by the Nexus team, usually within 12 hours, before they can add students — this keeps the platform safe for kids. Coaching is free, with no card required.",
     "audience": "coach",
     "source": "CoachGuidePage"
   },
@@ -320,12 +332,6 @@ export const GENERATED_ANSWERS = [
     "a": "Play games on Chess Nexus, then open your dashboard — the Nexus Guide studies those games, finds the tactics you keep missing, and gives you targeted practice on your exact weaknesses. Consistent, personalised training is the fastest proven way to raise your rating.",
     "audience": "player",
     "source": "ImproveAtChessPage"
-  },
-  {
-    "q": "How do I know if spots are still available?",
-    "a": "The live count of remaining spots is shown on the Coach page. When the offer is claimed in full, the counter closes and the page stops advertising it — you will never see a spot that is not really there.",
-    "audience": "coach",
-    "source": "FoundingCoachesPage"
   },
   {
     "q": "How do I play chess with a friend online?",
@@ -359,7 +365,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "How does academy billing work?",
-    "a": "The academy pays for all of its coaches in one place. You pick an academy plan sized to your number of coaches, pay monthly or for three months, and every member coach is given that plan's entitlements automatically. Individual coaches never handle their own billing.",
+    "a": "An academy with up to 10 coaches is free — the free plan switches on by itself. Above 10 coaches, the Institute plan covers every coach, monthly or for three months, and every member coach gets its entitlements automatically.",
     "audience": "coach",
     "source": "ChessAcademyPricingPage"
   },
@@ -400,86 +406,104 @@ export const GENERATED_ANSWERS = [
     "source": "ImproveAtChessPage"
   },
   {
-    "q": "How long is the free plan free for?",
-    "a": "Indefinitely. There is no trial period and no expiry date on the free coach plan. As long as you have 30 students or fewer, you can run your coaching on Chess Nexus without ever paying. The only time-limited part is premium endgames and the opening repertoire trainer, which are free for your first 90 days and can be unlocked with XP after that.",
+    "q": "How many coaches are free?",
+    "a": "Up to 10 coaches, each with 100 students and the full live classroom, are free. For more than 10 coaches, the Institute plan covers unlimited coaches.",
     "audience": "coach",
-    "source": "FreeCoachPlanPage"
+    "source": "ChessAcademyPage"
+  },
+  {
+    "q": "How many coaches can a free academy have?",
+    "a": "Up to 10 coaches. For more than 10 coaches, the Institute plan has no coach limit.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
   },
   {
     "q": "How many coaches can an academy have?",
-    "a": "As many as you need — Starter covers up to 5 coaches, Growth up to 10, and Institute has no coach limit at all. Every plan gives every coach the same 100 students, so a bigger plan only ever buys you more coaches.",
+    "a": "Up to 10 coaches can be added free. Beyond 10, the Institute plan has no coach limit at all. Every coach gets the same 100 students either way.",
     "audience": "coach",
     "source": "ChessAcademyPage"
   },
   {
     "q": "How many coaches can join one academy?",
-    "a": "Starter covers up to 5 coaches, Growth up to 10, and Institute has no coach limit at all — add as many as your academy needs. Every plan gives every coach the same 100 students, so moving up a plan only ever buys you more coaches.",
+    "a": "Up to 10 coaches on the free plan, and Institute has no coach limit at all — add as many as your academy needs. Both plans give every coach the same 100 students, so moving up only ever buys you more coaches.",
     "audience": "coach",
     "source": "ChessAcademyPricingPage"
   },
   {
     "q": "How many courses can a free coach create?",
-    "a": "Free coaches can create up to 30 courses with 3 lessons each. Coaches on a paid plan get unlimited courses and unlimited lessons per course.",
+    "a": "Every coach gets unlimited courses and unlimited lessons per course.",
     "audience": "player",
     "source": "ChessCoursesPage"
   },
   {
-    "q": "How many students can a free chess coach have?",
-    "a": "Up to 30 active students at once. Batches are unlimited, so you can organise those 30 students into as many class groups as you need. Paid plans raise the cap to 70 (Pro) or 150 (Coach).",
+    "q": "How many students can a chess coach have?",
+    "a": "Up to 150 active students. Batches are unlimited, so you can organise them into as many class groups as you need.",
     "audience": "coach",
     "source": "FreeCoachPlanPage"
   },
   {
+    "q": "How many students can each coach in an academy have?",
+    "a": "Up to 100 students per coach. Each coach has their own roster — students are not shared between coaches.",
+    "audience": "coach",
+    "source": "FreeAcademySoftwarePage"
+  },
+  {
     "q": "How many students can join a live class?",
-    "a": "On the free plan you get one class a day (up to 40 minutes) with up to 4 students plus you, the coach. Both paid plans — Pro at $19 a month and Coach at $33 a month — give you unlimited classes a day, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
+    "a": "Unlimited students — every coach gets unlimited classes with unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
     "audience": "coach",
     "source": "CoachGuidePage"
   },
   {
-    "q": "How much are the paid plans?",
-    "a": "Pro is $19 a month (₹1299 in India) for up to 70 students. Coach is $33 a month (₹2444) for up to 150 students. Both include the full live classroom and the elite-coach perks. Paying for 3 months up front takes 10% off: Pro ₹3507 / $51 and Coach ₹6599 / $89 for the term.",
+    "q": "How many students can one coach have?",
+    "a": "Up to 150 active students per coach, organised into as many batches as you need.",
     "audience": "coach",
-    "source": "CoachPricingPage"
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "How much does chess academy software cost?",
-    "a": "Chess Nexus academy plans are $89 per month (₹7,999) for up to 5 coaches, $129 (₹11,999) for up to 10 coaches, and $199 (₹19,999) for unlimited coaches. Every plan gives each coach 100 students and the full live classroom — unlimited classes a day with unlimited students in the room. One academy plan covers every coach; coaches never pay separately.",
+    "a": "Running a chess academy on Chess Nexus is free for up to 10 coaches. For more than 10 coaches, the Institute plan is $199 per month (₹19,999) and covers unlimited coaches. Both plans give each coach 100 students and the full live classroom — unlimited classes a day with unlimited students in the room.",
     "audience": "coach",
     "source": "ChessAcademyPricingPage"
   },
   {
-    "q": "Is a card required to use the free coach plan?",
+    "q": "I run an academy with several coaches. Is there something for that?",
+    "a": "Yes. An academy is free for up to 10 coaches, each with 100 students and the full live classroom, plus an academy dashboard over every coach, student and class. See the free chess academy software page.",
+    "audience": "coach",
+    "source": "CoachSoftwareFeaturesPage"
+  },
+  {
+    "q": "Is a card required?",
     "a": "No. No card is required to create a coach account, and none is stored. New coaches are verified by the Nexus team (usually within 12 hours) before adding students, because the platform is used by children.",
     "audience": "coach",
     "source": "FreeCoachPlanPage"
   },
   {
-    "q": "Is a card required?",
-    "a": "No. You do not enter card or payment details to claim the founding year. If you decide not to continue after the year, nothing is charged and nothing renews without you choosing it.",
+    "q": "Is anything paid at all?",
+    "a": "Only a small one-time verification fee before your first live class (₹100 for an individual coach). It confirms that every coach teaching live is a real coach — no bots or fake accounts — so live classrooms stay safe for kids. It is never asked again.",
     "audience": "coach",
-    "source": "FoundingCoachesPage"
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "Is Chess Nexus a free chess game online?",
-    "a": "Yes. Chess Nexus is a free chess game online — you can play live games, take on the computer, and join tournaments in your browser with no ads and nothing to pay.",
+    "a": "Yes. Chess Nexus is a free chess game online — you can play live games, take on the computer, and join tournaments in your browser free, with no ads.",
     "audience": "player",
     "source": "PlayChessOnlinePage"
   },
   {
     "q": "Is Chess Nexus free for chess coaches?",
-    "a": "Yes — coaching on Chess Nexus is free forever for up to 30 students, no card required and no time limit. Beyond 30 students, or for premium tools like the endgame trainer and repertoire builder, a paid plan unlocks unlimited students and extra perks.",
+    "a": "Yes — coaching on Chess Nexus is free, with no card required. Every coach gets up to 150 students, the built-in live classroom and premium tools like the endgame trainer and repertoire builder.",
     "audience": "coach",
     "source": "ChessCoachingPage"
   },
   {
     "q": "Is Chess Nexus free for students too?",
-    "a": "Yes. Students never pay. Puzzles, daily races, tournaments, studies, endgame training, game analysis and the clubs are free for every player, with no ads anywhere on the platform.",
+    "a": "Yes. Students train free. Puzzles, daily races, tournaments, studies, endgame training, game analysis and the clubs are free for every player, with no ads anywhere on the platform.",
     "audience": "coach",
     "source": "FreeCoachPlanPage"
   },
   {
     "q": "Is Chess Nexus really free for chess coaches?",
-    "a": "Yes. Chess Nexus is free forever for coaches with up to 30 students. It is not a free trial and there is no time limit — no card is required to start, and none is kept on file. The free plan includes assignments, courses, the class schedule, attendance, fee tracking, parent progress reports and the built-in live classroom.",
+    "a": "Yes. Chess Nexus is free for chess coaches — no card is required to start, and none is kept on file. Every coach gets the full coach plan: up to 150 students, assignments, unlimited courses, the class schedule, attendance, fee tracking, parent progress reports and the built-in live classroom with unlimited classes and unlimited students in the room.",
     "audience": "coach",
     "source": "FreeCoachPlanPage"
   },
@@ -488,6 +512,18 @@ export const GENERATED_ANSWERS = [
     "a": "Browsing endgames by type is free. Curated Endgame Challenges include some premium picks, which are free for Chess Nexus supporters and for coaches on a paid plan, or can be unlocked with XP earned by playing.",
     "audience": "player",
     "source": "EndgameTrainingPage"
+  },
+  {
+    "q": "Is every feature free for individual coaches?",
+    "a": "Yes. Every individual coach gets the full coach plan free: up to 150 students and every feature on this page, including the unlimited live classroom and the premium training tools. No card is required to start.",
+    "audience": "coach",
+    "source": "CoachSoftwareFeaturesPage"
+  },
+  {
+    "q": "Is it free for academies too?",
+    "a": "Yes. An academy is free for up to 10 coaches. Every coach in the academy gets 100 students and the full live classroom, and the academy head gets one dashboard over every coach, student and class. Academies with more than 10 coaches use the Institute plan, which covers unlimited coaches.",
+    "audience": "coach",
+    "source": "CoachPricingPage"
   },
   {
     "q": "Is it really free?",
@@ -503,9 +539,15 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Is the live chess classroom free?",
-    "a": "Yes. Every coach on Chess Nexus gets the live classroom, including free coaches — one class a day (up to 40 minutes) with up to 4 students plus you, the coach. Pro ($19 a month, 70 students) and Coach ($33 a month, 150 students) give you unlimited classes a day, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
+    "a": "Yes. Every coach on Chess Nexus gets the live classroom free — unlimited classes, unlimited students in the room, and classes up to 120 minutes or with no time limit at all.",
     "audience": "coach",
     "source": "LiveClassroomPage"
+  },
+  {
+    "q": "Is the live classroom limited?",
+    "a": "No. Every coach can run unlimited live classes a day, with no time limit on a class and unlimited students in the room.",
+    "audience": "coach",
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "Is the puzzle race free?",
@@ -515,7 +557,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "Is the repertoire trainer free?",
-    "a": "It's a premium tool. It's free for Chess Nexus supporters and for coaches on a paid plan, and free coaches get it during their first three months. It can also be unlocked with XP earned by playing.",
+    "a": "It's a premium tool. It's free for Chess Nexus supporters and for coaches. It can also be unlocked with XP earned by playing.",
     "audience": "player",
     "source": "OpeningRepertoirePage"
   },
@@ -526,34 +568,22 @@ export const GENERATED_ANSWERS = [
     "source": "ChessStudyPage"
   },
   {
-    "q": "Is there a catch or a cost to refer?",
-    "a": "No. Referring is free, sharing your link takes seconds, and both you and the coaches you invite start on the free-forever plan. You only ever earn — there's nothing to lose.",
-    "audience": "coach",
-    "source": "CoachReferralPage"
-  },
-  {
     "q": "Is there a chess community I can join?",
     "a": "Yes. The Chess Nexus social hub lets you add friends, join clubs, chat, follow a live activity feed and compete on community leaderboards — all free with no ads.",
     "audience": "player",
     "source": "ChessCommunityPage"
   },
   {
-    "q": "Is there a discount for more coaches?",
-    "a": "Academy plans are flat-priced by coach count, so the saving is built into the plan itself rather than applied as a per-coach discount: $199 covers unlimited coaches. Paying for three months at once takes 10% off.",
+    "q": "Is there any fee at all?",
+    "a": "Only a small one-time verification fee before your first live class — ₹100 for an individual coach, or ₹250 once for a whole academy. It confirms every coach teaching live is a real coach, with no bots or fake accounts, and it is never asked again.",
     "audience": "coach",
-    "source": "ChessAcademyPricingPage"
+    "source": "CoachPricingPage"
   },
   {
-    "q": "Is there a discount for paying for several coaches at once?",
-    "a": "Academy plans are flat-priced by coach count — $89 for up to 5 coaches, $129 for up to 10, and $199 for unlimited coaches — so the saving is already built into the plan rather than added as a per-coach discount. Paying for three months at once takes 10% off.",
+    "q": "Is there free software for running a chess academy?",
+    "a": "Yes. Chess Nexus is free for a chess academy with up to 10 coaches. Every coach gets 100 students and the full unlimited live classroom, and the head of the academy gets one dashboard over every coach, student and class.",
     "audience": "coach",
-    "source": "ChessAcademyPage"
-  },
-  {
-    "q": "Is this a trial?",
-    "a": "No. A trial is a countdown that ends with a card prompt. This is the paid Pro plan, granted free for twelve months. When it ends you fall back to the free plan rather than losing access.",
-    "audience": "coach",
-    "source": "FoundingCoachesPage"
+    "source": "FreeAcademySoftwarePage"
   },
   {
     "q": "What are daily chess puzzles?",
@@ -566,12 +596,6 @@ export const GENERATED_ANSWERS = [
     "a": "Masters games are real games played by chess masters, grandmasters and World Champions — from historic immortal games to modern super-grandmaster encounters. Replaying these games is one of the oldest and most effective ways to learn chess, because you see strong plans, attacks and endgames in the positions they actually arose.",
     "audience": "player",
     "source": "MastersGamesPage"
-  },
-  {
-    "q": "What are the restrictions on the free coach plan?",
-    "a": "Six: the roster stops at 30 students; one live class per calendar day; each class is capped at 40 minutes; a live room holds 4 students plus the coach; courses are capped at 30 with up to 3 lessons each; and creating unlimited Team Race and Monthly Focus events is reserved for the paid plans, though any coach may create one Monthly Focus once for free. Nothing else is limited.",
-    "audience": "coach",
-    "source": "FreeCoachPlanPage"
   },
   {
     "q": "What can a chess coach do on Chess Nexus?",
@@ -592,12 +616,6 @@ export const GENERATED_ANSWERS = [
     "source": "LiveClassroomPage"
   },
   {
-    "q": "What currency is my reward in?",
-    "a": "Your reward is converted into your own home currency, so it's always spendable on your own checkout — even if the coach you referred paid in a different currency. An Indian coach earns in ₹, a US coach in $.",
-    "audience": "coach",
-    "source": "CoachReferralPage"
-  },
-  {
     "q": "What does each coach get in an academy?",
     "a": "Every coach in the academy gets a full coach account: their own student roster of up to 100 students, course builder, assignments, attendance, class schedule, parent progress reports and the built-in live classroom with unlimited classes a day, unlimited students in the room and classes up to 120 minutes or with no time limit at all. Every plan also makes each coach an elite coach — unlimited Team Race events and unlimited Monthly Focus challenges — plus premium endgames, the premium blunder library, unlimited courses and lessons and a cloud opening repertoire.",
     "audience": "coach",
@@ -610,20 +628,8 @@ export const GENERATED_ANSWERS = [
     "source": "PracticeStreakPage"
   },
   {
-    "q": "What happens if I go over 30 students?",
-    "a": "Nothing is deleted. You are held at the free plan's limits rather than losing access, and every student, course, assignment and attendance record stays exactly where it is. You simply cannot add the 21st student until you upgrade or remove someone.",
-    "audience": "coach",
-    "source": "FreeCoachPlanPage"
-  },
-  {
-    "q": "What happens if my paid plan expires?",
-    "a": "You're moved back to the free plan's limits rather than losing access. Your students, courses and history stay exactly where they are.",
-    "audience": "coach",
-    "source": "CoachPricingPage"
-  },
-  {
     "q": "What happens if the academy plan expires?",
-    "a": "Coaches are not locked out. Each member coach keeps their current plan on a short exit trial so they have time to set up their own subscription, and every student, course and record stays exactly where it is.",
+    "a": "If the academy has 10 coaches or fewer, it simply moves to the free plan. Otherwise coaches are not locked out: each member coach keeps their current plan on a short exit trial so they have time to set up their own subscription, and every student, course and record stays exactly where it is.",
     "audience": "coach",
     "source": "ChessAcademyPricingPage"
   },
@@ -641,7 +647,7 @@ export const GENERATED_ANSWERS = [
   },
   {
     "q": "What is a chess academy account on Chess Nexus?",
-    "a": "An academy is an overlay over normal coach accounts. The head of the academy invites coaches in, pays for all of their plans in one place, and oversees every coach, student, class and assignment from one aggregated dashboard. Each coach keeps their own students and their own workspace — nothing is taken away from them.",
+    "a": "An academy is an overlay over normal coach accounts. The head of the academy invites coaches in — up to 10 coaches free — and oversees every coach, student, class and assignment from one aggregated dashboard. Each coach keeps their own students and their own workspace — nothing is taken away from them.",
     "audience": "coach",
     "source": "ChessAcademyPage"
   },
@@ -688,8 +694,8 @@ export const GENERATED_ANSWERS = [
     "source": "PracticeStreakPage"
   },
   {
-    "q": "What is the difference between the three plans?",
-    "a": "Only the number of coaches. Starter covers up to 5 coaches, Growth up to 10, and Institute is unlimited. Everything else is identical on all three: 100 students for every coach, unlimited live classes a day with unlimited students in the room, classes up to 120 minutes or with no time limit, unlimited courses and lessons, premium endgames, the premium blunder library, a cloud opening repertoire and elite-coach perks for every coach.",
+    "q": "What is the difference between the free and paid academy plans?",
+    "a": "Only the number of coaches. Free covers up to 10 coaches, and Institute is unlimited. Everything else is identical on both: 100 students for every coach, unlimited live classes a day with unlimited students in the room, classes up to 120 minutes or with no time limit, unlimited courses and lessons, premium endgames, the premium blunder library, a cloud opening repertoire and elite-coach perks for every coach.",
     "audience": "coach",
     "source": "ChessAcademyPricingPage"
   },
@@ -712,16 +718,10 @@ export const GENERATED_ANSWERS = [
     "source": "CoachGuidePage"
   },
   {
-    "q": "What's the difference between the three plans?",
-    "a": "The classroom is in every plan. Free gives you a taste of it — one class a day, up to 40 minutes, up to 4 students in the room. Pro and Coach both unlock it completely: unlimited classes, unlimited students in the room, and classes up to 120 minutes or with no time limit at all. After that the only difference is how many students you can teach — 30 on Free, 70 on Pro, 150 on Coach — plus the premium coaching tools on Coach.",
+    "q": "What software do chess coaches use to run online classes?",
+    "a": "Chess Nexus gives a chess coach everything in one place: a roster of up to 150 students, unlimited batches, 7 assignment types, unlimited courses, a class schedule, automatic attendance, fee tracking, parent progress reports and a built-in live classroom with video, screen share and one shared board. It is free for every individual coach.",
     "audience": "coach",
-    "source": "CoachPricingPage"
-  },
-  {
-    "q": "When do I get the reward?",
-    "a": "The reward is granted when the coach you referred makes their first paid subscription — not just when they sign up. This keeps the program fair: real, active coaches earn real credit.",
-    "audience": "coach",
-    "source": "CoachReferralPage"
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "Where do the endgame positions come from?",

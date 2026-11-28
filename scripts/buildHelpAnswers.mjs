@@ -69,7 +69,11 @@ function extract(source) {
   return out;
 }
 
-const files = fs.readdirSync(SRC).filter(f => f.endsWith('.jsx'));
+// COACH FREE PROMO (2026-11-26): the founding-coaches page ("Pro plan free for a
+// year") redirects to pricing while every coach is free, so its answers must not
+// reach the help assistant. Remove this exclusion when the paid plans return.
+const PROMO_EXCLUDED = new Set(['FoundingCoachesPage.jsx', 'CoachReferralPage.jsx']);
+const files = fs.readdirSync(SRC).filter(f => f.endsWith('.jsx') && !PROMO_EXCLUDED.has(f));
 const seen = new Set();
 const entries = [];
 
