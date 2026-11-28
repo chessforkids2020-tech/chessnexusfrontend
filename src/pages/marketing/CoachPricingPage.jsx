@@ -45,7 +45,7 @@ const FAQ = [
   },
   {
     q: "Is there any fee at all?",
-    a: "Only a small one-time verification fee before your first live class — ₹100 for an individual coach, or ₹250 once for a whole academy. It confirms every coach teaching live is a real coach, with no bots or fake accounts, and it is never asked again.",
+    a: "Only a small one-time verification fee — ₹100 for an individual coach, or ₹250 once for a whole academy. It is due within your first 7 days, and live classes need it before the first class. It confirms every coach is a real coach, with no bots or fake accounts, and it is never asked again.",
   },
   {
     q: "Do I need a paid plan to teach live?",
@@ -150,7 +150,7 @@ export default function CoachPricingPage() {
       <section className="mkt-section" aria-label={tr("Verification")}>
         <h2>{tr("🛡️ One-time coach verification")}</h2>
         <p className="mkt-p">
-          {tr("Before your first live class there is a small one-time verification fee — ₹100 for an individual coach, or ₹250 once for a whole academy. It confirms every coach teaching live is a real coach, with no bots or fake accounts, so the live classrooms stay safe for kids. It is never asked again.")}
+          {tr("There is a small one-time verification fee — ₹100 for an individual coach, or ₹250 once for a whole academy. It is due within your first 7 days, and live classes need it before the first class. It confirms every coach is a real coach, with no bots or fake accounts, so the platform stays safe for kids. It is never asked again.")}
         </p>
       </section>
 

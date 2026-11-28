@@ -241,6 +241,10 @@ export default function CoachOnboarding() {
 
             <div className="coach-onboard-verify-note">
               {tr("🛡️ New coaches are verified by the Nexus team (usually within 12 hours) before adding students — this keeps the community safe for kids.")}
+              {/* 7-day rule (2026-11-28): stated up front so nobody is surprised. */}
+              <div style={{ marginTop: 6 }}>
+                {tr("A small one-time verification fee is due within your first 7 days — live classes need it before the first class.")}
+              </div>
             </div>
 
             {/* Coach reference pages — open in a new tab so onboarding isn't lost. */}

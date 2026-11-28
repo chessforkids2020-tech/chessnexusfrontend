@@ -1,0 +1,39 @@
+/* CoachVerificationGate — "N days left" bar + 7-days-over lock screen. */
+
+.cvg-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+  margin: 0 0 14px; padding: 10px 14px; border-radius: 12px;
+  font-size: 13.5px; line-height: 1.45; color: var(--color-text, #e2e8f0);
+  background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.3);
+}
+.cvg-bar.is-urgent {
+  background: rgba(245, 158, 11, 0.1); border-color: rgba(245, 158, 11, 0.45);
+}
+.cvg-bar-text { flex: 1 1 260px; }
+.cvg-bar-note { color: var(--color-text-muted, #9aa4ad); }
+.cvg-bar-btn {
+  flex-shrink: 0; padding: 7px 14px; border-radius: 9px; border: none; cursor: pointer;
+  font-family: inherit; font-weight: 700; font-size: 13px; color: #04121a;
+  background: linear-gradient(135deg, #22d3ee, #10b981);
+}
+.cvg-bar.is-urgent .cvg-bar-btn { background: linear-gradient(135deg, #fbbf24, #f59e0b); }
+.cvg-pay { margin-bottom: 14px; }
+
+.cvg-lock {
+  min-height: 70vh; display: grid; place-items: center; padding: 24px 16px;
+}
+.cvg-lock-card {
+  width: 100%; max-width: 560px; text-align: center;
+  padding: 28px 24px; border-radius: 18px;
+  background: var(--color-surface, rgba(20, 26, 34, 0.75));
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  animation: cvg-in 0.5s cubic-bezier(.2,.7,.2,1) both;
+}
+.cvg-lock-icon { font-size: 40px; }
+.cvg-lock-title { font-size: 22px; font-weight: 800; margin: 8px 0 10px; color: var(--color-text, #e2e8f0); }
+.cvg-lock-sub {
+  font-size: 14px; line-height: 1.6; margin: 0 0 18px;
+  color: var(--color-text-muted, #9aa4ad);
+}
+@keyframes cvg-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cvg-lock-card { animation: none; } }

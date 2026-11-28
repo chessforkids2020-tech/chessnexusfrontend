@@ -109,7 +109,7 @@ const FAQ = [
   },
   {
     q: "Is anything paid at all?",
-    a: "Only a small one-time verification fee before your first live class (₹100 for an individual coach). It confirms that every coach teaching live is a real coach — no bots or fake accounts — so live classrooms stay safe for kids. It is never asked again.",
+    a: "Only a small one-time verification fee (₹100 for an individual coach), due within your first 7 days — live classes need it before the first class. It confirms that every coach is a real coach — no bots or fake accounts — so the platform stays safe for kids. It is never asked again.",
   },
   {
     q: "I run an academy with several coaches. Is there something for that?",

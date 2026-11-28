@@ -48,9 +48,9 @@ Every individual chess coach gets the full coach plan **free**:
 - **Premium tools**: premium endgames (free for the coach's students in courses
   and assignments), premium blunder library, opening repertoire trainer.
 - No card is required to start. The only charge is a small **one-time coach
-  verification fee before the first live class** (₹100 for an individual
-  coach), which confirms every coach teaching live is a real coach — no bots or
-  fake accounts. It is never asked again.
+  verification fee** (₹100 for an individual coach), due within the coach's
+  first 7 days; live classes need it before the first class. It confirms every
+  coach is a real coach — no bots or fake accounts. It is never asked again.
 
 Pages:
 
@@ -112,8 +112,8 @@ dashboard. Each coach keeps their own students and workspace.
 - Academy name and logo, chat with every coach, activity for every coach.
 - A coach can ask to leave; the academy sets them up as an individual coach and
   their students and history stay with them.
-- One-time academy verification fee: ₹250 for the whole academy, before its
-  first live class. Never asked again.
+- One-time academy verification fee: ₹250 for the whole academy, due within
+  the academy's first 7 days (live classes need it first). Never asked again.
 
 Pages:
 

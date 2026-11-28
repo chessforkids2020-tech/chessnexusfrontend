@@ -67,7 +67,7 @@ const FAQ = [
   },
   {
     q: "Is anything paid at all?",
-    a: "Only a small one-time verification fee of ₹250 for the whole academy, before its first live class. It confirms the academy's coaches are real coaches — no bots or fake accounts — so live classrooms stay safe for kids. It is never asked again.",
+    a: "Only a small one-time verification fee of ₹250 for the whole academy, due within the academy's first 7 days — live classes need it before the first class. It confirms the academy's coaches are real coaches — no bots or fake accounts — so the platform stays safe for kids. It is never asked again.",
   },
   {
     q: "Can the head of the academy teach their own students?",

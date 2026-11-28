@@ -20,10 +20,11 @@ Last updated: 2026-11-28
 - Saved assignment packs: **50**.
 - Ads: **none**.
 - Card required to start: **no**.
-- Only charge: a **one-time verification fee before the first live class**
-  (₹100 for an individual coach). It confirms every coach teaching live is a
-  real coach — no bots or fake accounts — so classrooms stay safe for kids.
-  It is never asked again.
+- Only charge: a **one-time verification fee** (₹100 for an individual
+  coach), due within the coach's first 7 days. Live classes need it before the
+  first class; the other coach tools work during those 7 days. It confirms
+  every coach is a real coach — no bots or fake accounts — so the platform stays
+  safe for kids. It is never asked again.
 
 ## Students and batches
 

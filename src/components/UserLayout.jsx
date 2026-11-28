@@ -8,6 +8,7 @@ import StudyPuzzleSidebar from './StudyPuzzleSidebar';
 import Footer from './Footer';
 import FeedbackPromptGate from './FeedbackPromptGate';
 import ChatToasts from './ChatToasts';
+import CoachVerificationGate from './CoachVerificationGate';
 import './UserLayout.css';
 import { t as tr } from '../i18n/LanguageContext';
 
@@ -188,7 +189,11 @@ export default function UserLayout({ children, showFooter = true }) {
           )}
 
           <div className={`user-main-content ${hideSidebar ? 'no-sidebar' : 'with-sidebar'} ${useNarrowSidebar ? 'narrow-sidebar' : ''} ${isMobile ? 'mobile' : 'desktop'} ${isLandscape ? 'landscape' : ''}`}>
-            {children}
+            {/* Coach + academy areas: one-time verification fee — "days left" bar,
+                then a pay screen once the 7 days are over. Students never see it. */}
+            {(inCoachArea || inAcademyArea)
+              ? <CoachVerificationGate>{children}</CoachVerificationGate>
+              : children}
           </div>
         </>
       </div>

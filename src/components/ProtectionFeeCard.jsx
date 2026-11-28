@@ -27,7 +27,9 @@ function loadRazorpayScript() {
 const SYM = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AUD: 'A$', CAD: 'C$', SGD: 'S$', AED: 'د.إ' };
 const formatFee = (p) => p ? `${SYM[p.currency] || p.currency + ' '}${(p.amount / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : '';
 
-export default function ProtectionFeeCard({ showPaid = false, onPaid, style }) {
+// hideText: just title + pay button — used where the surrounding screen already
+// explains why (CoachVerificationGate's lock screen).
+export default function ProtectionFeeCard({ showPaid = false, onPaid, style, hideText = false }) {
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -39,8 +41,10 @@ export default function ProtectionFeeCard({ showPaid = false, onPaid, style }) {
   useEffect(() => { load(); }, [load]);
 
   const done = async () => {
-    setMsg(tr('✅ Verification fee paid — you can start live classes now.'));
+    setMsg(tr('✅ Verification fee paid — thank you! Live classes and every coach tool are unlocked.'));
     await load();
+    // Lets CoachVerificationGate drop its "days left" bar / lock screen.
+    try { window.dispatchEvent(new Event('protection-paid')); } catch { /* old browsers */ }
     if (onPaid) onPaid();
   };
 
@@ -99,13 +103,13 @@ export default function ProtectionFeeCard({ showPaid = false, onPaid, style }) {
       <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>
         🛡️ {tr('One-time coach verification fee')}{st.canPay && <> — {formatFee(st.price)}</>}
       </div>
-      <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--color-text-muted, #9aa4ad)' }}>
+      {!hideText && <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--color-text-muted, #9aa4ad)' }}>
         {academyCoach
           ? tr('Every coach on Chess Nexus is verified with a small one-time fee before teaching live, so only real coaches can teach live — no bots or fake accounts. For your academy, the academy head pays it once and it covers every coach — you don\'t pay anything. Ask your academy head to pay it from Academy billing.')
           : st.scope === 'academy'
             ? tr('Every coach on Chess Nexus is verified with a small one-time fee before teaching live, so only real coaches can teach live — no bots or fake accounts, and the live classrooms stay safe for kids. As academy head you pay it once, and it covers every coach in your academy.')
             : tr('Every coach on Chess Nexus is verified with a small one-time fee before teaching live, so only real coaches can teach live — no bots or fake accounts, and the live classrooms stay safe for kids. You pay once, never again.')}
-      </div>
+      </div>}
       {st.canPay && (
         <button type="button" onClick={pay} disabled={busy} style={btn}>
           {busy ? tr('Opening payment…') : tr('Pay {fee} — one time', { fee: formatFee(st.price) })}

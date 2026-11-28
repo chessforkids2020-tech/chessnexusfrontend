@@ -21,8 +21,9 @@ Last updated: 2026-11-28
   **unlimited students in the room**.
 - Coaches never handle billing or enter a card.
 - Only charge: a **one-time academy verification fee of ₹250** for the whole
-  academy, before its first live class. It confirms the academy's coaches are
-  real coaches — no bots or fake accounts. It is never asked again.
+  academy, due within the academy's first 7 days (live classes need it before
+  the first class). It confirms the academy's coaches are real coaches — no bots
+  or fake accounts. It is never asked again.
 - Ads: **none**.
 
 ## How it works
