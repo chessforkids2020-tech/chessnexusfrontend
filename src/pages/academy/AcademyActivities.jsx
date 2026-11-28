@@ -91,7 +91,9 @@ export default function AcademyActivities() {
   const [saving, setSaving] = useState(false);
 
   // Inline create forms.
-  const [tr, setTr] = useState({ raceName: '', topic: '', duration: 10, scheduledStartTime: defaultStartLocal() });
+  // Team Race form. NOT named `tr` — that shadowed the translation function
+  // and crashed the page ("v is not a function") on every tr("…") call.
+  const [teamForm, setTeamForm] = useState({ raceName: '', topic: '', duration: 10, scheduledStartTime: defaultStartLocal() });
   const [mf, setMf] = useState({ title: '', theme: 'tactics', startDate: '', endDate: '' });
   const [topics, setTopics] = useState([]);
 
@@ -119,7 +121,7 @@ export default function AcademyActivities() {
       .then(r => {
         const list = r.data?.topics || [];
         setTopics(list);
-        if (list.length) setTr(v => (v.topic ? v : { ...v, topic: list[0].id }));
+        if (list.length) setTeamForm(v => (v.topic ? v : { ...v, topic: list[0].id }));
       })
       .catch(() => {});
   }, []);
@@ -130,17 +132,17 @@ export default function AcademyActivities() {
     setSaving(true); setErr(''); setMsg('');
     try {
       const res = await api.post('/api/academy-activities/team-race', {
-        raceName: tr.raceName.trim(),
-        topic: tr.topic,
-        duration: Number(tr.duration) * 60, // model stores seconds
-        scheduledStartTime: new Date(tr.scheduledStartTime).toISOString(),
+        raceName: teamForm.raceName.trim(),
+        topic: teamForm.topic,
+        duration: Number(teamForm.duration) * 60, // model stores seconds
+        scheduledStartTime: new Date(teamForm.scheduledStartTime).toISOString(),
       });
       const reach = res.data?.reach;
       setMsg(reach
         ? tr("Team Race created for {students} student{v1} across {coaches} coach{v3}.", { students: reach.students, v1: reach.students === 1 ? '' : 's', coaches: reach.coaches, v3: reach.coaches === 1 ? '' : 'es' })
         : 'Team Race created.');
       setForm(null);
-      setTr({ raceName: '', topic: topics[0]?.id || '', duration: 10, scheduledStartTime: defaultStartLocal() });
+      setTeamForm({ raceName: '', topic: topics[0]?.id || '', duration: 10, scheduledStartTime: defaultStartLocal() });
       load();
     } catch (e2) {
       setErr(e2.response?.data?.message || 'Could not create the team race.');
@@ -262,24 +264,24 @@ export default function AcademyActivities() {
           <div className="acad-act-grid">
             <label>
               <span>{tr("Race name")}</span>
-              <input value={tr.raceName} onChange={e => setTr({ ...tr, raceName: e.target.value })}
+              <input value={teamForm.raceName} onChange={e => setTeamForm({ ...teamForm, raceName: e.target.value })}
                      placeholder={tr("Friday Team Sprint")} required maxLength={80} />
             </label>
             <label>
               <span>{tr("Topic")}</span>
-              <select value={tr.topic} onChange={e => setTr({ ...tr, topic: e.target.value })} required>
+              <select value={teamForm.topic} onChange={e => setTeamForm({ ...teamForm, topic: e.target.value })} required>
                 {topics.map(t => <option key={t.id} value={t.id}>{t.name || t.id}</option>)}
               </select>
             </label>
             <label>
               <span>{tr("Duration (minutes)")}</span>
-              <input type="number" min={1} max={120} value={tr.duration}
-                     onChange={e => setTr({ ...tr, duration: e.target.value })} required />
+              <input type="number" min={1} max={120} value={teamForm.duration}
+                     onChange={e => setTeamForm({ ...teamForm, duration: e.target.value })} required />
             </label>
             <label>
               <span>{tr("Starts at")}</span>
-              <input type="datetime-local" value={tr.scheduledStartTime}
-                     onChange={e => setTr({ ...tr, scheduledStartTime: e.target.value })} required />
+              <input type="datetime-local" value={teamForm.scheduledStartTime}
+                     onChange={e => setTeamForm({ ...teamForm, scheduledStartTime: e.target.value })} required />
             </label>
           </div>
           <div className="acad-act-formbtns">

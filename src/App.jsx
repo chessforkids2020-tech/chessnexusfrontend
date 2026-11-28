@@ -337,6 +337,10 @@ function CoachRoute({ children }) {
   const [state, setState] = React.useState({ isCoach: false, noToolsOwner: false });
 
   React.useEffect(() => {
+    // Wait for auth to finish. On a reload `user` is null while it loads; marking
+    // the check done then (as "not a coach") made the first render after auth
+    // redirect a real coach to /coach/onboarding before the status call ran.
+    if (loading) return;
     // Only guests / logged-out are decided synchronously below; everyone else
     // waits for the fresh status.
     if (!user || user.isGuest || user.role === 'guest') { setChecked(true); return; }
@@ -357,7 +361,7 @@ function CoachRoute({ children }) {
       if (alive) { setState({ isCoach, noToolsOwner }); setChecked(true); }
     })();
     return () => { alive = false; };
-  }, [user, inCoachArea]);
+  }, [user, inCoachArea, loading]);
 
   if (loading) return <div style={{ textAlign: 'center', padding: 50 }}>{tr("Loading…")}</div>;
   if (!user) return <Navigate to="/login" replace />;
