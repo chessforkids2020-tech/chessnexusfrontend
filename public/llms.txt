@@ -37,6 +37,11 @@ Two audiences:
 Every individual chess coach gets the full coach plan **free**:
 
 - **Up to 150 students**, unlimited batches.
+- **Follow every student**: their games on Chess Nexus, Lichess and Chess.com
+  plus puzzle progress on one page; **analyse a student's last 50 games in one
+  click** (on any of the three sites) to spot recurring weaknesses by game phase
+  and opening, then **assign targeted exercises**. Share studies and homework,
+  and post announcements to a whole batch in its group chat.
 - **Unlimited live classroom**: unlimited classes a day, no time limit on a
   class, unlimited students in the room.
 - **7 assignment types**, **unlimited courses and lessons**, up to 50 saved
@@ -47,6 +52,7 @@ Every individual chess coach gets the full coach plan **free**:
   chat, a one-time **trial class link** for prospective students.
 - **Premium tools**: premium endgames (free for the coach's students in courses
   and assignments), premium blunder library, opening repertoire trainer.
+- No subscription, no ads and no third-party trackers.
 - No card is required to start. The only charge is a small **one-time coach
   verification fee** (₹100 for an individual coach), due within the coach's
   first 7 days; live classes need it before the first class. It confirms every

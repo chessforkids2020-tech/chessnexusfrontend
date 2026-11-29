@@ -18,13 +18,30 @@ Last updated: 2026-11-28
 - Live classes: **unlimited**, **no time limit**, **unlimited students in the room**.
 - Assignment types: **7**. Courses and lessons: **unlimited**.
 - Saved assignment packs: **50**.
-- Ads: **none**.
+- Ads: **none**. Third-party trackers: **none**.
 - Card required to start: **no**.
 - Only charge: a **one-time verification fee** (₹100 for an individual
   coach), due within the coach's first 7 days. Live classes need it before the
   first class; the other coach tools work during those 7 days. It confirms
   every coach is a real coach — no bots or fake accounts — so the platform stays
   safe for kids. It is never asked again.
+
+## What a coach does with their students
+
+- Follow each student's games on **Chess Nexus, Lichess and Chess.com**, and
+  their puzzle progress, on one page.
+- **Analyse a student's last 50 games in one click** — on Chess Nexus, Lichess
+  or Chess.com.
+- **Spot recurring weaknesses**: which game phase loses points (opening,
+  middlegame, endgame) and which openings keep going wrong.
+- **Assign targeted exercises** for exactly that weakness: puzzles on that
+  theme, positions to play out against Stockfish, or a study chapter.
+- **Share studies and homework** with one student or a whole batch.
+- **Announce to the whole class**: one message to a batch in its group chat.
+- **Build opening repertoires** and drill them with the repertoire trainer.
+- **No subscription, no ads, no third-party trackers.**
+- Students are added by username or invite code (they keep their own
+  account); coaches cannot create student logins.
 
 ## Students and batches
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../api";
+import AdminLiveClassesPanel from "../components/admin/AdminLiveClassesPanel";
 import {
   Chart as ChartJS, CategoryScale, LinearScale, BarElement, PointElement, LineElement,
   ArcElement, Title, Tooltip, Legend, Filler
@@ -25,6 +26,7 @@ const TABS = [
   { key: 'performance', label: 'Performance', icon: '📈' },
   { key: 'realtime', label: 'Real-time', icon: '⚡' },
   { key: 'livefeed', label: 'Live Feed', icon: '📡' },
+  { key: 'liveclasses', label: 'Live Classes', icon: '🎥' },
   { key: 'alerts', label: 'Alerts', icon: '⚠️' }
 ];
 
@@ -352,12 +354,16 @@ export default function AdminAnalyticsPage() {
           <div>
             <h1 style={s.h1}>{TABS.find(t => t.key === tab)?.icon} {TABS.find(t => t.key === tab)?.label}</h1>
             <p style={s.sub}>
-              {tab === 'overview' ? 'Live pulse of your platform.' : `Showing ${rangeLabel} (green-tagged) · orange tags use a fixed window.`}
+              {tab === 'overview' ? 'Live pulse of your platform.'
+                : tab === 'liveclasses' ? 'How busy the LiveKit server (E2E Networks node) is — right now and each day.'
+                : `Showing ${rangeLabel} (green-tagged) · orange tags use a fixed window.`}
             </p>
           </div>
-          <div style={s.toggleGroup}>
-            {RANGES.map(r => <button key={r.key} style={range === r.key ? s.toggleActive : s.toggle} onClick={() => setRange(r.key)}>{r.label}</button>)}
-          </div>
+          {tab !== 'liveclasses' && (
+            <div style={s.toggleGroup}>
+              {RANGES.map(r => <button key={r.key} style={range === r.key ? s.toggleActive : s.toggle} onClick={() => setRange(r.key)}>{r.label}</button>)}
+            </div>
+          )}
         </div>
 
         {/* ===================== OVERVIEW ===================== */}
@@ -721,6 +727,9 @@ export default function AdminAnalyticsPage() {
             </Panel>
           </>
         )}
+
+        {/* ===================== LIVE CLASSES (LiveKit load) ===================== */}
+        {tab === 'liveclasses' && <AdminLiveClassesPanel s={s} />}
 
         {tab === 'livefeed' && (
           <Panel

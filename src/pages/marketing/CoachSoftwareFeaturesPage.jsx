@@ -33,6 +33,25 @@ const GROUPS = [
     ],
   },
   {
+    // What a coach actually DOES with students (added 2026-11-29). Each line is
+    // checked against the app: 50-game analysis on all three sites
+    // (routes/gameAnalysis.js), phase/opening weaknesses, batch group chat,
+    // repertoire trainer, and no third-party trackers (none in the frontend).
+    // NOT listed: "create accounts for students" — coaches link existing
+    // accounts; they can't create logins (not built).
+    icon: "🎯", h: tr("What you do with your students"),
+    items: [
+      ["Follow every game and puzzle", "See each student's games on Chess Nexus, Lichess and Chess.com, and their puzzle progress, on one page."],
+      ["Analyse 50 games in one click", "Analyse a student's last 50 games from Chess Nexus, Lichess or Chess.com with a single click."],
+      ["Spot recurring weaknesses", "The analysis shows where points keep being lost — opening, middlegame or endgame — and which openings keep going wrong."],
+      ["Assign targeted exercises", "Turn a weakness into homework: puzzles on that exact theme, positions to play out against Stockfish, or the right study chapter."],
+      ["Share studies & homework", "Send your studies, single chapters and homework to one student or a whole batch."],
+      ["Announce to the whole class", "Post one message to an entire batch in its group chat — everyone sees it at once."],
+      ["Build opening repertoires", "Build opening repertoires and drill them with the repertoire trainer, saved in the cloud."],
+      ["No subscription, ads or trackers", "No subscription, no ads and no third-party trackers — for you and for your students."],
+    ],
+  },
+  {
     icon: "📝", h: tr("Assignments & courses"),
     items: [
       ["7 assignment types", "Puzzle topics, a whole study, a single study chapter, timed Puzzle Rush, arena tournaments, play-vs-Stockfish positions built on a visual board, and custom tasks."],
@@ -94,6 +113,10 @@ const FAQ = [
   {
     q: "What software do chess coaches use to run online classes?",
     a: "Chess Nexus gives a chess coach everything in one place: a roster of up to 150 students, unlimited batches, 7 assignment types, unlimited courses, a class schedule, automatic attendance, fee tracking, parent progress reports and a built-in live classroom with video, screen share and one shared board. It is free for every individual coach.",
+  },
+  {
+    q: "Can I see my students' Lichess and Chess.com games?",
+    a: "Yes. Each student's page shows their games on Chess Nexus, Lichess and Chess.com together with their puzzle progress. With one click you can analyse their last 50 games on any of the three sites, see where they keep losing points — opening, middlegame or endgame — and assign targeted exercises for exactly that.",
   },
   {
     q: "Is every feature free for individual coaches?",
@@ -168,7 +191,9 @@ export default function CoachSoftwareFeaturesPage() {
           150 students, unlimited batches, 7 assignment types, unlimited courses, a class schedule,
           automatic attendance, fee tracking, parent progress reports, private races and tournaments,
           premium training tools and a built-in live classroom with unlimited classes, no time limit
-          and unlimited students in the room. There are no ads.
+          and unlimited students in the room. You can follow every student's games on Chess Nexus,
+          Lichess and Chess.com, analyse their last 50 games in one click, spot recurring weaknesses
+          and assign targeted exercises. No subscription, no ads and no third-party trackers.
         </p>
       </section>
 
@@ -189,7 +214,9 @@ export default function CoachSoftwareFeaturesPage() {
               <tr><td>{tr("Saved assignment packs")}</td><td>50</td></tr>
               <tr><td>{tr("Attendance, schedule, fees, parent reports")}</td><td>{tr("Included")}</td></tr>
               <tr><td>{tr("Premium endgames & repertoire trainer")}</td><td>{tr("Included")}</td></tr>
-              <tr><td>{tr("Ads")}</td><td>{tr("None")}</td></tr>
+              <tr><td>{tr("Games followed per student")}</td><td>{tr("Chess Nexus, Lichess, Chess.com")}</td></tr>
+              <tr><td>{tr("One-click game analysis")}</td><td>{tr("Last 50 games")}</td></tr>
+              <tr><td>{tr("Ads & third-party trackers")}</td><td>{tr("None")}</td></tr>
             </tbody>
           </table>
         </div>

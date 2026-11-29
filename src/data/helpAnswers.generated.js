@@ -6,7 +6,7 @@
 //
 //   node scripts/buildHelpAnswers.mjs
 //
-// 122 answers from 30 pages.
+// 123 answers from 30 pages.
 
 export const GENERATED_ANSWERS = [
   {
@@ -104,6 +104,12 @@ export const GENERATED_ANSWERS = [
     "a": "Yes. Coach-created arena races and tournaments are private by default — only your own accepted students can join. They never appear on the public Arena page, so there's no risk of outside players joining your class session.",
     "audience": "coach",
     "source": "ChessCoachingPage"
+  },
+  {
+    "q": "Can I see my students' Lichess and Chess.com games?",
+    "a": "Yes. Each student's page shows their games on Chess Nexus, Lichess and Chess.com together with their puzzle progress. With one click you can analyse their last 50 games on any of the three sites, see where they keep losing points — opening, middlegame or endgame — and assign targeted exercises for exactly that.",
+    "audience": "coach",
+    "source": "CoachSoftwareFeaturesPage"
   },
   {
     "q": "Can I set homework from a live chess class?",

@@ -3,6 +3,7 @@
 // Reuses the auth context (user + refreshUser) and the same API endpoints the sidebar used.
 import React, { useState } from 'react';
 import api from '../api';
+import { validateDisplayName } from '../utils/usernameRules';
 import { useAuth } from '../contexts/AuthContext';
 import CoachPromptCard from './CoachPromptCard';
 import FideTitleCard from './FideTitleCard';
@@ -184,9 +185,13 @@ export default function ProfilePanel() {
   const handleStartEdit = () => { setEditNameValue(user.displayName || user.username); setIsEditingName(true); };
   const handleSaveName = async () => {
     if (!editNameValue.trim()) return;
+    // Name rules (start with a letter/number; letters, numbers, spaces, - _ . only;
+    // no emoji) — say WHY before sending, and show the server's reason if refused.
+    const nameErr = validateDisplayName(editNameValue);
+    if (nameErr) { alert(tr(nameErr)); return; }
     setIsSavingName(true);
-    try { await api.put('/api/auth/profile', { displayName: editNameValue }); await refreshUser(); setIsEditingName(false); }
-    catch { alert(tr('Failed to update name')); }
+    try { await api.put('/api/auth/profile', { displayName: editNameValue.trim() }); await refreshUser(); setIsEditingName(false); }
+    catch (e) { alert(e.response?.data?.message ? tr(e.response.data.message) : tr('Failed to update name')); }
     finally { setIsSavingName(false); }
   };
 

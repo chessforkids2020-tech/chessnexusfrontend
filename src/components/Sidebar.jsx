@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api';
+import { validateDisplayName } from '../utils/usernameRules';
 import socket from '../socket';
 import { getSeenIds, markSeen } from '../utils/seenNotifications';
 import { useT } from '../i18n/LanguageContext';
@@ -501,14 +502,17 @@ export default function Sidebar({ user, onNavigate }) {
 
   const handleSaveName = async () => {
     if (!editNameValue.trim()) return;
-    
+    // Same name rules as signup — explain the problem instead of a bare failure.
+    const nameErr = validateDisplayName(editNameValue);
+    if (nameErr) { alert(t(nameErr)); return; }
+
     setIsSavingName(true);
     try {
-      await api.put('/api/auth/profile', { displayName: editNameValue });
+      await api.put('/api/auth/profile', { displayName: editNameValue.trim() });
       await refreshUser();
       setIsEditingName(false);
     } catch (error) {
-      alert('Failed to update name');
+      alert(error.response?.data?.message ? t(error.response.data.message) : t('Failed to update name'));
     } finally {
       setIsSavingName(false);
     }

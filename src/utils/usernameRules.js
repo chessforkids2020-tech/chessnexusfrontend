@@ -5,8 +5,8 @@
  * the backend is the real gate, this exists so the user sees the error before
  * submitting.
  *
- * Letters, numbers, underscores and hyphens. A separator may not start or end
- * the name, and may not repeat back-to-back.
+ * Letters, numbers, underscores and hyphens. A separator may not start
+ * or end the name, and may not repeat back-to-back.
  */
 export const MIN_LENGTH = 3;
 export const MAX_LENGTH = 20;
@@ -14,10 +14,10 @@ export const MAX_LENGTH = 20;
 export const USERNAME_REGEX = /^[a-zA-Z0-9](?:[_-]?[a-zA-Z0-9]+)*$/;
 
 export const USERNAME_CHARS_MESSAGE =
-  'Username can only contain letters, numbers, underscores and hyphens (not at the start or end)';
+  'Username can only use letters, numbers, hyphens (-) and underscores (_) — it must start and end with a letter or number';
 export const USERNAME_LENGTH_MESSAGE = `Username must be ${MIN_LENGTH}-${MAX_LENGTH} characters`;
 
-export const USERNAME_HINT = `${MIN_LENGTH}-${MAX_LENGTH} characters — letters, numbers, underscores and hyphens`;
+export const USERNAME_HINT = `${MIN_LENGTH}-${MAX_LENGTH} characters — letters, numbers, - and _ (start with a letter or number)`;
 
 /** Returns null when valid, else the error message. */
 export function validateUsername(username) {
@@ -42,6 +42,14 @@ export function countLetters(value) {
   return m ? m.length : 0;
 }
 
+// Display name (owner rule, 2026-11-29): start with a letter or number; then
+// only letters (any alphabet, accents ok), numbers, single spaces and - _
+// No emoji, no symbols. Mirrors backend/helpers/usernameRules.js.
+export const DISPLAY_NAME_REGEX = /^[\p{L}\p{N}][\p{L}\p{M}\p{N}_-]*(?: [\p{L}\p{M}\p{N}_-]+)*$/u;
+export const DISPLAY_START_MESSAGE = 'Display name must start with a letter or number';
+export const DISPLAY_CHARS_MESSAGE =
+  'Display name can only use letters, numbers, spaces, hyphens (-) and underscores (_) — no emojis or symbols';
+
 export const DISPLAY_MIN = 2;
 export const DISPLAY_MAX = 30;
 
@@ -52,6 +60,8 @@ export function validateDisplayName(displayName) {
   if (v.length < DISPLAY_MIN || v.length > DISPLAY_MAX) {
     return `Display name must be ${DISPLAY_MIN}-${DISPLAY_MAX} characters`;
   }
+  if (!/^[\p{L}\p{N}]/u.test(v)) return DISPLAY_START_MESSAGE;
+  if (!DISPLAY_NAME_REGEX.test(v)) return DISPLAY_CHARS_MESSAGE;
   if (countLetters(v) < MIN_LETTERS) return `Display name ${LETTER_COUNT_MESSAGE}`;
   return null;
 }
