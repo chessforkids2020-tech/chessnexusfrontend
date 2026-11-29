@@ -789,14 +789,25 @@ function TodayStrip() {
     </Link>
   );
 
-  // "My Coach" is gone: the dock's Coach tab opens the same page. "My Classes"
-  // stays only for a student with BOTH kinds of coach — the dock then opens
-  // My Coach, and this is their only route to the academy's classes.
-  if (hasAdminCoach && hasPrivateCoach) {
+  // Right after Help, where students have always found them (both were dropped
+  // 2026-11-28 in favour of the dock's Coach tab; students lost the buttons —
+  // restored 2026-11-29):
+  //   "My Classes" → students of the ADMIN (academy) coaches → /attendance
+  //   "My Coach"   → students of every other coach           → /my-coach
+  if (hasAdminCoach) {
     chips.push(
       <Link key="myclasses" to="/attendance" className="today-chip today-chip--todo">
         <span className="today-chip-emoji">&#127891;</span>
         <span className="today-chip-text">{tr("My Classes")}</span>
+        <span className="today-chip-go">&rarr;</span>
+      </Link>
+    );
+  }
+  if (hasPrivateCoach) {
+    chips.push(
+      <Link key="mycoach" to="/my-coach" className="today-chip today-chip--todo">
+        <span className="today-chip-emoji">&#127891;</span>
+        <span className="today-chip-text">{tr("My Coach")}</span>
         <span className="today-chip-go">&rarr;</span>
       </Link>
     );
