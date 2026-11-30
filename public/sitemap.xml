@@ -12,7 +12,7 @@
        to crawlers, so nothing on it could be read or cited) -->
   <url>
     <loc>https://www.chessnexus.in/</loc>
-    <lastmod>2026-07-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.00</priority>
   </url>
@@ -20,103 +20,103 @@
   <!-- Feature / landing pages (prerendered, unique HTML + canonical) -->
   <url>
     <loc>https://www.chessnexus.in/features</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-10-17</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-puzzles</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-tactics-race</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/play-chess-online</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/play-chess-with-friends</loc>
-    <lastmod>2026-06-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/masters-chess-games</loc>
-    <lastmod>2026-06-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/analyse-my-chess-game</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/improve-at-chess</loc>
-    <lastmod>2026-07-06</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-practice-streak</loc>
-    <lastmod>2026-08-06</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/3d-chess-arena-tournament</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-study</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-community</loc>
-    <lastmod>2026-06-10</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/live-chess-classroom</loc>
-    <lastmod>2026-07-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-endgame-training</loc>
-    <lastmod>2026-07-22</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-opening-repertoire</loc>
-    <lastmod>2026-07-22</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-courses</loc>
-    <lastmod>2026-07-22</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-progress-reports</loc>
-    <lastmod>2026-07-22</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
@@ -124,45 +124,45 @@
   <!-- Coaching / academy landing pages (prerendered) -->
   <url>
     <loc>https://www.chessnexus.in/chess-coaching</loc>
-    <lastmod>2026-07-09</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-coach-guide</loc>
-    <lastmod>2026-07-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-coach-pricing</loc>
-    <lastmod>2026-07-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-academy-software</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.90</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/chess-academy-pricing</loc>
-    <lastmod>2026-07-28</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <!-- COACH FREE PROMO (2026-11-26): referral page hidden (redirects).
   <url>
     <loc>https://www.chessnexus.in/chess-coach-referral</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
   -->
   <url>
     <loc>https://www.chessnexus.in/chess-coaching-questions</loc>
-    <lastmod>2026-07-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.80</priority>
   </url>
@@ -176,7 +176,7 @@
   </url>
   <url>
     <loc>https://www.chessnexus.in/privacy-policy</loc>
-    <lastmod>2026-05-24</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.30</priority>
   </url>
@@ -197,7 +197,7 @@
        "is Chess Nexus free?" for COACHES (the classes page above is for parents). -->
   <url>
     <loc>https://www.chessnexus.in/free-chess-coaching-software</loc>
-    <lastmod>2026-07-29</lastmod>
+    <lastmod>2026-11-28</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.90</priority>
   </url>
@@ -212,7 +212,7 @@
        300 chars without live data. Both would be soft-404s if indexed. -->
   <url>
     <loc>https://www.chessnexus.in/members</loc>
-    <lastmod>2026-07-29</lastmod>
+    <lastmod>2026-11-30</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.70</priority>
   </url>

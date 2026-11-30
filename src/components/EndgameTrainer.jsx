@@ -708,7 +708,7 @@ export default function EndgameTrainer({ emptyFallback = null }) {
           {" "}<strong>{data.coach.daysLeft} {tr("more day")}{data.coach.daysLeft === 1 ? "" : "s"}</strong>.
           {tr("After that you can still open them by spending XP, or")}{" "}
           <a href="/coach/subscription" style={{ color: "var(--color-warning)", fontWeight: 700 }}>{tr("subscribe")}</a>{" "}
-          to keep them free forever.
+          to keep them free.
         </div>
       )}
       <div style={S.grid}>

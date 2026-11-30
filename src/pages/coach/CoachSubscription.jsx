@@ -366,7 +366,7 @@ export default function CoachSubscription() {
       <div className="coach-dash-header">
         <div>
           <h1>{tr("💎 Coach Plans")}</h1>
-          <p className="coach-dash-sub">{tr("Free forever, or upgrade for more students and tools. Cancel anytime.")}</p>
+          <p className="coach-dash-sub">{tr("Every coach tool is free. Upgrade options are listed below.")}</p>
         </div>
         <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
       </div>
@@ -398,7 +398,7 @@ export default function CoachSubscription() {
                 <>Your Coach plan ended{periodEndDate ? tr(" on {periodEndDate}", { periodEndDate: periodEndDate }) : ''} — you're on the Free plan now
                   {tr("(up to")} {access.maxStudents} {tr("students). Your existing students are unaffected.")}</>
               ) : isOnFreePlan ? (
-                <>{tr("Free forever · up to")} {access.maxStudents} {tr("students · no card required")}</>
+                <>{tr("Free · no card required")}</>
               ) : (
                 <>{tr("Status:")} {status?.coachSubscription?.status} · {access.daysRemaining} {tr("day")}{access.daysRemaining === 1 ? '' : 's'} {tr("remaining")}</>
               )}

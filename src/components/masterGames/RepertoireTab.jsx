@@ -240,7 +240,7 @@ export default function RepertoireTab() {
           <strong>{access.coach.daysLeft} {tr("more day")}{access.coach.daysLeft === 1 ? '' : 's'}</strong>.
           {tr("After that, unlocking and saving lines costs XP — or")}{' '}
           <a href="/coach/subscription" style={{ color: C.gold, fontWeight: 700 }}>{tr("subscribe")}</a>{' '}
-          to keep it free forever.
+          to keep it free.
         </div>
       )}
       <div style={st.modeBar}>

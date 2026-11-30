@@ -518,4 +518,13 @@ export default {
   "One-click game analysis": "Análisis de partidas en un clic",
   "Last 50 games": "Últimas 50 partidas",
   "Ads & third-party trackers": "Anuncios y rastreadores de terceros",
+  "Every coach tool is free. Upgrade options are listed below.": "Todas las herramientas de entrenador son gratis. Las opciones de mejora están abajo.",
+  "Free · no card required": "Gratis · sin tarjeta",
+  "Every game, every site": "Cada partida, en cada web",
+  "Follow each student's games on Chess Nexus, Lichess and Chess.com and their puzzle progress, and analyse their last 50 games in one click to spot recurring weaknesses.": "Sigue las partidas de cada alumno en Chess Nexus, Lichess y Chess.com y su progreso en problemas, y analiza sus últimas 50 partidas con un clic para detectar debilidades que se repiten.",
+  "Targeted exercises": "Ejercicios específicos",
+  "Turn a weakness into homework — puzzles on that exact theme, positions to play out against Stockfish, or the right study chapter.": "Convierte una debilidad en tarea: problemas de ese mismo tema, posiciones para jugar contra Stockfish o el capítulo de estudio adecuado.",
+  "Everything for coaches is free": "Todo para entrenadores es gratis",
+  "— classroom, curriculum, homework, attendance, fees and parent reports, with the unlimited live classroom and no card on file.": "— aula, programa, tareas, asistencia, cuotas e informes para padres, con el aula en vivo ilimitada y sin tarjeta.",
+  "See everything included": "Ver todo lo incluido",
 };

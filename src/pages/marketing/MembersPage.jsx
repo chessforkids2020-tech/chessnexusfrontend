@@ -88,7 +88,7 @@ const ELITE_PERKS = [
 // What coaches can do. Everything here is on the free plan unless the entry
 // says otherwise — the free plan is the product, not a trial.
 const COACH_PERKS = [
-  { icon: "🎥", title: tr("Built-in live classroom"), desc: "Teach inside the app — HD video, screen share and one shared board. Give a student control to play their move, load studies, endgames, puzzles or master games onto the board, and run a waiting room with raise-hand, mic and camera controls. Attendance marks itself as students join. Free plan: unlimited classes a day, 40 minutes each, with up to 4 students; paid plans remove the limits." },
+  { icon: "🎥", title: tr("Built-in live classroom"), desc: "Teach inside the app — HD video, screen share and one shared board. Give a student control to play their move, load studies, endgames, puzzles or master games onto the board, and run a waiting room with raise-hand, mic and camera controls. Attendance marks itself as students join. Unlimited live classes and unlimited students in the room — free." },
   { icon: "📋", title: tr("Seven kinds of assignment"), desc: tr("Puzzle topics by theme or rating band, whole studies, timed Study Tests, Timed Races, Arena Tournaments, 'find the blunder' tasks from real games, and custom positions played out against Stockfish.") },
   { icon: "📚", title: tr("Course builder"), desc: tr("Build a course as your curriculum — order lessons from your own studies, Nexus studies, videos, master games and endgame positions, then enrol a whole batch at once and watch progress lesson by lesson.") },
   { icon: "👥", title: tr("Batches"), desc: tr("Group students into batches and assign work, courses and class times to the whole group instead of one student at a time.") },
@@ -99,6 +99,8 @@ const COACH_PERKS = [
   { icon: "🗂️", title: tr("Your coaching library"), desc: tr("Save assignment templates, positions and games you reuse, and pull from the Nexus blunder library instead of rebuilding the same homework each term.") },
   { icon: "🏁", title: tr("Private class activities"), desc: tr("Run Arena Races just for your own students — your batch competes together, with nobody else in the room.") },
   { icon: "💬", title: tr("Coach & class chat"), desc: tr("One-to-one chat with any student plus dedicated class group chats for announcements, puzzles and feedback.") },
+  { icon: "🔍", title: tr("Every game, every site"), desc: tr("Follow each student's games on Chess Nexus, Lichess and Chess.com and their puzzle progress, and analyse their last 50 games in one click to spot recurring weaknesses.") },
+  { icon: "🎯", title: tr("Targeted exercises"), desc: tr("Turn a weakness into homework — puzzles on that exact theme, positions to play out against Stockfish, or the right study chapter.") },
 ];
 
 function PerkList({ items }) {
@@ -197,6 +199,17 @@ export default function MembersPage() {
           line-height: 1.5;
         }
         
+        .mem-coach-hero {
+          margin: 4px 0 12px; font-size: clamp(24px, 4vw, 34px); font-weight: 800; line-height: 1.25;
+          background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
+          -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .mem-coach-nowrap { white-space: nowrap; }
+        .mem-coach-zero {
+          display: inline-block; margin-left: 8px; padding: 0 10px; border-radius: 10px; font-size: 0.9em;
+          color: #04121a; -webkit-text-fill-color: #04121a; background: linear-gradient(135deg, #fbbf24, #f59e0b);
+          box-shadow: 0 8px 22px rgba(245, 158, 11, 0.3); transform: rotate(-3deg);
+        }
         .mkt-free-badge {
           display: inline-block;
           background: rgba(16, 185, 129, 0.2);
@@ -599,11 +612,16 @@ export default function MembersPage() {
           {/* ── Coaches ── */}
           <section className="mkt-section" aria-label={tr("What coaches can do")}>
             <h2>{tr("🎓 Coaches")}</h2>
+            {/* The whole coach solution is free (owner, 2026-11-30): same headline
+                as the homepage; never a student cap, a class-length limit or a
+                free time period. */}
+            <p className="mem-coach-hero">
+              <span>{tr("Your Chess Academy.")}</span>{" "}
+              <span className="mem-coach-nowrap">{tr("Your Rules.")}<span className="mem-coach-zero">₹0</span></span>
+            </p>
             <p className="mkt-section-lead">
-              Run your whole coaching operation here — classroom, curriculum,
-              {tr("homework, attendance and parent reports. It is")}{" "}
-              {/* COACH FREE PROMO (2026-11-26) — paid copy in frontend/backups/coach-paid-2026-11-26/ */}
-              <strong>{tr("free")}</strong>{tr(", with no card on file — including the full live classroom.")}
+              <strong>{tr("Everything for coaches is free")}</strong>{" "}
+              {tr("— classroom, curriculum, homework, attendance, fees and parent reports, with the unlimited live classroom and no card on file.")}
             </p>
             <PerkList items={COACH_PERKS} />
           </section>
@@ -740,8 +758,8 @@ export default function MembersPage() {
                 <Link to="/chess-coaching" className="mkt-btn mkt-btn-primary">
                   {tr("Start coaching free")}
                 </Link>
-                <Link to="/chess-coach-pricing" className="mkt-btn mkt-btn-ghost">
-                  {tr("See coach plans")}
+                <Link to="/chess-coach-software-features" className="mkt-btn mkt-btn-ghost">
+                  {tr("See everything included")}
                 </Link>
                 <Link to="/contact" className="mkt-btn mkt-btn-ghost">
                   {tr("Contact us")}
