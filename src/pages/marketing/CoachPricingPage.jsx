@@ -92,6 +92,7 @@ export default function CoachPricingPage() {
       }}
       hero={{
         icon: "🎓",
+        coachTagline: true,
         h1: "Free for every coach",
         sub: tr("Individual coaches get every coaching tool free. Academies are free for up to 10 coaches. The full live classroom is included for everyone."),
         primary: { to: "/coach/onboarding", label: tr("Start coaching free") },

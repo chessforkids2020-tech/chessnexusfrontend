@@ -50,7 +50,7 @@ export default function ChessCoachingPage() {
     <FeaturePageLayout
       excludeSlug={CANONICAL}
       seo={{
-        title: tr("Chess Coaching Platform — Run Your Academy on Chess Nexus"),
+        title: tr("Chess Coaching Platform — Free for Coaches, Run Your Academy"),
         description:
           "Free chess coaching platform for coaches & academies: manage a student roster in batches, assign puzzles & Play-vs-Stockfish positions, build courses, run private class races, chat with students and send parents progress reports. Free.",
         keywords:
@@ -60,7 +60,8 @@ export default function ChessCoachingPage() {
       jsonLd={[webPageSchema, faqSchema]}
       hero={{
         icon: "🎓",
-        h1: "Chess Coaching Platform — Run Your Academy in One Place",
+        coachTagline: true,
+        h1: "Chess coaching platform — free for coaches",
         sub: tr("Chess Nexus gives chess coaches and academies a complete free toolkit: a student roster organised into batches, assignments you can build in seconds, a course builder, private class-only races, direct student chat, and progress reports parents actually understand."),
         primary: { label: tr("Start coaching free"), to: "/coach/onboarding" },
         secondary: { label: tr("Read the full coach guide"), to: "/chess-coach-guide" },

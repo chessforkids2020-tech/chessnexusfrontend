@@ -10,7 +10,8 @@ import { t as tr } from '../../i18n/LanguageContext';
  *
  * Props:
  *  - seo:   { title, description, keywords, canonical }  -> passed to <SEO/>
- *  - hero:  { icon, h1, sub, primary:{label,to}, secondary?:{label,to} }
+ *  - hero:  { icon, h1, sub, coachTagline?, primary:{label,to}, secondary?:{label,to} }
+ *           coachTagline: true -> highlighted "Your Chess Academy. Your Rules. ₹0" line
  *  - jsonLd: object | object[]  -> JSON-LD structured data injected via Helmet
  *  - excludeSlug: string        -> current page's slug, omitted from "Explore more"
  *  - children: the page body (sections)
@@ -45,6 +46,15 @@ export default function FeaturePageLayout({
       <div className="mkt-inner">
         <header className="mkt-hero">
           {hero.icon && <div className="mkt-hero-icon">{hero.icon}</div>}
+          {/* Coach / academy pages: the platform is free for coaches right now. */}
+          {hero.coachTagline && (
+            <p className="mkt-coach-tagline">
+              <span>{tr("Your Chess Academy.")}</span>{" "}
+              <span className="mkt-coach-tagline-nowrap">
+                {tr("Your Rules.")}<span className="mkt-coach-tagline-zero">₹0</span>
+              </span>
+            </p>
+          )}
           <h1>{hero.h1}</h1>
           {hero.sub && <p className="mkt-hero-sub">{hero.sub}</p>}
           <div className="mkt-free-badge">{tr("✅ 100% Free · No Ads, ever")}</div>

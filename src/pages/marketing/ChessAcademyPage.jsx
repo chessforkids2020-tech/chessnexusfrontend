@@ -114,7 +114,7 @@ export default function ChessAcademyPage() {
   return (
     <FeaturePageLayout
       seo={{
-        title: tr("Chess Academy Software — Manage Multiple Coaches in One Place"),
+        title: tr("Chess Academy Software — Free for up to 10 Coaches"),
         description:
           "Run your whole chess academy on Chess Nexus — free for up to 10 coaches. Invite your coaches and oversee every coach, student and class from one dashboard, while still coaching your own students as head coach. Every coach gets 100 students and an unlimited live classroom.",
         keywords:
@@ -123,7 +123,8 @@ export default function ChessAcademyPage() {
       }}
       hero={{
         icon: "🏫",
-        h1: "Chess academy software",
+        coachTagline: true,
+        h1: "Chess academy software — free for up to 10 coaches",
         sub:
           "Free for up to 10 coaches. Bring your coaches together in one place and oversee every coach, student and class from a single dashboard — while still teaching your own students as head coach.",
         primary: { to: "/chess-academy-pricing", label: tr("See academy pricing") },

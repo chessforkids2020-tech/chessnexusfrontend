@@ -43,6 +43,26 @@ function storageKey(userId) {
   return userId ? `boardTheme_${userId}` : 'boardTheme_guest';
 }
 
+// Server time (ms) of the board choice this browser last synced with the account.
+// The board colours are one setting shared with the physical ChessNexus board
+// (Board tools → Theme): when the account's time is newer, the choice was made
+// there (or on another device) and this browser adopts it. See User.boardThemeAt.
+function syncedAtKey(userId) {
+  return userId ? `boardThemeAt_${userId}` : 'boardThemeAt_guest';
+}
+function readBoardSyncedAt(userId) {
+  try { return Number(localStorage.getItem(syncedAtKey(userId))) || 0; } catch { return 0; }
+}
+function writeBoardSyncedAt(userId, at) {
+  if (!at) return;
+  try { localStorage.setItem(syncedAtKey(userId), String(at)); } catch { /* ignore */ }
+}
+// POST /appearance answers with the new boardThemeAt; remember it.
+function postBoard(userId, body) {
+  return api.post('/api/auth/appearance', body)
+    .then(r => writeBoardSyncedAt(userId, Number(r?.data?.boardThemeAt) || 0));
+}
+
 // Write the selection to this browser only. Used when RESTORING a board from
 // the account, where posting it back to the server would be a pointless
 // round-trip for a value that came from there.
@@ -174,7 +194,7 @@ export function applyPairedBoard(userId, boardId) {
   // another device instead of that device re-deriving it (or not, once its own
   // localStorage has a theme but no board).
   if (userId) {
-    api.post('/api/auth/appearance', { boardTheme: boardId, boardThemeAuto: true })
+    postBoard(userId, { boardTheme: boardId, boardThemeAuto: true })
       .catch(() => { /* offline — applied locally regardless */ });
   }
   // Tell any mounted provider to re-read, so boards on screen update without a
@@ -245,6 +265,7 @@ export function BoardThemeProvider({ children, userId }) {
           unlocked, light, dark,
           boardTheme: serverBoard,
           boardThemeAuto: serverAuto,
+          boardThemeAt: serverAtRaw,
         } = res.data || {};
         const custom = unlocked && light && dark
           ? { id: CUSTOM_THEME_ID, name: tr('My colours'), light, dark }
@@ -253,6 +274,13 @@ export function BoardThemeProvider({ children, userId }) {
 
         let localChoice = null;
         try { localChoice = localStorage.getItem(storageKey(userId)); } catch { /* ignore */ }
+
+        // Changed on the physical board (or another device) since this browser
+        // last synced: treat the local copy as stale so the restore path below
+        // adopts the account's board.
+        const serverAt = Number(serverAtRaw) || 0;
+        if (serverBoard && serverBoard === localChoice) writeBoardSyncedAt(userId, serverAt);
+        else if (serverBoard && localChoice && serverAt > readBoardSyncedAt(userId)) localChoice = null;
 
         // If custom was the last selection, apply it now that we have the hexes.
         if (custom && localChoice === CUSTOM_THEME_ID) {
@@ -269,13 +297,14 @@ export function BoardThemeProvider({ children, userId }) {
         if (!localChoice) {
           if (!serverBoard) return;                       // never picked one anywhere
           if (serverBoard === CUSTOM_THEME_ID) {
-            if (custom) { setTheme(custom); persistLocal(userId, CUSTOM_THEME_ID); }
+            if (custom) { setTheme(custom); persistLocal(userId, CUSTOM_THEME_ID); writeBoardSyncedAt(userId, serverAt); }
             return;                                       // bought colours missing — leave default
           }
           const found = BOARD_THEMES.find(t => t.id === serverBoard);
           if (found) {
             setTheme(found);
             persistLocal(userId, serverBoard);
+            writeBoardSyncedAt(userId, serverAt);
             // Carry the auto/manual distinction across. Without this a board
             // that a theme applied on the laptop would look hand-picked on the
             // phone, and would stop following themes on that device only.
@@ -288,8 +317,10 @@ export function BoardThemeProvider({ children, userId }) {
         // Local choice exists but the account has none (a user from before the
         // board was stored server-side). Push it up so the NEXT device has it,
         // with the auto flag this device holds so the distinction travels too.
-        if (!serverBoard) {
-          api.post('/api/auth/appearance', {
+        // Also when it differs and the account's copy is NOT newer (it would have
+        // been adopted above): this browser's choice is the latest one.
+        if (!serverBoard || serverBoard !== localChoice) {
+          postBoard(userId, {
             boardTheme: localChoice,
             boardThemeAuto: boardIsAutoApplied(userId),
           }).catch(() => { /* offline — retried next session */ });
@@ -313,7 +344,7 @@ export function BoardThemeProvider({ children, userId }) {
   // device knows the choice and the next one does not.
   const pushBoard = useCallback((boardId) => {
     if (!userId) return;
-    api.post('/api/auth/appearance', { boardTheme: boardId, boardThemeAuto: false })
+    postBoard(userId, { boardTheme: boardId, boardThemeAuto: false })
       .catch(() => { /* offline — local choice already applied */ });
   }, [userId]);
 

@@ -172,6 +172,7 @@ export default function CoachSoftwareFeaturesPage() {
       }}
       hero={{
         icon: "🎓",
+        coachTagline: true,
         h1: "Chess coach software — every feature, free",
         sub: tr("Everything an individual chess coach needs: up to 150 students, an unlimited live classroom and every coaching tool — in one place."),
         primary: { to: "/coach/onboarding", label: tr("Onboard as a coach") },

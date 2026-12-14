@@ -2,8 +2,9 @@
 // Settings → Chessboard tab. Connects a physical ChessNexus smart board to this
 // account: the board shows a 6-digit code on its screen, the user types it here.
 // Once connected, the board's puzzles count on this account (rating, history).
-// The board isn't on sale yet, so everyone sees a "Coming soon" showcase; the
-// pairing form only shows for admins and accounts that already have a board.
+// SALES OPEN (2026-12-03): the board is on sale, so the showcase says "Now
+// available" and every logged-in user can enter their board's code. Guest
+// accounts see the showcase only (a board must belong to a real account).
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
@@ -18,7 +19,7 @@ const FEATURES = [
   ['📱', 'Simple touch menu', 'A small built-in touchscreen to pick what to play. Connect once with a 6-digit code.'],
 ];
 
-function ComingSoon() {
+function BoardShowcase() {
   return (
     <section style={{ ...card, padding: 0, overflow: 'hidden' }}>
       <div style={{
@@ -31,7 +32,7 @@ function ComingSoon() {
           letterSpacing: 1.4, textTransform: 'uppercase', background: 'var(--color-accent)', color: 'var(--color-bg)',
           marginBottom: 12,
         }}>
-          {tr("Coming soon")}
+          {tr("Now available")}
         </span>
         <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text)', margin: '0 0 6px' }}>
           {tr("♟ The ChessNexus Smart Chessboard")}
@@ -56,7 +57,7 @@ function ComingSoon() {
         ))}
       </div>
       <p style={{ ...p, margin: 0, padding: '0 24px 22px' }}>
-        {tr("We're testing the first boards now. Once it's ready, you'll connect it right here.")}
+        {tr("Got your board? Switch it on and type the 6-digit code from its screen below.")}
       </p>
     </section>
   );
@@ -247,12 +248,22 @@ export default function ChessboardDevicePanel() {
     }
   };
 
-  const canPair = user?.role === 'admin' || boards.length > 0;
-  if (!canPair) return <ComingSoon />;
+  // Sales are open: any real account can connect a board. Guests can't.
+  if (!user || user.role === 'guest') {
+    return (
+      <>
+        <BoardShowcase />
+        <section style={card}>
+          <h2 style={h2}>{tr("♟ Connect your ChessNexus board")}</h2>
+          <p style={{ ...p, marginBottom: 0 }}>{tr("Log in with your ChessNexus account (not a guest account) to connect your board.")}</p>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
-      <ComingSoon />
+      <BoardShowcase />
       <section style={card}>
         <h2 style={h2}>{tr("♟ Connect your ChessNexus board")}</h2>
         <p style={p}>

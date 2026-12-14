@@ -528,6 +528,17 @@ export default function CalculationChallenge() {
         className={`cc-main cc-${layoutMode}`} ref={mainRef}
         style={{ '--cc-bw': `${boardTotal}px`, '--cc-bh': `${boardTotal}px`, '--cc-lw': `${leftW}px`, '--cc-rw': `${rightW}px` }}
       >
+        {/* PHONES ONLY (stack layout): a header bar above the board, like Healthy
+            Mix. Without it the board started at the very top and the app's
+            floating ☰ sat on its a8 square. Left padding keeps room for the ☰. */}
+        <div className="cc-mhead">
+          <span className="cc-mhead-title">{tr('Calculation challenge')}</span>
+          <span className="cc-mhead-tools">
+            <button type="button" className={`cc-help-btn${showHelp ? ' on' : ''}`} onClick={() => setShowHelp(v => !v)} aria-expanded={showHelp} title={tr('How to play')}>?</button>
+            <Link to="/dashboard?view=guide" className="cc-mhead-back">{tr('← Guide')}</Link>
+          </span>
+        </div>
+
         {/* LEFT: back, help, points, and Solved / Failed / Streak — like Healthy Mix. */}
         <aside className="cc-panel cc-left">
           <div className="cc-head-row">
@@ -594,6 +605,24 @@ export default function CalculationChallenge() {
               </div>
             )}
           </div>
+
+          {/* PHONES ONLY: step buttons right under the board (Healthy Mix's
+              mobile bar), with Stockfish beside them once the puzzle is over. */}
+          {puzzle && phase !== 'loading' && (
+            <div className="cc-mbar">
+              <span className="cc-mbar-nav">
+                <button type="button" className="cc-nav-btn" onClick={() => navTo(0)} disabled={!analysing || cursor === 0} title={tr('Start')}>⏮</button>
+                <button type="button" className="cc-nav-btn" onClick={() => navTo(cursor - 1)} disabled={!analysing || cursor === 0} title={tr('Previous move')}>◀</button>
+                <button type="button" className="cc-nav-btn" onClick={() => navTo(cursor + 1)} disabled={!analysing || cursor >= line.length} title={tr('Next move')}>▶</button>
+                <button type="button" className="cc-nav-btn" onClick={() => navTo(line.length)} disabled={!analysing || cursor >= line.length} title={tr('Latest')}>⏭</button>
+              </span>
+              {analysing && (
+                <button type="button" className={`cc-mbar-sf${engineOn ? ' on' : ''}`} onClick={() => setEngineOn(v => !v)} aria-pressed={engineOn} title={tr('Stockfish')}>
+                  🐟 {engineOn ? tr('On') : tr('Off')}
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="cc-right">

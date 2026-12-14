@@ -76,6 +76,18 @@ export default function CoachHelpMenu() {
               <em>{tr("Watch how to set up and run your coaching")}</em>
             </span>
           </button>
+          <button
+            type="button"
+            className="chm-item"
+            role="menuitem"
+            onClick={() => { setOpen(false); navigate('/coach/guide'); }}
+          >
+            <span className="chm-ic" aria-hidden="true">📸</span>
+            <span>
+              <b>{tr("Picture guide")}</b>
+              <em>{tr("Every feature step by step, with pictures")}</em>
+            </span>
+          </button>
           <button type="button" className="chm-item" role="menuitem" onClick={() => openForm('bug')}>
             <span className="chm-ic" aria-hidden="true">🐞</span>
             <span>

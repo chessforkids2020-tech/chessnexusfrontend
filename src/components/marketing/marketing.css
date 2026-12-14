@@ -76,6 +76,39 @@
   -webkit-text-fill-color: transparent;
 }
 
+/* Coach pages: "Your Chess Academy. Your Rules. ₹0" — the free-for-coaches headline. */
+.mkt-coach-tagline {
+  display: inline-block;
+  margin: 20px auto 4px;
+  padding: 12px 26px;
+  border-radius: 18px;
+  font-family: 'Orbitron', 'Poppins', sans-serif;
+  font-weight: 800;
+  font-size: clamp(20px, 3.6vw, 34px);
+  line-height: 1.35;
+  letter-spacing: 0.4px;
+  color: #ffffff;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(16, 185, 129, 0.10));
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  box-shadow: 0 0 34px rgba(245, 158, 11, 0.18);
+}
+/* "Your Rules. ₹0" stays together so ₹0 never drops onto a line alone. */
+.mkt-coach-tagline-nowrap { white-space: nowrap; }
+.mkt-coach-tagline-zero {
+  display: inline-block;
+  margin-left: 10px;
+  padding: 0 14px;
+  border-radius: 14px;
+  font-size: 1.08em;
+  color: #04121a;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  box-shadow: 0 8px 26px rgba(245, 158, 11, 0.45);
+  transform: rotate(-3deg);
+}
+@media (max-width: 480px) {
+  .mkt-coach-tagline { padding: 10px 14px; }
+}
+
 .mkt-hero-sub {
   max-width: 720px;
   margin: 0 auto;

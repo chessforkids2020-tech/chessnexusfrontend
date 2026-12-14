@@ -131,7 +131,7 @@ export default function CoachGuidePage() {
   return (
     <FeaturePageLayout
       seo={{
-        title: tr("Chess Coach Guide — Run Your Whole Academy on Chess Nexus"),
+        title: tr("Chess Coach Guide — Run Your Whole Academy Free on Chess Nexus"),
         description:
           "The complete guide for chess coaches: onboarding, adding students, batches, class schedules, assignments, courses, activities, attendance, parent reports, and the built-in live classroom with video and a shared board.",
         keywords:
@@ -140,7 +140,8 @@ export default function CoachGuidePage() {
       }}
       hero={{
         icon: "🎓",
-        h1: "The complete chess coach guide",
+        coachTagline: true,
+        h1: "The complete chess coach guide — free for coaches",
         sub:
           "Everything you can do as a coach on Chess Nexus — from your first student to a full academy, including a built-in live classroom so you never need Zoom.",
         primary: { to: "/coach/onboarding", label: tr("Start coaching free") },

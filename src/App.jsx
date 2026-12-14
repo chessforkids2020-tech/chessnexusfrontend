@@ -22,6 +22,7 @@ import CoachAssignments from "./pages/coach/CoachAssignments";
 import CourseBuilder from "./pages/coach/CourseBuilder";
 import CoachLibrary from "./pages/coach/CoachLibrary";
 import CoachVideoGuides from "./pages/coach/CoachVideoGuides";
+import CoachPictureGuide from "./pages/coach/CoachPictureGuide";
 import CourseProgress from "./pages/coach/CourseProgress";
 import CoachSubscription from "./pages/coach/CoachSubscription";
 import CoachAttendancePage from "./pages/coach/CoachAttendancePage";
@@ -1420,6 +1421,13 @@ export default function App() {
           <UserLayout>
             <CoachRoute>
               <CoachVideoGuides />
+            </CoachRoute>
+          </UserLayout>
+        } />
+        <Route path="/coach/guide" element={
+          <UserLayout>
+            <CoachRoute>
+              <CoachPictureGuide />
             </CoachRoute>
           </UserLayout>
         } />

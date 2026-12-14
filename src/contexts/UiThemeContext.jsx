@@ -115,6 +115,20 @@ export function uiThemeStorageKey(userId) {
   return userId ? `uiTheme_${userId}` : 'uiTheme_guest';
 }
 
+// Server time (ms) of the theme version this browser last synced with the
+// account — see the reconcile effect. Per user, like the theme itself, because
+// coaches sign in to many student accounts on one browser.
+function themeSyncedAtKey(userId) {
+  return userId ? `uiThemeAt_${userId}` : 'uiThemeAt_guest';
+}
+function readThemeSyncedAt(userId) {
+  try { return Number(localStorage.getItem(themeSyncedAtKey(userId))) || 0; } catch { return 0; }
+}
+function writeThemeSyncedAt(userId, at) {
+  if (!at) return;
+  try { localStorage.setItem(themeSyncedAtKey(userId), String(at)); } catch { /* private mode */ }
+}
+
 const UiThemeContext = createContext({
   themeId: DEFAULT_UI_THEME_ID,
   themes: UI_THEMES,
@@ -213,40 +227,49 @@ export function UiThemeProvider({ children, userId }) {
   //     this browser. No migration can fix that — the answer exists nowhere
   //     else — so push the local value up.
   //
-  // Local wins when both exist: it is what the user is looking at right now,
-  // and on a shared machine it is the more recent action.
+  //  3. CHANGED ELSEWHERE. The theme is one setting shared with the physical
+  //     ChessNexus board (Board tools → Theme). The account records WHEN it
+  //     last changed (server clock); this browser remembers the time of the
+  //     version it last synced. Account newer → it was changed on the board or
+  //     another device → adopt it. Only server times are compared, so a device
+  //     clock that is off never matters.
   //
-  // The order matters. Pushing unconditionally would let a cold browser
-  // overwrite a real server choice with the default, which would break the
-  // public profile too — so the push only happens when something is stored
-  // locally, and the pull only when nothing is.
+  // Otherwise local wins: it is what the user is looking at right now. A cold
+  // browser never pushes (that would overwrite a real choice with the
+  // default), and a push only happens when the local choice differs.
   const didSyncTheme = useRef(null);
   useEffect(() => {
     if (!userId || didSyncTheme.current === userId) return;
     didSyncTheme.current = userId;
 
-    const saved = readSavedThemeId(userId);
-    if (saved) {
-      api.post('/api/auth/themes/active', { themeId: saved })
-        .catch(() => { /* offline — retried next session */ });
-      return;
-    }
-
-    // Nothing stored here: adopt whatever the account says.
     api.get('/api/auth/themes')
       .then(res => {
         const serverId = res?.data?.activeThemeId;
-        if (!serverId || !VALID_IDS.has(serverId)) return;
-        // Re-check that nothing was chosen while the request was in flight, so
-        // a user who picked a theme meanwhile is not yanked back.
-        if (readSavedThemeId(userId)) return;
-        setThemeIdState(serverId);
-        applyThemeToDocument(serverId);
-        try {
-          localStorage.setItem(uiThemeStorageKey(userId), serverId);
-        } catch { /* private mode — applies for this session anyway */ }
+        const serverAt = Number(res?.data?.activeThemeAt) || 0;
+        const saved = readSavedThemeId(userId);
+        const syncedAt = readThemeSyncedAt(userId);
+        const serverValid = !!serverId && VALID_IDS.has(serverId);
+
+        // Adopt the account's theme: nothing stored here, or it changed elsewhere.
+        if (serverValid && (!saved || (serverAt > syncedAt && serverId !== saved))) {
+          setThemeIdState(serverId);
+          applyThemeToDocument(serverId);
+          try {
+            localStorage.setItem(uiThemeStorageKey(userId), serverId);
+          } catch { /* private mode — applies for this session anyway */ }
+          writeThemeSyncedAt(userId, serverAt);
+          return;
+        }
+        if (serverValid && serverId === saved) { writeThemeSyncedAt(userId, serverAt); return; }
+
+        // This browser holds a choice the account doesn't have yet: push it up.
+        if (saved) {
+          api.post('/api/auth/themes/active', { themeId: saved })
+            .then(r => writeThemeSyncedAt(userId, Number(r?.data?.at) || 0))
+            .catch(() => { /* offline — retried next session */ });
+        }
       })
-      .catch(() => { /* offline — default theme stands for this session */ });
+      .catch(() => { /* offline — local / default theme stands for this session */ });
   }, [userId]);
 
   const setThemeId = useCallback((id) => {
@@ -275,6 +298,7 @@ export function UiThemeProvider({ children, userId }) {
     // server re-checks ownership, so nothing here is trusted anyway.
     if (userId) {
       api.post('/api/auth/themes/active', { themeId: id })
+        .then(r => writeThemeSyncedAt(userId, Number(r?.data?.at) || 0))
         .catch(() => { /* offline or signed out — local choice already applied */ });
     }
   }, [userId]);

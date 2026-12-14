@@ -7,6 +7,10 @@
 // server's CPU. The comfort line is an estimate until it's calibrated against the
 // E2E node's CPU graph (LIVE_COMFORT_STREAMS on the backend).
 //
+// Two tabs: 🎓 Classroom meetings (coach live classes) and 🎙️ Play-with-friends
+// calls (audio-only voice rooms named friend-<code>). Same LiveKit server, shown
+// separately so one never hides inside the other's numbers.
+//
 // Admin is not translated (project rule), so plain English strings here.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bar, Line } from 'react-chartjs-2';
@@ -31,6 +35,7 @@ export default function AdminLiveClassesPanel({ s }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [updated, setUpdated] = useState(null);
+  const [view, setView] = useState('classes'); // 'classes' | 'calls'
 
   const load = useCallback(() => {
     api.get('/api/admin/live-load')
@@ -47,6 +52,7 @@ export default function AdminLiveClassesPanel({ s }) {
   if (!data) return <div style={{ ...s.panel, color: '#94a3b8' }}>Loading live classes…</div>;
 
   const { now, recent = [], days = [] } = data;
+  const calls = now.voice || [];
   const t = now.totals;
   const fromLiveKit = now.source === 'livekit';
   const comfort = now.server.comfortStreams;
@@ -88,11 +94,35 @@ export default function AdminLiveClassesPanel({ s }) {
           {fromLiveKit ? '● Live from LiveKit' : '● LiveKit not reachable — showing app records'}
         </span>
         <span style={{ fontSize: 13, color: '#94a3b8' }}>🖥️ {now.server.label}</span>
-        {t.voiceRooms > 0 && <span style={{ fontSize: 13, color: '#94a3b8' }}>🎙️ {t.voiceRooms} friend-game voice call{t.voiceRooms === 1 ? '' : 's'} ({t.voicePeople} people, audio only)</span>}
         <span style={{ marginLeft: 'auto', fontSize: 12, color: '#64748b' }}>Updated {updated ? timeIST(updated) : '—'} · refreshes every 30 s</span>
         {!fromLiveKit && now.livekitError && <div style={{ width: '100%', fontSize: 12, color: '#fbbf24' }}>LiveKit error: {now.livekitError}</div>}
       </div>
 
+      {/* Tabs */}
+      <div style={{ display: 'flex', gap: 8, marginBottom: 20, flexWrap: 'wrap' }}>
+        {[
+          { key: 'classes', label: '🎓 Classroom meetings', count: t.classes },
+          { key: 'calls', label: '🎙️ Play-with-friends calls', count: t.voiceRooms },
+        ].map(tb => {
+          const on = view === tb.key;
+          return (
+            <button key={tb.key} type="button" onClick={() => setView(tb.key)}
+              style={{
+                padding: '10px 18px', borderRadius: 12, cursor: 'pointer', fontWeight: 700, fontSize: 14,
+                color: on ? '#04121a' : '#cbd5e1',
+                background: on ? 'linear-gradient(135deg,#22d3ee,#10b981)' : 'rgba(255,255,255,0.05)',
+                border: on ? '1px solid transparent' : '1px solid rgba(255,255,255,0.1)',
+              }}>
+              {tb.label}
+              <span style={{ marginLeft: 8, padding: '1px 8px', borderRadius: 999, fontSize: 12, background: on ? 'rgba(4,18,26,0.18)' : 'rgba(255,255,255,0.08)' }}>{tb.count} live</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {view === 'calls' && <FriendCallsView s={s} t={t} calls={calls} recent={recent} days={days} fromLiveKit={fromLiveKit} th={th} td={td} />}
+
+      {view === 'classes' && <>
       {/* KPIs */}
       <div style={s.kpiGrid}>
         {kpis.map(k => (
@@ -171,7 +201,7 @@ export default function AdminLiveClassesPanel({ s }) {
           <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Daily peaks</strong></div>
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>{['Day', 'Classes at once', 'People at once', 'Video streams', 'Voice calls', 'Busiest at (IST)'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Day', 'Classes at once', 'People at once', 'Video streams', 'Busiest at (IST)'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {[...days].reverse().map(d => (
                   <tr key={d.day}>
@@ -179,8 +209,108 @@ export default function AdminLiveClassesPanel({ s }) {
                     <td style={td}>{d.peakClasses}</td>
                     <td style={td}>{d.peakPeople}</td>
                     <td style={td}>{d.peakStreams}{comfort ? <span style={{ color: '#64748b' }}> ({Math.round((d.peakStreams / comfort) * 100)}%)</span> : null}</td>
-                    <td style={td}>{d.peakVoiceRooms}</td>
                     <td style={td}>{timeIST(d.peakAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      </>}
+    </>
+  );
+}
+
+// 🎙️ Play-with-friends voice calls — audio only, two players per game.
+function FriendCallsView({ s, t, calls, recent, days, fromLiveKit, th, td }) {
+  const kpis = [
+    { label: 'Calls live now', icon: '🎙️', color: '#f59e0b', value: t.voiceRooms },
+    { label: 'People in calls', icon: '👥', color: '#a78bfa', value: t.voicePeople },
+    { label: 'Busiest today (calls)', icon: '📈', color: '#22d3ee', value: days.length ? (days[days.length - 1].peakVoiceRooms ?? 0) : 0 },
+  ];
+  const chartOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
+  const recentChart = {
+    labels: recent.map(r => timeIST(r.at)),
+    datasets: [
+      { label: 'Calls', data: recent.map(r => r.voiceRooms ?? 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', fill: true, tension: 0.3, pointRadius: 0 },
+      { label: 'People', data: recent.map(r => r.voicePeople ?? 0), borderColor: '#a78bfa', tension: 0.3, pointRadius: 0 },
+    ],
+  };
+  const daysChart = {
+    labels: days.map(d => d.day.slice(5)),
+    datasets: [
+      { label: 'Peak calls at once', data: days.map(d => d.peakVoiceRooms ?? 0), backgroundColor: 'rgba(245,158,11,0.55)', borderRadius: 6 },
+      { label: 'Peak people at once', data: days.map(d => d.peakVoicePeople ?? 0), backgroundColor: 'rgba(167,139,250,0.55)', borderRadius: 6 },
+    ],
+  };
+
+  return (
+    <>
+      <div style={s.kpiGrid}>
+        {kpis.map(k => (
+          <div key={k.label} style={s.kpiCard}>
+            <div style={s.kpiTop}>
+              <span style={{ ...s.kpiIcon, background: k.color }}>{k.icon}</span>
+              <p style={s.kpiLabel}>{k.label}</p>
+            </div>
+            <div style={s.kpiValue}>{k.value}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ ...s.panel, marginBottom: 20 }}>
+        <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Calls live now</strong><span style={{ fontSize: 12, color: '#64748b' }}>audio only · longest running first</span></div>
+        {!fromLiveKit ? (
+          <div style={{ color: '#fbbf24', fontSize: 14 }}>LiveKit is not reachable, so live calls can't be listed right now (the app keeps no record of them).</div>
+        ) : calls.length === 0 ? (
+          <div style={{ color: '#94a3b8', fontSize: 14 }}>No play-with-friends calls right now.</div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead><tr>{['Players in the call', 'Game code', 'People', 'Running for'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {calls.map(c => (
+                  <tr key={c.roomName}>
+                    <td style={td}><strong>{(c.members || []).join(' · ') || '—'}</strong></td>
+                    <td style={td}><code style={{ color: '#94a3b8' }}>{c.gameCode || '—'}</code></td>
+                    <td style={td}>{c.people}</td>
+                    <td style={td}>{ago(c.startedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div style={s.grid2}>
+        <div style={s.panel}>
+          <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Last 3 hours (every minute)</strong></div>
+          {recent.length < 2
+            ? <div style={{ color: '#94a3b8', fontSize: 13 }}>Collecting — a point is added every minute (resets when the server restarts).</div>
+            : <div style={{ height: 240 }}><Line data={recentChart} options={chartOpts} /></div>}
+        </div>
+        <div style={s.panel}>
+          <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Busiest moment each day (14 days)</strong></div>
+          {days.length === 0
+            ? <div style={{ color: '#94a3b8', fontSize: 13 }}>No days recorded yet.</div>
+            : <div style={{ height: 240 }}><Bar data={daysChart} options={chartOpts} /></div>}
+        </div>
+      </div>
+
+      {days.length > 0 && (
+        <div style={{ ...s.panel, marginBottom: 20 }}>
+          <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Daily peaks</strong></div>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead><tr>{['Day', 'Calls at once', 'People at once'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <tbody>
+                {[...days].reverse().map(d => (
+                  <tr key={d.day}>
+                    <td style={td}>{d.day}</td>
+                    <td style={td}>{d.peakVoiceRooms ?? 0}</td>
+                    <td style={td}>{d.peakVoicePeople == null ? '—' : d.peakVoicePeople}</td>
                   </tr>
                 ))}
               </tbody>

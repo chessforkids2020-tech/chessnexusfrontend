@@ -1142,6 +1142,16 @@ function resultLabel(g) {
   return tr("{name} won · {result}", { name: name, result: g.result });
 }
 
+// Simul boards carry only the student's name (no white/black names), so
+// resultLabel() printed " won" with the winner blank. Winner = coach or student.
+function simulResultLabel(b, coachColor) {
+  if (!b || b.status !== 'finished') return null;
+  if (!b.winnerColor) return `½–½ ${b.result || tr('Draw')}`;
+  return b.winnerColor === coachColor
+    ? tr("Coach won · {result}", { result: b.result })
+    : tr("{name} won · {result}", { name: b.studentName, result: b.result });
+}
+
 // A Class-vs-Computer board → PGN, so the coach can review a student's engine
 // game on the teaching board exactly as they already can with Play-in-class.
 // Without this a finished engine game was a dead end: the coach could spotlight
@@ -1676,7 +1686,7 @@ function SimulCoachStage({ simul, activeBoard, boardWidth, onMove, onFocus, onEn
           <NavControls nav={nav} />
           <div style={{ textAlign: 'center', fontSize: 13, fontWeight: 700,
             color: activeBoard.status === 'finished' ? '#6ee7b7' : coachTurn ? '#6ee7b7' : '#9ca3af' }}>
-            {activeBoard.status === 'finished' ? `🏁 ${resultLabel(activeBoard)}`
+            {activeBoard.status === 'finished' ? `🏁 ${simulResultLabel(activeBoard, coachColor)}`
               : activeBoard.turn === coachColor ? (nav.atLive ? 'Your move' : 'Reviewing — go to Latest to move')
               : tr("{studentName} to move", { studentName: activeBoard.studentName })}
           </div>
@@ -1708,15 +1718,78 @@ function SimulCoachStage({ simul, activeBoard, boardWidth, onMove, onFocus, onEn
 // ── SIMUL — student's view (Play-in-class layout): board LEFT, [players · notation ·
 //    nav · status] MIDDLE. Videos come from the class right rail. Play your own board,
 //    or (if you didn't join) watch the coach's active board. Untimed → no clocks. ──
-function SimulStudentStage({ myBoard, myColor, activeBoard, boardWidth, onMove, onResign }) {
-  const board = myBoard || activeBoard;
-  const nav = useMoveNav(board?.moves || [], board?.fen);
+//
+// FINISHED? WATCH THE OTHERS (2026-12-04). A student whose own game is over used to
+// stay stuck on that finished board until every other game ended. Now, once their
+// game is over (or if they never joined), a strip of every simul board shows under
+// the board: by default they follow the coach's current board, and they can click
+// any classmate's board — or "My game" to review their own. While their own game is
+// still running they see only it, so nothing distracts them. Every board already
+// reaches every student (simul:state / simul:board go to the whole room).
+function SimulStudentStage({ myBoard, myColor, activeBoard, boards = [], boardWidth, onMove, onResign }) {
+  // null = follow the coach's active board; 'mine' = my own game; else a board id.
+  const [watchId, setWatchId] = React.useState(null);
+  const myGameLive = !!myBoard && myBoard.status !== 'finished';
+  const canBrowse = !myGameLive && boards.length > 0;
+
+  let board;
+  if (myGameLive) board = myBoard;
+  else if (watchId === 'mine' && myBoard) board = myBoard;
+  else if (watchId && watchId !== 'mine') board = boards.find(b => b.id === watchId) || activeBoard;
+  else board = activeBoard || myBoard;
   if (!board) return <div style={as.empty}>{tr("Waiting for the coach's simul…")}</div>;
-  const iAmPlayer = !!myBoard;
+
+  const viewingMine = !!myBoard && board.id === myBoard.id;
+  // key = board id → switching boards gives fresh move navigation (starts at live).
+  const view = (
+    <SimulStudentBoard key={board.id} board={board} iAmPlayer={viewingMine} myColor={myColor}
+      boardWidth={boardWidth} onMove={onMove} onResign={onResign} />
+  );
+  if (!canBrowse) return view;
+
+  const following = watchId === null;
+  const chip = (on) => ({
+    padding: '6px 12px', borderRadius: 999, fontSize: 12.5, fontWeight: 700, cursor: 'pointer',
+    border: on ? '1px solid #22c55e' : '1px solid rgba(255,255,255,0.15)',
+    background: on ? 'rgba(34,197,94,0.15)' : 'rgba(255,255,255,0.04)',
+    color: on ? '#86efac' : '#cbd5e1',
+  });
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: '100%' }}>
+      {view}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', paddingTop: 4 }}>
+        <span style={{ fontSize: 13, color: '#9ca3af', fontWeight: 700 }}>{tr("👀 Watch other games:")}</span>
+        <button type="button" style={chip(following)} onClick={() => setWatchId(null)}>{tr("Follow my coach")}</button>
+        {myBoard && <button type="button" style={chip(watchId === 'mine')} onClick={() => setWatchId('mine')}>{tr("My game")}</button>}
+      </div>
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center', width: '100%' }}>
+        {boards.filter(b => !myBoard || b.id !== myBoard.id).map(b => {
+          const on = board.id === b.id && !viewingMine;
+          return (
+            <button key={b.id} type="button" onClick={() => setWatchId(b.id)} title={tr("Watch {studentName}", { studentName: b.studentName })}
+              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}>
+              <div style={{ borderRadius: 'var(--radius-sm)', padding: 2, border: on ? '2px solid #22c55e' : '2px solid transparent',
+                boxShadow: on ? '0 0 0 2px rgba(34,197,94,0.25)' : 'none' }}>
+                <Chessboard position={b.fen} lastMove={b.lastMove} boardWidth={104} draggable={false} orientation={myColor} />
+              </div>
+              <div style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2, maxWidth: 108, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {b.status === 'finished' ? '🏁 ' : ''}{b.studentName}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// One simul board for a student: their own (playable while live) or a classmate's (watch only).
+function SimulStudentBoard({ board, iAmPlayer, myColor, boardWidth, onMove, onResign }) {
+  const nav = useMoveNav(board?.moves || [], board?.fen);
   // Can only move on the LIVE position (not while reviewing history) and on my turn.
   const myTurn = iAmPlayer && board.status === 'active' && board.turn === myColor && nav.atLive;
   const bw = Math.min(boardWidth, 520);
-  const orient = iAmPlayer ? myColor : 'white';
+  const orient = myColor || 'white';
   const onDrop = (from, to, promotion) => {
     if (!myTurn) return false;
     onMove && onMove(board.id, from, to, promotion);
@@ -1737,12 +1810,12 @@ function SimulStudentStage({ myBoard, myColor, activeBoard, boardWidth, onMove, 
         <div style={{ fontSize: 14, fontWeight: 700, color: '#e2e8f0' }}>
           {iAmPlayer
             ? <>{tr("♟ You are")} <b style={{ color: myColor === 'white' ? '#f1f5f9' : '#93c5fd' }}>{myColor}</b> {tr("vs your coach")}</>
-            : <>👀 Watching the coach play {board.studentName}</>}
+            : <>{tr("👀 Watching the coach play {studentName}", { studentName: board.studentName })}</>}
         </div>
         <MoveNotation moves={board.moves} viewPly={nav.ply} onJump={nav.jumpTo} />
         <NavControls nav={nav} />
         {board.status === 'finished'
-          ? <div style={cg.result}>🏁 {resultLabel(board)}</div>
+          ? <div style={cg.result}>🏁 {simulResultLabel(board, myColor === 'white' ? 'black' : 'white')}</div>
           : iAmPlayer
             ? <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                 <span style={{ color: myTurn ? '#6ee7b7' : '#9ca3af', fontSize: 13, fontWeight: 700 }}>
@@ -1750,7 +1823,7 @@ function SimulStudentStage({ myBoard, myColor, activeBoard, boardWidth, onMove, 
                 </span>
                 <button style={cg.rmBtn2} onClick={() => onResign && onResign(board.id)}>{tr("Resign")}</button>
               </div>
-            : <div style={{ color: '#9ca3af', fontSize: 13 }}>{tr("Your coach chooses which board everyone watches.")}</div>}
+            : null}
       </div>
     </div>
   );
@@ -5386,6 +5459,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
               myBoard={mySimulBoard}
               myColor={myStudentColor}
               activeBoard={simulActiveBoard}
+              boards={simul?.boards || []}
               boardWidth={Math.min(boardWidth, Math.max(360, (stageSize.w || 520) - 40))}
               onMove={simulMove}
               onResign={simulResign}
@@ -6907,3 +6981,4 @@ const s = {
   leaveBtn: { padding: '6px 14px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(239,68,68,0.55)', background: 'rgba(239,68,68,0.16)', color: '#fca5a5', fontWeight: 700, fontSize: 13, cursor: 'pointer', whiteSpace: 'nowrap' },
   ghost: { padding: '8px 16px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.05)', color: '#e2e8f0', cursor: 'pointer', marginTop: 12 },
 };
+

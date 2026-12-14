@@ -219,7 +219,8 @@ export default function ChessAcademyPricingPage() {
       }}
       hero={{
         icon: "🏫",
-        h1: "Academy pricing",
+        coachTagline: true,
+        h1: "Academy pricing — free for up to 10 coaches",
         sub:
           "Free for up to 10 coaches, each with 100 students and an unlimited live classroom. More than 10? One plan covers unlimited coaches.",
         primary: { to: "/coach/onboarding", label: tr("Get started free") },

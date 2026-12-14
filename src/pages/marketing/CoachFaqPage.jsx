@@ -256,7 +256,7 @@ export default function CoachFaqPage() {
   return (
     <FeaturePageLayout
       seo={{
-        title: tr("Chess Coaching Questions — How to Manage, Teach & Track Students"),
+        title: tr("Chess Coaching Questions — Free for Coaches: Manage, Teach & Track Students"),
         description:
           "Straight answers for chess coaches: how to manage students, run online classes, organize batches, assign homework, track progress and start a chess academy — with the tools to do each.",
         keywords:
@@ -265,6 +265,7 @@ export default function CoachFaqPage() {
       }}
       hero={{
         icon: "❓",
+        coachTagline: true,
         h1: "Chess coaching questions, answered",
         sub:
           "The real questions coaches ask — managing students, running classes, homework, progress, and starting an academy — each answered with the tool that does it.",

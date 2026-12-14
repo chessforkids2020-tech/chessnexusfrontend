@@ -123,6 +123,16 @@ export default function OpeningStudy() {
   const [fitSize, setFitSize] = useState(420);       // computed from the card width
   const boardSize = Math.max(240, Math.min(fitSize, 620));
 
+  // Phone: the board card drops its frame and bleeds to the screen edges (like
+  // the puzzle pages), so the board uses the full width instead of losing the
+  // page padding + card padding on both sides.
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 600);
+  useEffect(() => {
+    const onResize = () => setIsPhone(window.innerWidth <= 600);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
   useEffect(() => {
     const el = boardColRef.current;
     if (!el) return;
@@ -135,7 +145,9 @@ export default function OpeningStudy() {
       const w = Math.floor(el.clientWidth - padX);
       if (w > 0) {
         const g = gutterFor(w);
-        setFitSize(Math.max(240, Math.min(w - g.left - g.right - 8, 420)));
+        // Phone: fill the width (2px slack for rounding). Desktop: unchanged.
+        const phone = window.innerWidth <= 600;
+        setFitSize(Math.max(240, Math.min(w - g.left - g.right - (phone ? 2 : 8), phone ? 620 : 420)));
       }
     };
 
@@ -172,7 +184,7 @@ export default function OpeningStudy() {
 
       <div style={st.cards}>
         {/* ── LEFT CARD: board ── */}
-        <div style={st.boardCard} ref={boardColRef}>
+        <div style={isPhone ? { ...st.boardCard, ...st.boardCardPhone } : st.boardCard} ref={boardColRef}>
           <div style={st.boardArea}>
             <div style={st.boardWrap}>
               <Chessboard
@@ -402,6 +414,9 @@ const st = {
   cards: { display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'stretch' },
 
   boardCard: { flex: '1 1 380px', minWidth: 300, background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', boxShadow: '0 8px 30px var(--color-black-a35)' },
+  // Phone: edge to edge. The page (MasterGamesHome) pads 16px each side, so the
+  // card widens by 32px and pulls 16px left; no frame, no padding.
+  boardCardPhone: { flex: '0 0 auto', width: 'calc(100% + 32px)', minWidth: 0, margin: '0 -16px', padding: 0, border: 'none', borderRadius: 0, background: 'transparent', backdropFilter: 'none', WebkitBackdropFilter: 'none', boxShadow: 'none' },
   // The Chessboard reserves a 32px coordinate margin on ALL FOUR sides but only
   // DRAWS labels on bottom + left. We only trim the empty TOP margin (safe — no
   // labels there); the left/right/bottom margins are LEFT INTACT so the a–h files

@@ -401,3 +401,50 @@ button.cc-mv:not(:disabled):hover { background: var(--color-white-a07); }
 button.cc-swap-mv { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 button.cc-swap-mv:hover { color: #fde68a; }
 .cc-swap-best { font-size: 10.5px; font-weight: 900; letter-spacing: .3px; padding: 1px 6px; border-radius: 999px; color: #04121a; background: #34d399; }
+
+/* ── PHONES (stack layout) — Healthy Mix's mobile order (2026-12-04) ──────────
+   header bar (room for the app's floating ☰) · board · step bar with Stockfish ·
+   Points / Solved / Failed / Streak in one row · controls · moves card. */
+.cc-mhead, .cc-mbar { display: none; }
+.cc-main.cc-stack {
+  grid-template-areas: "mhead" "board" "left" "right";
+  gap: 10px;
+}
+.cc-main.cc-stack .cc-mhead {
+  grid-area: mhead; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  min-height: 48px; padding: 6px 12px 6px 52px; box-sizing: border-box;
+  border-bottom: 1px solid var(--color-white-a07); background: rgba(0, 0, 0, .25);
+}
+.cc-mhead-title { font-size: 16px; font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cc-mhead-tools { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.cc-mhead-back {
+  font-size: 13px; font-weight: 800; color: var(--color-text); text-decoration: none; white-space: nowrap;
+  padding: 6px 12px; border-radius: 999px; border: 1px solid var(--color-white-a10); background: var(--color-white-a04);
+}
+/* The header bar replaces the left card's own back / ? row on phones. */
+.cc-main.cc-stack .cc-left .cc-head-row { display: none; }
+
+/* Step bar under the board. */
+.cc-main.cc-stack .cc-mbar { display: flex; align-items: center; gap: 8px; margin: 8px 12px 0; }
+.cc-mbar-nav { display: flex; gap: 6px; flex: 1; min-width: 0; }
+.cc-main.cc-stack .cc-mbar-nav .cc-nav-btn { flex: 1; width: auto; min-width: 0; height: 38px; font-size: 13px; }
+.cc-mbar-sf {
+  flex: none; height: 38px; padding: 0 12px; border-radius: 10px; cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: 12.5px; font-weight: 800; color: var(--color-text);
+  background: var(--color-white-a07); border: 1px solid var(--color-white-a10);
+}
+.cc-mbar-sf.on { background: rgba(52, 211, 153, .18); border-color: rgba(52, 211, 153, .5); color: #6ee7b7; }
+/* The bar does this job on phones — no second set of arrows / Stockfish in the moves card. */
+.cc-main.cc-stack .cc-moves-foot,
+.cc-main.cc-stack .cc-moves-head .cc-sf { display: none; }
+
+/* Points · Solved · Failed · Streak — one compact row of four. */
+.cc-main.cc-stack .cc-left { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.cc-main.cc-stack .cc-left .cc-stats3 { display: contents; }
+.cc-main.cc-stack .cc-left .cc-points,
+.cc-main.cc-stack .cc-left .cc-stats3 > div { padding: 8px 2px; gap: 3px; }
+.cc-main.cc-stack .cc-left .cc-points-val,
+.cc-main.cc-stack .cc-left .cc-stats3 .cc-s-num { font-size: 19px; }
+.cc-main.cc-stack .cc-left .cc-points-lbl,
+.cc-main.cc-stack .cc-left .cc-stats3 .cc-s-lbl { font-size: 9.5px; letter-spacing: .5px; }
+.cc-main.cc-stack .cc-left .cc-sq { grid-column: 1 / -1; }

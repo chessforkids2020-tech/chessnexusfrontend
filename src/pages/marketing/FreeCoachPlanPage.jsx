@@ -105,6 +105,7 @@ export default function FreeCoachPlanPage() {
       }}
       hero={{
         icon: "🆓",
+        coachTagline: true,
         h1: "Free chess coaching software",
         sub: tr("Every coaching tool, free. No card on file — run your whole coaching on Chess Nexus, the live classroom included."),
         primary: { to: "/coach/onboarding", label: tr("Start coaching free") },

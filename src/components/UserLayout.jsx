@@ -45,6 +45,10 @@ export default function UserLayout({ children, showFooter = true }) {
   // cannot simply scroll away for good — but pinned at all times it sat on top
   // of the page content the user is trying to read.
   const [menuHidden, setMenuHidden] = useState(false);
+  // Red dot on the mobile ☰ when a chat message arrives: on a phone the
+  // sidebar's unread badge is inside the closed drawer, so nothing else shows.
+  // Cleared once they open the menu or the chat page.
+  const [newMsgDot, setNewMsgDot] = useState(false);
 
   useEffect(() => {
     // Only meaningful where the button exists; the listener is cheap and
@@ -73,8 +77,12 @@ export default function UserLayout({ children, showFooter = true }) {
 
   // Never leave the button hidden behind an open sidebar overlay.
   useEffect(() => {
-    if (isSidebarOpen) setMenuHidden(false);
+    if (isSidebarOpen) { setMenuHidden(false); setNewMsgDot(false); }
   }, [isSidebarOpen]);
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/chat')) setNewMsgDot(false);
+  }, [location.pathname]);
 
   // Inside the coaching workspace, show the dedicated coach sidebar instead of
   // the main one. Onboarding is excluded — you're not a coach yet there.
@@ -149,7 +157,7 @@ export default function UserLayout({ children, showFooter = true }) {
       {/* Fixed-position message toasts (desktop only; the component no-ops on
           narrow screens). Mounted at the layout root so a card can appear on any
           in-app page, not just the chat page. */}
-      <ChatToasts />
+      <ChatToasts onNewMessage={() => setNewMsgDot(true)} />
       <div className="user-content-wrapper">
         <>
           {/* The narrow rail renders itself at every size — including its own
@@ -183,6 +191,7 @@ export default function UserLayout({ children, showFooter = true }) {
                   aria-label={tr("Open menu")}
                 >
                   ☰
+                  {newMsgDot && <span className="floating-menu-dot" aria-hidden="true" />}
                 </button>
               )}
             </>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import api from '../../api';
-import Chessboard from '../Chessboard';
+import Chessboard, { gutterFor } from '../Chessboard';
 import EnginePanel from '../EnginePanel';
 import {
   buildTreeFromGame, applyMove, pathToNode,
@@ -225,7 +225,18 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
   const totalPlies = (game?.moves || []).length;
   const currentPly = currentId && tree ? pathToNode(tree, currentId).length : 0;
 
-  // Size the board to fill the (55%) board column responsively.
+  // Phone: the 55/45 side-by-side split left a tiny board and a move column
+  // three moves wide. Below 700px the viewer goes full screen and stacks:
+  // header → full-width board → nav buttons → engine → moves.
+  const [isPhone, setIsPhone] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 700);
+  useEffect(() => {
+    const onResize = () => setIsPhone(window.innerWidth <= 700);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const P = (key) => (isPhone && stPhone[key] ? { ...st[key], ...stPhone[key] } : st[key]);
+
+  // Size the board to fill the board column responsively.
   const boardColRef = useRef(null);
   const [boardSize, setBoardSize] = useState(440);
   useEffect(() => {
@@ -233,11 +244,19 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(([e]) => {
       const w = Math.floor(e.contentRect.width);
-      if (w > 0) setBoardSize(Math.min(w, 460));
+      if (w <= 0) return;
+      if (window.innerWidth <= 700) {
+        // Phone: the whole width, minus the coordinate gutter (labels on the
+        // left) and 2px for rounding, so the board never overflows the screen.
+        const g = gutterFor(w);
+        setBoardSize(Math.max(200, w - g.left - g.right - 2));
+      } else {
+        setBoardSize(Math.min(w, 460));
+      }
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [game]);
+  }, [game, isPhone]);
 
   // Keep the active move visible in the notation panel (like the Arena board).
   useEffect(() => {
@@ -247,8 +266,8 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
   }, [currentId]);
 
   return (
-    <div style={st.backdrop} onClick={onClose}>
-      <div style={st.modal} onClick={e => e.stopPropagation()}>
+    <div style={P('backdrop')} onClick={onClose}>
+      <div style={P('modal')} onClick={e => e.stopPropagation()}>
         {(loading || error) && <button style={st.close} onClick={onClose} aria-label={tr("Close")}>×</button>}
 
         {loading && <div style={st.center}>{tr("Loading game…")}</div>}
@@ -257,11 +276,11 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
         {game && tree && (
           <>
             {/* ── TOP: shared header (players + opening + analyze), full width ── */}
-            <GameHeader game={game} tree={tree} analyzed={analyzed} analyzing={analyzing} progress={progress} onAnalyze={runAnalysis} onClose={onClose} />
+            <GameHeader game={game} tree={tree} analyzed={analyzed} analyzing={analyzing} progress={progress} onAnalyze={runAnalysis} onClose={onClose} isPhone={isPhone} />
 
-            <div style={st.body}>
+            <div style={P('body')}>
             {/* ── LEFT: board only (controls live in the right footer, like Arena) ── */}
-            <div style={st.leftCol} ref={boardColRef}>
+            <div style={P('leftCol')} ref={boardColRef}>
               <div style={st.boardWrap}>
                 <Chessboard
                   position={fen}
@@ -274,7 +293,7 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
             </div>
 
             {/* ── RIGHT: notation panel (scrolls) + footer nav bar ── */}
-            <div style={st.right}>
+            <div style={P('right')}>
               {analyzeError && <div style={st.analyzeErr}>{analyzeError}</div>}
 
               {/* Live engine, OFF by default. This is the in-browser Stockfish
@@ -291,7 +310,7 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
                 numLines={3}
               />
 
-              <div style={st.notation}>
+              <div style={P('notation')}>
                 <Notation
                   tree={tree}
                   currentId={currentId}
@@ -301,7 +320,7 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
               </div>
 
               {/* Footer: navigation + move counter + play (Arena-style). */}
-              <div style={st.footer}>
+              <div style={P('footer')}>
                 <button style={st.ctrl} onClick={goStart} title={tr("Start (↑)")}>⏮</button>
                 <button style={st.ctrl} onClick={goPrev} title={tr("Previous (←)")}>◀</button>
                 <div style={st.counter}>
@@ -405,18 +424,19 @@ function displayName(name) {
   return first ? `${first} ${last}` : last;
 }
 
-function GameHeader({ game, tree, analyzed, analyzing, progress, onAnalyze, onClose }) {
+function GameHeader({ game, tree, analyzed, analyzing, progress, onAnalyze, onClose, isPhone }) {
   const r = { '1-0': '1–0', '0-1': '0–1', '1/2-1/2': '½–½', '*': '*' }[game.result] || game.result;
+  const P = (key) => (isPhone && stPhone[key] ? { ...st[key], ...stPhone[key] } : st[key]);
   return (
-    <div style={st.header}>
-      <button style={st.close} onClick={onClose} aria-label={tr("Close")}>×</button>
-      <div style={st.matchup}>
+    <div style={P('header')}>
+      <button style={P('close')} onClick={onClose} aria-label={tr("Close")}>×</button>
+      <div style={P('matchup')}>
         <span><strong>{displayName(game.white)}</strong>{game.whiteElo ? ` (${game.whiteElo})` : ''}</span>
         <span style={st.vs}>{r}</span>
         <span><strong>{displayName(game.black)}</strong>{game.blackElo ? ` (${game.blackElo})` : ''}</span>
       </div>
       {/* Analyze control → becomes the blunder/mistake/inaccuracy tally once analyzed. */}
-      <div style={st.headerAnalyze}>
+      <div style={P('headerAnalyze')}>
         {analyzed
           ? <ClassTally tree={tree} />
           : analyzing
@@ -571,4 +591,27 @@ const st = {
   move: { cursor: 'pointer', padding: '2px 6px', borderRadius: 'var(--radius-sm)' },
   variation: { display: 'block', color: C.textMut, fontSize: 13, margin: '2px 0', paddingLeft: 6, borderLeft: `2px solid ${C.border}` },
   empty: { color: C.textFaint, padding: 12 }
+};
+
+// Phone overrides (≤ 700px), merged over `st` by P(key).
+const stPhone = {
+  // Above the site's floating ☰ (z-index 1001), which used to sit on top of
+  // the viewer and cover the Analyze button.
+  backdrop: { padding: 0, zIndex: 1100, alignItems: 'stretch' },
+  // Full screen: no rounded floating box with a scrollbar inside a scrollbar.
+  modal: { width: '100vw', height: '100dvh', minHeight: 0, maxHeight: '100dvh', borderRadius: 0, border: 'none' },
+  body: { flexDirection: 'column', gap: 0, padding: '0 0 16px', alignItems: 'stretch' },
+  leftCol: { flex: '0 0 auto', width: '100%' },
+  right: { flex: '0 0 auto', width: '100%', padding: '0 12px', boxSizing: 'border-box' },
+  // Nav buttons go FIRST in the right column, i.e. straight under the board,
+  // so stepping through moves never needs a scroll.
+  footer: { order: -1, marginTop: 8, marginBottom: 10, paddingTop: 0, paddingBottom: 10, borderTop: 'none', borderBottom: `1px solid ${C.border}`, gap: 14 },
+  // Moves flow across the full width; height follows content up to a cap.
+  notation: { height: 'auto', maxHeight: '38vh', fontSize: 14, lineHeight: 2, padding: '8px 10px', marginTop: 10 },
+  // Header: names left-aligned with room for ×; Analyze on its own line
+  // instead of floating over the names.
+  header: { borderRadius: 0, padding: '10px 44px 8px 12px', textAlign: 'left' },
+  matchup: { justifyContent: 'flex-start', gap: 8, fontSize: 14 },
+  headerAnalyze: { position: 'static', transform: 'none', marginTop: 6 },
+  close: { right: 8 },
 };

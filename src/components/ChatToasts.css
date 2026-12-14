@@ -112,7 +112,95 @@
 .chat-toast-close:hover { background: rgba(255, 255, 255, 0.1); color: #e2e8f0; }
 .chat-toast-close:focus-visible { outline: 2px solid #06b6d4; outline-offset: 1px; }
 
-/* Second guard: never show on mobile/tablet widths. */
+/* Second guard: never show the desktop cards on mobile/tablet widths. */
 @media (max-width: 1024px) {
   .chat-toasts { display: none; }
+}
+
+/* ── Mobile: one slim line, small text ─────────────────────────────────────
+   The component decides the edge (.at-top / .at-bottom) from where the chess
+   board is, so the banner always sits in free space above or below it. */
+.chat-toast-mobile {
+  position: fixed;
+  left: 8px;
+  right: 8px;
+  z-index: 3000;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  background: #111827;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-left: 3px solid #06b6d4;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  animation: chat-toast-mobile-in 180ms ease-out;
+}
+
+/* Top edge: start right of the floating ☰ (top-left, ~44px wide) so the menu
+   stays tappable. */
+.chat-toast-mobile.at-top {
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 52px;
+}
+.chat-toast-mobile.at-bottom {
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+
+@keyframes chat-toast-mobile-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-toast-mobile { animation: none; }
+}
+
+.chat-toast-mobile-body {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 0 7px;
+  cursor: pointer;
+}
+
+.chat-toast-mobile-avatar {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: linear-gradient(135deg, #06b6d4, #10b981);
+  color: #04211d;
+  font-weight: 800;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chat-toast-mobile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+/* Name + message on ONE line; a long message ends in "…". */
+.chat-toast-mobile-text {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.2;
+  color: #9ca3af;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-toast-mobile-text b { color: #e2e8f0; font-weight: 700; }
+
+.chat-toast-mobile-close {
+  flex: 0 0 30px;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
 }

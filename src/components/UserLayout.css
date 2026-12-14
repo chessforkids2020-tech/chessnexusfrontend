@@ -274,6 +274,20 @@
 
 /* Scrolled down: slide up and out of the way. Kept in the DOM (not
    display:none) so it can animate back and stays focusable-on-return. */
+/* "New chat message" dot on the ☰ (mobile). The button is position:fixed, so
+   it is the dot's containing block. */
+.floating-menu-dot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 2px var(--color-bg, #0b1220);
+  pointer-events: none;
+}
+
 .floating-menu-btn.is-hidden {
   transform: translateY(-140%);
   opacity: 0;

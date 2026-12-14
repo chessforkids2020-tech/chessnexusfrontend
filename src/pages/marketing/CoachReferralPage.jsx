@@ -71,6 +71,7 @@ export default function CoachReferralPage() {
       }}
       hero={{
         icon: "💰",
+        coachTagline: true,
         h1: "Refer a chess coach, earn credit",
         sub:
           tr("Invite another coach or academy. When they take their first paid plan, you earn {REWARD_PCT}% of it as credit toward your own subscription — in your own currency, with no limit on referrals.", { REWARD_PCT: REWARD_PCT }),

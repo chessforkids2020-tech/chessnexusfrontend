@@ -122,6 +122,7 @@ export default function FreeAcademySoftwarePage() {
       }}
       hero={{
         icon: "🏫",
+        coachTagline: true,
         h1: "Free chess academy software — up to 10 coaches",
         sub: tr("Run your whole chess academy in one place. Every coach gets 100 students and the unlimited live classroom; you see everything from one dashboard."),
         primary: { to: "/coach/onboarding", label: tr("Onboard now") },

@@ -297,9 +297,12 @@ const st = {
   seeAll: { background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', fontSize: 13, fontWeight: 600 },
   immortalGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 },
 
-  playerRow: { display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 28 },
-  playerCard: { flex: '1 1 180px', maxWidth: 240, background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: '18px 16px', cursor: 'pointer', textAlign: 'center', color: C.text, transition: 'transform 150ms ease, border-color 150ms ease', boxShadow: '0 8px 30px var(--color-black-a35)' },
-  playerPhoto: { width: 150, height: 150, borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--color-white-a07)', border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' },
+  // Grid, not wrapping flex: the old 180px-min cards could only fit ONE per row
+  // on a phone. 140px min fits 2 on a phone; auto-fit keeps one row on desktop.
+  playerRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 28 },
+  playerCard: { minWidth: 0, background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: '14px 12px', cursor: 'pointer', textAlign: 'center', color: C.text, transition: 'transform 150ms ease, border-color 150ms ease', boxShadow: '0 8px 30px var(--color-black-a35)' },
+  // Square photo that shrinks with its card (fixed 150px overflowed a 2-up card).
+  playerPhoto: { width: '100%', maxWidth: 150, aspectRatio: '1 / 1', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--color-white-a07)', border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' },
   playerPhotoImg: { width: '100%', height: '100%', objectFit: 'cover' },
   playerPhotoPlaceholder: { fontSize: 60, fontWeight: 700, color: C.textFaint },
   playerCardName: { fontSize: 15, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 },

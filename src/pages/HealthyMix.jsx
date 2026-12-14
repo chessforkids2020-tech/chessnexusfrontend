@@ -806,23 +806,16 @@ export default function HealthyMix() {
         // mid-session must leave room for both — a fixed number would be wrong
         // in one direction or the other, and getting it wrong pushes the strips
         // off the bottom of the screen.
-        // Reserve the TOOLS ROW only, not the session strip.
+        // RESERVE NOTHING BELOW THE BOARD (user's choice, 2026-12-03).
         //
-        // The page scrolls vertically (.hm-page restricts overflow-x alone), so
-        // not everything below the board has to fit without scrolling. Retry /
-        // Copy FEN / Square evals are ACTIONS and must be reachable, so their
-        // row is reserved. "This session" is a log you read after the fact —
-        // reserving it as well cost the board ~76px of height for something the
-        // student can simply scroll to.
-        const toolsEl = el.querySelector('.hm-boardtools');
-        let measured = 0;
-        if (toolsEl) {
-          const cs = window.getComputedStyle(toolsEl);
-          measured = toolsEl.offsetHeight
-            + parseFloat(cs.marginTop || 0)
-            + parseFloat(cs.marginBottom || 0);
-        }
-        const below = VERT_FALLBACK + measured;
+        // The tools row (Retry / Copy FEN / Square evals) only exists once a
+        // puzzle is over. Reserving its height made the board shrink on every
+        // solve and grow back on Next puzzle. Reserving it ALWAYS kept the size
+        // steady but cost the full-height board, which the user rejected. So
+        // the board always uses the full window height, and the tools row and
+        // the session strip sit below it: the page scrolls vertically
+        // (.hm-page restricts overflow-x only), so they are a short scroll away.
+        const below = VERT_FALLBACK;
         const top = el.getBoundingClientRect().top;   // page chrome above the board
 
         // Measure the LAYOUT GRID, not the window.
