@@ -66,7 +66,8 @@ export default function JoinAcademy() {
             ) : info.myStatus === 'active' ? (
               <>
                 <p className="acad-muted">{tr("You're already a member of this academy.")}</p>
-                <button className="btn-primary" onClick={() => navigate('/academy/dashboard')}>{tr("Open academy")}</button>
+                {/* A member has no management area — only the activities page. */}
+                <button className="btn-primary" onClick={() => navigate('/coach/activities?tab=academy')}>{tr("Academy activities")}</button>
               </>
             ) : info.myStatus === 'requested' ? (
               <p className="acad-muted">{tr("✓ Your request is pending. The academy head will approve you shortly.")}</p>

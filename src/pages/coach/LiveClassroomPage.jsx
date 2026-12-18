@@ -2597,6 +2597,30 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   const lkConnectRef = useRef(lk.connect);
   useEffect(() => { lkConnectRef.current = lk.connect; }, [lk.connect]);
 
+  // ── Video connect with retries + manual "Reconnect video" ───────────────────
+  // The class (board/chat/waiting room) runs on the main socket; only A/V needs
+  // the video server. A failed video connect used to leave a quiet note and
+  // never try again, so a student could sit in class seeing nobody, and nobody
+  // seeing them. Now: 3 attempts, then a visible Reconnect button. The SDK's
+  // error text goes into the debug report (lk.connectError) so the coach sees why.
+  const lkCredsRef = useRef(null);            // { url, token } from the join call
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoRetrying, setVideoRetrying] = useState(false);
+  const connectVideo = useCallback(async (attempts = 3) => {
+    const creds = lkCredsRef.current; if (!creds) return false;
+    setVideoRetrying(true);
+    for (let i = 0; i < attempts; i++) {
+      if (i > 0) await new Promise(res => setTimeout(res, i === 1 ? 2000 : 5000));
+      try {
+        await lkConnectRef.current(creds);
+        setVideoFailed(false); setVideoRetrying(false);
+        return true;
+      } catch { /* next attempt */ }
+    }
+    setVideoFailed(true); setVideoRetrying(false);
+    return false;
+  }, []);
+
   // A LIVE handle on the camera state and controls.
   //
   // The socket handlers below are registered inside a useEffect, so anything
@@ -2642,12 +2666,12 @@ export default function LiveClassroomPage({ mode = 'host' }) {
     setPhase('live');
     setNote('');  // clear any "waiting for the coach…" text now that we're in
     if (url && token) {
-      try { await lkConnectRef.current({ url, token }); }
-      catch { setNote(tr('Video unavailable right now. The board and class still work.')); }
+      lkCredsRef.current = { url, token };
+      await connectVideo(3);
     }
     // `mode` decides which token endpoint is called, so it must be a dependency
     // — with an empty array this closure would keep the mode from first render.
-  }, [mode]);
+  }, [mode, connectVideo]);
 
   // Student: announce myself to the waiting room. If the class hasn't started yet
   // (409), stay on the waiting screen — the socket signal + poll retry when it does.
@@ -4245,6 +4269,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
       try {
         const report = await collectStudentReport(lkRef.current?.room, sampler, {
           hostIdentity: debugHost, audioBlocked: lkRef.current?.audioBlocked,
+          connectError: lkRef.current?.connectError,
         });
         socket.emit('liveclass:debug-report', { sessionId: session.id, report, name });
       } catch { /* debug must never disturb a class */ }
@@ -5177,6 +5202,18 @@ export default function LiveClassroomPage({ mode = 'host' }) {
           <button style={s.iconBtn} title={tr("Hide the top bar")} onClick={() => setBarCollapsed(true)}>▲</button>
         )}
       </div>
+      {/* Video couldn't connect after retries — say so plainly, with a way to try
+          again. (Board + chat keep working on the main connection.) */}
+      {(videoFailed || lk.connectError) && !lk.connected && lkCredsRef.current && (
+        <div style={s.noteBar}>
+          <span style={{ flex: 1 }}>
+            {tr("⚠️ Video couldn’t connect, so you can’t see or hear the class. The board and chat still work. If this keeps happening, your network may be blocking video — try a mobile hotspot.")}
+          </span>
+          <button style={s.shareGo} disabled={videoRetrying} onClick={() => connectVideo(1)}>
+            {videoRetrying ? tr('Connecting…') : tr('Reconnect video')}
+          </button>
+        </div>
+      )}
       {note && (
         <div style={s.noteBar}>
           <span style={{ flex: 1 }}>{note}</span>
@@ -6454,6 +6491,18 @@ export default function LiveClassroomPage({ mode = 'host' }) {
           <div style={s.shareModal}>
             <div style={{ fontSize: 40, marginBottom: 6 }}>🖥️</div>
             <h2 style={{ margin: '0 0 6px', fontSize: 20, fontWeight: 800 }}>{tr("Share your screen")}</h2>
+            {/* iPad / iPhone / most phones: browsers there have no screen sharing
+                at all (getDisplayMedia), so explain instead of a picker that never opens. */}
+            {!lk.canScreenShare ? (<>
+            <p style={{ margin: '0 0 18px', color: '#9fb4c4', fontSize: 14, lineHeight: 1.5 }}>
+              {tr("This device can’t share its screen. iPad, iPhone and phone browsers don’t allow websites to share the screen.")}
+              <br /><br />
+              {tr("To share, join the class from a laptop or desktop computer (Chrome, Edge or Firefox).")}
+            </p>
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+              <button style={s.shareGo} onClick={() => setSharePrompt(false)}>{tr("OK")}</button>
+            </div>
+            </>) : (<>
             <p style={{ margin: '0 0 18px', color: '#9fb4c4', fontSize: 14, lineHeight: 1.5 }}>
               {tr("You’ll be asked to pick a")} <b>{tr("window")}</b>, a <b>{tr("tab")}</b>{tr(", or your")} <b>{tr("whole screen")}</b>.
               Everyone in the class will see it.
@@ -6462,6 +6511,7 @@ export default function LiveClassroomPage({ mode = 'host' }) {
               <button style={s.shareCancel} onClick={() => setSharePrompt(false)}>{tr("Cancel")}</button>
               <button style={s.shareGo} onClick={() => { setSharePrompt(false); lk.toggleScreen(); }}>{tr("Choose what to share")}</button>
             </div>
+            </>)}
           </div>
         </div>
       )}

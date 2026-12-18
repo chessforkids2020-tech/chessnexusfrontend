@@ -10,8 +10,12 @@
 //     pulls in their students, and the coach has to be able to see it.
 // `mayCreate` from /context decides which of the two this viewer gets, so a
 // coach is never shown a button that would 403.
+//
+// Every academy coach (head included) also sees this INSIDE their own Activities
+// page (🏛️ Academy tab, `embedded`). The /academy/* workspace is the head's only.
+// Opening /academy/activities directly as a member redirects to that tab.
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import './AcademyDashboard.css';
 import './AcademyActivities.css';
@@ -78,7 +82,7 @@ function defaultStartLocal(minutesAhead = 30) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function AcademyActivities() {
+export default function AcademyActivities({ embedded = false }) {
   const navigate = useNavigate();
   const [ctx, setCtx] = useState(null);       // { academy, mayCreate, studentCount, … }
   const [activities, setActivities] = useState([]);
@@ -176,8 +180,12 @@ export default function AcademyActivities() {
     }
   };
 
-  if (loading && !ctx) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading activities…")}</div></div>;
-  if (err && !ctx) return <div className="acad-wrap"><div className="acad-error">⚠️ {err}</div></div>;
+  // Embedded: no page wrapper (the coach page already has one).
+  const wrapCls = embedded ? 'acad-act-embedded' : 'acad-wrap';
+  if (loading && !ctx) return <div className={wrapCls}><div className="acad-empty">{tr("Loading activities…")}</div></div>;
+  if (err && !ctx) return <div className={wrapCls}><div className="acad-error">⚠️ {err}</div></div>;
+  // A member coach belongs in their own Activities page, not the head's area.
+  if (!embedded && ctx && !ctx.isOwner) return <Navigate to="/coach/activities?tab=academy" replace />;
 
   const shown = tab === 'all' ? activities : activities.filter(a => a.type === tab);
   const counts = activities.reduce((m, a) => ({ ...m, [a.type]: (m[a.type] || 0) + 1 }), {});
@@ -185,15 +193,22 @@ export default function AcademyActivities() {
   const logo = ctx?.academy?.logoUrl || '';
 
   return (
-    <div className="acad-wrap">
+    <div className={wrapCls}>
       <div className="acad-head">
         <div>
-          <h1>
-            {logo
-              ? <img src={logo} alt="" className="acad-act-headlogo" />
-              : <span>🎯 </span>}
-            Academy Activities
-          </h1>
+          {embedded ? (
+            <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>
+              {logo ? <img src={logo} alt="" className="acad-act-headlogo" /> : <span>🏛️ </span>}
+              {ctx?.academy?.name || tr('Academy activities')}
+            </h2>
+          ) : (
+            <h1>
+              {logo
+                ? <img src={logo} alt="" className="acad-act-headlogo" />
+                : <span>🎯 </span>}
+              Academy Activities
+            </h1>
+          )}
           <div className="acad-code">
             {tr("Run across every coach in")} {ctx?.academy?.name || tr('your academy')} ·{' '}
             <strong>{ctx?.studentCount || 0}</strong> {tr("student")}{ctx?.studentCount === 1 ? '' : 's'} ·{' '}
@@ -233,7 +248,8 @@ export default function AcademyActivities() {
               )}
             </div>
           )}
-          <Link to="/academy/overview" className="acad-act-back">{tr("← Overview")}</Link>
+          {/* Overview is the head's page — a member coach would just bounce. */}
+          {ctx?.isOwner && !embedded && <Link to="/academy/overview" className="acad-act-back">{tr("← Overview")}</Link>}
         </div>
       </div>
 
@@ -245,8 +261,8 @@ export default function AcademyActivities() {
       {ctx && !ctx.mayCreate && (
         <div className="acad-act-note">
           👀 You can follow every academy-wide activity here. Only the academy head
-          can create them — your own class activities are unaffected and stay on
-          {tr("your")} <Link to="/coach/activities">{tr("Coach Activities")}</Link> {tr("page.")}
+          can create them — your own class activities are unaffected and stay in
+          the other tabs.
         </div>
       )}
 

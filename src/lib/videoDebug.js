@@ -139,7 +139,7 @@ function shortUA() {
   return `${b} ${v} / ${os}`;
 }
 
-export async function collectStudentReport(room, sampler, { hostIdentity, audioBlocked }) {
+export async function collectStudentReport(room, sampler, { hostIdentity, audioBlocked, connectError }) {
   const local = await collectLocal(room, sampler);
   const remotes = await collectRemotes(room, sampler);
   return {
@@ -148,6 +148,8 @@ export async function collectStudentReport(room, sampler, { hostIdentity, audioB
     quality: room?.localParticipant?.connectionQuality || 'unknown',
     hidden: document.visibilityState === 'hidden',
     audioBlocked: !!audioBlocked,
+    // Why the video room failed / dropped (SDK error text), if it did.
+    connectError: connectError || null,
     browser: shortUA(),
     local,
     coach: remotes.find(r => r.id === String(hostIdentity)) || null,
@@ -264,7 +266,22 @@ export function diagnoseStudentView(local, roomState, rep, now = Date.now()) {
   const age = Math.round((now - rep.at) / 1000);
   if (now - rep.at > REPORT_STALE_MS) return verdict('student-net', `lost contact with this student ${age}s ago`, 'their internet dropped or they closed the tab — ask them to rejoin');
   if (rep.room === 'disconnected' || rep.room === 'none') {
-    return verdict('student-net', 'their video connection dropped and did not come back (board/chat still work for them)', 'ask them to reload the page');
+    const why = rep.connectError?.msg || '';
+    // The same student account joined the video room from another tab/device,
+    // which pushes this one out — common when a coach logs into student
+    // accounts on a shared computer.
+    if (/DUPLICATE_IDENTITY/.test(why)) {
+      return verdict('student-page', 'this student account is open in the class on ANOTHER tab or device, which pushed this one out of video', 'close the class in the other tab/device (or log that account out there), then press "Reconnect video"');
+    }
+    // "pc connection" = the media path never opened although signalling worked:
+    // their network blocks video traffic (UDP). Reloading cannot fix that.
+    if (/pc connection|ice|peer connection/i.test(why)) {
+      return verdict('student-net', `their network is blocking video (${why}); chat/board work, video can't get through`, 'ask them to try a mobile hotspot or another network; if they must use this network, the video server needs a TURN relay');
+    }
+    if (/signal/i.test(why)) {
+      return verdict('student-net', `they can't reach the video server at all (${why})`, 'ask them to turn off VPN/firewall/antivirus web filter, or try a mobile hotspot');
+    }
+    return verdict('student-net', `their video connection is not connected${why ? ` (${why})` : ''} (board/chat still work for them)`, 'ask them to press "Reconnect video"; if it keeps failing, try a mobile hotspot');
   }
   if (rep.room !== 'connected') return verdict('student-net', `their video connection is ${rep.room}`, 'wait a few seconds; if it does not recover, ask them to reload');
   if (!rep.coach) return verdict('server', 'they are connected but the server is not giving them you at all', 'ask them to reload; if many students show this, the video server needs checking');
@@ -407,6 +424,7 @@ export function formatDebugText({ at, roomState, local, remotes, reports, coachN
       L.push(`    my video on their screen: ${fmtCam(rep.coach?.cam)}  tile: ${rep.coach?.tile ? `${rep.coach.tile.w}px${rep.coach.tile.black ? ' BLACK' : ''}` : 'not on screen'}`);
       L.push(`    their camera sending: cam=${rep.local?.camEnabled} track=${rep.local?.readyState} codec: ${rep.local?.codec || '?'} layers: ${fmtLayers(rep.local?.layers || [])}`);
       L.push(`    tabHidden=${rep.hidden} audioBlocked=${rep.audioBlocked} seesPeople=${rep.remoteCount}`);
+      if (rep.connectError) L.push(`    video error: ${rep.connectError.msg} (${Math.round((at - rep.connectError.at) / 1000)}s ago)`);
     }
     L.push(fmtIssues(evalStudentReport(rep, at)));
     L.push(fmtVerdict(diagnoseStudentView(local, roomState, rep, at)));

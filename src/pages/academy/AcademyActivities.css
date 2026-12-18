@@ -137,3 +137,6 @@
   .acad-act-dropdown { right: auto; left: 0; }
   .acad-act-cards { grid-template-columns: 1fr; }
 }
+
+/* Embedded inside the coach Activities page (member coach, 🏛️ Academy tab). */
+.acad-act-embedded { color: var(--color-text); font-family: 'Poppins', sans-serif; margin-top: 4px; }

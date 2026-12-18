@@ -2,9 +2,10 @@
 // Coach hub for private class activities. V1: Arena Races the coach created for
 // their students, each with a live results link. Uses /api/coach-arena only.
 import React, { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
 import './CoachDashboard.css';
+import AcademyActivities from '../academy/AcademyActivities';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // Activity types a coach can create. Arena race + arena tournament are open to
@@ -25,7 +26,13 @@ export default function CoachActivities() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showMenu, setShowMenu] = useState(false);
-  const [tab, setTab] = useState('races'); // races | tournaments | monthlyFocus
+  const [searchParams] = useSearchParams();
+  // races | tournaments | monthlyFocus | academy (?tab=academy deep-links it)
+  const [tab, setTab] = useState(searchParams.get('tab') === 'academy' ? 'academy' : 'races');
+  // Any active academy coach — head included: academy-wide activities show here
+  // as a tab, next to the coach's own. null = not in an academy.
+  // (The head ALSO keeps the full /academy area; this is a shortcut for them.)
+  const [academyMember, setAcademyMember] = useState(null);
   const [isEliteCoach, setIsEliteCoach] = useState(false);
   // Monthly Focus eligibility (any coach gets one free, then elite-only).
   const [mf, setMf] = useState(null); // { canCreate, reason, isTrial }
@@ -59,6 +66,12 @@ export default function CoachActivities() {
         setIsEliteCoach(!!r.data?.isElite || !!r.data?.isEliteCoach || reason === 'privileged' || reason === 'elite_free' || reason === 'promo');
       })
       .catch(() => {});
+    api.get('/api/academy/me')
+      .then(r => {
+        const m = r.data;
+        setAcademyMember(m?.academy && m.status === 'active' ? m.academy : null);
+      })
+      .catch(() => setAcademyMember(null));
     // Monthly Focus: is this coach allowed to create one now?
     api.get('/api/elite/monthly-focus/can-create')
       .then(r => setMf(r.data || null))
@@ -79,6 +92,7 @@ export default function CoachActivities() {
     { id: 'races', label: `🏁 Arena Races${races.length ? ` (${races.length})` : ''}` },
     { id: 'tournaments', label: `🏆 Arena Tournaments${tournaments.length ? ` (${tournaments.length})` : ''}` },
     { id: 'monthlyFocus', label: tr('🎯 Monthly Focus') },
+    ...(academyMember ? [{ id: 'academy', label: tr('🏛️ Academy') }] : []),
   ];
 
   return (
@@ -200,6 +214,9 @@ export default function CoachActivities() {
           </div>
         )
       )}
+
+      {/* ── Academy-wide activities (any academy coach, head included) ── */}
+      {tab === 'academy' && academyMember && <AcademyActivities embedded />}
 
       {/* ── Monthly Focus ── */}
       {tab === 'monthlyFocus' && (

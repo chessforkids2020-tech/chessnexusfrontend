@@ -327,12 +327,24 @@ function classifyDeviceError(err) {
   return 'failed';
 }
 
+// Can this browser share its screen? False on iPad/iPhone (all iOS browsers
+// are WebKit, which has no getDisplayMedia) and on most phone browsers.
+export const CAN_SCREEN_SHARE = typeof navigator !== 'undefined'
+  && !!navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === 'function';
+const SCREEN_SHARE_UNSUPPORTED_MSG =
+  'This device can’t share its screen — iPad, iPhone and phone browsers don’t allow it. Join from a laptop or desktop computer to share.';
+
 export default function useLiveKitRoom() {
   const [room, setRoom] = useState(null);
   const [connected, setConnected] = useState(false);
   const [participants, setParticipants] = useState([]); // [{ identity, name, isLocal, isSpeaking, videoTrack, audioTrack, screenTrack }]
   const [activeSpeaker, setActiveSpeaker] = useState(null);
   const [error, setError] = useState('');
+  // WHY the video room isn't connected: the SDK's own error text from a failed
+  // connect, or the reason code of a disconnect. Goes into the student's debug
+  // report so the coach's 🐞 panel says why, instead of only "disconnected".
+  // { msg, at } | null — cleared on a successful connect.
+  const [connectError, setConnectError] = useState(null);
   // Browsers block audio playback until the page has had a real user gesture.
   // LiveKit reports this via canPlaybackAudio / AudioPlaybackStatusChanged and
   // unblocks with room.startAudio(). Without it, EVERY remote voice is silent
@@ -656,7 +668,14 @@ export default function useLiveKitRoom() {
         setActiveSpeaker(speakers?.[0]?.identity || null);
         onChange();
       })
-      .on(RoomEvent.Disconnected, () => { setConnected(false); })
+      .on(RoomEvent.Disconnected, (reason) => {
+        setConnected(false);
+        // DisconnectReason is a numeric enum; keep its name when the SDK has it.
+        const name = LK.DisconnectReason?.[reason] ?? reason;
+        // Our own disconnect (leaving, or swapping to a fresh token) is not a fault.
+        if (name === 'CLIENT_INITIATED') return;
+        setConnectError({ msg: `disconnected (${name ?? 'unknown'})`, at: Date.now() });
+      })
       // Autoplay policy: fires when the browser blocks (or later allows) audio.
       .on(RoomEvent.AudioPlaybackStatusChanged, () => {
         setAudioBlocked(!r.canPlaybackAudio);
@@ -682,7 +701,15 @@ export default function useLiveKitRoom() {
         })();
       });
 
-    await r.connect(url, token);
+    try {
+      await r.connect(url, token);
+      setConnectError(null);
+    } catch (e) {
+      // e.g. "could not establish pc connection" (media blocked: UDP/TURN),
+      // "could not establish signal connection" (websocket blocked), token errors.
+      setConnectError({ msg: String(e?.message || e || 'connect failed').slice(0, 200), at: Date.now() });
+      throw e;
+    }
 
     // SUBSCRIPTION REPAIR SWEEP.
     //
@@ -1166,6 +1193,13 @@ export default function useLiveKitRoom() {
   const toggleScreen = useCallback(async () => {
     const r = roomRef.current; if (!r) return;
     const next = !screenOn;
+    // iPad/iPhone (every iOS browser is Safari underneath) and most phone
+    // browsers have no getDisplayMedia, so a web page cannot share the screen
+    // there at all. Say so, rather than "not permitted or was cancelled".
+    if (next && !CAN_SCREEN_SHARE) {
+      setError(SCREEN_SHARE_UNSUPPORTED_MSG);
+      return;
+    }
     try {
       await r.localParticipant.setScreenShareEnabled(next);
       setScreenOn(next); refresh(r);
@@ -1207,6 +1241,8 @@ export default function useLiveKitRoom() {
     effects, updateEffects, blurOn, toggleBlur,
     noiseSuppression, toggleNoiseSuppression,
     connect, disconnect, toggleMic, toggleCam, setCam, toggleScreen,
+    canScreenShare: CAN_SCREEN_SHARE,
+    connectError,
     camInfo,
     camSmoothness,
     // Autoplay-blocked audio: `audioBlocked` is true when the browser is refusing

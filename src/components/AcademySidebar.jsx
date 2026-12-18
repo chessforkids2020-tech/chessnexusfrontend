@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api';
+import CoachSidebar from './CoachSidebar';
 import { t as tr } from '../i18n/LanguageContext';
 
 const NAV = [
@@ -19,12 +20,12 @@ const NAV = [
 export default function AcademySidebar({ onNavigate }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const [me, setMe] = useState(null);
+  const [me, setMe] = useState(undefined); // undefined = loading, null = no academy
   const [pending, setPending] = useState(0);
 
   useEffect(() => {
     let alive = true;
-    api.get('/api/academy/me').then(r => { if (alive) setMe(r.data || null); }).catch(() => {});
+    api.get('/api/academy/me').then(r => { if (alive) setMe(r.data || null); }).catch(() => { if (alive) setMe(null); });
     api.get('/api/academy/requests').then(r => { if (alive) setPending((r.data?.requests || []).length); }).catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -32,6 +33,14 @@ export default function AcademySidebar({ onNavigate }) {
   const go = (path) => { navigate(path); if (onNavigate) onNavigate(); };
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
   const usesCoachingTools = me?.usesCoachingTools !== false;
+
+  // The management area is the HEAD's. A member coach reaches exactly one
+  // /academy/* page (activities, via AcademyMemberGate); every other entry here
+  // is AcademyGate-guarded and bounces them. So a non-owner keeps their own
+  // coach sidebar. Until /me answers we don't know who this is — show only the
+  // brand, never the owner's links.
+  const isOwner = !!me?.isOwner;
+  if (me !== undefined && !isOwner) return <CoachSidebar onNavigate={onNavigate} />;
 
   return (
     <div style={styles.sidebar}>
@@ -44,7 +53,7 @@ export default function AcademySidebar({ onNavigate }) {
         <div style={styles.separator} />
 
         <nav style={styles.navMenu}>
-          {NAV.map(item => {
+          {isOwner && NAV.map(item => {
             const active = isActive(item.path);
             const badge = item.path === '/academy/coaches' && pending > 0 ? pending : null;
             return (
@@ -68,7 +77,7 @@ export default function AcademySidebar({ onNavigate }) {
           {/* A "coach too" owner can hop to their coach workspace; a manage-only
               owner sees "Back to app" instead. */}
           <div style={styles.footerCard}>
-            {usesCoachingTools ? (
+            {!isOwner ? null : usesCoachingTools ? (
               <div style={styles.footerHalf} onClick={() => go('/coach/dashboard')}>{tr("🎓 Coach tools")}</div>
             ) : (
               <div style={styles.footerHalf} onClick={() => go('/dashboard')}>{tr("← Back to app")}</div>

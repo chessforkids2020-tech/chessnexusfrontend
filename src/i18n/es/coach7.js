@@ -21,4 +21,11 @@ export default {
   "Teach live with video and one shared board every student sees.": "Enseña en directo con video y un tablero compartido que ven todos los alumnos.",
   "Student page and parent report": "Página del alumno e informe para padres",
   "One student's progress and games, and the report you share with parents.": "El progreso y las partidas de un alumno, y el informe que compartes con los padres.",
+  "Academy activities": "Actividades de la academia",
+  "🏛️ Academy": "🏛️ Academia",
+  "This device can’t share its screen. iPad, iPhone and phone browsers don’t allow websites to share the screen.": "Este dispositivo no puede compartir su pantalla. Los navegadores de iPad, iPhone y teléfonos no permiten que los sitios web compartan la pantalla.",
+  "To share, join the class from a laptop or desktop computer (Chrome, Edge or Firefox).": "Para compartir, únete a la clase desde un portátil o un ordenador de escritorio (Chrome, Edge o Firefox).",
+  "OK": "Aceptar",
+  "⚠️ Video couldn’t connect, so you can’t see or hear the class. The board and chat still work. If this keeps happening, your network may be blocking video — try a mobile hotspot.": "⚠️ El video no pudo conectarse, así que no puedes ver ni oír la clase. El tablero y el chat siguen funcionando. Si sigue pasando, tu red puede estar bloqueando el video: prueba con un punto de acceso móvil.",
+  "Reconnect video": "Reconectar video",
 };
