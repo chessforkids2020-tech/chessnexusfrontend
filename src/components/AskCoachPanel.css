@@ -181,3 +181,69 @@
   .acp { padding: 18px 16px 16px; }
   .acp-btn { flex: 1 1 100%; }
 }
+
+/* ── Coach search results (search by name, 2026-12-23) ─────────────── */
+.acp-input-full { display: block; width: 100%; box-sizing: border-box; }
+
+.acp-results { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.acp-hint { font-size: 13px; color: var(--color-text-muted); padding: 6px 2px; }
+
+.acp-coach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  background: var(--color-black-a35);
+  border: 1px solid var(--color-white-a07);
+}
+.acp-coach-photo {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--color-white-a07);
+}
+.acp-coach-photo.is-empty {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--color-accent);
+  background: var(--color-accent-a12);
+}
+.acp-coach-info { flex: 1 1 auto; min-width: 0; }
+.acp-coach-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acp-coach-verified {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  border-radius: 50%;
+  font-size: 10px;
+  vertical-align: 1px;
+  background: var(--color-accent);
+  color: #04211d;
+}
+.acp-coach-line {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acp-btn.acp-btn-sm { flex: none; padding: 8px 14px; font-size: 13px; }
+
+@media (max-width: 480px) {
+  .acp-coach { flex-wrap: wrap; }
+  .acp-btn.acp-btn-sm { flex: 1 1 100%; }
+}

@@ -24,4 +24,12 @@ export default {
   "Skip tour": "Saltar recorrido",
   "Take the tour": "Hacer el recorrido",
   "A one-minute tour of managing your students": "Un recorrido de un minuto sobre cómo gestionar a tus alumnos",
+
+  // Student → find a coach by name (AskCoachPanel)
+  "Type your coach's name and pick them from the list. We will send them a request to add you.": "Escribe el nombre de tu entrenador y elígelo de la lista. Le enviaremos una solicitud para que te añada.",
+  "Coach's name": "Nombre del entrenador",
+  "e.g. Ravi, or a coach code": "p. ej. Ravi, o un código de entrenador",
+  "No coach found. Check the spelling, or ask your coach for their invite link.": "No se encontró ningún entrenador. Revisa la ortografía o pide a tu entrenador su enlace de invitación.",
+  "Code {v0}": "Código {v0}",
+  "Invited you": "Te invitó",
 };
