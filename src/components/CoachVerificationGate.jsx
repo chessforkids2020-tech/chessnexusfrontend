@@ -17,7 +17,7 @@ import { useLocation } from 'react-router-dom';
 import api from '../api';
 import ProtectionFeeCard from './ProtectionFeeCard';
 import CoachWelcomeNotice from './CoachWelcomeNotice';
-import { startCoachTour } from './coach/CoachTour';
+import { startCoachTour, autoStartCoachTour } from './coach/CoachTour';
 import './CoachVerificationGate.css';
 import { t as tr } from '../i18n/LanguageContext';
 
@@ -47,6 +47,16 @@ export default function CoachVerificationGate({ children }) {
     api.get('/api/protection/status').then(r => setSt(r.data)).catch(() => setSt(null));
   }, []);
   useEffect(() => { load(); }, [load, pathname]);
+  // Guided tour, once per coach — new AND existing coaches. If the welcome card
+  // is about to show, closing it starts the tour instead (closeNotice).
+  // tourSeen is undefined on an older server → no auto-start.
+  useEffect(() => {
+    if (!st || st.tourSeen !== false) return;
+    const gated = !st.paid && st.daysLeft != null;
+    if (gated && st.locked) return;                              // lock screen — not now
+    if (gated && st.noticeSeen === false && !noticeClosed) return; // welcome card first
+    autoStartCoachTour();
+  }, [st, noticeClosed]);
   // A payment made anywhere (e.g. the card on /coach/live) clears the bar/lock.
   useEffect(() => {
     const on = () => { setShowPay(false); load(); };

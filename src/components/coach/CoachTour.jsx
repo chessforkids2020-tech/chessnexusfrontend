@@ -5,9 +5,12 @@
 //   Classroom (create, or "waiting for review") → Schedule (add class, then
 //   holidays) → done, with "Book a call with the team".
 //
-// STARTS: once, right after the coach closes the one-time welcome /
-// verification card (CoachVerificationGate fires START_EVENT), and any time
-// from Help → "Take the tour".
+// STARTS: once per coach account (server flag coachProfile.tourSeenAt, any
+// device) — right after the one-time welcome / verification card closes, or,
+// for coaches who never get that card (existing / paid coaches), on their next
+// visit to the coach area (CoachVerificationGate fires autoStartCoachTour).
+// Any time from Help → "Take the tour". Waits while the dashboard's one-time
+// "you're verified" pop-up is open, so the two never stack.
 //
 // STATE lives in localStorage, scoped by user id (coaches log into several
 // accounts on one browser), because every route mounts its own UserLayout and
@@ -20,12 +23,20 @@ import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import api from '../../api';
 import BookDemoModal from '../BookDemoModal';
 import './CoachTour.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export const COACH_TOUR_START_EVENT = 'coach-tour:start';
 export const startCoachTour = () => window.dispatchEvent(new Event(COACH_TOUR_START_EVENT));
+// The one-time automatic start. Ignored if this account's tour already ran in
+// this page load or is in progress (the gate re-mounts on every page).
+export const autoStartCoachTour = () =>
+  window.dispatchEvent(new CustomEvent(COACH_TOUR_START_EVENT, { detail: { auto: true } }));
+const autoStartedFor = new Set();   // module-level: survives page re-mounts
+// One-time pop-ups the tour waits behind (dashboard "you're verified").
+const BLOCKING_POPUPS = '.coach-verified-modal';
 
 const keyFor = (uid) => `coachTour:${uid}`;
 const FIND_TIMEOUT_MS = 6000;
@@ -128,12 +139,32 @@ export default function CoachTour() {
 
   // Start (welcome card closed, or Help → Take the tour).
   useEffect(() => {
-    const on = () => goTo(0);
+    const on = (e) => {
+      if (!uid) return;
+      if (e?.detail?.auto) {
+        if (autoStartedFor.has(uid) || readState(uid)) return;
+      }
+      autoStartedFor.add(uid);
+      goTo(0);
+      // Remember on the account so it never auto-starts again, on any device.
+      api.post('/api/coach/tour-seen').catch(() => {});
+    };
     window.addEventListener(COACH_TOUR_START_EVENT, on);
     return () => window.removeEventListener(COACH_TOUR_START_EVENT, on);
-  }, [goTo]);
+  }, [goTo, uid]);
 
   const step = stepIdx != null ? STEPS[stepIdx] : null;
+
+  // Pause (draw nothing) while a one-time pop-up such as "you're verified" is
+  // open; carry on where we were once the coach closes it.
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (stepIdx == null) { setPaused(false); return; }
+    const check = () => setPaused(!!document.querySelector(BLOCKING_POPUPS));
+    check();
+    const id = setInterval(check, 300);
+    return () => clearInterval(id);
+  }, [stepIdx]);
 
   // Take the coach to the step's page.
   useEffect(() => {
@@ -194,7 +225,7 @@ export default function CoachTour() {
   }, [step, goTo]);
 
   if (demoOpen) return <BookDemoModal open onClose={() => setDemoOpen(false)} />;
-  if (!step) return null;
+  if (!step || paused) return null;
   // Still navigating, or the page is still loading its target: show nothing yet.
   if (searchedIdx !== stepIdx || (step.path && pathname !== step.path)) return null;
 
