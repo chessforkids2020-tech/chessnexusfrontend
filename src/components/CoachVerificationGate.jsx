@@ -17,6 +17,7 @@ import { useLocation } from 'react-router-dom';
 import api from '../api';
 import ProtectionFeeCard from './ProtectionFeeCard';
 import CoachWelcomeNotice from './CoachWelcomeNotice';
+import { startCoachTour } from './coach/CoachTour';
 import './CoachVerificationGate.css';
 import { t as tr } from '../i18n/LanguageContext';
 
@@ -35,9 +36,11 @@ export default function CoachVerificationGate({ children }) {
   // One-time welcome card (all free + double verification). Closed for this
   // visit immediately; the server remembers it so it never shows again.
   const [noticeClosed, setNoticeClosed] = useState(false);
+  // Closing it starts the guided coach tour — it shows once, so the tour does too.
   const closeNotice = useCallback(() => {
     setNoticeClosed(true);
     api.post('/api/protection/notice-seen').catch(() => {});
+    startCoachTour();
   }, []);
 
   const load = useCallback(() => {

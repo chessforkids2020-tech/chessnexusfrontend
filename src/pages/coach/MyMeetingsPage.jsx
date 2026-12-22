@@ -152,7 +152,7 @@ export default function MyMeetingsPage() {
     return (
       <div style={s.wrap}>
         <div style={s.bgGlow} />
-        <div style={s.pendingCard}>
+        <div style={s.pendingCard} data-tour="live-pending">
           <div style={s.pendingIcon}><IconVideo size={30} /></div>
           <h1 style={{ margin: 0, fontSize: 20, fontWeight: 700, color: '#67e8f9' }}>{tr("Verification in progress")}</h1>
           <p style={{ color: C.dim, fontSize: 14.5, lineHeight: 1.6, marginTop: 12 }}>
@@ -287,7 +287,7 @@ export default function MyMeetingsPage() {
         )}
 
         {/* ── Create ── */}
-        <div style={s.card}>
+        <div style={s.card} data-tour="live-create">
           <div style={s.cardTitle}><span style={s.cardTitleIc}><IconPlus size={15} /></span>{tr("New meeting")}</div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: '2 1 260px' }}>

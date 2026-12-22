@@ -9,6 +9,7 @@ import Footer from './Footer';
 import FeedbackPromptGate from './FeedbackPromptGate';
 import ChatToasts from './ChatToasts';
 import CoachVerificationGate from './CoachVerificationGate';
+import CoachTour from './coach/CoachTour';
 import './UserLayout.css';
 import { t as tr } from '../i18n/LanguageContext';
 
@@ -203,6 +204,9 @@ export default function UserLayout({ children, showFooter = true }) {
             {(inCoachArea || inAcademyArea)
               ? <CoachVerificationGate>{children}</CoachVerificationGate>
               : children}
+            {/* Guided coach tour — idle unless started (welcome card closed,
+                or Help → Take the tour); resumes across the pages it visits. */}
+            {inCoachArea && <CoachTour />}
           </div>
         </>
       </div>

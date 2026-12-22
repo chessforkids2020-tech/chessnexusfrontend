@@ -108,7 +108,7 @@ export default function CoachBatches() {
 
       {error && <div className="cb-error">{error}</div>}
 
-      <div className="cb-card">
+      <div className="cb-card" data-tour="batches-new">
         <h3>{tr("➕ New batch")}</h3>
         <div className="cb-row" style={{ alignItems: 'center' }}>
           <input className="cb-input" style={{ marginBottom: 0 }} placeholder={tr("Batch name (e.g. Beginners · Batch A)")}

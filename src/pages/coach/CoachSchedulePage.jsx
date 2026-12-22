@@ -303,7 +303,7 @@ export default function CoachSchedulePage() {
       </div>
 
       {/* ── Add / edit form ── */}
-      <div className="coach-section">
+      <div className="coach-section" data-tour="schedule-add">
         <div className="coach-section-head">
           <h2>{editingId ? tr('Edit class') : tr('Add a class')}</h2>
           {editingId && <button className="btn-ghost" onClick={resetForm}>{tr("Cancel edit")}</button>}
@@ -481,7 +481,7 @@ export default function CoachSchedulePage() {
       </div>
 
       {/* ── Holidays (academy closed — no classes) ── */}
-      <div className="coach-section">
+      <div className="coach-section" data-tour="schedule-holidays">
         <div className="coach-section-head"><h2>{tr("🎉 Holidays")}</h2></div>
         <p className="csf-hint" style={{ margin: '-4px 0 12px' }}>
           {tr("Mark days your academy is closed. Students see them on their schedule and no class shows on those days.")}

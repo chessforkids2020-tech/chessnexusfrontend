@@ -16,6 +16,7 @@ import coach4 from './coach4.js';
 import coach5 from './coach5.js';
 import coach6 from './coach6.js';
 import coach7 from './coach7.js';
+import coach8 from './coach8.js';
 import dashboard from './dashboard.js';
 import dashboard2 from './dashboard2.js';
 import data1 from './data1.js';
@@ -61,6 +62,7 @@ export default {
   ...coach5,
   ...coach6,
   ...coach7,
+  ...coach8,
   ...dashboard,
   ...dashboard2,
   ...data1,

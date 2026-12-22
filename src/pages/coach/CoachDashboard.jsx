@@ -527,6 +527,7 @@ export default function CoachDashboard() {
           <h2><span className="cd-h-icon" aria-hidden="true">👥</span>{tr("Your students")}</h2>
           <button
             className="btn-primary"
+            data-tour="add-student"
             onClick={() => setShowAdd(true)}
             disabled={remaining <= 0}
             title={remaining <= 0 ? tr('Upgrade your plan to add more students') : ''}

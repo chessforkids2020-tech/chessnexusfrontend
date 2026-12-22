@@ -31,6 +31,10 @@ import VideoDebugPanel from '../../components/coach/VideoDebugPanel';
 import { createSampler, collectStudentReport } from '../../lib/videoDebug';
 import { t as tr } from '../../i18n/LanguageContext';
 
+// Classroom puzzles are fetched in sets: one pick of level/topic = this many
+// puzzles, stepped through with Next; a new set comes after the last one.
+const PUZZLE_SET_SIZE = 5;
+
 // Zoom-style tile layout: pick the column count that maximizes each tile's area for
 // the stage shape + count (so few people → big tiles), and return that tile width so
 // the caller can lay tiles out in a centered, wrap flexbox (last row centered, no gap).
@@ -2374,6 +2378,9 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   useEffect(() => cancelPuzzleReply, []);
   const [puzzleStatus, setPuzzleStatus] = useState(''); // '', 'correct', 'wrong', 'solved'
   const [puzzleMode, setPuzzleMode] = useState(null);   // 'healthymix' | 'theme' | 'pieces' | 'rating'
+  // The current set of puzzles fetched for the coach's choice:
+  // { items: [puzzle…], idx, mode, params } — see loadPuzzle / nextPuzzle.
+  const [puzzleSet, setPuzzleSet] = useState(null);
   const [puzzleTheme, setPuzzleTheme] = useState('');
   const [puzzlePieces, setPuzzlePieces] = useState('');
   const [puzzleThemes, setPuzzleThemes] = useState([]);
@@ -3536,32 +3543,65 @@ export default function LiveClassroomPage({ mode = 'host' }) {
   // Normalize SAN for comparison (strip check/mate marks, lowercase).
   const normSan = (s) => String(s || '').replace(/[+#]/g, '').toLowerCase();
 
-  // Load a training puzzle onto the board (host only). Loads its FEN as a fresh
-  // tree and enters "puzzle mode" so moves are checked against the solution.
-  const loadPuzzle = async (mode) => {
+  // Put one puzzle on the board: its FEN as a fresh tree, in "puzzle mode" so
+  // moves are checked against the solution.
+  const showPuzzle = (pz, mode) => {
+    setPuzzle(pz); setPuzzleMode(mode); setPuzzleStep(0); broadcastPuzzleStatus('');
+    applyTree(buildTreeFromPgn(`[FEN "${pz.fen}"]\n\n*`), []);
+    if (!showBoard) toggleBoard();
+  };
+
+  // Load a SET of PUZZLE_SET_SIZE puzzles for the coach's current choice (level,
+  // theme or piece count) and show the first (host only). The set's filters are
+  // frozen in puzzleSet.params, so Next keeps serving the SAME topic even if the
+  // dropdowns are changed meanwhile; picking a new choice and pressing its load
+  // button starts a new set.
+  const loadPuzzle = async (mode, frozenParams) => {
     if (!isHost) return;
     cancelPuzzleReply();
     broadcastPuzzleStatus(''); setPuzzleStep(0);
-    const params = new URLSearchParams({ min: String(ratingMin), max: String(ratingMax) });
-    if (mode === 'theme' && puzzleTheme) params.set('theme', puzzleTheme);
-    if (mode === 'pieces' && puzzlePieces) params.set('pieces', puzzlePieces);
-    if (puzzle?.id) params.set('exclude', puzzle.id); // avoid repeating the last one
+    let params;
+    if (frozenParams) {
+      params = new URLSearchParams(frozenParams);
+    } else {
+      params = new URLSearchParams({ min: String(ratingMin), max: String(ratingMax) });
+      if (mode === 'theme' && puzzleTheme) params.set('theme', puzzleTheme);
+      if (mode === 'pieces' && puzzlePieces) params.set('pieces', puzzlePieces);
+    }
+    const base = params.toString();       // the topic, without count/exclude
+    params.set('count', String(PUZZLE_SET_SIZE));
+    // Never hand back the set just played (or the puzzle on the board).
+    const recent = [...(puzzleSet?.items || []).map(p => p.id), puzzle?.id].filter(Boolean);
+    if (recent.length) params.set('exclude', [...new Set(recent)].join(','));
     try {
       const r = await api.get(`/api/coach-live/puzzle/next?${params.toString()}`);
-      const pz = r.data?.puzzle;
-      if (!pz?.fen) { setPuzzleStatus('none'); return; }
-      setPuzzle(pz); setPuzzleMode(mode); setPuzzleStep(0); broadcastPuzzleStatus('');
-      // Load the position as a fresh tree; the board goes to the solver's turn.
-      applyTree(buildTreeFromPgn(`[FEN "${pz.fen}"]\n\n*`), []);
-      if (!showBoard) toggleBoard();
+      // Older servers return a single `puzzle`; treat it as a set of one.
+      const items = (r.data?.puzzles || (r.data?.puzzle ? [r.data.puzzle] : [])).filter(p => p?.fen);
+      if (!items.length) { setPuzzleStatus('none'); return; }
+      setPuzzleSet({ items, idx: 0, mode, params: base });
+      showPuzzle(items[0], mode);
     } catch { broadcastPuzzleStatus('none'); }
+  };
+
+  // Next ▶ — the next puzzle in the set; after the last one, a fresh set on
+  // the same topic.
+  const nextPuzzle = () => {
+    if (!isHost || !puzzleSet) return;
+    const idx = puzzleSet.idx + 1;
+    if (idx < puzzleSet.items.length) {
+      cancelPuzzleReply();
+      setPuzzleSet({ ...puzzleSet, idx });
+      showPuzzle(puzzleSet.items[idx], puzzleSet.mode);
+      return;
+    }
+    loadPuzzle(puzzleSet.mode, puzzleSet.params);
   };
 
   // Solved = the line ran out, or it ended early in a mate (status is set then too).
   const puzzleDone = !!puzzle && (puzzleStatus === 'solved' || puzzleStep >= (puzzle.solution?.length || 0));
 
   // Exit puzzle mode back to free study.
-  const exitPuzzle = () => { cancelPuzzleReply(); setPuzzle(null); setPuzzleMode(null); broadcastPuzzleStatus(''); setPuzzleStep(0); };
+  const exitPuzzle = () => { cancelPuzzleReply(); setPuzzle(null); setPuzzleMode(null); setPuzzleSet(null); broadcastPuzzleStatus(''); setPuzzleStep(0); };
   // Loading ANY other content (study position, game, FEN/PGN, reset) ends the
   // puzzle. Previously only the Exit button did: after going back to Studies the
   // old puzzle stayed active, so onDrop checked every coach move against its
@@ -6285,7 +6325,12 @@ export default function LiveClassroomPage({ mode = 'host' }) {
                       color: puzzleStatus === 'wrong' ? '#fca5a5' : puzzleStatus === 'solved' ? '#6ee7b7' : puzzleStatus === 'correct' ? '#67e8f9' : '#9ca3af' }}>
                       {puzzleStatus === 'wrong' ? '✗ Try again' : puzzleDone ? '✓ Solved! Board is free — explore any move' : puzzleStatus === 'correct' ? '✓ Keep going' : '🧩 Best move?'}
                     </span>
-                    <button style={{ ...s.loadBtn, flex: '0 0 auto', marginLeft: 'auto' }} onClick={() => loadPuzzle(puzzleMode)}>{tr("Next ▶")}</button>
+                    {puzzleSet && puzzleSet.items.length > 1 && (
+                      <span style={{ fontSize: 12, fontWeight: 700, color: '#9ca3af', marginLeft: 'auto' }}>
+                        {puzzleSet.idx + 1}/{puzzleSet.items.length}
+                      </span>
+                    )}
+                    <button style={{ ...s.loadBtn, flex: '0 0 auto', marginLeft: puzzleSet && puzzleSet.items.length > 1 ? 0 : 'auto' }} onClick={nextPuzzle}>{tr("Next ▶")}</button>
                     <button style={s.ghostSm} onClick={exitPuzzle}>{tr("Exit")}</button>
                   </div>
                 )}

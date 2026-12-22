@@ -113,6 +113,7 @@ export default function CoachAttendancePage() {
           { id: 'history',   label: tr('📚 History') },
         ].map(t => (
           <button key={t.id} className={`cap-tab${tab === t.id ? ' cap-tab-active' : ''}`}
+            data-tour={t.id === 'players' ? 'attendance-students' : undefined}
             onClick={() => setTab(t.id)}>
             {t.label}
           </button>

@@ -55,15 +55,43 @@ function setupHighlight(puzzle, fen) {
   return null;
 }
 
+// The moves card's starting line for a puzzle. When the puzzle opens with the
+// bot's move played on the board (utils/puzzleIntro), that move is the line's
+// first ply, so the card shows it and ◀ can step back to the position before it.
+// Otherwise the line starts at the puzzle position, as before.
+function initialPlies(p, fen) {
+  const intro = introOf(p);
+  if (intro) {
+    try {
+      const g = new Chess(intro.startFen);
+      const promo = (/=([QRBN])/.exec(p.setupMove?.san || '') || [])[1];
+      const m = g.move({ from: intro.from, to: intro.to, promotion: promo ? promo.toLowerCase() : 'q' });
+      if (m) {
+        return [
+          { san: null, fen: intro.startFen, from: null, to: null },
+          { san: m.san, fen, from: m.from, to: m.to },
+        ];
+      }
+    } catch (_) { /* fall through to the plain start */ }
+  }
+  return [{ san: null, fen, from: null, to: null }];
+}
+
 // Moves list + back/forward navigation. Rendered TWICE — right of the board on
 // desktop (hidden on mobile) and below the controls on mobile (hidden on desktop) —
 // via the `variant` class, so the same markup serves both placements.
 function MovesPanel({ plies, shownPlyIdx, atLive, navFirst, navPrev, navNext, navLast,
                       goToPly, variant, variations = [], activeVar = null, varViewIdx = null,
                       goToVarPly, atStart }) {
-  // Which move number / colour a mainline ply belongs to. Ply 1 is White's 1st move.
-  const moveNoOf = (idx) => Math.ceil(idx / 2);
-  const isWhitePly = (idx) => idx % 2 === 1;
+  // Which move number / colour a mainline ply belongs to, read off the START
+  // position (plies[0]) — a puzzle line can begin with either side, and with
+  // the bot's opening move now in the line it often begins with Black.
+  const [, startTurn = 'w', , , , startNoRaw] = String(plies[0]?.fen || '').split(' ');
+  const startNo = Number(startNoRaw) || 1;
+  const blackFirst = startTurn === 'b' ? 1 : 0;
+  const halfOf = (idx) => blackFirst + idx - 1;          // 0 = White's move `startNo`
+  const moveNoOf = (idx) => startNo + Math.floor(halfOf(idx) / 2);
+  const isWhitePly = (idx) => halfOf(idx) % 2 === 0;
 
   // A variation renders as an indented line under the mainline move it branches from,
   // e.g. "1... Nf6 2. c4" — so the original puzzle line is never overwritten.
@@ -99,12 +127,15 @@ function MovesPanel({ plies, shownPlyIdx, atLive, navFirst, navPrev, navNext, na
   // Dense 2-column notation (Lichess-style): numbered rows, white move | black move.
   // Variations are emitted directly after the row containing their branch point.
   const rows = [];
-  for (let i = 1; i < plies.length; i += 2) {
+  // When Black moves first, row one is "N. … | black move" (empty White cell).
+  for (let i = 1 - blackFirst; i < plies.length; i += 2) {
     const wIdx = i, bIdx = i + 1;
     rows.push(
       <div key={i} className="hm-mrow">
-        <span className="hm-mno">{Math.ceil(i / 2)}.</span>
-        <button className={`hm-mv ${activeVar === null && shownPlyIdx === wIdx ? 'on' : ''}`} onClick={() => goToPly(wIdx)}>{plies[wIdx].san}</button>
+        <span className="hm-mno">{moveNoOf(bIdx)}.</span>
+        {wIdx >= 1
+          ? <button className={`hm-mv ${activeVar === null && shownPlyIdx === wIdx ? 'on' : ''}`} onClick={() => goToPly(wIdx)}>{plies[wIdx].san}</button>
+          : <span className="hm-mv">…</span>}
         {plies[bIdx]
           ? <button className={`hm-mv ${activeVar === null && shownPlyIdx === bIdx ? 'on' : ''}`} onClick={() => goToPly(bIdx)}>{plies[bIdx].san}</button>
           : <span className="hm-mv" />}
@@ -112,7 +143,7 @@ function MovesPanel({ plies, shownPlyIdx, atLive, navFirst, navPrev, navNext, na
     );
     // Any variation branching from this row's white or black ply.
     variations.forEach((v, vIdx) => {
-      if (v.startIdx === wIdx || v.startIdx === bIdx) rows.push(renderVariation(v, vIdx));
+      if ((wIdx >= 1 && v.startIdx === wIdx) || v.startIdx === bIdx) rows.push(renderVariation(v, vIdx));
     });
   }
   // Variations branching from the start position (before any move) have no row above.
@@ -401,8 +432,15 @@ export default function HealthyMix() {
   // position; later entries are played moves. `viewIdx` = ply being browsed (null = live).
   const [plies, setPlies] = useState([]);       // [{ san, fen, from, to }]
   const [viewIdx, setViewIdx] = useState(null); // null = live
+  // A new move on the line always returns the board to the live position.
+  // Without this, a viewIdx pinned by ◀ / ← / Home / clicking the start row
+  // (at the first move it is 0 = "the last ply", so the board still counted as
+  // live and stayed draggable) kept the board drawing the OLD position: the
+  // correct move appeared in the moves card but not on the board, and after
+  // the bot's reply the board locked until "next move" was pressed.
   const pushPly = useCallback((san, fen, from, to) => {
     setPlies(prev => [...prev, { san, fen, from, to }]);
+    setViewIdx(null);
   }, []);
 
   // EVERY move the user tried on this puzzle, correct or not, with the position
@@ -991,8 +1029,8 @@ export default function HealthyMix() {
     // fen is already AFTER that move, so without this the solver has no way to see
     // what was just played — which makes en passant in particular unfair to spot.
     playIntro(p, game.fen());
-    // Reset move history to just the starting position (ply 0).
-    setPlies([{ san: null, fen: game.fen(), from: null, to: null }]);
+    // Reset move history: the bot's opening move (when it has one), then the puzzle.
+    setPlies(initialPlies(p, game.fen()));
     attemptsRef.current = [];   // new puzzle → fresh attempt log
     puzzleStartRef.current = Date.now();   // …and restart the solve clock
     setViewIdx(null);
@@ -1112,7 +1150,7 @@ export default function HealthyMix() {
       // Reset the move history to just THIS puzzle's start (clears previous puzzle's
       // notation from the moves card). This path doesn't go through renderPuzzle, so
       // it must reset plies/viewIdx itself.
-      setPlies([{ san: null, fen: game.fen(), from: null, to: null }]);
+      setPlies(initialPlies(p, game.fen()));
     attemptsRef.current = [];   // new puzzle → fresh attempt log
     puzzleStartRef.current = Date.now();   // …and restart the solve clock
       setViewIdx(null);
@@ -1428,7 +1466,10 @@ export default function HealthyMix() {
 
     const sol = solutionRef.current || [];
     let i = moveIndexRef.current;
-    if (i >= sol.length) { setStatus('failed'); return; }
+    // setStatusSynced, NOT setStatus: handleMove branches on statusRef, so a
+    // plain setStatus left it at 'solving' and the finished board refused every
+    // analysis move (each one was checked against the already-ended line).
+    if (i >= sol.length) { setStatusSynced('failed'); return; }
 
     // Stepped rather than instant: a line that appears all at once teaches
     // nothing, and for a Mate in 3 the ORDER is the whole point.
@@ -1436,7 +1477,7 @@ export default function HealthyMix() {
     const step = () => {
       if (i >= sol.length) {
         setBotThinking(false);
-        setStatus('failed');
+        setStatusSynced('failed');
         setMessage(tr('That was the full line — step back through it with ◀ to replay it.'));
         return;
       }
@@ -1460,11 +1501,11 @@ export default function HealthyMix() {
         // A move the position will not accept — stop cleanly rather than
         // looping on it, and leave what has been shown so far on the board.
         setBotThinking(false);
-        setStatus('failed');
+        setStatusSynced('failed');
       }
     };
     setTimeout(step, 300);
-  }, [markFailedOnce, pushPly]);
+  }, [markFailedOnce, pushPly, setStatusSynced]);
 
   // NOTE: the old "Give up — play it out" action was removed from the help
   // buttons. usedSolutionRef is kept: it still rides along in the submit payload
@@ -1495,7 +1536,7 @@ export default function HealthyMix() {
     // or a retry would hide the very hint the first attempt had).
     playIntro(puzzle, game.fen());
     // Retry replays from the start — clear the moves card back to the start position.
-    setPlies([{ san: null, fen: game.fen(), from: null, to: null }]);
+    setPlies(initialPlies(puzzle, game.fen()));
     attemptsRef.current = [];   // new puzzle → fresh attempt log
     puzzleStartRef.current = Date.now();   // …and restart the solve clock
     setViewIdx(null);

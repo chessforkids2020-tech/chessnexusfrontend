@@ -22,6 +22,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import BookDemoModal from '../BookDemoModal';
+import { startCoachTour } from './CoachTour';
 import './CoachHelpMenu.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
@@ -64,6 +65,18 @@ export default function CoachHelpMenu() {
 
       {open && (
         <div className="chm-menu" role="menu">
+          <button
+            type="button"
+            className="chm-item"
+            role="menuitem"
+            onClick={() => { setOpen(false); startCoachTour(); }}
+          >
+            <span className="chm-ic" aria-hidden="true">🧭</span>
+            <span>
+              <b>{tr("Take the tour")}</b>
+              <em>{tr("A one-minute tour of managing your students")}</em>
+            </span>
+          </button>
           <button
             type="button"
             className="chm-item"
