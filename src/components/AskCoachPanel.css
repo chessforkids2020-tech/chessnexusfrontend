@@ -183,22 +183,28 @@
 }
 
 /* ── Coach search results (search by name, 2026-12-23) ─────────────── */
+/* Full names and code always visible: text wraps (never "…"), and the action
+   sits on its own row under the details so it never squeezes them. */
 .acp-input-full { display: block; width: 100%; box-sizing: border-box; }
 
 .acp-results { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .acp-hint { font-size: 13px; color: var(--color-text-muted); padding: 6px 2px; }
 
 .acp-coach {
-  display: flex;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
+  column-gap: 12px;
+  row-gap: 10px;
+  padding: 12px;
   border-radius: var(--radius-md);
   background: var(--color-black-a35);
   border: 1px solid var(--color-white-a07);
+  text-align: left;
 }
+.acp-coach > .acp-btn { grid-column: 1 / -1; justify-self: stretch; text-align: center; }
+.acp-coach > .acp-chip { grid-column: 2; justify-self: start; }
 .acp-coach-photo {
-  flex: none;
   width: 44px;
   height: 44px;
   border-radius: 50%;
@@ -213,14 +219,12 @@
   color: var(--color-accent);
   background: var(--color-accent-a12);
 }
-.acp-coach-info { flex: 1 1 auto; min-width: 0; }
+.acp-coach-info { min-width: 0; }
 .acp-coach-name {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 700;
   color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .acp-coach-verified {
   display: inline-grid;
@@ -235,15 +239,9 @@
   color: #04211d;
 }
 .acp-coach-line {
-  font-size: 12.5px;
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--color-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
-.acp-btn.acp-btn-sm { flex: none; padding: 8px 14px; font-size: 13px; }
-
-@media (max-width: 480px) {
-  .acp-coach { flex-wrap: wrap; }
-  .acp-btn.acp-btn-sm { flex: 1 1 100%; }
-}
+.acp-btn.acp-btn-sm { flex: none; padding: 9px 14px; font-size: 13.5px; }

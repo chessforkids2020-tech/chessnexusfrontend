@@ -118,9 +118,12 @@ export default function AskCoachPanel() {
                   {c.displayName && c.displayName !== name && (
                     <div className="acp-coach-line">{c.displayName}</div>
                   )}
-                  <div className="acp-coach-line">
-                    {[c.academy, c.country, c.coachCode && tr("Code {v0}", { v0: c.coachCode })].filter(Boolean).join(' · ')}
-                  </div>
+                  {(c.academy || c.country) && (
+                    <div className="acp-coach-line">{[c.academy, c.country].filter(Boolean).join(' · ')}</div>
+                  )}
+                  {c.coachCode && (
+                    <div className="acp-coach-line">{tr("Code {v0}", { v0: c.coachCode })}</div>
+                  )}
                 </div>
                 {c.status === 'already' ? (
                   <span className="acp-chip">{tr("Your coach")}</span>
