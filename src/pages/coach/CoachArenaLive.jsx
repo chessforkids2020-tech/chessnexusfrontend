@@ -149,7 +149,7 @@ export default function CoachArenaLive({ roomId: roomIdProp, embedded = false, o
 
   if (loading) return <div className="coach-loading">{tr("Loading live race…")}</div>;
   if (error) return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-error">⚠️ {error}</div>
       {embedded
         ? <button className="btn-ghost" onClick={onBack}>{tr("← Back to activities")}</button>
@@ -175,7 +175,7 @@ export default function CoachArenaLive({ roomId: roomIdProp, embedded = false, o
   };
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>🏁 {data?.name || tr('Class Race')}</h1>

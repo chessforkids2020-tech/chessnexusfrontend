@@ -1,0 +1,69 @@
+/* components/coach/CoachKpis.css — coach dashboard key numbers, no cards.
+   One slim band of four segments (see CoachKpis.jsx). */
+
+.ckp { position: relative; margin: 0 0 30px; }
+
+/* Metric colours, as "r, g, b" so they work inside rgba(). */
+.ckp-tone--cyan   { --c: 6, 182, 212; }
+.ckp-tone--amber  { --c: 245, 158, 11; }
+.ckp-tone--violet { --c: 139, 92, 246; }
+.ckp-tone--green  { --c: 16, 185, 129; }
+
+.ckp-link { color: inherit; text-decoration: none; cursor: pointer; }
+.ckp-link:focus-visible { outline: 2px solid rgba(var(--c), 0.6); outline-offset: 3px; border-radius: var(--radius-md); }
+.ckp-cap { font-size: 0.45em; font-weight: 500; color: rgba(226, 232, 240, 0.45); margin-left: 6px; }
+
+/* Numbers: Poppins, never the gradient text some global .stat-value rules add. */
+.ckp-b-value {
+  font-family: var(--font-body);
+  color: #f1f5f9; -webkit-text-fill-color: currentColor;
+  font-variant-numeric: tabular-nums;
+  display: flex; align-items: baseline;
+}
+
+/* ══ Compact bar ══════════════════════════════════════════════════════ */
+.ckp-bar {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 16px;
+  border: 1px solid var(--color-white-a07);
+  background: linear-gradient(180deg, var(--color-white-a04), transparent);
+}
+.ckp-b-item {
+  position: relative;
+  display: flex; align-items: center; gap: 12px; min-width: 0;
+  padding: 14px 18px;
+  transition: background .15s;
+}
+.ckp-b-item + .ckp-b-item::before {
+  content: ''; position: absolute; left: 0; top: 18%; bottom: 18%;
+  width: 1px; background: var(--color-white-a07);
+}
+.ckp-b-item:first-child { border-radius: 16px 0 0 16px; }
+.ckp-b-item:last-child  { border-radius: 0 16px 16px 0; }
+.ckp-b-icon {
+  flex: none; width: 40px; height: 40px; border-radius: var(--radius-circle);
+  display: grid; place-items: center;
+  color: rgb(var(--c));
+  background: rgba(var(--c), 0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--c), 0.28);
+}
+.ckp-b-text { display: flex; flex-direction: column; min-width: 0; }
+.ckp-b-value { font-size: 24px; font-weight: 600; line-height: 1.1; }
+.ckp-b-label { font-size: 12.5px; color: rgba(226, 232, 240, 0.58); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ckp-b-arrow { margin-left: auto; font-size: 22px; color: rgba(var(--c), 0.6); transition: transform .15s, color .15s; }
+.ckp-link.ckp-b-item:hover { background: rgba(var(--c), 0.07); }
+.ckp-link.ckp-b-item:hover .ckp-b-arrow { color: rgb(var(--c)); transform: translateX(3px); }
+
+/* ── Phones: 2×2 ─────────────────────────────────── */
+@media (max-width: 640px) {
+  .ckp { margin-bottom: 22px; }
+
+  .ckp-bar { grid-template-columns: 1fr 1fr; }
+  .ckp-b-item { padding: 12px; gap: 10px; border-radius: 0 !important; }
+  .ckp-b-item:nth-child(odd)::before { display: none; }
+  .ckp-b-item:nth-child(n+3) { border-top: 1px solid var(--color-white-a07); }
+  .ckp-b-icon { width: 34px; height: 34px; }
+  .ckp-b-value { font-size: 20px; }
+  .ckp-b-label { font-size: 11.5px; white-space: normal; line-height: 1.25; }
+  .ckp-b-arrow { display: none; }
+}

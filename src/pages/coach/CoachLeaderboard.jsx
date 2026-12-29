@@ -7,14 +7,13 @@
 // being ranked on by their own students' app. Same component as the student
 // view, in `mode="coach"`: one board, one scoring rule, no second copy to drift.
 import React from 'react';
-import { Link } from 'react-router-dom';
 import ClassLeaderboard from '../../components/coach/ClassLeaderboard';
 import './CoachDashboard.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function CoachLeaderboard() {
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("🏆 Leaderboard")}</h1>
@@ -22,7 +21,6 @@ export default function CoachLeaderboard() {
             {tr("Practice, homework, events and attendance — the same board your students see.")}
           </p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
       </div>
 
       <ClassLeaderboard mode="coach" />

@@ -38,7 +38,6 @@ export default function CoachVideoGuides() {
             to leave the app.
           </p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
       </div>
 
       {!anyReady && (

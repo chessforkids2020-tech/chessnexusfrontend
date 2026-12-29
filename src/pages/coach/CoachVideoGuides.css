@@ -248,3 +248,7 @@
   .cvg-sub-btn { transition: none; }
   .cvg-sub-btn:hover { transform: none; }
 }
+
+/* Compact top, same as the other coach pages */
+.user-main-content:has(.cvg-page) { padding-top: 6px !important; }
+.cvg-page { padding-top: 0; }

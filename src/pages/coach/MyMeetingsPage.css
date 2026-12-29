@@ -1,0 +1,116 @@
+/* pages/coach/MyMeetingsPage.css — Live Classroom (/coach/live).
+   Built on the shared coach pieces (coach-dash + compact header from
+   CoachDashboard.css, cb-card / cb-input from
+   CourseBuilder.css). Only what is specific to this page lives here, all
+   under mm-*. Buttons use 2-class selectors so CoachOnboarding.css's global
+   .btn-primary / .btn-ghost geometry doesn't make them big again. */
+
+/* Daily-limit blocker */
+.mm-limit {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  margin-bottom: 16px; padding: 10px 14px; border-radius: var(--radius-lg, 12px);
+  font-size: 13px; color: #fcd34d;
+  background: rgba(245, 158, 11, 0.10); border: 1px solid rgba(245, 158, 11, 0.3);
+}
+.mm-limit-text { display: inline-flex; align-items: center; gap: 8px; }
+.mm-limit a { color: #22d3ee; font-weight: 700; font-size: 12.5px; text-decoration: none; white-space: nowrap; }
+
+/* Create row */
+.mm-create-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+.mm-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mm-field > span { font-size: 12px; font-weight: 600; color: rgba(226, 232, 240, 0.6); }
+.mm-field--title { flex: 2 1 240px; }
+.mm-field--dur { flex: 0 1 140px; }
+.mm-field .cb-input, .mm-field .cb-select { margin-bottom: 0; }
+.mm-upsell { margin: 12px 0 0; font-size: 12.5px; }
+.mm-upsell a { color: #22d3ee; font-weight: 700; text-decoration: none; }
+.mm-msg { margin: 10px 0 0; }
+
+/* Compact buttons */
+.mm-page .mm-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  flex: none; width: auto; min-height: 0;
+  padding: 7px 14px; font-size: 13px; border-radius: 9px; white-space: nowrap;
+}
+.mm-create-row .mm-btn { padding: 8px 16px; font-size: 13.5px; }
+
+/* Meeting list */
+.mm-list-head { display: flex; align-items: center; gap: 8px; }
+.mm-count {
+  font-size: 11.5px; font-weight: 700; color: #22d3ee;
+  background: rgba(6, 182, 212, 0.14); border-radius: var(--radius-pill, 999px); padding: 1px 9px;
+}
+.mm-list { display: grid; gap: 10px; }
+.mm-meeting {
+  padding: 12px 14px; border-radius: var(--radius-md, 10px);
+  background: rgba(0, 0, 0, 0.18); border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.mm-meeting-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mm-meeting-lead { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 240px; }
+.mm-meeting-avatar {
+  width: 38px; height: 38px; flex: none; display: grid; place-items: center;
+  border-radius: var(--radius-md, 10px); color: #22d3ee;
+  background: rgba(6, 182, 212, 0.12); border: 1px solid rgba(6, 182, 212, 0.24);
+}
+.mm-meeting-info { min-width: 0; }
+.mm-meeting-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-meeting-meta { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.mm-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 11.5px; font-weight: 600; color: rgba(226, 232, 240, 0.6);
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: var(--radius-pill, 999px); padding: 3px 9px;
+}
+.mm-meeting-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mm-page .mm-del {
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  color: #fca5a5; border-color: rgba(239, 68, 68, 0.28); background: rgba(239, 68, 68, 0.10);
+}
+.mm-link-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.mm-link-label {
+  display: inline-flex; align-items: center; gap: 5px; flex-shrink: 0;
+  font-size: 11px; font-weight: 700; color: rgba(226, 232, 240, 0.55);
+  text-transform: uppercase; letter-spacing: 0.05em;
+}
+.mm-link {
+  flex: 1; min-width: 200px; font-family: ui-monospace, monospace; font-size: 12.5px; color: #67e8f9;
+  background: rgba(6, 182, 212, 0.08); border: 1px solid rgba(6, 182, 212, 0.2);
+  border-radius: var(--radius-md, 10px); padding: 7px 10px; word-break: break-all;
+}
+
+.mm-skeletons { display: grid; gap: 10px; }
+.mm-skeleton {
+  height: 86px; border-radius: var(--radius-md, 10px);
+  background: linear-gradient(100deg, rgba(255,255,255,0.03) 30%, rgba(255,255,255,0.06) 50%, rgba(255,255,255,0.03) 70%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Pending verification screen */
+.mm-pending {
+  max-width: 520px; margin: 40px auto 0; text-align: center;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(6, 182, 212, 0.22);
+  border-radius: var(--radius-lg, 14px); padding: 28px 26px;
+}
+.mm-pending-icon {
+  width: 60px; height: 60px; margin: 0 auto 14px; display: grid; place-items: center;
+  border-radius: 50%; color: #22d3ee; background: rgba(6, 182, 212, 0.10); border: 1px solid rgba(6, 182, 212, 0.28);
+}
+.mm-pending h1 { margin: 0; font-size: 19px; font-weight: 700; color: #67e8f9; }
+.mm-pending p { color: rgba(226, 232, 240, 0.6); font-size: 14px; line-height: 1.6; margin: 10px 0 0; }
+.mm-pending p b { color: #e2e8f0; }
+.mm-pending .mm-pending-small { font-size: 13px; }
+.mm-pending-hint {
+  margin-top: 18px; padding: 12px 14px; border-radius: var(--radius-md, 10px); text-align: left; line-height: 1.5;
+  font-size: 13px; color: #cbd5e1; background: rgba(6, 182, 212, 0.07); border: 1px solid rgba(6, 182, 212, 0.18);
+}
+
+/* Tablet */
+@media (max-width: 1024px) {
+  .mm-page .mm-btn { padding: 6px 12px; font-size: 12.5px; }
+}
+/* Phones */
+@media (max-width: 640px) {
+  .mm-page .mm-btn { padding: 5px 10px; font-size: 12px; }
+  .mm-page .mm-del { width: 28px; height: 28px; }
+  .mm-field--dur { flex: 1 1 120px; }
+}

@@ -198,6 +198,52 @@
 .c3g-note { font-size: 12.5px; color: #fbbf24; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.25); border-radius: 8px; padding: 8px 10px; }
 .c3g-table td:last-child { text-align: right; }
 
+/* ── Clear hierarchy for the data cards (Games, Last 30 days, Puzzle level) ─
+   Section headings, stat labels and table column headers were all the same
+   small grey capitals, and stats had 2px between label / number / note — so
+   each card read as one block of text. Now:
+     card title       → one step bigger
+     section heading  → bright, accent bar, more space above
+     summary numbers  → in a soft band, one row, big
+     labels / notes   → small; notes dimmer
+   Opt-in with .c3-hier on the card; other cards are untouched. */
+.c3-hier .c3-h3 {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--color-text); letter-spacing: 0.07em;
+}
+.c3-hier .c3-h3::before {
+  content: ''; width: 3px; height: 14px; border-radius: 2px;
+  background: var(--color-accent);
+}
+.c3-hier > .c3-divv { margin-top: 8px; padding-top: 20px; }
+.csd3 .c3-hier .c3-h2 { font-size: 16px; }
+.c3-hier .c3-col > .c3-h3 { margin-bottom: 6px; }
+
+/* Summary band: key numbers (+ the games won/drew/lost bar) as ONE zone. */
+.c3-hier .c3-summary {
+  display: flex; flex-direction: column; gap: 16px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: var(--c3-soft);
+  border: 1px solid var(--c3-line);
+}
+.c3-summary .c3-sumstats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
+.c3-summary .c3-sumstats .c3-stat { gap: 0; padding: 2px 16px 4px; }
+.c3-summary .c3-sumstats .c3-stat:first-child { padding-left: 0; }
+.c3-summary .c3-sumstats .c3-stat + .c3-stat { border-left: 1px solid var(--c3-line); }
+.c3-summary .c3-sumstats .c3-lbl { margin-bottom: 6px; }
+.c3-summary .c3-sumstats .c3-big { font-size: 32px; line-height: 1.05; }
+.c3-summary .c3-sumstats .c3-big small { font-size: 15px; }
+.c3-summary .c3-sumstats .c3-big-sm { font-size: 24px; line-height: 1.35; }
+.c3-summary .c3-sumstats .c3-sub { margin-top: 6px; font-size: 12px; opacity: 0.6; }
+.c3-summary .c3g-wdl-wrap { margin-top: 0; }
+
+/* Puzzle level: Calculation's number reads as a value, not a label. */
+.c3-hier .c3-calc .c3-big { font-size: 28px; margin-top: 6px; }
+
+/* Full-width grid under the left column (see CoachStudentDetail.jsx). */
+.c3-below { max-width: 1480px; margin: 14px auto 0; }
+
 /* Cards carried over from the old page keep their own inner styles; only
    their outer section spacing is reset so they sit inside a card. */
 .c3-legacy .coach-section-head { margin: 0; }
@@ -205,7 +251,16 @@
 
 /* ── Narrower pages ── */
 @container csd3 (max-width: 1180px) {
-  .c3-g4, .c3g-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c3-g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* Summary numbers stay in ONE row until the page is really narrow — a 2×2
+   block was what made them read as a wall of text. */
+@container csd3 (max-width: 640px) {
+  .c3-summary .c3-sumstats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .c3-summary .c3-sumstats .c3-stat:nth-child(odd) { padding-left: 0; border-left: 0; }
+  .c3-summary .c3-sumstats .c3-stat:nth-child(n+3) { border-top: 1px solid var(--c3-line); padding-top: 14px; margin-top: 10px; }
+  .c3-summary .c3-sumstats .c3-big { font-size: 26px; }
+  .c3-hier .c3-summary { padding: 14px; }
 }
 /* Below ~1050px the two columns no longer fit side by side: the left column
    becomes a band across the top and the cards go one per row. */

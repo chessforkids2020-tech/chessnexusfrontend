@@ -26,7 +26,9 @@ import { startCoachTour } from './CoachTour';
 import './CoachHelpMenu.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
-export default function CoachHelpMenu() {
+// iconOnly: show just "❓" (the coach dashboard's top bar), label kept for
+// screen readers and as the hover tooltip.
+export default function CoachHelpMenu({ iconOnly = false }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(null);      // 'bug' | 'feature' | null
   const [demo, setDemo] = useState(false);
@@ -59,8 +61,9 @@ export default function CoachHelpMenu() {
         onClick={() => setOpen(v => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
+        {...(iconOnly ? { title: tr("Help"), 'aria-label': tr("Help") } : {})}
       >
-        {tr("❓ Help")}
+        {iconOnly ? '❓' : tr("❓ Help")}
       </button>
 
       {open && (

@@ -11,6 +11,7 @@ import { htmlToText } from "../utils/htmlToText";
 import { useAuth } from "../contexts/AuthContext";
 import { markIdsSeen } from "../utils/adminCoachSeen";
 import AdminVerificationFees from '../components/admin/AdminVerificationFees';
+import { formatRate } from '../utils/currencies';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, Tooltip, Legend);
 
@@ -642,8 +643,8 @@ export default function AdminCoaches() {
                               <DetailLine k="Coach code" v={c.coachCode} />
                               <DetailLine k="Specialization" v={c.specialization} />
                               <DetailLine k="Rate" v={[
-                                c.hourlyRate ? `${c.rateCurrency === "USD" ? "$" : "₹"}${c.hourlyRate}/hr` : null,
-                                c.monthlyRate ? `${c.rateCurrency === "USD" ? "$" : "₹"}${c.monthlyRate}/mo` : null,
+                                c.hourlyRate ? `${formatRate(c.hourlyRate, c.rateCurrency)}/hr` : null,
+                                c.monthlyRate ? `${formatRate(c.monthlyRate, c.rateCurrency)}/mo` : null,
                               ].filter(Boolean).join(" · ")} />
                               <DetailLine k="Social" v={c.socialUsername ? `${c.socialPlatform}: ${c.socialUsername}` : ""} />
                               <DetailLine k="Onboarded" v={fmtDate(c.onboardedAt || c.appliedAt)} />

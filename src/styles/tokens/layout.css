@@ -87,6 +87,35 @@
   --dur-slow: 0.4s;
 }
 
+/* ── Buttons per device ──────────────────────────────────────────────────
+   The --btn-* sizes above used to be the same on every screen, so a phone got
+   the desktop's 40px-tall, 16px-label buttons. Buttons now step down with the
+   device, on the same breakpoints as the type scale (typography.css). */
+@media (max-width: 1024px) {          /* tablet */
+  :root {
+    --btn-pad-sm: 5px 11px;
+    --btn-pad-md: 8px 15px;
+    --btn-pad-lg: 12px 22px;
+    --btn-h-sm: 30px;
+    --btn-h-md: 36px;
+    --btn-h-lg: 44px;
+    --btn-font-sm: 13px;
+    --btn-font-md: 14px;
+  }
+}
+@media (max-width: 480px) {           /* phone */
+  :root {
+    --btn-pad-sm: 4px 10px;
+    --btn-pad-md: 7px 13px;
+    --btn-pad-lg: 10px 18px;
+    --btn-h-sm: 28px;
+    --btn-h-md: 34px;
+    --btn-h-lg: 40px;
+    --btn-font-sm: 12.5px;
+    --btn-font-md: 13.5px;
+  }
+}
+
 /* Respect the OS "reduce motion" setting globally. Cheap to add here, and it
    means individual components do not each have to remember. */
 @media (prefers-reduced-motion: reduce) {

@@ -28,6 +28,7 @@ import api, { resolveApiAssetUrl } from '../api';
 import SEO from '../components/SEO';
 import './PublicCoachPage.css';
 import { t as tr } from '../i18n/LanguageContext';
+import { formatRate } from '../utils/currencies';
 
 const LEVEL_LABEL = { beginner: tr('Beginners'), intermediate: tr('Intermediate'), advanced: tr('Advanced') };
 
@@ -131,10 +132,9 @@ export default function PublicCoachPage() {
   const c = state.coach;
   // Hourly, monthly, or both — whichever the coach quoted. The unit travels
   // WITH the number so the markup never has to assume one.
-  const rateSym = c.rateCurrency === 'USD' ? '$' : '₹';
   const rate = [
-    c.hourlyRate ? `${rateSym}${c.hourlyRate} / hour` : null,
-    c.monthlyRate ? `${rateSym}${c.monthlyRate} / month` : null,
+    c.hourlyRate ? `${formatRate(c.hourlyRate, c.rateCurrency)} / hour` : null,
+    c.monthlyRate ? `${formatRate(c.monthlyRate, c.rateCurrency)} / month` : null,
   ].filter(Boolean).join(' · ') || null;
   const years = c.coachingSince ? new Date(c.coachingSince).getFullYear() : null;
 

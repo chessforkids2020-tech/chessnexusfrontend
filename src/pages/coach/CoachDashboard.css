@@ -736,6 +736,27 @@
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
 }
+/* Library page — compact top (same as Courses): less top space, smaller header
+   card, compact "Create a pack" / "Build a course" button (2-class selector so
+   the global .btn-primary geometry from CoachOnboarding.css doesn't win). */
+.coach-dash.coach-dash--library { padding-top: 0; }
+.user-main-content:has(.coach-dash--library) { padding-top: 6px !important; }
+.coach-dash.coach-dash--library .coach-dash-header {
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-lg, 14px);
+}
+.coach-dash.coach-dash--library .coach-dash-header h1 { font-size: 18px; margin: 0; }
+.coach-dash.coach-dash--library .coach-dash-header .coach-dash-sub { font-size: 13px; margin-top: 2px; }
+.coach-lib-bar .btn-primary {
+  flex: none; width: auto; min-height: 0;
+  padding: 8px 16px; font-size: 13.5px; border-radius: 9px;
+}
+@media (max-width: 640px) {
+  .coach-dash.coach-dash--library .coach-dash-header { padding: 10px 14px; }
+  .coach-dash.coach-dash--library .coach-dash-header h1 { font-size: 16px; }
+  .coach-lib-bar .btn-primary { padding: 6px 12px; font-size: 12.5px; }
+}
 .coach-pack-block {
   border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-md);
   padding: 12px; margin: 10px 0; background: rgba(255,255,255,0.02);
@@ -862,34 +883,64 @@
 }
 .coach-dash .coach-dash-sub { margin-top: 4px; }
 
-/* Stat cards: one colour per metric, icon ring, soft bloom */
-.coach-dash .cd-stat {
-  --c: 6, 182, 212;
-  position: relative; overflow: hidden;
-  padding: 18px 20px 16px;
-  border-radius: var(--radius-xl);
-  border: 1px solid rgba(var(--c), 0.22);
-  background:
-    radial-gradient(ellipse 80% 70% at 100% 0%, rgba(var(--c), 0.14), transparent 70%),
-    var(--color-surface);
-  box-shadow: 0 8px 26px var(--color-black-a50);
+/* ── Top bar (replaces the hero card) ─────────────────────────────────────
+   A page header, not a card: no box, no glow — just a hairline underneath.
+   Same element/classes as before so the phone menu rules below still apply. */
+/* Dashboard only: the top bar sits close to the top of the page. Other coach
+   pages share .coach-dash and keep their 28px. */
+.coach-dash.coach-dash--home { padding-top: 0; }
+/* …and trim the layout's own 16px top padding, only while the dashboard is
+   on screen (every other page keeps it). */
+.user-main-content:has(.coach-dash--home) { padding-top: 6px !important; }
+.coach-dash .coach-dash-header.cd-topbar {
+  padding: 0 2px 12px;
+  margin-bottom: 22px;
+  border: 0;
+  border-bottom: 1px solid var(--color-white-a07);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  flex-wrap: nowrap;
 }
-.coach-dash .cd-stat:hover { border-color: rgba(var(--c), 0.5); box-shadow: 0 12px 32px var(--color-black-a65); }
-.coach-dash .cd-stat--cyan   { --c: 6, 182, 212; }
-.coach-dash .cd-stat--amber  { --c: 245, 158, 11; }
-.coach-dash .cd-stat--violet { --c: 139, 92, 246; }
-.coach-dash .cd-stat--green  { --c: 16, 185, 129; }
-.cd-stat-icon {
-  position: absolute; top: 14px; right: 14px;
-  width: 42px; height: 42px; border-radius: var(--radius-circle);
-  display: grid; place-items: center; font-size: 19px;
-  background: rgba(var(--c), 0.12); border: 1px solid rgba(var(--c), 0.35);
-  box-shadow: 0 0 18px rgba(var(--c), 0.18);
+.cd-topbar .cd-hero-id { gap: 12px; }
+.cd-topbar .cd-hero-avatar {
+  width: 38px; height: 38px; font-size: 16px;
+  box-shadow: 0 0 0 2px var(--color-black-a35), 0 0 0 3px var(--color-accent-a40);
 }
-.coach-dash .cd-stat .stat-label { color: rgb(var(--c)); font-weight: 700; opacity: 0.9; }
-.coach-dash .cd-stat .stat-value { font-family: var(--font-display); font-size: 30px; margin-top: 2px; }
-.coach-dash .cd-stat .stat-link { color: rgb(var(--c)); font-weight: 600; }
-.coach-dash .cd-stat .stat-bar { height: 6px; border-radius: var(--radius-pill); }
+.coach-dash .cd-topbar h1 {
+  margin: 0; font-size: 20px; gap: 2px 0;
+  min-width: 0;
+  /* Poppins, not the Orbitron display face — a friendlier greeting. */
+  font-family: var(--font-body); font-weight: 600; letter-spacing: 0;
+}
+/* Verified = a small filled tick, like a verified account badge. */
+.cd-verified-tick {
+  display: inline-grid; place-items: center; flex: none;
+  width: 18px; height: 18px; margin-left: 8px;
+  border-radius: var(--radius-circle);
+  background: linear-gradient(135deg, #06b6d4, #10b981);
+  color: #06121a;
+  -webkit-text-fill-color: #06121a; /* the h1 clips its text to a gradient */
+  box-shadow: 0 0 0 2px var(--color-black-a35);
+}
+.cd-topbar-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+/* Bell, Help and Profile as equal round icon buttons. */
+.cd-topbar-actions .btn-ghost {
+  width: 40px; height: 40px; padding: 0;
+  display: inline-grid; place-items: center;
+  border-radius: var(--radius-circle);
+  font-size: 17px; line-height: 1;
+  text-decoration: none;
+  background: var(--color-white-a04);
+  border: 1px solid var(--color-white-a07);
+  transition: background .15s, border-color .15s;
+}
+.cd-topbar-actions .btn-ghost:hover {
+  background: var(--color-accent-a15);
+  border-color: var(--color-accent-a40);
+}
+/* Name + tick never split across lines. */
+.cd-topbar-name { white-space: nowrap; display: inline-flex; align-items: center; }
 
 /* Section headings */
 .coach-dash .coach-section-head h2 {
@@ -996,18 +1047,15 @@
   .coach-dash .coach-dash-header { padding: 16px; }
   .cd-hero-avatar { width: 46px; height: 46px; font-size: 19px; }
   .coach-dash .coach-dash-header h1 { font-size: 17px; }
-  .cd-stat-icon { width: 34px; height: 34px; font-size: 15px; }
-  .coach-dash .cd-stat .stat-value { font-size: 24px; }
+  .coach-dash .coach-dash-header.cd-topbar { padding: 2px 0 12px; }
+  .cd-topbar .cd-hero-avatar { width: 32px; height: 32px; font-size: 14px; }
+  .coach-dash .cd-topbar h1 { font-size: 16px; }
+  /* Phone: just the name + tick, so it stays on one line beside the icons. */
+  .cd-topbar-greet { display: none; }
+  .cd-topbar-name { min-width: 0; }
+  .cd-topbar-actions .btn-ghost { width: 36px; height: 36px; font-size: 15px; }
 }
 .coach-dash .cst-tag { white-space: nowrap; }
-@media (max-width: 640px) {
-  /* 2×2 instead of four full-width cards stacked down the screen. */
-  .coach-dash .coach-stat-row { grid-template-columns: 1fr 1fr; gap: 10px; }
-  .coach-dash .cd-stat { padding: 14px 12px 12px; }
-  .coach-dash .cd-stat .stat-label { font-size: 10.5px; padding-right: 36px; }
-  .cd-stat-icon { top: 10px; right: 10px; width: 30px; height: 30px; font-size: 14px; }
-  .coach-dash .stat-foot { font-size: 11px; }
-}
 @media (max-width: 640px) {
   /* The Help / notification menus are pinned to their own button's right edge.
      On a phone those buttons sit at the LEFT of the header, so a 290px menu ran
@@ -1016,4 +1064,41 @@
   .coach-dash .coach-dash-header > div:last-child > div,
   .coach-dash .coach-dash-header .chm-wrap { position: static !important; }
   .coach-dash .coach-dash-header .chm-menu { max-width: calc(100vw - 32px); }
+}
+
+/* Add-student modal: warning under the username field. */
+.coach-modal .field .field-warn {
+  display: block; margin-top: 6px;
+  font-size: 12.5px; line-height: 1.45;
+  color: #fcd34d;
+}
+
+/* ── Compact top for the other coach pages (Batches, Activities, Attendance,
+   Leaderboard, Schedule, Plans, Course progress, live Race/Tournament):
+   less space above, smaller header card. Same sizes as Courses / Library. ── */
+.coach-dash.coach-dash--compact { padding-top: 0; }
+.user-main-content:has(.coach-dash--compact) { padding-top: 6px !important; }
+.coach-dash.coach-dash--compact .coach-dash-header {
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  border-radius: var(--radius-lg, 14px);
+}
+.coach-dash.coach-dash--compact .coach-dash-header h1 { font-size: 18px; margin: 0; }
+.coach-dash.coach-dash--compact .coach-dash-header .coach-dash-sub { font-size: 13px; margin-top: 2px; }
+.coach-dash.coach-dash--compact .coach-dash-header .btn-ghost,
+.coach-dash.coach-dash--compact .coach-dash-header .btn-primary {
+  padding: 7px 14px; font-size: 13.5px; min-height: 0; border-radius: 9px;
+}
+@media (max-width: 640px) {
+  .coach-dash.coach-dash--compact .coach-dash-header { padding: 10px 14px; }
+  .coach-dash.coach-dash--compact .coach-dash-header h1 { font-size: 16px; }
+  .coach-dash.coach-dash--compact .coach-dash-header .btn-ghost,
+  .coach-dash.coach-dash--compact .coach-dash-header .btn-primary { padding: 6px 12px; font-size: 12.5px; }
+}
+
+/* "On break" badge in Your students (paused by this coach). */
+.coach-dash .cst-tag.cst-tag--break {
+  color: #fcd34d;
+  background: rgba(245, 158, 11, 0.12);
+  border-color: rgba(245, 158, 11, 0.35);
 }

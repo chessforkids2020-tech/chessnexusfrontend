@@ -84,26 +84,57 @@ export default function CoachBatches() {
     });
   };
 
+  // Saves the batch being edited. Returns true when it is safe to close.
+  const [savingMembers, setSavingMembers] = useState(false);
   const saveMembers = async () => {
+    if (!editing) return true;
+    setSavingMembers(true);
     try {
       await api.patch(`/api/coach/groups/${editing._id}`, { studentIds: editing.studentIds.map(String) });
       setEditing(null);
       await loadAll();
+      return true;
     } catch (err) {
       setError(err.response?.data?.message || 'Could not save batch.');
+      return false;
+    } finally {
+      setSavingMembers(false);
     }
   };
 
-  if (loading) return <div className="coach-dash"><p>{tr("Loading…")}</p></div>;
+  // Have the ticks changed since Edit was opened?
+  const isDirty = () => {
+    if (!editing) return false;
+    const orig = groups.find(x => x._id === editing._id);
+    const a = new Set((orig?.studentIds || []).map(String));
+    const b = new Set(editing.studentIds.map(String));
+    return a.size !== b.size || [...b].some(x => !a.has(x));
+  };
+
+  // "Done" (and opening another batch) SAVES instead of discarding. Coaches
+  // with long student lists ticked names, pressed Done at the top, and lost
+  // everything because "Save members" sat at the bottom of the list.
+  const toggleEdit = async (g) => {
+    if (editing && isDirty()) {
+      const ok = await saveMembers();
+      if (!ok) return;
+      if (editing._id === g._id) return;      // Done on the open batch: saved + closed
+    } else if (editing?._id === g._id) {
+      setEditing(null);
+      return;
+    }
+    setEditing({ ...g, studentIds: (g.studentIds || []).map(String) });
+  };
+
+  if (loading) return <div className="coach-dash coach-dash--compact"><p>{tr("Loading…")}</p></div>;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("👥 Batches")}</h1>
           <p className="coach-dash-sub">{tr("Group your students into batches. Use them to enroll a whole batch into a course or assign homework in one click.")}</p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
       </div>
 
       {error && <div className="cb-error">{error}</div>}
@@ -132,8 +163,9 @@ export default function CoachBatches() {
             <div className="cb-group-head">
               <span className="cb-group-name">{g.name}</span>
               <span className="cb-group-count">{g.memberCount} {tr("student")}{g.memberCount === 1 ? '' : 's'}</span>
-              <button className="cb-icon-btn" onClick={() => setEditing(editing?._id === g._id ? null : { ...g, studentIds: (g.studentIds || []).map(String) })}>
-                {editing?._id === g._id ? 'Done' : 'Edit'}
+              <button className="cb-icon-btn" onClick={() => toggleEdit(g)} disabled={savingMembers}
+                title={editing?._id === g._id ? tr('Save and close') : undefined}>
+                {editing?._id === g._id ? (savingMembers ? tr('Saving…') : tr('Done')) : tr('Edit')}
               </button>
               <button className="cb-icon-btn" onClick={() => deleteGroup(g._id)}>✕</button>
             </div>
@@ -168,7 +200,17 @@ export default function CoachBatches() {
                     </label>
                   );
                 })}
-                <button className="btn-primary" style={{ marginTop: 8 }} onClick={saveMembers}>{tr("Save members")}</button>
+                {/* Sticks to the bottom of the screen while the list scrolls,
+                    so it is always in reach. Done (top) saves too. */}
+                <div className="cb-save-bar">
+                  <span className="cb-muted">
+                    {tr("{n} selected", { n: editing.studentIds.length })}
+                    {isDirty() ? ` · ${tr('unsaved changes')}` : ''}
+                  </span>
+                  <button className="btn-primary" onClick={saveMembers} disabled={savingMembers}>
+                    {savingMembers ? tr('Saving…') : tr("Save members")}
+                  </button>
+                </div>
               </div>
             )}
           </div>

@@ -290,6 +290,16 @@
   border: none;
   font-family: inherit;
 }
+/* Smaller on tablets and phones — this fixed 11×22px / 14px size used to apply
+   on every screen, so phone buttons were as big as desktop ones. */
+@media (max-width: 1024px) {
+  .btn-primary,
+  .btn-ghost { padding: 8px 16px; font-size: 13.5px; min-height: 36px; }
+}
+@media (max-width: 480px) {
+  .btn-primary,
+  .btn-ghost { padding: 6px 12px; font-size: 13px; min-height: 32px; }
+}
 
 .btn-primary {
   background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);

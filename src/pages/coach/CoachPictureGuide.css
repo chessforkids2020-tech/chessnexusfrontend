@@ -175,3 +175,7 @@
   .cpg-page { padding: 16px; }
   .cpg-head h1 { font-size: 20px; }
 }
+
+/* Compact top, same as the other coach pages */
+.user-main-content:has(.cpg-page) { padding-top: 6px !important; }
+.cpg-page { padding-top: 0; }

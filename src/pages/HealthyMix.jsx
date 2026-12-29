@@ -194,9 +194,10 @@ export default function HealthyMix() {
   const theme = searchParams.get('theme');
   const hasTheme = theme != null && theme !== '';
   // Pretty label for the theme tag, e.g. "mateIn1" → "Mate In 1".
-  const themeLabel = hasTheme
-    ? theme.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())
-    : '';
+  // 'mate' is the any-checkmate tag (Nexus Guide's "Checkmate" row).
+  const themeLabel = !hasTheme ? ''
+    : theme === 'mate' ? tr('Checkmate')
+    : theme.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase());
 
   // Optional piece-count filter (from the Training → Pieces picker). When
   // present, every puzzle served has exactly this many pieces on the board,

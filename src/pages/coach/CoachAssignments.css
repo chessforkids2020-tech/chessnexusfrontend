@@ -474,3 +474,26 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+/* ── Page top + compact buttons ───────────────────────────────────────────
+   Header card sits near the top (same treatment as the dashboard), and the
+   buttons are compact, stepping down again on phones. Two-class selectors so
+   they beat the shared .btn-* sizes. */
+.coach-dash.coach-dash--assign { padding-top: 0; }
+.user-main-content:has(.coach-dash--assign) { padding-top: 6px !important; }
+
+.coach-dash-header .ca-new-btn {
+  flex: none; width: auto; align-self: center;
+  padding: 8px 16px; min-height: 0;
+  font-size: 13.5px; line-height: 1.3;
+}
+.ca-card-actions .btn-secondary,
+.ca-card-actions .btn-danger {
+  padding: 6px 12px; min-height: 0;
+  font-size: 13px; line-height: 1.3; border-radius: 8px;
+}
+@media (max-width: 480px) {
+  .coach-dash-header .ca-new-btn { padding: 6px 12px; font-size: 12.5px; }
+  .ca-card-actions .btn-secondary,
+  .ca-card-actions .btn-danger { padding: 5px 10px; font-size: 12px; }
+}

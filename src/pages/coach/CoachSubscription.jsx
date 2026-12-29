@@ -255,13 +255,12 @@ export default function CoachSubscription() {
   if (sponsoredByAcademy) {
     const planName = plansById[currentPlan]?.name || String(currentPlan || '').toUpperCase();
     return (
-      <div className="coach-dash">
+      <div className="coach-dash coach-dash--compact">
         <div className="coach-dash-header">
           <div>
             <h1>{tr("💎 Coach Subscription")}</h1>
             <p className="coach-dash-sub">{tr("Your plan is provided by your academy.")}</p>
           </div>
-          <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
         </div>
         <div className="cs-current" style={{ background: 'linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.08))', border: '1px solid rgba(6,182,212,0.4)', borderRadius: 'var(--radius-lg)', padding: '24px 28px' }}>
           <div>
@@ -280,13 +279,12 @@ export default function CoachSubscription() {
   // Admins — unlimited free, hide purchase UI.
   if (isAdmin) {
     return (
-      <div className="coach-dash">
+      <div className="coach-dash coach-dash--compact">
         <div className="coach-dash-header">
           <div>
             <h1>{tr("💎 Coach Subscription")}</h1>
             <p className="coach-dash-sub">{tr("Your role includes everything.")}</p>
           </div>
-          <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
         </div>
         <div className="cs-current" style={{ background: 'linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08))', border: '1px solid rgba(251,191,36,0.4)', borderRadius: 'var(--radius-lg)', padding: '24px 28px' }}>
           <div>
@@ -309,13 +307,12 @@ export default function CoachSubscription() {
   const promoPlan = plansById.coach?.free ? plansById.coach : null;
   if (promoPlan) {
     return (
-      <div className="coach-dash">
+      <div className="coach-dash coach-dash--compact">
         <div className="coach-dash-header">
           <div>
             <h1>{tr("💎 Coach Plan")}</h1>
             <p className="coach-dash-sub">{tr("Every coaching tool, free.")}</p>
           </div>
-          <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
         </div>
         <div className="cs-current" style={{ background: 'linear-gradient(135deg,rgba(6,182,212,0.15),rgba(16,185,129,0.08))', border: '1px solid rgba(6,182,212,0.4)', borderRadius: 'var(--radius-lg)', padding: '24px 28px' }}>
           <div>
@@ -338,13 +335,12 @@ export default function CoachSubscription() {
   // Elite members — coach access is included free with their membership.
   if (isEliteFree) {
     return (
-      <div className="coach-dash">
+      <div className="coach-dash coach-dash--compact">
         <div className="coach-dash-header">
           <div>
             <h1>{tr("💎 Coach Subscription")}</h1>
             <p className="coach-dash-sub">{tr("Elite Coach access — included free.")}</p>
           </div>
-          <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
         </div>
         <div className="cs-current" style={{ background: 'linear-gradient(135deg,rgba(251,191,36,0.15),rgba(245,158,11,0.08))', border: '1px solid rgba(251,191,36,0.4)', borderRadius: 'var(--radius-lg)', padding: '24px 28px' }}>
           <div>
@@ -362,13 +358,12 @@ export default function CoachSubscription() {
   }
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("💎 Coach Plans")}</h1>
           <p className="coach-dash-sub">{tr("Every coach tool is free. Upgrade options are listed below.")}</p>
         </div>
-        <button className="btn-ghost" onClick={() => navigate('/coach/dashboard')}>{tr("← Back to dashboard")}</button>
       </div>
 
       {msg && <div className="cs-ok">{msg}</div>}

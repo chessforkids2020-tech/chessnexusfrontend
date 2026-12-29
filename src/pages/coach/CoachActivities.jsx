@@ -96,7 +96,7 @@ export default function CoachActivities() {
   ];
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("🎯 Class Activities")}</h1>
@@ -143,7 +143,6 @@ export default function CoachActivities() {
               </>
             )}
           </div>
-          <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
         </div>
       </div>
 

@@ -15,6 +15,7 @@ import './CoachProfile.css';
 import { t as tr } from '../../i18n/LanguageContext';
 import { COACH_FREE_PROMO } from '../../utils/coachPromo';
 import ProtectionFeeCard from '../../components/ProtectionFeeCard';
+import { currencyOptions, formatRate } from '../../utils/currencies';
 
 // Only these are editable server-side (routes/coach.js `allowed`). Keep in sync.
 const EDITABLE = ['coachName', 'coachCountry', 'hourlyRate', 'monthlyRate', 'rateCurrency',
@@ -37,6 +38,8 @@ const LEVELS = [
   { key: 'advanced', label: tr('Advanced') },
 ];
 
+// Built once: ~300 ISO currencies with names and symbols.
+const CURRENCY_OPTIONS = currencyOptions();
 const NOT_SET = <span className="cp-not-set">{tr("Not set")}</span>;
 
 // Gallery limits. Mirrored from routes/coach.js — the server enforces both;
@@ -76,6 +79,19 @@ export default function CoachProfile() {
   const [counts, setCounts] = useState(null);
   const [wallet, setWallet] = useState(null);   // { balances[], homeCurrency, maxDiscountPct }
   const [editing, setEditing] = useState(false);
+  // Set by the "Coach directory" row's button: once the edit form is open,
+  // scroll to the "List me in the public coach directory" checkbox and flash it.
+  const [jumpToDirectory, setJumpToDirectory] = useState(false);
+  useEffect(() => {
+    if (!editing || !jumpToDirectory) return;
+    setJumpToDirectory(false);
+    const el = document.getElementById('cp-directory-toggle');
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('cp-toggle--flash');
+    const t = setTimeout(() => el.classList.remove('cp-toggle--flash'), 2200);
+    return () => clearTimeout(t);
+  }, [editing, jumpToDirectory]);
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -220,10 +236,9 @@ export default function CoachProfile() {
   // Either rate, both, or neither. A coach who quotes only a monthly package
   // used to have nothing to show here, because the display only ever read
   // hourlyRate.
-  const sym = p.rateCurrency === 'USD' ? '$' : '₹';
   const rateParts = [];
-  if (p.hourlyRate) rateParts.push(`${sym}${p.hourlyRate} / hour`);
-  if (p.monthlyRate) rateParts.push(`${sym}${p.monthlyRate} / month`);
+  if (p.hourlyRate) rateParts.push(`${formatRate(p.hourlyRate, p.rateCurrency)} / hour`);
+  if (p.monthlyRate) rateParts.push(`${formatRate(p.monthlyRate, p.rateCurrency)} / month`);
   const rate = rateParts.length ? rateParts.join(' · ') : null;
 
   const startEdit = () => {
@@ -343,7 +358,7 @@ export default function CoachProfile() {
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--profile">
       {/* ── Hero header ──────────────────────────── */}
       <div className="cp-hero">
         <div className="cp-avatar" aria-hidden="true">{initials(p.coachName)}</div>
@@ -379,26 +394,13 @@ export default function CoachProfile() {
 
       {error && <div className="coach-error" style={{ marginBottom: 16 }}>⚠️ {error}</div>}
 
-      {/* ── Live numbers ─────────────────────────── */}
-      {counts && (
+      {/* ── Wallet ───────────────────────────────────
+          The Students and Plan cards were removed: every coach is on the free
+          Coach plan, and the student count is already on the dashboard. Only
+          the referral wallet is left here, and it is hidden while nothing is
+          sold (COACH_FREE_PROMO) — so this row renders nothing for now. */}
+      {counts && !COACH_FREE_PROMO && (
         <div className="coach-stat-row">
-          <div className="coach-stat-card">
-            <div className="stat-label">{tr("Students")}</div>
-            <div className="stat-value">
-              {counts.studentsCount ?? 0}
-              <span className="stat-cap"> / {access.maxStudents ?? '—'}</span>
-            </div>
-            {access.maxStudents ? (
-              <div className="stat-bar">
-                <div style={{ width: `${Math.min(100, Math.round(((counts.studentsCount ?? 0) / access.maxStudents) * 100))}%` }} />
-              </div>
-            ) : null}
-            <div className="stat-foot">{counts.studentsRemaining ?? 0} {tr("slots remaining")}</div>
-          </div>
-          <div className="coach-stat-card">
-            <div className="stat-label">{tr("Plan")}</div>
-            <div className="stat-value" style={{ textTransform: 'capitalize' }}>{access.plan || 'free'}</div>
-          </div>
           {/* Wallet card with a "?" that pops the referral explainer.
               COACH FREE PROMO (2026-11-26): hidden while nothing is sold. */}
           {!COACH_FREE_PROMO && (() => {
@@ -507,9 +509,14 @@ export default function CoachProfile() {
               </div>
               <div className="cp-field">
                 <label>{tr("Currency")}</label>
-                <select value={form.rateCurrency} onChange={set('rateCurrency')}>
-                  <option value="INR">{tr("INR (₹)")}</option>
-                  <option value="USD">{tr("USD ($)")}</option>
+                {/* Every ISO currency — popular ones first. Was INR / USD only. */}
+                <select value={form.rateCurrency || 'INR'} onChange={set('rateCurrency')}>
+                  <optgroup label={tr("Common")}>
+                    {CURRENCY_OPTIONS.popular.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+                  </optgroup>
+                  <optgroup label={tr("All currencies")}>
+                    {CURRENCY_OPTIONS.rest.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+                  </optgroup>
                 </select>
               </div>
               <div className="cp-field">
@@ -741,7 +748,7 @@ export default function CoachProfile() {
                     <em>{tr("Shows an \"open to students\" badge. Turn it off when you are full.")}</em>
                   </span>
                 </label>
-                <label className="cp-toggle">
+                <label className="cp-toggle" id="cp-directory-toggle">
                   <input type="checkbox" checked={!!form.publicListed}
                          onChange={e => setForm(f => ({ ...f, publicListed: e.target.checked }))} />
                   <span>
@@ -847,6 +854,22 @@ export default function CoachProfile() {
             {p.onboardedAt && (
               <Row label={tr("Coaching since")}>{new Date(p.onboardedAt).toLocaleDateString()}</Row>
             )}
+            {/* The directory switch only exists inside Edit profile, so say
+                where it is — and offer a button that opens the form right at it. */}
+            <Row label={tr("Coach directory")}>
+              {p.publicListed ? (
+                <span style={{ color: '#6ee7b7' }}>{tr("✓ Listed in the public coach directory")}</span>
+              ) : (
+                <span className="cp-dir-hint">
+                  <span>
+                    {tr("Not listed. To show in the coach directory, click Edit profile, scroll to the bottom and tick “List me in the public coach directory”.")}
+                  </span>
+                  <button type="button" className="btn-ghost cp-dir-btn" onClick={() => { setJumpToDirectory(true); startEdit(); }}>
+                    {tr("Turn it on →")}
+                  </button>
+                </span>
+              )}
+            </Row>
           </div>
         )}
       </div>

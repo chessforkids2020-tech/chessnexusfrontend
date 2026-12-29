@@ -34,14 +34,14 @@ export default function CourseProgress() {
     })();
   }, [courseId]);
 
-  if (loading) return <div className="coach-dash"><p>{tr("Loading…")}</p></div>;
-  if (error) return <div className="coach-dash"><div className="cb-error">{error}</div></div>;
+  if (loading) return <div className="coach-dash coach-dash--compact"><p>{tr("Loading…")}</p></div>;
+  if (error) return <div className="coach-dash coach-dash--compact"><div className="cb-error">{error}</div></div>;
   if (!data) return null;
 
   const { course, lessons, rows } = data;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>📊 {course.title}</h1>

@@ -37,7 +37,6 @@ export default function CoachPictureGuide() {
             {tr("Every coach feature, step by step. Follow the arrows in each picture.")}
           </p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
       </div>
 
       <nav className="cpg-toc" aria-label={tr("Features")}>

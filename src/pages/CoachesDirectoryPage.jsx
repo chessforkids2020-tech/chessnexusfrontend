@@ -15,6 +15,7 @@ import SEO from '../components/SEO';
 import { htmlToText } from '../utils/htmlToText';
 import './CoachesDirectoryPage.css';
 import { t as tr } from '../i18n/LanguageContext';
+import { formatRate } from '../utils/currencies';
 
 const LEVEL_LABEL = { beginner: tr('Beginners'), intermediate: tr('Intermediate'), advanced: tr('Advanced') };
 
@@ -68,10 +69,9 @@ function shortBioOf(bio, max = 170) {
 export function CoachCard({ c }) {
   // A coach may quote hourly, monthly, or both. Show whichever they gave —
   // reading only hourlyRate left monthly-only coaches with no price at all.
-  const rateSym = c.rateCurrency === 'USD' ? '$' : '₹';
   const rate = [
-    c.hourlyRate ? `${rateSym}${c.hourlyRate}/hr` : null,
-    c.monthlyRate ? `${rateSym}${c.monthlyRate}/mo` : null,
+    c.hourlyRate ? `${formatRate(c.hourlyRate, c.rateCurrency)}/hr` : null,
+    c.monthlyRate ? `${formatRate(c.monthlyRate, c.rateCurrency)}/mo` : null,
   ].filter(Boolean).join(' · ') || null;
   const best = c.ratings.fide || c.ratings.lichess || c.ratings.chesscom;
   const bestLabel = c.ratings.fide ? tr('FIDE') : c.ratings.lichess ? tr('Lichess') : tr('Chess.com');

@@ -129,11 +129,7 @@ export default function CoachAttendance() {
   });
 
   return (
-    <div className="coach-dash">
-      {/* ── Back ─── */}
-      <div className="csd-back">
-        <button onClick={() => navigate('/coach/dashboard')} className="btn-ghost">{tr("← Dashboard")}</button>
-      </div>
+    <div className="coach-dash coach-dash--compact">
 
       <div className="ca-header">
         <h1>{tr("📋 Attendance")}</h1>

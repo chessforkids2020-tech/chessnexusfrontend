@@ -221,7 +221,7 @@ export default function CoachSchedulePage() {
   if (loading) return <div className="coach-loading">{tr("Loading your class schedule…")}</div>;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("📅 Class Schedule")}</h1>
@@ -229,7 +229,6 @@ export default function CoachSchedulePage() {
             {tr("Set your weekly class days, times and meeting link. Students see it on their My Coach page.")}
           </p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Back to dashboard")}</Link>
       </div>
 
       {error && <div className="coach-error">⚠️ {error}</div>}

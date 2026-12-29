@@ -538,13 +538,13 @@ export default function CoachAssignments() {
   if (error) return <div className="coach-error">⚠️ {error}</div>;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--assign">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("📝 Assignments")}</h1>
           <p className="coach-dash-sub">{tr("Give your students structured work and track completion.")}</p>
         </div>
-        <button className="btn-primary" onClick={() => setShowCreate(true)} disabled={students.length === 0}>
+        <button className="btn-primary ca-new-btn" onClick={() => setShowCreate(true)} disabled={students.length === 0}>
           {tr("＋ New assignment")}
         </button>
       </div>
@@ -608,7 +608,7 @@ export default function CoachAssignments() {
                       )}
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <div className="ca-card-actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                     <button
                       className="btn-secondary"
                       onClick={() => (editingIds === a._id ? setEditingIds(null) : openEditStudents(a))}

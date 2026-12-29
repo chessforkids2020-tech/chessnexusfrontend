@@ -5,6 +5,7 @@ import socket from '../../socket';
 import CoachChatFab, { openCoachChat } from '../../components/coach/CoachChatFab';
 import CoachNotificationBell from '../../components/coach/CoachNotificationBell';
 import CoachHelpMenu from '../../components/coach/CoachHelpMenu';
+import CoachKpis from '../../components/coach/CoachKpis';
 import ExpiryReminder from '../../components/ExpiryReminder';
 import './CoachDashboard.css';
 import './CoachOnboarding.css'; // shared button styles
@@ -46,7 +47,9 @@ function buildChartData(data) {
     const dt = new Date(d.date + 'T00:00:00');
     return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   });
-  const hasStudy = data.some(d => d.studyMins > 0);
+  // Attendance only. A study-minutes line used to ride on top (second axis),
+  // which mixed two different things in one chart; study activity is already
+  // in the engagement chart beside it.
   const datasets = [
     {
       type: 'bar', label: tr('✓ Present'),
@@ -67,20 +70,10 @@ function buildChartData(data) {
       stack: 'att', yAxisID: 'y', order: 2
     }
   ];
-  if (hasStudy) {
-    datasets.push({
-      type: 'line', label: tr('Study (min)'),
-      data: data.map(d => d.studyMins),
-      borderColor: '#06b6d4', backgroundColor: 'rgba(6,182,212,0.07)',
-      yAxisID: 'y2', tension: 0.4, fill: true,
-      pointRadius: data.length <= 7 ? 4 : 2, pointHoverRadius: 5, order: 1
-    });
-  }
   return { labels, datasets };
 }
 
 function buildChartOptions(data, days) {
-  const hasStudy = data.some(d => d.studyMins > 0);
   return {
     responsive: true, maintainAspectRatio: false,
     interaction: { mode: 'index', intersect: false },
@@ -103,16 +96,7 @@ function buildChartOptions(data, days) {
         ticks: { color: 'rgba(226,232,240,0.45)', font: { size: 10 }, stepSize: 1 },
         title: { display: true, text: tr('Classes'), color: 'rgba(226,232,240,0.35)', font: { size: 10 } },
         beginAtZero: true
-      },
-      ...(hasStudy ? {
-        y2: {
-          position: 'right',
-          grid: { drawOnChartArea: false },
-          ticks: { color: 'rgba(6,182,212,0.6)', font: { size: 10 } },
-          title: { display: true, text: tr('Study min'), color: 'rgba(6,182,212,0.4)', font: { size: 10 } },
-          beginAtZero: true
-        }
-      } : {})
+      }
     }
   };
 }
@@ -180,7 +164,7 @@ export default function CoachDashboard() {
 
   // Add student modal
   const [showAdd, setShowAdd] = useState(false);
-  const [addForm, setAddForm] = useState({ studentUsername: '', studentName: '', studentEmail: '', groupTag: '', notes: '' });
+  const [addForm, setAddForm] = useState({ studentUsername: '' });
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState('');
   const [addErrorUpgrade, setAddErrorUpgrade] = useState(false); // 402: student cap hit — offer plans link
@@ -286,15 +270,15 @@ export default function CoachDashboard() {
     e.preventDefault();
     setAddError('');
     setAddErrorUpgrade(false);
-    if (!addForm.studentUsername && !addForm.studentName) {
-      setAddError(tr('Enter the student\'s username (preferred) or their name.'));
+    if (!addForm.studentUsername.trim()) {
+      setAddError(tr("Enter the student's username."));
       return;
     }
     setAdding(true);
     try {
-      const res = await api.post('/api/coach/students', addForm);
+      const res = await api.post('/api/coach/students', { studentUsername: addForm.studentUsername.trim() });
       setShowAdd(false);
-      setAddForm({ studentUsername: '', studentName: '', studentEmail: '', groupTag: '', notes: '' });
+      setAddForm({ studentUsername: '' });
       setAddNotice(res.data?.message || 'Request sent — waiting for the student to approve.');
       await loadAll();
     } catch (err) {
@@ -386,7 +370,7 @@ export default function CoachDashboard() {
     && !cs.downgraded;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--home">
       {showRenewal && (
         <ExpiryReminder
           daysRemaining={cs.daysRemaining}
@@ -407,66 +391,47 @@ export default function CoachDashboard() {
           {toast}
         </div>
       )}
-      <div className="coach-dash-header">
+      {/* Slim top bar, not a card: name + verified tick on the left, icon
+          buttons on the right. Coach type / country are left out — the coach
+          already knows them. */}
+      <div className="coach-dash-header cd-topbar">
         <div className="cd-hero-id">
           <div className="cd-hero-avatar" aria-hidden="true">
             {(summary?.coachProfile?.coachName || 'C').charAt(0).toUpperCase()}
           </div>
-          <div>
-            <h1>
-              {tr("Welcome Coach,")} {summary?.coachProfile?.coachName || tr('Coach')} 👋
-              {summary?.coachProfile?.verified && (
-                <span className="coach-verified-badge" title={tr("Verified by the Nexus team")}>{tr("🎓 Verified Coach")}</span>
-              )}
-            </h1>
-            <p className="coach-dash-sub">
-              {summary?.coachProfile?.coachType === 'academy'
-                ? summary?.coachProfile?.academyName
-                : tr("Individual coach · {v0}", { v0: summary?.coachProfile?.coachCountry || '' })}
-            </p>
-          </div>
+          <h1>
+            <span className="cd-topbar-greet">{tr("Welcome Coach,")}&nbsp;</span>
+            <span className="cd-topbar-name">
+            {summary?.coachProfile?.coachName || tr('Coach')}
+            {summary?.coachProfile?.verified && (
+              <span className="cd-verified-tick" title={tr("Verified by the Nexus team")} aria-label={tr("Verified by the Nexus team")} role="img">
+                <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true">
+                  <path d="M5 12.5l4.2 4.2L19 7" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            )}
+            </span>
+          </h1>
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+        <div className="cd-topbar-actions">
           <CoachNotificationBell />
           {/* Help sits NEXT TO Profile because that is where a coach looks when
               something is wrong. Report a bug, ask for a feature, or book a call
               — all three already existed, just nowhere a coach would find them
               mid-lesson. */}
-          <CoachHelpMenu />
-          <Link to="/coach/profile" className="btn-ghost">{tr("👤 Profile")}</Link>
+          <CoachHelpMenu iconOnly />
+          <Link to="/coach/profile" className="btn-ghost" title={tr("Profile")} aria-label={tr("Profile")}>👤</Link>
         </div>
       </div>
 
-      {/* ── Stat cards ──────────────────────── */}
-      <div className="coach-stat-row">
-        <div className="coach-stat-card cd-stat cd-stat--cyan">
-          <span className="cd-stat-icon" aria-hidden="true">👥</span>
-          <div className="stat-label">{tr("Students")}</div>
-          <div className="stat-value">{count} <span className="stat-cap">/ {max}</span></div>
-          <div className="stat-bar"><div style={{ width: `${Math.min(100, (count / max) * 100)}%` }} /></div>
-          <div className="stat-foot">{remaining} {tr("slots remaining")}</div>
-        </div>
-        <div className="coach-stat-card cd-stat cd-stat--amber">
-          <span className="cd-stat-icon" aria-hidden="true">📝</span>
-          <div className="stat-label">{tr("Active assignments")}</div>
-          <div className="stat-value">{summary?.assignmentsCount || 0}</div>
-          <Link to="/coach/assignments" className="stat-link">{tr("View all →")}</Link>
-        </div>
-        <div className="coach-stat-card cd-stat cd-stat--violet">
-          <span className="cd-stat-icon" aria-hidden="true">🎯</span>
-          <div className="stat-label">{tr("Activities")}</div>
-          <div className="stat-value">{summary?.activitiesCount || 0}</div>
-          <Link to="/coach/activities" className="stat-link">{tr("View all →")}</Link>
-        </div>
-        <div className="coach-stat-card cd-stat cd-stat--green">
-          <span className="cd-stat-icon" aria-hidden="true">⚡</span>
-          <div className="stat-label">{tr("Active students")}</div>
-          <div className="stat-value">
-            {summary?.activeStudents || 0} <span className="stat-cap">/ {count}</span>
-          </div>
-          <div className="stat-foot">{tr("active in the last 7 days")}</div>
-        </div>
-      </div>
+      {/* ── Key numbers — one slim bar, no cards. ── */}
+      <CoachKpis
+        count={count}
+        max={max}
+        assignments={summary?.assignmentsCount || 0}
+        activities={summary?.activitiesCount || 0}
+        active={summary?.activeStudents || 0}
+      />
 
       {/* ── Class overview: two charts side by side ─────────────── */}
       <div className="coach-section">
@@ -509,7 +474,7 @@ export default function CoachDashboard() {
             <div className="coach-chart-wrap">
               {chartLoading ? (
                 <p className="coach-chart-placeholder">{tr("Loading…")}</p>
-              ) : chartData.every(d => d.present === 0 && d.absent === 0 && d.catchup === 0 && d.studyMins === 0) ? (
+              ) : chartData.every(d => !d.present && !d.absent && !d.catchup) ? (
                 <p className="coach-chart-placeholder">
                   {tr("No attendance yet — mark it in the")} <Link to="/coach/attendance">{tr("Attendance")}</Link> {tr("tab.")}
                 </p>
@@ -721,6 +686,13 @@ export default function CoachDashboard() {
                             <div className="cst-sub">
                               {u?.username && <>@{u.username}</>}
                               {s.groupTag && <span className="cst-tag">{s.groupTag}</span>}
+                              {/* Paused by THIS coach (Attendance → Break). Shown,
+                                  not hidden, so the coach can still find them. */}
+                              {s.onBreak && (
+                                <span className="cst-tag cst-tag--break" title={tr("On break in your classes — rejoin them from Attendance.")}>
+                                  {tr("On break")}
+                                </span>
+                              )}
                             </div>
                           </div>
                         </div>
@@ -735,6 +707,8 @@ export default function CoachDashboard() {
                             <Link
                               to={`/player/${encodeURIComponent(profileKey)}`}
                               className="cst-btn cst-btn-profile"
+                              target="_blank"
+                              rel="noopener noreferrer"
                               title={tr("Open student's public profile")}
                             >{tr("Profile")}</Link>
                           ) : (
@@ -743,6 +717,8 @@ export default function CoachDashboard() {
                           <Link
                             to={`/coach/students/${s._id}`}
                             className="cst-btn cst-btn-progress"
+                            target="_blank"
+                            rel="noopener noreferrer"
                             title={tr("View this student's progress")}
                           >{tr("Progress")}</Link>
                           <button
@@ -800,52 +776,26 @@ export default function CoachDashboard() {
               {tr("If your student already has a chess account here, enter their username — they will be linked instantly and their progress will sync.")}
             </p>
             <form onSubmit={addStudent}>
+              {/* Username only. The server links a student ONLY by their
+                  ChessNexus username (a coach-student link needs a real
+                  account), so the old name / email fields could never work.
+                  Batch and private notes are set on the student's page. */}
               <label className="field">
-                <span>{tr("Username (preferred)")}</span>
+                <span>{tr("Student's username")}</span>
                 <input
                   type="text"
                   value={addForm.studentUsername}
                   onChange={e => setAddForm({ ...addForm, studentUsername: e.target.value })}
                   placeholder={tr("e.g. magnus_2018")}
+                  autoFocus
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
                 />
-              </label>
-              <div className="modal-divider">{tr("— or add manually —")}</div>
-              <label className="field">
-                <span>{tr("Student name")}</span>
-                <input
-                  type="text"
-                  value={addForm.studentName}
-                  onChange={e => setAddForm({ ...addForm, studentName: e.target.value })}
-                  placeholder={tr("Full name")}
-                />
-              </label>
-              <div className="field-row">
-                <label className="field">
-                  <span>{tr("Email (optional)")}</span>
-                  <input
-                    type="email"
-                    value={addForm.studentEmail}
-                    onChange={e => setAddForm({ ...addForm, studentEmail: e.target.value })}
-                  />
-                </label>
-                <label className="field">
-                  <span>{tr("Group / batch tag")}</span>
-                  <input
-                    type="text"
-                    value={addForm.groupTag}
-                    onChange={e => setAddForm({ ...addForm, groupTag: e.target.value })}
-                    placeholder={tr("e.g. Sunday morning")}
-                  />
-                </label>
-              </div>
-              <label className="field">
-                <span>{tr("Coach notes (private)")}</span>
-                <textarea
-                  rows={2}
-                  value={addForm.notes}
-                  onChange={e => setAddForm({ ...addForm, notes: e.target.value })}
-                  placeholder={tr("Anything you want to remember about this student")}
-                />
+                <small className="field-warn">
+                  {tr("Type it exactly as it is on the student's account, including capital letters. Even a small mistake and the student won't be found.")}
+                </small>
               </label>
 
               {addError && (

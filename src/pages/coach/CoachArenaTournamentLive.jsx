@@ -137,7 +137,7 @@ export default function CoachArenaTournamentLive() {
 
   if (loading) return <div className="coach-loading">{tr("Loading tournament…")}</div>;
   if (error) return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-error">⚠️ {error}</div>
       <Link to="/coach/activities" className="btn-ghost">{tr("← Back to activities")}</Link>
     </div>
@@ -180,7 +180,7 @@ export default function CoachArenaTournamentLive() {
   }
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--compact">
       <div className="coach-dash-header">
         <div>
           <h1>🏆 {tournament?.name || tr('Class Tournament')}</h1>

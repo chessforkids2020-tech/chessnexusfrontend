@@ -56,7 +56,7 @@ export default function StudentGamesCard({ data, loading, studentName }) {
   const recent = s ? s.recent.slice(0, showAll ? 25 : 8) : [];
 
   return (
-    <section className="c3-card c3-s12 c3g">
+    <section className="c3-card c3-s12 c3g c3-hier">
       <div className="c3-head">
         <div className="c3-titles">
           <h2 className="c3-h2">{tr('Games · last 30 days')}</h2>
@@ -82,7 +82,9 @@ export default function StudentGamesCard({ data, loading, studentName }) {
       {s && s.n === 0 && <div className="c3-empty">{tr('No games in the last 30 days.')}</div>}
 
       {s && s.n > 0 && (<>
-        <div className="c3g-stats">
+        {/* Summary band: the four numbers + won/drew/lost bar as one zone. */}
+        <div className="c3-summary">
+        <div className="c3g-stats c3-sumstats">
           <div className="c3-stat"><span className="c3-lbl">{tr('Games played')}</span><span className="c3-big">{s.n}</span><span className="c3-sub">{tr('about {n} a week', { n: s.perWeek })}</span></div>
           <div className="c3-stat"><span className="c3-lbl">{tr('Won · Drew · Lost')}</span>
             <span className="c3-big"><span className="c3g-w">{s.w}</span><small> · </small><span className="c3g-d">{s.d}</span><small> · </small><span className="c3g-l">{s.l}</span></span>
@@ -98,6 +100,7 @@ export default function StudentGamesCard({ data, loading, studentName }) {
             <span><i className="c3-dot is-draw" />{tr('Drew')} <b>{s.dP}%</b></span>
             <span><i className="c3-dot is-loss" />{tr('Lost')} <b>{s.lP}%</b></span>
           </div>
+        </div>
         </div>
 
         <div className="c3-g2 c3-divv">

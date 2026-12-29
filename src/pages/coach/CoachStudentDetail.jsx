@@ -637,15 +637,24 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
 
           {/* ── 2. Games ── */}
           <StudentGamesCard data={games} loading={gamesLoading} studentName={studentName} />
+        </main>
+      </div>
+
+      {/* Everything below the left column's height runs FULL WIDTH: the left
+          column (profile, notes, parent report) ends around the Games card, so
+          keeping these cards beside it left an empty strip down the page. */}
+      <div className="c3-grid c3-below">
 
           {/* ── 3. Last 30 days + time on app ── */}
-          <section className="c3-card c3-s6">
+          <section className="c3-card c3-s6 c3-hier">
             <div className="c3-head"><h2 className="c3-h2">{tr('Last 30 days')}</h2><span className="c3-sub">{fmtDate(actDays[0].d)} – {fmtDate(actDays[29].d)}</span></div>
-            <div className="c3-g4">
+            <div className="c3-summary">
+            <div className="c3-g4 c3-sumstats">
               <div className="c3-stat"><span className="c3-lbl">{tr('Puzzles solved')}</span><span className="c3-big">{fmt(totals.puzzlesSolved)}</span><span className="c3-sub">{tr('races and studies')}</span></div>
               <div className="c3-stat"><span className="c3-lbl">{tr('Accuracy')}</span><span className="c3-big">{totals.avgAccuracy != null ? Math.round(totals.avgAccuracy) + '%' : '—'}</span><span className="c3-sub">{tr('races and studies')}</span></div>
               <div className="c3-stat"><span className="c3-lbl">{tr('Active days')}</span><span className="c3-big">{totals.activeDays || 0}<small> / 30</small></span><span className="c3-sub">{tr('on the app')}</span></div>
               <div className="c3-stat"><span className="c3-lbl">{tr('Games played')}</span><span className="c3-big">{gamesSummary ? gamesSummary.n : '…'}</span><span className="c3-sub">{gamesSummary?.n ? tr('score {s}%', { s: gamesSummary.score }) : tr('all sites')}</span></div>
+            </div>
             </div>
             <div className="c3-divv c3-col">
               <div className="c3-head"><span className="c3-h3">{tr('Time on app · per day')}</span><span className="c3-sub"><b>{totalMins}</b> {tr('min')} · {tr('best day')} <b>{Math.round(actMax / 60)}</b></span></div>
@@ -661,7 +670,7 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
           </section>
 
           {/* ── 4. Puzzle level ── same numbers the student sees on their Guide. */}
-          <section className="c3-card c3-s6">
+          <section className="c3-card c3-s6 c3-hier">
             <div className="c3-head">
               <h2 className="c3-h2">{tr('Puzzle level')}<InfoTip>
                 {tr("Level is the student's Nexus Guide level. \"Solving now\" is the rating of their last 20 puzzles. \"Solid at\" is the highest range they solve 70% or more of in Healthy Mix, where the topic is hidden. Calculation is the Calculation challenge score, separate from the puzzle rating.")}
@@ -1099,7 +1108,6 @@ export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, 
         )}
         </>)}
           </section>
-        </main>
       </div>
 
       {arenaGamePopup && (

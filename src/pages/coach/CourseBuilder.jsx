@@ -389,7 +389,7 @@ export default function CourseBuilder() {
   const isNexus = studySource === 'nexus';
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--courses">
       <div className="coach-dash-header">
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -401,7 +401,7 @@ export default function CourseBuilder() {
           </h1>
           <p className="coach-dash-sub">{tr("Build a syllabus from your studies. Students work through them in order.")}</p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
+        {/* No "← Dashboard" button: the coach sidebar already has Dashboard. */}
       </div>
 
       {error && <div className="cb-error">{error}</div>}

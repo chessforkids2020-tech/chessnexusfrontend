@@ -71,13 +71,12 @@ export default function CoachLibrary() {
   const typeLabel = (t) => t === 'custom' ? 'Find the blunders' : t === 'fen_solution' ? 'Play vs Stockfish' : t;
 
   return (
-    <div className="coach-dash">
+    <div className="coach-dash coach-dash--library">
       <div className="coach-dash-header">
         <div>
           <h1>{tr("📖 Coach Library")}</h1>
           <p className="coach-dash-sub">{tr("Build assignments and courses once — reuse them any time. Everything reusable lives here.")}</p>
         </div>
-        <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
       </div>
 
       {error && <div className="coach-error">⚠️ {error}</div>}
