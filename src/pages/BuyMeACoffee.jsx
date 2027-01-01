@@ -466,8 +466,8 @@ export default function BuyMeACoffee() {
                   text={tr("Read the full library free.")} />
             <Perk icon="📊" title={tr("Weekly practice report")}
                   text={tr("Your 5-day report, free every time. Normally 100 XP.")} />
-            <Perk icon="🎨" title={tr("All six app themes")}
-                  text={tr("Including the three that cost 1,000 XP each.")} />
+            <Perk icon="🎨" title={tr("Every app theme")}
+                  text={tr("Including the 11 that cost 1,000 XP each.")} />
           </div>
           <p className="nsp-perks-foot">
             Everything above is unlocked for as long as your support runs — no XP
