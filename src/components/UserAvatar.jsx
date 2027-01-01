@@ -7,7 +7,7 @@
 //   3. active3dModel  → live (auto-rotating) or frozen <model-viewer>
 //   4. initials
 //
-// `live` makes the 3D model auto-rotate (use ONLY on the owner dashboard and the
+// `live` makes the 3D model auto-rotate and play its built-in animation (use ONLY on the owner dashboard and the
 // public profile). Everywhere else (lists, chat, games) leave `live` off so the
 // model renders as a still, non-interactive frame and stays cheap in long lists.
 //
@@ -107,6 +107,9 @@ export default function UserAvatar({
           disable-tap
           interaction-prompt="none"
           auto-rotate={live ? true : undefined}
+          // Play the model's own animation (the chess dioramas loop an
+          // "idle" clip) only where the avatar is live; lists stay still.
+          autoplay={live ? true : undefined}
           rotation-per-second={live ? '24deg' : undefined}
           loading="eager"
           reveal="auto"
