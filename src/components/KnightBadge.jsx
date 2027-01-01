@@ -1,4 +1,7 @@
-// KnightBadge — a small ♞ shown after the name of an entry-tier supporter.
+// KnightBadge — a small ✦ shown after the name of an entry-tier supporter
+// ("Backer", tier id 'simple'). It was a ♞ until 2027-01; the knight read as
+// another site's logo, so the star replaced it. The component keeps its name
+// so imports stay put.
 //
 // Replaces the old ☕ CoffeeBadge. A coffee cup is a generic creator-economy
 // symbol that means nothing in chess; the knight is the one piece no other
@@ -33,7 +36,7 @@ export default function KnightBadge({ size = 14, title = 'Supports ChessNexus' }
         WebkitTextFillColor: 'currentColor',
       }}
     >
-      ♞
+      ✦
     </span>
   );
 }
