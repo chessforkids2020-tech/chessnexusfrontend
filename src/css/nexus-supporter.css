@@ -260,3 +260,16 @@
 @media (max-width: 480px) {
   .nsp-banner { @apply scale-[.86]; }
 }
+
+/* Knight tier: the shield (components/KnightShield) is 1em square and follows the
+ * text colour of whatever holds it. */
+.nsp-shield { @apply inline-block h-[1em] w-[1em] align-[-0.12em]; }
+.nsp-chip-mark { @apply inline-flex items-center text-accent; }
+/* The banner title paints its letters with a clipped gradient and transparent
+ * text, which would hide a currentColor icon: give the shield a solid accent
+ * and a glow instead. */
+.nsp-banner-title[data-mark="shield"] { @apply text-[72px]; }
+.nsp-banner-title[data-mark="shield"] .nsp-shield {
+  color: rgb(var(--accent-rgb));
+  filter: drop-shadow(0 0 14px rgb(var(--accent-rgb) / 0.45));
+}

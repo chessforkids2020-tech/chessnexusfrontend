@@ -1,0 +1,13 @@
+/* css/knight-badge.css: KnightBadge, the shield beside a Knight supporter's name.
+ * Themed: uses the active accent, so it fits all fifteen themes. */
+@reference "../styles/tailwind.css";
+
+.knight-badge {
+  @apply ml-1.5 inline-flex items-center justify-center align-middle leading-none text-[15px];
+  color: rgb(var(--accent-rgb));
+  /* A heading's gradient text-fill would otherwise make the mark invisible. */
+  -webkit-text-fill-color: currentColor;
+  filter: drop-shadow(0 0 5px rgb(var(--accent-rgb) / 0.4));
+}
+.knight-badge[data-size="lg"] { @apply text-[26px]; }
+.knight-badge .knight-shield { @apply block h-[1em] w-[1em]; }

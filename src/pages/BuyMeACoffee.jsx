@@ -4,7 +4,7 @@
 // title is: "NS Hikaru". A coffee cup meant nothing to chess players; a title
 // is the currency of identity here.
 //
-//   Backer (✦)        entry tier, a star beside the name (id 'simple')
+//   Knight (shield)    entry tier, a knight's shield beside the name (id 'simple')
 //   Nexus Supporter   NS
 //   Nexus Expert      NX
 //
@@ -13,6 +13,7 @@
 // internally — renaming the model, collection and 10 API paths would be a
 // migration for zero user-visible gain.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import KnightShield from '../components/KnightShield';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
@@ -33,13 +34,13 @@ import '../css/nexus-supporter.css';
 // from everyone who bought that tier — change the `name` shown to users, never
 // the id.
 const COFFEE_TIERS_INR = [
-  { id: 'simple',   emoji: '✦', name: tr('Backer'),          rank: tr('Backer'),    title: null, base: 149 },
+  { id: 'simple',   emoji: null, name: tr('Knight'),          rank: tr('Knight'),    title: null, base: 149 },
   { id: 'espresso', emoji: '⚔', name: tr('Nexus Supporter'), rank: tr('Supporter'), title: 'NS', base: 250 },
   { id: 'latte',    emoji: '👑', name: tr('Nexus Expert'),    rank: tr('Expert'),    title: 'NX', base: 500 }
 ];
 
 const COFFEE_TIERS_USD = [
-  { id: 'simple',   emoji: '✦', name: tr('Backer'),          rank: tr('Backer'),    title: null, base: 3 },
+  { id: 'simple',   emoji: null, name: tr('Knight'),          rank: tr('Knight'),    title: null, base: 3 },
   { id: 'espresso', emoji: '⚔', name: tr('Nexus Supporter'), rank: tr('Supporter'), title: 'NS', base: 5 },
   { id: 'latte',    emoji: '👑', name: tr('Nexus Expert'),    rank: tr('Expert'),    title: 'NX', base: 10 }
 ];
@@ -252,7 +253,7 @@ export default function BuyMeACoffee() {
               <div className="nsp-confirm-card">
                 {/* Amount header */}
                 <div className="nsp-confirm-sec nsp-amount">
-                  <div className="nsp-amount-icon" aria-hidden="true">{coffeeObj?.emoji || '✦'}</div>
+                  <div className="nsp-amount-icon" aria-hidden="true"><TierMark tier={coffeeObj} /></div>
                   <div className="nsp-amount-what">{coffeeObj?.name || tr('Custom amount')} · {monthsLabel}</div>
                   <div className="nsp-amount-big">{symbol}{effectiveAmount}</div>
                   <div className="nsp-amount-calc">
@@ -268,14 +269,14 @@ export default function BuyMeACoffee() {
                         same order it renders app-wide: title, then name. */}
                     {coffeeObj?.title && <span className="nexus-title">{coffeeObj.title}</span>}
                     <span className="nsp-preview-name">{user?.displayName || 'You'}</span>
-                    {!coffeeObj?.title && <span className="nsp-knight" aria-hidden="true">✦</span>}
+                    {!coffeeObj?.title && <span className="nsp-knight" aria-hidden="true"><KnightShield className="nsp-shield" /></span>}
                     <span className="nsp-preview-tag">{tr("Preview")}</span>
                   </div>
                   <p className="nsp-preview-text">
                     {coffeeObj?.title ? (
                       <>{tr("The")} <strong className="nexus-title">{coffeeObj.title}</strong> {tr("title appears before your name for")}{' '}</>
                     ) : (
-                      <>A <strong className="nsp-knight">{tr("✦ star")}</strong> {tr("appears beside your name for")}{' '}</>
+                      <><strong className="nsp-knight">{tr("A knight's shield")}</strong> {tr("appears beside your name for")}{' '}</>
                     )}
                     <strong>{monthsLabel}</strong> {tr("— visible on your dashboard, leaderboards, chat and everywhere on ChessNexus. One-time payment, no auto-renewal.")}
                   </p>
@@ -386,7 +387,7 @@ export default function BuyMeACoffee() {
                     aria-pressed={selectedCoffeeId === coffee.id}
                     onClick={() => pickCoffee(coffee.id)}
                   >
-                    <div className="nsp-tier-title" aria-hidden={!coffee.title || undefined}>{coffee.title || coffee.emoji}</div>
+                    <div className="nsp-tier-title" aria-hidden={!coffee.title || undefined}>{coffee.title || <TierMark tier={coffee} />}</div>
                     <div className="nsp-tier-name">{coffee.name}</div>
                     <div className="nsp-tier-price">{currency === 'INR' ? `₹${price}` : `$${price}`}</div>
                   </button>
@@ -530,7 +531,7 @@ export default function BuyMeACoffee() {
                 <div key={i} className="nsp-chip">
                   {/* Founder status comes from the STORED flag, not list position —
                       the list is newest-first and capped. */}
-                  <span aria-hidden="true">{s.founding ? '👑' : '✦'}</span>
+                  <span className="nsp-chip-mark" aria-hidden="true">{s.founding ? '👑' : <KnightShield className="nsp-shield" />}</span>
                   <span>{s.displayName}</span>
                 </div>
               ))}
@@ -542,6 +543,12 @@ export default function BuyMeACoffee() {
   );
 }
 
+// A tier's mark: the knight's shield for the entry tier (it has no title or
+// emoji), the tier's emoji otherwise.
+function TierMark({ tier }) {
+  return tier?.emoji ? tier.emoji : <KnightShield className="nsp-shield" />;
+}
+
 // Strip a leading emoji/symbol ("♞ Support ChessNexus" → "Support ChessNexus")
 // where the symbol already sits in the icon tile. Keeps the tr() keys intact.
 function plain(s) {
@@ -549,7 +556,7 @@ function plain(s) {
 }
 
 // The title, embroidered on a hanging banner: the rank word, the title letters
-// (✦ for Backer), the supporter's name and how long it lasts. Keyed on the tier
+// (a knight's shield for Knight), the supporter's name and how long it lasts. Keyed on the tier
 // so picking another title unfurls it again. Decorative: the tier buttons
 // beside it carry the same information for screen readers.
 function TitleBanner({ tier, tierIndex, name, duration }) {
@@ -560,7 +567,7 @@ function TitleBanner({ tier, tierIndex, name, duration }) {
       <div className="nsp-banner-cloth" key={tier?.id}>
         <div className="nsp-banner-fab">
           <span className="nsp-banner-rank">{tier?.rank}</span>
-          <span className="nsp-banner-title">{tier?.title || '✦'}</span>
+          <span className="nsp-banner-title" data-mark={tier?.title ? undefined : 'shield'}>{tier?.title || <KnightShield className="nsp-shield" />}</span>
           <span className="nsp-banner-line" />
           <span className="nsp-banner-name">{name}</span>
           <span className="nsp-banner-dur">{duration}</span>

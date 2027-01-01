@@ -186,6 +186,7 @@ export default {
   "Weekly practice report": "Informe semanal de práctica",
   "Your 5-day report, free every time. Normally 100 XP.": "Tu informe de 5 días, gratis siempre. Normalmente cuesta 100 XP.",
   "Every app theme": "Todos los temas de la app",
+  "A knight's shield": "Un escudo de caballero",
   "Including the 11 that cost 1,000 XP each.": "Incluidos los 11 que cuestan 1.000 XP cada uno.",
   "♞ WHERE YOUR SUPPORT GOES": "♞ A DÓNDE VA TU APOYO",
   "Always-On Servers": "Servidores siempre encendidos",

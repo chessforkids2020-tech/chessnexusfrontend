@@ -1228,7 +1228,7 @@ export default function UserDashboard() {
                     already has letters, so never also an icon. */}
                 {isFounder
                   ? <FoundingBadge size={26} />
-                  : (user.coffeeSupporter && !user.nexusTitle && <KnightBadge size={26} />)}
+                  : (user.coffeeSupporter && !user.nexusTitle && <KnightBadge size="lg" />)}
                 {user.role === 'elite' && (
                   <span className="ud-elite" title={tr("Elite")}>💎<span className="ud-elite-text"> {tr("Elite")}</span></span>
                 )}
