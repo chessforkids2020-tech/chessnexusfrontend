@@ -170,7 +170,6 @@ time limit and unlimited students in the room.
   Guide finds recurring weaknesses in your own games and drills them.
 - [Studies](https://www.chessnexus.in/chess-study): guided study chapters with
   positions to solve.
-- [3D arena tournaments](https://www.chessnexus.in/3d-chess-arena-tournament)
 - [Community](https://www.chessnexus.in/chess-community): clubs, friends, chat,
   leaderboards.
 - **Practice streak and weekly report** — practise five days running to unlock

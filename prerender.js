@@ -69,7 +69,6 @@ const ROUTES = [
   '/chess-opening-repertoire',
   '/chess-courses',
   '/chess-progress-reports',
-  '/3d-chess-arena-tournament',
   '/chess-study',
   '/chess-community',
   '/careers',

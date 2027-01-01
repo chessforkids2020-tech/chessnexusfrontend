@@ -3,7 +3,7 @@
 //   DuelGameBoard   the game board, as big as the study board (middle column)
 //   DuelGamePanel   both players + clocks, moves, draw offers, resign, stop
 //                   (right column; on phones it sits right under the board)
-//   DuelGameResult  the banner above the study board once the game is over
+//   DuelGameResult  the pop-up on the study board once the game is over (+ Analyze)
 // Two seated players play; everyone else watches. The server runs the game
 // (backend socket/duelGame.js) and, when it ends, puts it on the shared study
 // board at the final position. Nothing is saved or rated.
@@ -231,17 +231,30 @@ export function DuelGamePanel({ game, clocks, myId, nameOf, picOf, canLead, send
   );
 }
 
-export function DuelGameResult({ last, nameOf, onClose }) {
+// A pop-up card over the study board. Analyze only for whoever has the board
+// (the same shared review as the right panel's "🔍 Analyze game").
+export function DuelGameResult({ last, nameOf, onClose, onAnalyze }) {
   const icon = last.reason === 'aborted' ? '⏹' : last.winner ? '🏆' : '🤝';
+  const [busy, setBusy] = useState(false);
+  const analyze = async () => { setBusy(true); await onAnalyze(); setBusy(false); onClose(); };
   return (
-    <div className="sdl-g-result" role="status">
-      <span className="sdl-g-result-i" aria-hidden="true">{icon}</span>
-      <span className="sdl-g-result-t">
-        <b>{resultText(last, nameOf)}</b>
-        {last.plies > 0 && <span>{tr("The game is on the board — go through it together.")}</span>}
-      </span>
-      {last.result && last.result !== '*' && <span className="sdl-meta-res">{last.result}</span>}
-      <button type="button" className="sdl-chat-x" onClick={onClose} aria-label={tr("Close")}>×</button>
+    <div className="sdl-g-result" role="dialog" aria-modal="false" aria-label={tr("Game over")}>
+      <div className="sdl-g-result-card">
+        <button type="button" className="sdl-chat-x sdl-g-result-x" onClick={onClose} aria-label={tr("Close")}>×</button>
+        <span className="sdl-g-result-i" aria-hidden="true">{icon}</span>
+        <span className="sdl-g-result-k">{tr("Game over")}</span>
+        <b className="sdl-g-result-h">{resultText(last, nameOf)}</b>
+        {last.result && last.result !== '*' && <span className="sdl-g-result-s">{last.result}</span>}
+        {last.plies > 0 && <p className="sdl-g-result-t">{tr("The game is on the board — go through it together.")}</p>}
+        <div className="sdl-g-result-acts">
+          {onAnalyze && (
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={analyze} disabled={busy}>
+              🔍 {tr("Analyze")}
+            </button>
+          )}
+          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={onClose}>{tr("Close")}</button>
+        </div>
+      </div>
     </div>
   );
 }

@@ -59,7 +59,7 @@ const QA = [
       <>
         Everything you do — assignments, <Link to="/chess-courses">courses</Link>,
         {tr("class schedules, and private")}{" "}
-        <Link to="/3d-chess-arena-tournament">{tr("races and tournaments")}</Link> {tr("— can be")}
+        <Link to="/chess-tactics-race">{tr("races and tournaments")}</Link> {tr("— can be")}
         aimed at a specific batch. Run several batches of different levels, set each
         batch's work once, and every student in it receives it.
       </>
@@ -209,7 +209,7 @@ const QA = [
     a: (
       <>
         {tr("Private")} <Link to="/chess-tactics-race">{tr("races")}</Link> {tr("and")}{" "}
-        <Link to="/3d-chess-arena-tournament">{tr("tournaments")}</Link> {tr("just for your")}
+        {tr("tournaments")} {tr("just for your")}
         {tr("students,")} <Link to="/chess-puzzles">{tr("puzzle")}</Link> {tr("challenges, a monthly focus")}
         {tr("theme, and visible")} <Link to="/chess-progress-reports">{tr("progress")}</Link> {tr("all give")}
         students a reason to keep coming back. Friendly competition inside their own

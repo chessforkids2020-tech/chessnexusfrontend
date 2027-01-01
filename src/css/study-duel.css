@@ -1148,20 +1148,40 @@
   @apply min-w-0 flex-1 justify-center gap-1 truncate whitespace-nowrap px-1.5;
 }
 
-/* Result banner over the study board */
+/* Game over: a pop-up card on the study board (dims the board behind it) */
 .sdl-g-result {
-  @apply flex w-full max-w-[760px] items-center gap-2.5 rounded-xl border border-warning/50 bg-warning/10 px-3 py-2 max-tablet:mx-3 max-tablet:w-auto;
+  @apply absolute inset-0 z-30 flex items-center justify-center bg-black/45 p-3;
+  animation: sdl-fade .2s ease-out both;
+}
+.sdl-g-result-card {
+  @apply relative flex w-full max-w-[320px] flex-col items-center gap-1 rounded-2xl border border-edge bg-[var(--color-bg)] px-5 pt-5 pb-4 text-center shadow-card;
   animation: sdl-rise .25s ease-out both;
 }
+.sdl-page .sdl-g-result-x {
+  @apply absolute top-2 right-2;
+}
 .sdl-g-result-i {
-  @apply text-[24px] leading-none;
+  @apply text-[40px] leading-none;
+}
+.sdl-g-result-k {
+  @apply mt-1 text-caption font-bold uppercase tracking-wide text-fg-subtle;
+}
+.sdl-g-result-h {
+  @apply text-body font-black text-fg;
+}
+.sdl-g-result-s {
+  @apply text-small font-bold text-fg-muted;
 }
 .sdl-g-result-t {
-  @apply flex min-w-0 flex-1 flex-col text-caption text-fg-muted;
+  @apply m-0 text-caption text-fg-muted;
 }
-.sdl-g-result-t b {
-  @apply text-small font-black text-fg;
+.sdl-g-result-acts {
+  @apply mt-3 flex w-full gap-2;
 }
+.sdl-page .sdl-g-result-acts > .ui-btn {
+  @apply flex-1 justify-center;
+}
+@keyframes sdl-fade { from { opacity: 0; } to { opacity: 1; } }
 
 /* Desktop: room audio inside the left room card, full width under the players */
 .sdl-side-audio { @apply mt-2.5 border-t border-edge pt-2.5; }

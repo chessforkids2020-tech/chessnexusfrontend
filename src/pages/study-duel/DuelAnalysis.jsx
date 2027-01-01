@@ -12,7 +12,7 @@
 import React, { useState } from 'react';
 import { t as tr } from '../../i18n/LanguageContext';
 
-const DEPTH = 18;
+export const DEPTH = 18;
 const MARK = { inaccuracy: '?!', mistake: '?', blunder: '??' };
 const LABEL = { inaccuracy: 'Inaccuracy', mistake: 'Mistake', blunder: 'Blunder' };
 

@@ -237,7 +237,7 @@ export function DuelPuzzlePanel({ puzzle, run, players, myId, canLead, onAction,
             onClick={() => { if (done || window.confirm(tr("Stop this puzzle for everyone?"))) doAct('close'); }}>✕ {tr("Back to the board")}</button>
         </div>
       ) : (
-        <p className="sdl-an-hint">{done ? tr("Waiting for the host to pick the next puzzle…") : tr("The round ends when everyone has solved it or is out.")}</p>
+        <p className="sdl-an-hint">{done ? tr("Waiting for the host to pick the next puzzle…") : tr("First to solve it wins — then everyone sees the answer.")}</p>
       )}
       {run.error && <div className="sdl-lib-err" role="alert">{tr(run.error)}</div>}
     </div>

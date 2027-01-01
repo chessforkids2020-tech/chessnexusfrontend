@@ -269,7 +269,6 @@ export default function Games() {
         <AboutFeatureCTA
           links={[
             { label: tr('About Games'), to: '/play-chess-online' },
-            { label: tr('About 3D Arena'), to: '/3d-chess-arena-tournament' },
           ]}
         />
       </div>

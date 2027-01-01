@@ -37,7 +37,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import DuelLibrary from './DuelLibrary';
 import DuelSave from './DuelSave';
 import { TOOLS } from './duelTools';
-import DuelAnalysisPanel from './DuelAnalysis';
+import DuelAnalysisPanel, { DEPTH as ANALYSIS_DEPTH } from './DuelAnalysis';
 import { useDuelAnalysisRunner, bestMoveArrow, analysisMarks } from './duelAnalysisRun';
 import { treeToPgn, downloadText } from './duelPgn';
 import { DuelPuzzleBoard, DuelPuzzlePanel, DuelPuzzlePicker } from './DuelPuzzle';
@@ -383,9 +383,6 @@ export default function StudyDuelLive({ code, room, live, myId, chat, send, onLe
           ) : null}
           {!isDesktop && <DuelVoice code={code} v={v} othersInAudio={othersInAudio} />}
         </div>
-        {lastGame && hiddenResult !== lastGame.no && (
-          <DuelGameResult last={lastGame} nameOf={gameName} onClose={() => setHiddenResult(lastGame.no)} />
-        )}
         {!gm && !pz && meta && (meta.white || meta.black || meta.title) && (
           <div className="sdl-meta" title={SOURCE_NAME[meta.source] ? tr(SOURCE_NAME[meta.source]) : ''}>
             <span className="sdl-meta-i" aria-hidden="true">{SOURCE_ICON[meta.source] || '📄'}</span>
@@ -416,6 +413,12 @@ export default function StudyDuelLive({ code, room, live, myId, chat, send, onLe
             clearDrawingsKey={currentId || 'start'}
             onDrawingChange={canControl ? (d) => act({ type: 'draw', arrows: d.arrows, highlights: d.highlights }) : undefined}
           />
+          {/* Game over: a pop-up on the board, with Analyze for whoever has the board. */}
+          {lastGame && hiddenResult !== lastGame.no && (
+            <DuelGameResult last={lastGame} nameOf={gameName} onClose={() => setHiddenResult(lastGame.no)}
+              onAnalyze={canControl && !live.analysis && lastGame.plies >= 2
+                ? () => act({ type: 'analysisStart', depth: ANALYSIS_DEPTH }) : undefined} />
+          )}
         </div>
         <div className="mos-bar sdl-bar">
           <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm mos-bar-btn" disabled={!canControl} onClick={() => act({ type: 'flip' })} title={tr("Flip")}>

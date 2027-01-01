@@ -92,7 +92,7 @@ import EndgameTrainingPage from "./pages/marketing/EndgameTrainingPage";
 import OpeningRepertoirePage from "./pages/marketing/OpeningRepertoirePage";
 import ChessCoursesPage from "./pages/marketing/ChessCoursesPage";
 import ProgressReportsPage from "./pages/marketing/ProgressReportsPage";
-import ArenaTournamentPage from "./pages/marketing/ArenaTournamentPage";
+// ArenaTournamentPage (/3d-chess-arena-tournament) is hidden while 3D chess is paused.
 import ChessStudyPage from "./pages/marketing/ChessStudyPage";
 import ChessCommunityPage from "./pages/marketing/ChessCommunityPage";
 import CareersPage from "./pages/CareersPage";
@@ -832,11 +832,8 @@ export default function App() {
             <ProgressReportsPage />
           </MarketingLayout>
         } />
-        <Route path="/3d-chess-arena-tournament" element={
-          <MarketingLayout>
-            <ArenaTournamentPage />
-          </MarketingLayout>
-        } />
+        {/* 3D chess is paused for now: the page is hidden (vercel.json also 301s it). */}
+        <Route path="/3d-chess-arena-tournament" element={<Navigate to="/" replace />} />
         <Route path="/chess-study" element={
           <MarketingLayout>
             <ChessStudyPage />

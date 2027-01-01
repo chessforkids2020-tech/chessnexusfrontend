@@ -126,7 +126,7 @@ export function puzzleStatusText(puzzle, run, nameOf) {
     return w ? `🏆 ${tr("{v0} solved it first", { v0: nameOf(w.userId) })} · ${fmtMs(w.ms)}` : `🧩 ${tr("Nobody solved this one")}`;
   }
   if (run.feedback === 'wrong' || run.myState === 'out') return `✗ ${tr("Wrong move — you're out this round")}`;
-  if (run.myState === 'solved') return `✓ ${tr("Solved! Waiting for the others…")}`;
+  if (run.myState === 'solved') return `✓ ${tr("Solved!")}`;
   if (run.feedback === 'right') return `✓ ${tr("Good — keep going")}`;
   if (!run.myState) return `👀 ${tr("Watching this round")}`;
   return `🧩 ${tr("Find the best move for {v0}", { v0: side })}`;

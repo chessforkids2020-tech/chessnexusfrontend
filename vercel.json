@@ -1,6 +1,9 @@
 {
   "buildCommand": "echo 'Using committed prebuilt dist/ (built + prerendered locally via `npm run build`)'",
   "outputDirectory": "dist",
+  "redirects": [
+    { "source": "/3d-chess-arena-tournament", "destination": "/", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/((?!assets/|.*\\.[a-zA-Z0-9]+$).*)",
