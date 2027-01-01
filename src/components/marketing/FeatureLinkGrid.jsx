@@ -196,6 +196,14 @@ export const FEATURES = [
       "Structured lessons and tests — basic tactics, openings, endgames and positional play — chapter by chapter.",
   },
   {
+    slug: "/chess-study-duel",
+    appPath: "/study/duel",
+    icon: "⚔️",
+    title: "Study Duel",
+    blurb:
+      "A live study room for up to 4 friends: one shared board, voice chat, puzzle races, friend games and shared analysis.",
+  },
+  {
     slug: "/chess-community",
     appPath: "/social",
     icon: "🤝",

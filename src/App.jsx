@@ -94,6 +94,7 @@ import ChessCoursesPage from "./pages/marketing/ChessCoursesPage";
 import ProgressReportsPage from "./pages/marketing/ProgressReportsPage";
 // ArenaTournamentPage (/3d-chess-arena-tournament) is hidden while 3D chess is paused.
 import ChessStudyPage from "./pages/marketing/ChessStudyPage";
+import StudyDuelPage from "./pages/marketing/StudyDuelPage";
 import ChessCommunityPage from "./pages/marketing/ChessCommunityPage";
 import CareersPage from "./pages/CareersPage";
 
@@ -837,6 +838,12 @@ export default function App() {
         <Route path="/chess-study" element={
           <MarketingLayout>
             <ChessStudyPage />
+          </MarketingLayout>
+        } />
+        {/* Study Duel's public page (the rooms themselves are /study/duel, login needed) */}
+        <Route path="/chess-study-duel" element={
+          <MarketingLayout>
+            <StudyDuelPage />
           </MarketingLayout>
         } />
         <Route path="/chess-community" element={

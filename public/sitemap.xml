@@ -79,6 +79,18 @@
     <priority>0.85</priority>
   </url>
   <url>
+    <loc>https://www.chessnexus.in/chess-study-duel</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://www.chessnexus.in/coach-hub</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.80</priority>
+  </url>
+  <url>
     <loc>https://www.chessnexus.in/chess-community</loc>
     <lastmod>2026-11-28</lastmod>
     <changefreq>weekly</changefreq>
@@ -211,10 +223,16 @@
     <priority>0.70</priority>
   </url>
   <url>
-    <loc>https://www.chessnexus.in/buy-coffee</loc>
-    <lastmod>2026-07-29</lastmod>
+    <loc>https://www.chessnexus.in/nexus-supporter</loc>
+    <lastmod>2027-01-01</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.50</priority>
+  </url>
+  <url>
+    <loc>https://www.chessnexus.in/careers</loc>
+    <lastmod>2027-01-01</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.40</priority>
   </url>
   <url>
     <loc>https://www.chessnexus.in/contest-rules</loc>

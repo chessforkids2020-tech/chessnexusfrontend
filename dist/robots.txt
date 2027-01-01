@@ -82,6 +82,10 @@ Allow: /masters-chess-games
 Allow: /analyse-my-chess-game
 Allow: /improve-at-chess
 Allow: /chess-study
+Allow: /chess-study-duel
+Allow: /nexus-supporter
+Allow: /careers
+Allow: /coach-hub
 Allow: /chess-community
 Allow: /chess-coaching-questions
 Allow: /chess-coach-referral

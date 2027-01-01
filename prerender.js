@@ -70,6 +70,7 @@ const ROUTES = [
   '/chess-courses',
   '/chess-progress-reports',
   '/chess-study',
+  '/chess-study-duel',
   '/chess-community',
   '/careers',
   // The coach landing page. Not prerendered before, so a visitor got an empty
