@@ -1,17 +1,21 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api, { resolveApiAssetUrl } from '../../api';
 import ImmortalCard from '../../components/masterGames/ImmortalCard';
 import GameAnalysisModal from '../../components/masterGames/GameAnalysisModal';
 import OpeningStudy from '../../components/masterGames/OpeningStudy';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/master-games.css';
+import { peekHome, peekFilters, loadHome, loadFilters, prefetchMastersDeep } from '../../services/mastersCache';
 
 // Featured photos live in the frontend public/ dir (served at /players/<file>),
 // so a root-relative path is resolved by the browser against the frontend origin.
 // Anything else (uploads / absolute URLs) goes through the API asset resolver.
-function photoSrc(url) {
+// The bundled photos have small WebP copies (~8 KB vs ~300 KB PNG, sized for
+// the 150px card) — use those; the PNG is the fallback if a WebP is missing.
+function photoSrc(url, fallback = false) {
   if (!url) return '';
-  if (url.startsWith('/players/')) return url;
+  if (url.startsWith('/players/')) return fallback ? url : url.replace(/\.png$/i, '.webp');
   return resolveApiAssetUrl(url);
 }
 
@@ -25,15 +29,27 @@ function photoSrc(url) {
 export default function MasterGamesHome() {
   const navigate = useNavigate();
 
-  const [featured, setFeatured] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [immortal, setImmortal] = useState([]);
-  const [immortalTotal, setImmortalTotal] = useState(0);
+  // Shown INSTANTLY from the saved copy (or the snapshot in the bundle), then
+  // refreshed in the background — see services/mastersCache.js.
+  const [home, setHome] = useState(peekHome);
+  const featured = home?.featured || [];
+  const stats = home?.stats || null;
+  const immortal = home?.immortal || [];
+  const immortalTotal = home?.immortalTotal || 0;
   const [openGameId, setOpenGameId] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const loading = featured.length === 0;
+
+  // The opening study (board + engine + explorer) is the heaviest part of the
+  // page to draw. Paint everything else first, then mount it a frame later —
+  // the page appears instantly and a same-size placeholder avoids any jump.
+  const [studyReady, setStudyReady] = useState(false);
+  useEffect(() => {
+    let id = requestAnimationFrame(() => { id = requestAnimationFrame(() => setStudyReady(true)); });
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   // Explore-panel filter state (mirrors the browse page params).
-  const [filters, setFilters] = useState({ families: [], years: [], tournaments: [] });
+  const [filters, setFilters] = useState(() => peekFilters() || { families: [], years: [], tournaments: [] });
   const [family, setFamily] = useState('');
   const [year, setYear] = useState('');
   const [tournament, setTournament] = useState('');
@@ -43,21 +59,18 @@ export default function MasterGamesHome() {
   const [tournamentSuggest, setTournamentSuggest] = useState([]);
   const suggestTimer = useRef(null);
 
-  // Load home data (featured players + stats) and the filter dropdown options.
+  // Refresh the home data and the filter lists in the background. They load
+  // separately: the players never wait for the (large) tournament list.
   useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      api.get('/api/master-games/home').then(r => r.data).catch(() => null),
-      api.get('/api/master-games/filters').then(r => r.data).catch(() => null)
-    ]).then(([home, f]) => {
-      if (home) {
-        setFeatured(home.featured || []);
-        setStats(home.stats || null);
-        setImmortal(home.immortal || []);
-        setImmortalTotal(home.immortalTotal || 0);
-      }
-      if (f) setFilters(f);
-    }).finally(() => setLoading(false));
+    let alive = true;
+    loadHome().then(h => { if (alive && h) setHome(h); }).catch(() => {});
+    loadFilters().then(f => { if (alive && f) setFilters(f); }).catch(() => {});
+    // Once the page is idle, fetch the next slow things a visitor opens: the
+    // games list (Search) and the explorer's start position.
+    const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 1500));
+    const cancel = window.cancelIdleCallback || clearTimeout;
+    const idleId = idle(() => prefetchMastersDeep());
+    return () => { alive = false; cancel(idleId); };
   }, []);
 
   // Player search autocomplete (debounced).
@@ -100,131 +113,117 @@ export default function MasterGamesHome() {
   const roundDown = (n, step) => Math.floor((n || 0) / step) * step;
 
   return (
-    <div style={st.wrap}>
-      <div style={st.inner}>
-        <h1 style={st.h1}>{tr("Master Games")}</h1>
-        <p style={st.sub}>{tr("Study the famous players. Pick a champion to browse their games, or explore the whole library by opening, year and tournament.")}</p>
+    <div className="ui-theme ui-page mgh-page">
+      <div className="ui-container">
+        {/* No visible title: the board starts at the top. Kept for screen readers. */}
+        <h1 className="mgh-sr">{tr("Master Games")}</h1>
 
-        {/* ── Premium: opening repertoire trainer entry banner ── */}
-        <button
-          onClick={() => navigate('/repertoire')}
-          style={{
-            width: '100%', textAlign: 'left', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-            margin: '0 0 16px', padding: '14px 18px', borderRadius: 'var(--radius-lg)',
-            border: '1px solid rgba(245,196,81,0.4)',
-            background: 'linear-gradient(135deg, rgba(245,196,81,0.12), rgba(245,196,81,0.03))',
-            color: '#fde9b8',
-          }}
-        >
-          <span style={{ fontSize: 24 }}>⭐</span>
-          <span style={{ flex: 1, minWidth: 200 }}>
-            <span style={{ display: 'block', fontWeight: 900, fontSize: 15 }}>{tr("Build your opening repertoire")}</span>
-            <span style={{ display: 'block', fontSize: 12.5, color: '#cdb989' }}>
-              {tr("Save your lines, get drilled with spaced repetition, and spot where you left your prep.")}
-            </span>
-          </span>
-          <span style={{ fontWeight: 800, color: '#f5c451' }}>{tr("Open →")}</span>
-        </button>
-
-        {/* ── Opening study (interactive board + engine + opening explorer) ── */}
-        <OpeningStudy />
+        {/* ── Opening study (interactive board + engine + opening explorer).
+            The repertoire trainer link sits in the tools row under the board. ── */}
+        {studyReady ? (
+          <OpeningStudy barExtra={
+            <Link to="/repertoire" className="mgh-repertoire" title={tr("Build your opening repertoire")} aria-label={tr("Build your opening repertoire")}>
+              <span aria-hidden="true">⭐</span><span className="mgh-repertoire-l">{tr("Repertoire")}</span>
+            </Link>
+          } />
+        ) : <div className="mgh-study-placeholder" aria-hidden="true" />}
 
         {/* ── Featured players ── */}
-        <div style={st.sectionHead}>
-          <h2 style={st.sectionTitle}>{tr("Featured players")}</h2>
-          <button style={st.viewAll} onClick={() => navigate('/master-games/players')}>{tr("View all ›")}</button>
-        </div>
-        <div style={st.playerRow}>
-          {loading && featured.length === 0 && <div style={st.muted}>{tr("Loading…")}</div>}
-          {featured.map(p => (
-            <button key={p.name} style={st.playerCard} onClick={() => openPlayer(p.name)}
-              onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = C.accent; }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.borderColor = C.border; }}>
-              <FeaturedPhoto player={p} />
-              <div style={st.playerCardName}>
-                {p.title && <span style={st.title}>{p.title} </span>}{displayName(p.name)}
-              </div>
-              <div style={st.playerCardCount}>{fmt(p.games)} {tr("games")}</div>
-            </button>
-          ))}
-        </div>
+        <section className="mgh-section">
+          <div className="mgh-section-head">
+            <h2 className="mgh-section-title">{tr("Featured players")}</h2>
+            <Link to="/master-games/players" className="ui-btn ui-btn-ghost ui-btn-sm mgh-more">{tr("View all ›")}</Link>
+          </div>
+          <div className="mgh-players">
+            {loading && featured.length === 0 && <div className="mgh-muted">{tr("Loading…")}</div>}
+            {featured.map(p => (
+              <button key={p.name} type="button" className="mgh-player" onClick={() => openPlayer(p.name)}>
+                <FeaturedPhoto player={p} />
+                <span className="mgh-player-name">
+                  {p.title && <span className="mgh-player-title">{p.title} </span>}{displayName(p.name)}
+                </span>
+                <span className="mgh-player-count">{fmt(p.games)} {tr("games")}</span>
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* ── Explore games ── */}
-        <div style={st.exploreBar}>
-          <div style={st.exploreTitle}>{tr("Explore games")}</div>
-          <div style={st.exploreFilters}>
+        <section className="ui-card mgh-explore">
+          <h2 className="mgh-explore-title">{tr("Explore games")}</h2>
+          <div className="mgh-filters">
             {/* Player search */}
-            <div style={{ position: 'relative' }}>
-              <input style={st.input} placeholder={tr("Player…")} value={playerInput}
+            <div className="mgh-field">
+              <input className="ui-input mgh-in" placeholder={tr("Player…")} value={playerInput}
+                aria-label={tr("Player…")}
                 onChange={e => setPlayerInput(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') runSearch(); }} />
               {playerSuggest.length > 0 && (
-                <div style={st.suggestBox}>
+                <div className="mgh-suggest">
                   {playerSuggest.map(name => (
-                    <div key={name} style={st.suggestItem}
-                      onClick={() => { setPlayerInput(name); setPlayerSuggest([]); }}>{displayName(name)}</div>
+                    <button key={name} type="button" className="mgh-suggest-item"
+                      onClick={() => { setPlayerInput(name); setPlayerSuggest([]); }}>{displayName(name)}</button>
                   ))}
                 </div>
               )}
             </div>
 
             {/* Opening */}
-            <select style={st.select} value={family} onChange={e => setFamily(e.target.value)}>
+            <select className="ui-select mgh-in" value={family} onChange={e => setFamily(e.target.value)} aria-label={tr("All openings")}>
               <option value="">{tr("All openings")}</option>
               {filters.families.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
 
             {/* Year */}
-            <select style={st.select} value={year} onChange={e => setYear(e.target.value)}>
+            <select className="ui-select mgh-in" value={year} onChange={e => setYear(e.target.value)} aria-label={tr("All years")}>
               <option value="">{tr("All years")}</option>
               {filters.years.map(y => <option key={y} value={y}>{y}</option>)}
             </select>
 
             {/* Tournament typeahead (thousands of them → searchable, not a giant select) */}
-            <div style={{ position: 'relative' }}>
-              <input style={st.input} placeholder={tr("Tournament…")}
+            <div className="mgh-field">
+              <input className="ui-input mgh-in" placeholder={tr("Tournament…")} aria-label={tr("Tournament…")}
                 value={tournament || tournamentInput}
                 onChange={e => { setTournament(''); setTournamentInput(e.target.value); }}
                 onKeyDown={e => { if (e.key === 'Enter') runSearch(); }} />
               {tournamentSuggest.length > 0 && !tournament && (
-                <div style={st.suggestBox}>
+                <div className="mgh-suggest">
                   {tournamentSuggest.map(t => (
-                    <div key={t} style={st.suggestItem}
-                      onClick={() => { setTournament(t); setTournamentInput(t); setTournamentSuggest([]); }}>{t}</div>
+                    <button key={t} type="button" className="mgh-suggest-item"
+                      onClick={() => { setTournament(t); setTournamentInput(t); setTournamentSuggest([]); }}>{t}</button>
                   ))}
                 </div>
               )}
             </div>
 
-            <button style={st.searchBtn} onClick={runSearch}>{tr("🔍 Search")}</button>
+            <button type="button" className="ui-btn ui-btn-primary mgh-search" onClick={runSearch}>{tr("🔍 Search")}</button>
           </div>
-        </div>
+        </section>
 
         {/* ── Immortal games ── */}
         {immortal.length > 0 && (
-          <div style={st.immortalSection}>
-            <div style={st.immortalHead}>
-              <h2 style={st.sectionTitle}>{tr("★ Immortal games")}</h2>
-              <button style={st.seeAll} onClick={() => navigate('/master-games/immortal')}>
+          <section className="mgh-section">
+            <div className="mgh-section-head">
+              <h2 className="mgh-section-title">{tr("★ Immortal games")}</h2>
+              <Link to="/master-games/immortal" className="ui-btn ui-btn-ghost ui-btn-sm mgh-more">
                 See all {immortalTotal > immortal.length ? `(${immortalTotal})` : ''} ›
-              </button>
+              </Link>
             </div>
-            <div style={st.immortalGrid}>
+            <div className="mgh-immortal-grid">
               {immortal.map(g => (
                 <ImmortalCard key={g._id} game={g} onOpen={setOpenGameId} />
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {/* ── Stats strip ── */}
         {stats && (
-          <div style={st.statsStrip}>
-            <Stat value={fmt(stats.players)} label={tr("Top players")} />
-            <Stat value={`${fmt(roundDown(stats.games, 1000))}+`} label={tr("Games added")} />
-            <Stat value={`${fmt(roundDown(stats.tournaments, 100))}+`} label={tr("Tournaments")} />
-            <Stat value={stats.yearSpan || 0} label={tr("Years of games")}
+          <div className="mgh-stats">
+            <Stat tone="accent" value={fmt(stats.players)} label={tr("Top players")} />
+            <Stat tone="success" value={`${fmt(roundDown(stats.games, 1000))}+`} label={tr("Games added")} />
+            <Stat tone="warning" value={`${fmt(roundDown(stats.tournaments, 100))}+`} label={tr("Tournaments")} />
+            <Stat tone="danger" value={stats.yearSpan || 0} label={tr("Years of games")}
               sub={stats.minYear && stats.maxYear ? `${stats.minYear}–${stats.maxYear}` : ''} />
           </div>
         )}
@@ -238,14 +237,16 @@ export default function MasterGamesHome() {
 // Featured photo with graceful fallback: no photoUrl OR a 404'd image → letter
 // avatar (never the browser's broken-image icon + alt text).
 function FeaturedPhoto({ player }) {
-  const [failed, setFailed] = useState(false);
-  const src = player.photoUrl && !failed ? photoSrc(player.photoUrl) : '';
+  // 0 = WebP copy, 1 = original image, 2 = both failed → letter avatar.
+  const [tries, setTries] = useState(0);
+  const src = player.photoUrl && tries < 2 ? photoSrc(player.photoUrl, tries === 1) : '';
   return (
-    <div style={st.playerPhoto}>
+    <span className="mgh-photo">
       {src
-        ? <img src={src} alt={displayName(player.name)} style={st.playerPhotoImg} onError={() => setFailed(true)} />
-        : <span style={st.playerPhotoPlaceholder}>{displayName(player.name).charAt(0).toUpperCase()}</span>}
-    </div>
+        ? <img src={src} alt={displayName(player.name)} className="mgh-photo-img" decoding="async"
+               width="150" height="150" onError={() => setTries(t => t + 1)} />
+        : <span className="mgh-photo-letter">{displayName(player.name).charAt(0).toUpperCase()}</span>}
+    </span>
   );
 }
 
@@ -259,68 +260,12 @@ function displayName(name) {
   return first ? `${first} ${last}` : last;
 }
 
-function Stat({ value, label, sub }) {
+function Stat({ value, label, sub, tone }) {
   return (
-    <div style={st.stat}>
-      <div style={st.statValue}>{value}</div>
-      <div style={st.statLabel}>{label}</div>
-      {sub && <div style={st.statSub}>{sub}</div>}
+    <div className="mgh-stat" data-tone={tone}>
+      <div className="mgh-stat-value">{value}</div>
+      <div className="mgh-stat-label">{label}</div>
+      {sub && <div className="mgh-stat-sub">{sub}</div>}
     </div>
   );
 }
-
-// ── Theme tokens (mirror the MasterGames viewer) ──────────────────────────────
-const C = {
-  ink: '#0a0c10',
-  glass: 'rgba(22, 26, 34, 0.66)',
-  glassSolid: '#12151c',
-  border: 'var(--color-white-a07)',
-  borderStrong: 'var(--color-white-a13)',
-  text: '#e7eaf0',
-  textMut: '#8b93a7',
-  textFaint: '#5d6577',
-  accent: 'var(--color-accent-2)'
-};
-
-const st = {
-  wrap: { minHeight: '100vh', padding: '32px 16px 64px', fontFamily: 'Poppins, sans-serif', color: C.text, background: `radial-gradient(1200px 600px at 50% -10%, #1a1f2b 0%, ${C.ink} 60%)` },
-  inner: { maxWidth: 1000, margin: '0 auto' },
-  h1: { fontSize: 30, fontWeight: 700, margin: '0 0 4px', color: 'var(--color-text)', letterSpacing: 0.2 },
-  sub: { color: C.textMut, margin: '0 0 24px', fontSize: 14 },
-  sectionHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '0 0 12px' },
-  sectionTitle: { fontSize: 15, fontWeight: 700, color: C.textMut, textTransform: 'uppercase', letterSpacing: 0.6, margin: 0 },
-  viewAll: { background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', fontSize: 13, fontWeight: 600 },
-  muted: { color: C.textMut, fontSize: 14 },
-
-  immortalSection: { marginBottom: 24 },
-  immortalHead: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
-  seeAll: { background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', fontSize: 13, fontWeight: 600 },
-  immortalGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 14 },
-
-  // Grid, not wrapping flex: the old 180px-min cards could only fit ONE per row
-  // on a phone. 140px min fits 2 on a phone; auto-fit keeps one row on desktop.
-  playerRow: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 12, marginBottom: 28 },
-  playerCard: { minWidth: 0, background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: '14px 12px', cursor: 'pointer', textAlign: 'center', color: C.text, transition: 'transform 150ms ease, border-color 150ms ease', boxShadow: '0 8px 30px var(--color-black-a35)' },
-  // Square photo that shrinks with its card (fixed 150px overflowed a 2-up card).
-  playerPhoto: { width: '100%', maxWidth: 150, aspectRatio: '1 / 1', borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--color-white-a07)', border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' },
-  playerPhotoImg: { width: '100%', height: '100%', objectFit: 'cover' },
-  playerPhotoPlaceholder: { fontSize: 60, fontWeight: 700, color: C.textFaint },
-  playerCardName: { fontSize: 15, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 },
-  title: { color: C.accent, fontWeight: 700 },
-  playerCardCount: { fontSize: 12, color: C.textMut, marginTop: 3 },
-
-  exploreBar: { background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: 16, marginBottom: 24, boxShadow: '0 8px 30px var(--color-black-a35)' },
-  exploreTitle: { fontSize: 16, fontWeight: 700, color: 'var(--color-text)', marginBottom: 12 },
-  exploreFilters: { display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' },
-  input: { padding: '9px 12px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, fontSize: 14, minWidth: 160, background: C.glassSolid, color: C.text, outline: 'none' },
-  select: { padding: '9px 12px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, fontSize: 14, background: C.glassSolid, color: C.text, maxWidth: 200, outline: 'none' },
-  searchBtn: { padding: '9px 18px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: 'var(--color-accent-2-a15)', color: C.accent, fontWeight: 700, cursor: 'pointer', fontSize: 14 },
-  suggestBox: { position: 'absolute', top: '100%', left: 0, right: 0, background: C.glassSolid, border: `1px solid ${C.borderStrong}`, borderRadius: 'var(--radius-md)', marginTop: 4, zIndex: 20, maxHeight: 240, overflowY: 'auto', boxShadow: '0 12px 30px var(--color-black-a50)', minWidth: 200 },
-  suggestItem: { padding: '9px 12px', cursor: 'pointer', fontSize: 14, color: C.text },
-
-  statsStrip: { display: 'flex', gap: 12, flexWrap: 'wrap' },
-  stat: { flex: '1 1 140px', background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-lg)', padding: '16px 18px', textAlign: 'center', boxShadow: '0 8px 30px var(--color-black-a35)' },
-  statValue: { fontSize: 26, fontWeight: 800, color: 'var(--color-text)' },
-  statLabel: { fontSize: 12, color: C.textMut, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 4 },
-  statSub: { fontSize: 11, color: C.textFaint, marginTop: 2 }
-};

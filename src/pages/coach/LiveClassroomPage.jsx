@@ -30,6 +30,7 @@ import { wbPanelWidth } from '../../components/coach/whiteboardPanelSizes';
 import VideoDebugPanel from '../../components/coach/VideoDebugPanel';
 import { createSampler, collectStudentReport } from '../../lib/videoDebug';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 // Classroom puzzles are fetched in sets: one pick of level/topic = this many
 // puzzles, stepped through with Next; a new set comes after the last one.
@@ -1943,6 +1944,7 @@ function ActivitiesStage({ races, tournaments, loading, onReload, onClose,
   engineGame, onEngineCreate, onEngineStart, onEngineEnd, boardFen,
   // Needed so the embedded race view can post its join link into class chat.
   sessionId = null }) {
+  useTopicTitles(); // re-render once topic titles load
   const [watch, setWatch] = useState(null); // { kind:'race'|'tournament', roomId, id }
   const [actTab, setActTab] = useState('play'); // 'play' | 'simul' | 'arena'
   const chip = (s) => {
@@ -2065,7 +2067,7 @@ function ActivitiesStage({ races, tournaments, loading, onReload, onClose,
             {races.map(r => (
               <div key={r._id} style={as.card}>
                 <div style={as.cardName}>🏁 {r.name || 'Race'}</div>
-                <div style={as.cardMeta}>{r.topic} · {r.timeLimit} {tr("min ·")} {chip(r.status)}</div>
+                <div style={as.cardMeta}>{getTopicTitle(r.topic)} · {r.timeLimit} {tr("min ·")} {chip(r.status)}</div>
                 <div style={as.cardSub}>{r.joined ?? 0}/{r.invited ?? 0} {tr("students joined")}</div>
                 <button style={as.watch} onClick={() => setWatch({ kind: 'race', roomId: r.roomId })}>
                   {r.status === 'completed' ? '📊 Results' : '👀 Watch live'}

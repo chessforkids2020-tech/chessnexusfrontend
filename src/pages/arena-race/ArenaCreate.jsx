@@ -1,9 +1,9 @@
 ﻿import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/arena-race.css';
 
 export default function ArenaCreate() {
   const navigate = useNavigate();
@@ -42,7 +42,7 @@ export default function ArenaCreate() {
         if (response.data.topics && response.data.topics.length > 0) {
           setSelectedTopic(response.data.topics[0].id);
         }
-      } catch (err) {
+      } catch {
         setError(tr('Failed to load topics. Please refresh the page.'));
       } finally {
         setLoadingTopics(false);
@@ -101,217 +101,14 @@ export default function ArenaCreate() {
     }
   };
 
-  const styles = {
-    container: {
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-      background: 'var(--color-bg)',
-      minHeight: '100vh',
-      padding: '20px',
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    background: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'radial-gradient(circle at 20% 50%, var(--color-accent-2-a12) 0%, transparent 50%), radial-gradient(circle at 80% 80%, var(--color-accent-2-a15) 0%, transparent 50%)',
-      pointerEvents: 'none',
-      zIndex: 0,
-    },
-    content: {
-      maxWidth: '600px',
-      margin: '0 auto',
-      position: 'relative',
-      zIndex: 1,
-      paddingTop: '40px',
-    },
-    header: {
-      textAlign: 'center',
-      marginBottom: '40px',
-    },
-    title: {
-      fontSize: '42px',
-      fontWeight: '700',
-      margin: '0 0 8px 0',
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      WebkitBackgroundClip: 'text',
-      WebkitTextFillColor: 'transparent',
-      backgroundClip: 'text',
-    },
-    subtitle: {
-      fontSize: '16px',
-      color: 'var(--color-text-muted)',
-    },
-    card: {
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(10px)',
-      padding: '32px',
-      boxShadow: '0 8px 32px var(--color-black-a50)',
-    },
-    formGroup: {
-      marginBottom: '24px',
-    },
-    label: {
-      display: 'block',
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-      marginBottom: '8px',
-    },
-    input: {
-      width: '100%',
-      padding: '14px 16px',
-      fontSize: '16px',
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a10)',
-      borderRadius: 'var(--radius-lg)',
-      color: 'var(--color-text)',
-      outline: 'none',
-      transition: 'all 0.3s ease',
-      boxSizing: 'border-box',
-    },
-    select: {
-      width: '100%',
-      padding: '14px 16px',
-      fontSize: '16px',
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a10)',
-      borderRadius: 'var(--radius-lg)',
-      color: 'var(--color-text)',
-      outline: 'none',
-      transition: 'all 0.3s ease',
-      cursor: 'pointer',
-      boxSizing: 'border-box',
-    },
-    rangeContainer: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '16px',
-    },
-    rangeInput: {
-      flex: 1,
-      height: '8px',
-      borderRadius: 'var(--radius-sm)',
-      background: 'var(--color-white-a10)',
-      outline: 'none',
-      cursor: 'pointer',
-      accentColor: 'var(--color-success)',
-    },
-    rangeValue: {
-      minWidth: '60px',
-      textAlign: 'center',
-      padding: '8px 12px',
-      background: 'var(--color-success-a20)',
-      border: '1px solid var(--color-success-a30)',
-      borderRadius: 'var(--radius-md)',
-      color: 'var(--color-success)',
-      fontWeight: '700',
-      fontSize: '16px',
-    },
-    hint: {
-      fontSize: '12px',
-      color: 'var(--color-text-faint)',
-      marginTop: '6px',
-    },
-    error: {
-      background: 'var(--color-danger-a12)',
-      color: 'var(--color-danger)',
-      border: '1px solid var(--color-danger-a20)',
-      padding: '12px 16px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '14px',
-      marginBottom: '20px',
-      textAlign: 'center',
-    },
-    button: {
-      width: '100%',
-      padding: '16px 24px',
-      fontSize: '18px',
-      fontWeight: '700',
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      border: 'none',
-      borderRadius: 'var(--radius-lg)',
-      color: 'var(--color-text)',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 4px 16px var(--color-accent-a40)',
-    },
-    buttonDisabled: {
-      opacity: 0.6,
-      cursor: 'not-allowed',
-    },
-    backLink: {
-      display: 'block',
-      textAlign: 'center',
-      marginTop: '20px',
-      color: 'var(--color-text-muted)',
-      textDecoration: 'none',
-      fontSize: '14px',
-      cursor: 'pointer',
-    },
-    topicOption: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-    },
-    puzzleCount: {
-      fontSize: '12px',
-      color: 'var(--color-text-faint)',
-      marginLeft: 'auto',
-    },
-    scoringInfo: {
-      background: 'var(--color-accent-a12)',
-      border: '1px solid var(--color-accent-a20)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      marginBottom: '24px',
-    },
-    scoringTitle: {
-      fontSize: '16px',
-      fontWeight: '600',
-      color: 'var(--color-accent)',
-      marginBottom: '12px',
-      textAlign: 'center',
-    },
-    scoringItem: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: '8px',
-    },
-    scoringLabel: {
-      fontSize: '14px',
-      color: 'var(--color-text-muted)',
-    },
-    scoringValue: {
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'var(--color-success)',
-    },
-    scoringNote: {
-      fontSize: '12px',
-      color: 'var(--color-text-faint)',
-      textAlign: 'center',
-      marginTop: '12px',
-      fontStyle: 'italic',
-    },
-  };
-
   if (!user) {
     return (
-      <div style={styles.container}>
-        <div style={styles.background}></div>
-        <div style={styles.content}>
-          <div style={styles.card}>
-            <div style={{ textAlign: 'center', padding: '40px 0' }}>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>🔒</div>
-              <h2 style={{ color: 'var(--color-text)', marginBottom: '8px' }}>{tr("Login Required")}</h2>
-              <p style={{ color: 'var(--color-text-muted)' }}>{tr("Please log in to create an arena race")}</p>
-            </div>
+      <div className="ui-page arn-page">
+        <div className="arn-wrap arn-wrap--narrow">
+          <div className="ui-card arn-state">
+            <div className="arn-state-icon" aria-hidden="true">🔒</div>
+            <h2 className="arn-state-title">{tr("Login Required")}</h2>
+            <p className="arn-state-text">{tr("Please log in to create an arena race")}</p>
           </div>
         </div>
       </div>
@@ -319,55 +116,47 @@ export default function ArenaCreate() {
   }
 
   return (
-    <div style={styles.container}>
-      <div style={styles.background}></div>
-      
-      <div style={styles.content}>
-        <motion.div
-          style={styles.header}
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <h1 style={styles.title}>🏁 {coachMode ? 'Private Class Race' : 'Create Arena Race'}</h1>
-          <p style={styles.subtitle}>
+    <div className="ui-page arn-page">
+      <div className="arn-wrap arn-wrap--narrow">
+        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm arn-back" onClick={() => navigate('/arena')}>
+          {tr("← Back to Arena")}
+        </button>
+
+        <header className="arn-head">
+          <h1 className="arn-title">🏁 {coachMode ? tr('Private Class Race') : tr('Create Arena Race')}</h1>
+          <p className="arn-sub">
             {coachMode
-              ? 'Only your students can join. You get a live results view.'
-              : 'Set up your own puzzle race and challenge friends!'}
+              ? tr('Only your students can join. You get a live results view.')
+              : tr('Set up your own puzzle race and challenge friends!')}
           </p>
-        </motion.div>
+        </header>
 
-        <motion.div
-          style={styles.card}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-        >
-          <form onSubmit={handleCreate}>
-            {error && <div style={styles.error}>❌ {error}</div>}
+        <section className="ui-card arn-form-card">
+          <form className="arn-form" onSubmit={handleCreate}>
+            {error && <div className="ui-alert ui-alert-error" role="alert">❌ {error}</div>}
 
-            {/* Race Name */}
-            <div style={styles.formGroup}>
-              <label style={styles.label}>{tr("Race Name (Optional)")}</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="arn-name">{tr("Race Name (Optional)")}</label>
               <input
+                id="arn-name"
                 type="text"
-                style={styles.input}
+                className="ui-input"
                 value={raceName}
                 onChange={(e) => setRaceName(e.target.value)}
                 placeholder={tr("{v0}'s Race", { v0: user.displayName || user.username })}
                 maxLength={50}
               />
-              <div style={styles.hint}>{tr("Leave blank for default name")}</div>
+              <p className="ui-hint">{tr("Leave blank for default name")}</p>
             </div>
 
-            {/* Topic Selection */}
-            <div style={styles.formGroup}>
-              <label style={styles.label}>{tr("Puzzle Topic *")}</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="arn-topic">{tr("Puzzle Topic *")}</label>
               {loadingTopics ? (
-                <div style={{ ...styles.input, color: 'var(--color-text-faint)' }}>{tr("Loading topics...")}</div>
+                <div className="ui-input arn-input-loading">{tr("Loading topics...")}</div>
               ) : (
                 <select
-                  style={styles.select}
+                  id="arn-topic"
+                  className="ui-select"
                   value={selectedTopic}
                   onChange={(e) => setSelectedTopic(e.target.value)}
                   required
@@ -383,137 +172,82 @@ export default function ArenaCreate() {
             </div>
 
             {clubId && (
-              <div style={styles.formGroup}>
-                <label style={styles.label}>{tr("Club Visibility")}</label>
-                <label style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--color-text)', fontSize: 14 }}>
+              <div className="ui-field">
+                <span className="ui-label">{tr("Club Visibility")}</span>
+                <label className="ui-check-row">
                   <input
                     type="checkbox"
+                    className="ui-checkbox"
                     checked={linkToClub}
                     onChange={(e) => setLinkToClub(e.target.checked)}
-                    style={{ width: 16, height: 16, accentColor: 'var(--color-success)' }}
                   />
-                  {tr("Show in this club's Featured Club Events")}
+                  <span>{tr("Show in this club's Featured Club Events")}</span>
                 </label>
-                <div style={styles.hint}>
-                  {tr("Turn this off to create a private/outside-club race from this page.")}
-                </div>
+                <p className="ui-hint">{tr("Turn this off to create a private/outside-club race from this page.")}</p>
               </div>
             )}
 
-            {/* Time Limit */}
-            <div style={styles.formGroup}>
-              <label style={styles.label}>{tr("Time Limit")}</label>
-              <div style={styles.rangeContainer}>
-                <input
-                  type="range"
-                  style={styles.rangeInput}
-                  min="1"
-                  max="30"
-                  value={timeLimit}
-                  onChange={(e) => setTimeLimit(parseInt(e.target.value))}
-                />
-                <div style={styles.rangeValue}>{timeLimit} {tr("min")}</div>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="arn-time">{tr("Time Limit")}</label>
+              <div className="arn-range">
+                <input id="arn-time" type="range" className="arn-range-input" min="1" max="30"
+                  value={timeLimit} onChange={(e) => setTimeLimit(parseInt(e.target.value))} />
+                <span className="arn-range-val">{timeLimit} {tr("min")}</span>
               </div>
-              <div style={styles.hint}>{tr("Race duration (1-30 minutes)")}</div>
+              <p className="ui-hint">{tr("Race duration (1-30 minutes)")}</p>
             </div>
 
             {/* Max Players — hidden for coach races (auto-sized to the roster) */}
             {!coachMode && (
-              <div style={styles.formGroup}>
-                <label style={styles.label}>{tr("Max Players")}</label>
-                <div style={styles.rangeContainer}>
-                  <input
-                    type="range"
-                    style={styles.rangeInput}
-                    min="2"
-                    max="20"
-                    value={maxPlayers}
-                    onChange={(e) => setMaxPlayers(parseInt(e.target.value))}
-                  />
-                  <div style={styles.rangeValue}>{maxPlayers}</div>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="arn-max">{tr("Max Players")}</label>
+                <div className="arn-range">
+                  <input id="arn-max" type="range" className="arn-range-input" min="2" max="20"
+                    value={maxPlayers} onChange={(e) => setMaxPlayers(parseInt(e.target.value))} />
+                  <span className="arn-range-val">{maxPlayers}</span>
                 </div>
-                <div style={styles.hint}>{tr("Maximum players allowed (2-20)")}</div>
+                <p className="ui-hint">{tr("Maximum players allowed (2-20)")}</p>
               </div>
             )}
             {coachMode && (
-              <div style={{ ...styles.scoringInfo, marginBottom: 24 }}>
-                <div style={{ color: 'var(--color-accent)', fontSize: 14 }}>
-                  {tr("🎓 All your accepted students will be able to join this race. No join code is shared — it's private to your class.")}
-                </div>
+              <div className="arn-note">
+                {tr("🎓 All your accepted students will be able to join this race. No join code is shared — it's private to your class.")}
               </div>
             )}
 
-            {/* Start Delay */}
-            <div style={styles.formGroup}>
-              <label style={styles.label}>{tr("Race Starts In *")}</label>
-              <select
-                style={styles.select}
-                value={startDelay}
-                onChange={(e) => setStartDelay(parseInt(e.target.value))}
-              >
-                <option value={5}>{tr("⏱ In 5 minutes")}</option>
-                <option value={10}>{tr("⏱ In 10 minutes")}</option>
-                <option value={15}>{tr("⏱ In 15 minutes")}</option>
-                <option value={30}>{tr("⏱ In 30 minutes")}</option>
-                <option value={60}>{tr("⏱ In 1 hour")}</option>
-              </select>
-            </div>
-
-            {/* Start Mode */}
-            <div style={styles.formGroup}>
-              <label style={styles.label}>{tr("Start Mode")}</label>
-              <select
-                style={styles.select}
-                value={startMode}
-                onChange={(e) => setStartMode(e.target.value)}
-              >
-                <option value="auto">{tr("Auto start at scheduled time")}</option>
-                <option value="manual">{tr("Manual start by host")}</option>
-              </select>
-            </div>
-
-            {/* Scoring Information */}
-            <div style={styles.scoringInfo}>
-              <div style={styles.scoringTitle}>{tr("💰 Scoring System")}</div>
-              <div style={styles.scoringItem}>
-                <span style={styles.scoringLabel}>{tr("Base Points per Puzzle:")}</span>
-                <span style={styles.scoringValue}>{tr("10 points")}</span>
+            <div className="arn-form-row">
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="arn-delay">{tr("Race Starts In *")}</label>
+                <select id="arn-delay" className="ui-select" value={startDelay} onChange={(e) => setStartDelay(parseInt(e.target.value))}>
+                  <option value={5}>{tr("⏱ In 5 minutes")}</option>
+                  <option value={10}>{tr("⏱ In 10 minutes")}</option>
+                  <option value={15}>{tr("⏱ In 15 minutes")}</option>
+                  <option value={30}>{tr("⏱ In 30 minutes")}</option>
+                  <option value={60}>{tr("⏱ In 1 hour")}</option>
+                </select>
               </div>
-              <div style={styles.scoringItem}>
-                <span style={styles.scoringLabel}>{tr("Time Bonus Threshold:")}</span>
-                <span style={styles.scoringValue}>{tr("10 seconds")}</span>
-              </div>
-              <div style={styles.scoringItem}>
-                <span style={styles.scoringLabel}>{tr("Time Bonus Points:")}</span>
-                <span style={styles.scoringValue}>{tr("5 points")}</span>
-              </div>
-              <div style={styles.scoringNote}>
-                {tr("Solve puzzles within 10 seconds to earn bonus points!")}
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="arn-mode">{tr("Start Mode")}</label>
+                <select id="arn-mode" className="ui-select" value={startMode} onChange={(e) => setStartMode(e.target.value)}>
+                  <option value="auto">{tr("Auto start at scheduled time")}</option>
+                  <option value="manual">{tr("Manual start by host")}</option>
+                </select>
               </div>
             </div>
 
-            {/* Create Button */}
-            <motion.button
-              type="submit"
-              style={{
-                ...styles.button,
-                ...(loading || loadingTopics ? styles.buttonDisabled : {})
-              }}
-              disabled={loading || loadingTopics}
-              whileHover={!loading && !loadingTopics ? { y: -2, boxShadow: '0 6px 24px var(--color-accent-a40)' } : {}}
-              transition={{ duration: 0.2 }}
-            >
+            <div className="arn-scoring">
+              <div className="arn-scoring-title">{tr("💰 Scoring System")}</div>
+              <div className="arn-scoring-row"><span>{tr("Base Points per Puzzle:")}</span><strong>{tr("10 points")}</strong></div>
+              <div className="arn-scoring-row"><span>{tr("Time Bonus Threshold:")}</span><strong>{tr("10 seconds")}</strong></div>
+              <div className="arn-scoring-row"><span>{tr("Time Bonus Points:")}</span><strong>{tr("5 points")}</strong></div>
+              <p className="arn-hint">{tr("Solve puzzles within 10 seconds to earn bonus points!")}</p>
+            </div>
+
+            <button type="submit" className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block" disabled={loading || loadingTopics}>
               {loading ? tr('🔄 Creating Race...') : tr('🚀 Create Race')}
-            </motion.button>
+            </button>
           </form>
-
-          <div 
-            style={styles.backLink}
-            onClick={() => navigate('/arena')}
-          >
-            {tr("← Back to Arena")}
-          </div>
-        </motion.div>
+        </section>
       </div>
     </div>
   );

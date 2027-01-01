@@ -1,0 +1,988 @@
+/* css/master-games.css — the Master Games home (/master-games,
+ * pages/masterGames/MasterGamesHome.jsx), its Opening Study
+ * (components/masterGames/OpeningStudy.jsx) and the immortal-game card
+ * (components/masterGames/ImmortalCard.jsx, also used on /master-games/immortal).
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin styles it. Tones use data-tone → --tone (an "R G B" triple).
+ *
+ * Also the browse page (/master-games/browse, pages/masterGames/MasterGamesBrowse.jsx).
+ *
+ *   mgh-  home page      mos-  opening study      mic-  immortal card
+ *   mgb-  browse page (+ components/masterGames/MasterGamesTable.jsx)
+ *   mgp-  all players (/master-games/players) and a player (/master-games/player/:name)
+ *   mgi-  immortal games (/master-games/immortal, pages/masterGames/ImmortalGames.jsx)
+ *   mrp-  opening repertoire (/repertoire, pages/OpeningRepertoire.jsx +
+ *         components/masterGames/RepertoireTab.jsx; reuses the mos- board and cards)
+ */
+
+@reference "../styles/tailwind.css";
+
+.mgh-page,
+.mgh-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.mgh-page [data-tone="success"] { --tone: var(--success-rgb); }
+.mgh-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.mgh-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+/* Small top padding: the title row sits right under the top edge. */
+.ui-page.mgh-page {
+  @apply min-h-dvh bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--accent-rgb)/0.1),transparent_55%)]
+         pt-2 pb-10 tablet:pt-2 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12;
+}
+/* Wide: the board takes all the width the moves card leaves. On desktop this
+   page lifts the app layout's 1230px content cap (only here, via :has) and
+   drops the container's own side padding (the layout already pads 32px). */
+.mgh-page .ui-container {
+  @apply max-w-[1680px] desktop:px-0;
+}
+@media (min-width: 1025px) {
+  .user-main-content.with-sidebar.desktop:has(> .mgh-page) {
+    max-width: none;
+  }
+}
+/* Masters DB open: the layout drops the sidebar (no-sidebar) — start right at the left edge */
+.user-main-content.no-sidebar > .ui-page.mgh-page {
+  @apply desktop:mt-0;
+}
+
+.mgh-sr {
+  @apply sr-only;
+}
+/* Repertoire trainer link (in the tools row under the board); ⭐ only on phones */
+.mgh-repertoire-l {
+  @apply max-tablet:hidden;
+}
+.mgh-repertoire {
+  @apply m-0 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-warning/40 bg-warning/10 px-2.5
+         font-sans text-caption font-bold whitespace-nowrap text-warning no-underline transition-[background-color,box-shadow] duration-150
+         hover:bg-warning/18 hover:shadow-[0_8px_22px_-10px_rgb(var(--warning-rgb)/0.7)];
+}
+
+/* Section heads */
+.mgh-section {
+  @apply mb-6;
+}
+.mgh-section-head {
+  @apply mb-3 flex items-center justify-between gap-3;
+}
+.mgh-section-title {
+  @apply m-0 text-caption font-extrabold uppercase tracking-[0.08em] text-fg-muted;
+}
+.mgh-page .ui-btn.mgh-more {
+  @apply text-accent;
+}
+.mgh-muted {
+  @apply text-small text-fg-subtle;
+}
+
+/* Holds the opening study's place for the frame before it mounts */
+.mgh-study-placeholder {
+  @apply mb-6 min-h-[560px] rounded-2xl border border-edge bg-panel/60;
+}
+
+/* ── Featured players ──────────────────────────────────────────────────── */
+/* 2 per row on a phone, one row of 5 on desktop */
+.mgh-players {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-3 desktop:grid-cols-5;
+}
+.mgh-player {
+  @apply relative m-0 flex min-w-0 cursor-pointer flex-col items-center gap-1 overflow-hidden rounded-2xl border border-edge bg-panel p-3
+         text-center font-sans text-fg shadow-card
+         bg-[linear-gradient(170deg,rgb(var(--accent-rgb)/0.12),transparent_55%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-1 hover:border-accent/60 hover:shadow-[0_14px_34px_-12px_rgb(var(--accent-rgb)/0.5)];
+}
+.mgh-photo {
+  @apply mb-2 flex aspect-square w-full max-w-[150px] items-center justify-center overflow-hidden rounded-xl border border-edge bg-raised;
+}
+.mgh-photo-img {
+  @apply size-full object-cover transition-transform duration-300;
+}
+.mgh-player:hover .mgh-photo-img {
+  @apply scale-105;
+}
+.mgh-photo-letter {
+  @apply text-[56px] font-extrabold text-fg-subtle;
+}
+.mgh-player-name {
+  @apply text-small font-bold leading-snug text-fg desktop:text-body;
+}
+.mgh-player-title {
+  @apply text-accent;
+}
+.mgh-player-count {
+  @apply text-caption text-fg-subtle tabular-nums;
+}
+
+/* ── Explore games ─────────────────────────────────────────────────────── */
+.mgh-page .ui-card.mgh-explore {
+  @apply mb-6 rounded-2xl p-4;
+}
+.mgh-explore-title {
+  @apply m-0 mb-3 text-subheading font-bold text-fg;
+}
+.mgh-filters {
+  @apply grid gap-2 sm:grid-cols-2 desktop:grid-cols-[1fr_1fr_140px_1fr_auto];
+}
+.mgh-field {
+  @apply relative min-w-0;
+}
+.mgh-page .ui-input.mgh-in,
+.mgh-page .ui-select.mgh-in {
+  @apply rounded-xl;
+}
+.mgh-page .ui-btn.mgh-search {
+  @apply rounded-xl sm:col-span-2 desktop:col-span-1;
+}
+.mgh-suggest {
+  @apply absolute inset-x-0 top-full z-20 mt-1 max-h-60 min-w-[200px] overflow-y-auto rounded-xl border border-edge-strong bg-panel p-1
+         shadow-[0_14px_34px_-10px_rgb(0_0_0/0.55)];
+}
+.mgh-suggest-item {
+  @apply m-0 block w-full cursor-pointer truncate rounded-lg border-0 bg-transparent px-3 py-2 text-left font-sans text-small text-fg
+         hover:bg-accent/12 hover:text-accent;
+}
+
+/* ── Immortal games ────────────────────────────────────────────────────── */
+.mgh-immortal-grid {
+  @apply grid gap-3 sm:grid-cols-2 desktop:grid-cols-3;
+}
+
+/* ── Stats strip ───────────────────────────────────────────────────────── */
+.mgh-stats {
+  @apply grid grid-cols-2 gap-3 desktop:grid-cols-4;
+}
+.mgh-stat {
+  @apply rounded-2xl border border-[rgb(var(--tone)/0.25)] bg-panel px-4 py-4 text-center
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.14),transparent_65%)];
+}
+.mgh-stat-value {
+  @apply text-heading font-extrabold tabular-nums text-[rgb(var(--tone))] desktop:text-title;
+}
+.mgh-stat-label {
+  @apply mt-1 text-caption font-bold uppercase tracking-[0.06em] text-fg-muted;
+}
+.mgh-stat-sub {
+  @apply mt-0.5 text-caption text-fg-subtle tabular-nums;
+}
+
+/* ══ Immortal card (mic-) ═══════════════════════════════════════════════ */
+.mic-card {
+  @apply relative m-0 flex w-full min-w-0 cursor-pointer items-center gap-3.5 rounded-2xl border border-edge bg-panel p-3 text-left
+         font-sans text-fg shadow-card
+         bg-[linear-gradient(160deg,rgb(var(--warning-rgb)/0.1),transparent_55%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-1 hover:border-warning/55 hover:shadow-[0_14px_34px_-12px_rgb(var(--warning-rgb)/0.45)];
+}
+.mic-board {
+  @apply shrink-0 overflow-hidden rounded-lg shadow-[0_4px_14px_-4px_rgb(0_0_0/0.5)];
+}
+.mic-info {
+  @apply min-w-0 flex-1 pr-5;
+}
+.mic-players {
+  @apply text-body font-bold leading-snug text-fg;
+}
+.mic-players > div {
+  @apply truncate;
+}
+.mic-event {
+  @apply mt-1.5 line-clamp-2 text-caption text-fg-muted;
+}
+.mic-opening {
+  @apply mt-0.5 truncate text-caption italic text-fg-subtle;
+}
+.mic-star {
+  @apply absolute top-3 right-3.5 text-subheading leading-none text-warning drop-shadow-[0_0_8px_rgb(var(--warning-rgb)/0.6)];
+}
+
+/* ══ Opening study (mos-) ═══════════════════════════════════════════════ */
+.mos-wrap {
+  @apply mb-6;
+}
+/* Desktop: board column (grows) | moves card (fixed 380px), side by side.
+   Narrower: the board on its own row, the moves card under it. */
+.mos-cards {
+  @apply flex flex-col gap-3 desktop:flex-row desktop:items-stretch desktop:justify-center;
+}
+
+/* No card around the board. Phone (≤480px): edge to edge (cancels the 16px page gutter). */
+.mos-board-col {
+  @apply flex min-w-0 flex-col items-center gap-2 max-desktop:order-first desktop:flex-none
+         max-tablet:-mx-4 max-tablet:w-[calc(100%+32px)];
+}
+.mos-board-area {
+  @apply relative flex max-w-full justify-center;
+}
+
+/* Tools under the board: as wide as the board column */
+.mos-bar {
+  @apply flex w-full flex-wrap items-center justify-center gap-1.5 max-tablet:px-3;
+}
+.mos-bar .mos-bar-chip {
+  @apply h-8 shrink-0 py-0;
+}
+.mos-bar .ui-btn.mos-bar-btn {
+  @apply h-8 shrink-0 whitespace-nowrap px-2.5;
+}
+/* Flip / Reset labels: icons only where the row is tight (phones, small desktops) */
+.mos-bar-l {
+  @apply max-tablet:hidden desktop:max-[1279px]:hidden;
+}
+/* Square evals chip: the long label, and the short one for phones */
+.mos-chip-l {
+  @apply max-tablet:hidden;
+}
+.mos-bar-s {
+  @apply hidden max-tablet:inline;
+}
+
+/* Right card: toolbar, engine lines, moves, nav. The explorer floats over it. */
+/* One card: toolbar (Stockfish · Masters DB) on top, engine lines, the moves,
+   the nav row. Desktop: takes whatever width the board leaves (the page works
+   the board out so this starts at 440px, 340px with the Masters DB open), so
+   dragging the board bigger narrows this card — never slides under it. */
+.mos-right {
+  @apply relative flex min-w-0 flex-col rounded-2xl border border-edge bg-panel p-3 shadow-card
+         desktop:min-w-[280px] desktop:max-w-[640px] desktop:flex-1;
+}
+
+/* Masters DB card (left of the board on desktop). Its content scrolls inside,
+   so the card is exactly as tall as the board column. */
+.mos-db {
+  @apply relative min-w-0 rounded-2xl border border-edge bg-panel shadow-card
+         desktop:w-[320px] desktop:flex-none;
+}
+/* Big screens: room for wider side cards next to the board */
+@media (min-width: 1600px) {
+  .mos-db { width: 380px; }
+}
+/* Small desktops (1025–1199px): no room for three columns — the Masters DB
+   card goes on its own row under the board and moves card. */
+.mos-cards.has-db {
+  @apply desktop:max-[1199px]:flex-wrap;
+}
+.mos-cards.has-db .mos-db {
+  @apply desktop:max-[1199px]:order-last desktop:max-[1199px]:w-full;
+}
+.mos-cards.has-db .mos-db-in {
+  @apply desktop:max-[1199px]:static desktop:max-[1199px]:max-h-[440px];
+}
+/* With the Masters DB open the board is narrower: short tool labels */
+.mos-cards.has-db .mos-bar-l,
+.mos-cards.has-db .mos-chip-l {
+  @apply desktop:hidden;
+}
+.mos-cards.has-db .mos-bar-s {
+  @apply desktop:inline;
+}
+.mos-db-in {
+  @apply max-h-[440px] overflow-y-auto px-3 pt-3 pb-3
+         desktop:absolute desktop:inset-0 desktop:max-h-none;
+}
+.mos-toolbar {
+  @apply mb-2 flex items-center gap-2;
+}
+.mos-chip {
+  @apply m-0 cursor-pointer whitespace-nowrap rounded-xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.08)] px-3 py-1.5
+         font-sans text-caption font-bold text-[rgb(var(--tone))] transition-colors duration-150
+         hover:bg-[rgb(var(--tone)/0.16)];
+}
+.mos-chip[aria-pressed="true"] {
+  @apply border-[rgb(var(--tone)/0.6)] bg-[rgb(var(--tone)/0.2)] shadow-[0_0_14px_-4px_rgb(var(--tone)/0.7)];
+}
+.mos-spacer {
+  @apply flex-1;
+}
+.mos-pv {
+  @apply mb-2;
+}
+
+/* Desktop: h-0 + grow = fills what the card has left without making the card
+   taller than the board column beside it (long lines scroll inside). */
+.mos-notation {
+  @apply min-h-[160px] flex-auto overflow-y-auto border-t border-edge px-1 pt-2 text-body leading-[2.1] text-fg
+         max-desktop:max-h-[380px] desktop:h-0 desktop:min-h-[120px] desktop:grow;
+}
+.mos-empty {
+  @apply p-1.5 text-small text-fg-subtle;
+}
+.mos-token {
+  @apply mr-1.5 inline-flex items-center;
+}
+.mos-move-no {
+  @apply mr-1 text-fg-subtle tabular-nums;
+}
+.mos-move {
+  @apply cursor-pointer rounded-md px-1.5 py-0.5 font-semibold text-fg transition-colors duration-100 hover:bg-accent/15 hover:text-accent;
+}
+.mos-move.is-current {
+  @apply bg-accent font-bold text-canvas hover:bg-accent hover:text-canvas;
+}
+.mos-variation {
+  @apply my-0.5 block border-l-2 border-edge pl-2 text-small text-fg-muted;
+}
+
+/* Compact nav row: small buttons, no divider */
+.mos-nav {
+  @apply mt-1.5 flex items-center justify-center gap-1;
+}
+.mos-wrap .ui-btn.mos-nav-btn {
+  @apply h-7 w-9 min-h-0 rounded-lg p-0 text-[11px];
+}
+.mos-ply {
+  @apply min-w-6 text-center text-caption font-bold tabular-nums text-fg-muted;
+}
+
+/* Masters DB contents */
+.mos-explorer-close {
+  @apply absolute top-1.5 right-2 z-[2] m-0 size-7 cursor-pointer rounded-lg border-0 bg-transparent p-0 font-sans text-heading leading-none text-fg-muted
+         hover:bg-raised hover:text-fg;
+}
+.mos-ex-head {
+  @apply mb-2 pr-8 text-caption font-bold uppercase tracking-[0.05em] text-fg-muted;
+}
+.mos-ex-muted {
+  @apply flex items-center gap-2 p-1.5 text-small text-fg-subtle;
+}
+.mos-ex-moves {
+  @apply mb-2.5 flex flex-col gap-1;
+}
+.mos-ex-move {
+  @apply m-0 grid cursor-pointer grid-cols-[52px_1fr_96px] items-center gap-2 rounded-lg border border-edge bg-raised/40 px-2 py-1.5
+         text-left font-sans text-caption text-fg transition-colors duration-100 hover:border-accent/50 hover:bg-accent/10;
+}
+.mos-ex-san {
+  @apply font-bold text-fg;
+}
+.mos-ex-count {
+  @apply flex items-center gap-2 text-fg-muted tabular-nums;
+}
+.mos-ex-bar {
+  @apply h-1.5 flex-1 overflow-hidden rounded-full bg-edge;
+}
+.mos-ex-bar-fill {
+  @apply block h-full rounded-full bg-accent;
+}
+/* Win / draw / loss bar: white, draw and black results keep board-like colours */
+.mos-wdl {
+  @apply flex h-4 overflow-hidden rounded-sm border border-edge;
+}
+.mos-wdl-seg {
+  @apply inline-flex items-center justify-center overflow-hidden text-[9px] font-bold;
+}
+.mos-wdl-seg[data-side="white"] { @apply bg-[#ececec] text-[#111]; }
+.mos-wdl-seg[data-side="draw"]  { @apply bg-[#8b93a7] text-white; }
+.mos-wdl-seg[data-side="black"] { @apply bg-[#2e323b] text-white; }
+
+.mos-games {
+  @apply flex flex-col gap-1.5;
+}
+.mos-game {
+  @apply m-0 block w-full rounded-lg border border-edge bg-raised/40 px-2.5 py-2 text-left font-sans text-fg;
+}
+.mos-game.is-link {
+  @apply cursor-pointer transition-colors duration-100 hover:border-accent/50 hover:bg-accent/10;
+}
+.mos-game-players {
+  @apply flex flex-wrap items-center gap-2 text-caption text-fg;
+}
+.mos-game-res {
+  @apply font-bold text-accent;
+}
+.mos-game-meta {
+  @apply mt-0.5 flex justify-between text-[11px] text-fg-subtle;
+}
+.mos-game-open {
+  @apply font-bold text-accent;
+}
+
+/* ══ Browse page (mgb-) ═════════════════════════════════════════════════ */
+/* Same page shell as the home (.mgh-page), with a normal-width column. */
+.mgb-page .ui-container {
+  @apply max-w-[1200px] desktop:px-0;
+}
+.mgb-head {
+  @apply mb-3 flex min-w-0 items-center gap-2 desktop:mb-4;
+}
+.mgb-page .ui-btn.mgb-back,
+.mrp-page .ui-btn.mgb-back {
+  @apply size-9 shrink-0 rounded-xl text-body;
+}
+.mgb-page .ui-page-title.mgb-title,
+.mrp-page .ui-page-title.mgb-title {
+  @apply m-0 min-w-0 truncate text-heading leading-tight max-tablet:text-subheading desktop:text-title;
+}
+.mgb-count {
+  @apply ml-auto inline-flex shrink-0 items-center gap-2 rounded-full border border-accent/30 bg-accent/10 px-3 py-1
+         text-caption font-bold tabular-nums text-accent max-tablet:gap-1 max-tablet:px-2 max-tablet:text-[11px];
+}
+
+/* Filters */
+.mgb-page .ui-card.mgb-filters {
+  @apply mb-3 grid grid-cols-2 gap-2 rounded-2xl p-3 desktop:flex desktop:flex-wrap desktop:items-center;
+}
+.mgb-filters > * {
+  @apply desktop:min-w-[170px] desktop:flex-1;
+}
+.mgb-page .ui-btn.mgb-clear {
+  @apply col-span-2 rounded-xl text-danger hover:bg-danger/10 desktop:flex-none;
+}
+
+/* Games table */
+.mgb-page .ui-card.mgb-table {
+  @apply overflow-hidden rounded-2xl p-0;
+}
+/* Desktop: players | result | opening | event | year */
+.mgb-row {
+  @apply m-0 grid w-full cursor-pointer items-center gap-x-3 gap-y-1 border-0 border-b border-edge bg-transparent px-4 py-2.5
+         text-left font-sans text-small text-fg transition-colors duration-100 last:border-b-0
+         hover:bg-accent/8 focus-visible:bg-accent/10 focus-visible:outline-none
+         grid-cols-[1fr_auto] desktop:grid-cols-[minmax(0,2fr)_64px_minmax(0,2fr)_minmax(0,1.5fr)_52px];
+}
+.mgb-row-head {
+  @apply hidden cursor-default bg-raised/50 py-2 text-caption font-extrabold uppercase tracking-[0.06em] text-fg-muted
+         hover:bg-raised/50 desktop:grid;
+}
+.mgb-players {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+.mgb-white,
+.mgb-black {
+  @apply flex min-w-0 items-center gap-1.5 truncate;
+}
+.mgb-white {
+  @apply font-bold text-fg;
+}
+.mgb-black {
+  @apply text-fg-muted;
+}
+.mgb-dot {
+  @apply size-2.5 shrink-0 rounded-full border border-edge-strong;
+}
+.mgb-dot[data-side="white"] { @apply bg-[#f1f1f1]; }
+.mgb-dot[data-side="black"] { @apply bg-[#222]; }
+.mgb-elo {
+  @apply text-caption font-medium tabular-nums text-fg-subtle;
+}
+.mgb-c-res {
+  @apply text-center;
+}
+/* Result badge: who won */
+.mgb-res {
+  @apply inline-block min-w-12 rounded-lg border px-2 py-0.5 text-center text-caption font-extrabold tabular-nums;
+}
+.mgb-res[data-side="white"] { @apply border-[#f1f1f1]/60 bg-[#f1f1f1] text-[#111]; }
+.mgb-res[data-side="black"] { @apply border-edge-strong bg-[#1b1d22] text-white; }
+.mgb-res[data-side="draw"]  { @apply border-edge bg-raised text-fg-muted; }
+.mgb-res[data-side="none"]  { @apply border-edge text-fg-subtle; }
+.mgb-opening {
+  @apply flex min-w-0 items-center gap-1.5 truncate text-fg-muted max-desktop:col-span-2 max-desktop:text-caption;
+}
+.mgb-eco {
+  @apply shrink-0 rounded-md bg-accent/12 px-1.5 py-px text-[11px] font-bold text-accent;
+}
+.mgb-event {
+  @apply min-w-0 truncate text-fg-subtle max-desktop:text-caption;
+}
+.mgb-c-year {
+  @apply text-right;
+}
+.mgb-year {
+  @apply tabular-nums text-fg-subtle max-desktop:text-caption;
+}
+.mgb-page .ui-empty.mgb-empty {
+  @apply py-12;
+}
+
+/* Pager */
+.mgb-pager {
+  @apply mt-3 flex items-center justify-center gap-3;
+}
+.mgb-page-info {
+  @apply text-small text-fg-muted tabular-nums;
+}
+.mgb-page-info strong {
+  @apply text-fg;
+}
+
+/* ══ Players (mgp-) ═════════════════════════════════════════════════════ */
+/* All players: the home page's player cards, in a grid */
+.mgp-grid {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-3 tablet:grid-cols-4 desktop:grid-cols-5 min-[1440px]:grid-cols-6;
+}
+
+/* One player: photo + stats + bio */
+.mgp-title-badge {
+  @apply mr-2 inline-block rounded-lg bg-accent/15 px-2 py-0.5 align-middle text-small font-extrabold text-accent;
+}
+.mgb-page .ui-card.mgp-hero {
+  @apply mb-3 flex items-center gap-4 rounded-2xl p-4
+         bg-[linear-gradient(120deg,rgb(var(--accent-rgb)/0.14),transparent_60%)]
+         max-tablet:items-start max-tablet:gap-3 max-tablet:p-3;
+}
+.mgp-avatar {
+  @apply flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-accent/40 bg-raised
+         shadow-[0_10px_30px_-12px_rgb(var(--accent-rgb)/0.6)] max-tablet:size-16 desktop:size-28;
+}
+.mgp-info {
+  @apply flex min-w-0 flex-1 flex-col gap-2 max-tablet:contents;
+}
+/* Phones: photo + stat pills side by side, the record and bio full width below */
+.mgb-page .ui-card.mgp-hero {
+  @apply max-tablet:grid max-tablet:grid-cols-[64px_1fr] max-tablet:items-center;
+}
+.mgp-hero .mgp-record,
+.mgp-hero .mgp-bio {
+  @apply max-tablet:col-span-2;
+}
+.mgp-stats {
+  @apply flex flex-wrap gap-1.5;
+}
+.mgp-stat {
+  @apply inline-flex items-center gap-1 rounded-full border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.1)] px-2.5 py-0.5
+         text-caption font-semibold text-fg-muted;
+}
+.mgp-stat strong {
+  @apply font-extrabold tabular-nums text-[rgb(var(--tone))];
+}
+.mgp-bio {
+  @apply m-0 line-clamp-4 text-small leading-relaxed text-fg-muted;
+}
+/* Record: W / D / L pills (each a filter shortcut), a bar, and by colour */
+.mgp-record {
+  @apply flex flex-col gap-1.5;
+}
+.mgp-record-pills {
+  @apply flex flex-wrap gap-1.5;
+}
+.mgp-rec {
+  @apply m-0 inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.08)]
+         px-2.5 py-1 font-sans text-caption font-semibold text-fg-muted transition-colors duration-150 hover:bg-[rgb(var(--tone)/0.16)];
+}
+.mgp-rec strong {
+  @apply font-extrabold tabular-nums text-[rgb(var(--tone))];
+}
+.mgp-rec[aria-pressed="true"] {
+  @apply border-[rgb(var(--tone)/0.7)] bg-[rgb(var(--tone)/0.22)] text-fg shadow-[0_0_14px_-4px_rgb(var(--tone)/0.7)];
+}
+.mgp-rec-pct {
+  @apply text-fg-subtle tabular-nums;
+}
+.mgp-bar {
+  @apply flex h-1.5 w-full max-w-[420px] overflow-hidden rounded-full bg-edge;
+}
+.mgp-bar-seg {
+  @apply block h-full bg-[rgb(var(--tone))];
+}
+.mgp-sides {
+  @apply flex flex-wrap gap-x-4 gap-y-0.5 text-caption text-fg-subtle;
+}
+.mgp-sides b {
+  @apply font-bold tabular-nums text-fg-muted;
+}
+
+/* Filters for this player's games */
+.mgb-page .ui-card.mgp-filters {
+  @apply mb-3 grid grid-cols-2 gap-2 rounded-2xl p-3 desktop:grid-cols-[1fr_140px_1fr_auto_auto];
+}
+.mgp-filters .mgh-field {
+  @apply max-desktop:col-span-2;
+}
+/* Segmented buttons: result, colour */
+.mgp-seg {
+  @apply inline-flex h-10 min-w-0 rounded-xl border border-edge bg-canvas p-0.5 max-desktop:col-span-2;
+}
+.mgp-seg-btn {
+  @apply m-0 flex-1 cursor-pointer whitespace-nowrap rounded-lg border-0 bg-transparent px-2.5 font-sans text-caption font-bold text-fg-muted
+         transition-colors duration-100 hover:text-fg;
+}
+.mgp-seg-btn[aria-pressed="true"] {
+  @apply bg-accent/18 text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent-rgb)/0.45)];
+}
+.mgp-filter-foot {
+  @apply col-span-2 flex items-center justify-between gap-2 desktop:col-span-5;
+}
+.mgp-match {
+  @apply inline-flex items-center gap-2 text-caption font-semibold text-fg-muted tabular-nums;
+}
+
+/* ══ Game popup tools (components/masterGames/GameAnalysisModal.jsx) ═══════ */
+/* The popup also opens from pages without .mgh-page, so set the chip tone here. */
+.gam-tools [data-tone="accent"] { --tone: var(--accent-rgb); }
+.mos-bar.gam-tools {
+  @apply shrink-0;
+}
+
+/* ══ Immortal games (mgi-) ═══════════════════════════════════════════════ */
+/* Same shell as browse (.mgb-page); gold star and count pill. The star sets
+   its own text fill: themes with gradient titles make the title text transparent. */
+.mgi-star {
+  @apply text-warning drop-shadow-[0_0_10px_rgb(var(--warning-rgb)/0.6)] [-webkit-text-fill-color:currentColor];
+}
+.mgb-page .mgb-count.mgi-count {
+  @apply border-warning/35 bg-warning/10 text-warning;
+}
+/* Opening names are long: full row on phones, double width on desktop */
+.mgb-page .ui-select.mgi-opening {
+  @apply col-span-2 desktop:flex-[2];
+}
+/* 1 per row on phones, 2 on tablets, 3 on desktop (the column caps at 1200px) */
+.mgi-grid {
+  @apply grid gap-3 tablet:grid-cols-2 desktop:grid-cols-3;
+}
+
+/* ══ Opening repertoire (mrp-) ═══════════════════════════════════════════ */
+/* Same shell as the Master Games home (.mgh-page: wide column); the board,
+   tools row and right card are the Opening Study's mos- classes. */
+.mrp-page [data-tone] { --tone: var(--accent-rgb); }
+.mrp-page [data-tone="success"] { --tone: var(--success-rgb); }
+.mrp-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.mrp-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+/* Header: back · title · Build / Train / Check (own row on phones) */
+.mrp-head {
+  @apply flex-wrap desktop:mb-3;
+}
+.mrp-page .mgp-seg.mrp-modes {
+  @apply ml-auto h-9 shrink-0 max-tablet:order-last max-tablet:ml-0 max-tablet:w-full;
+}
+.mrp-modes .mgp-seg-btn {
+  @apply px-3;
+}
+.mrp-mode-l {
+  @apply max-[360px]:hidden;
+}
+.mrp-loading {
+  @apply flex items-center justify-center gap-2 py-16 text-small text-fg-muted;
+}
+
+/* Notes (coach trial) and feedback lines */
+.mrp-note {
+  @apply mb-3 rounded-xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.08)] px-3.5 py-2.5 text-small leading-relaxed text-fg;
+}
+.mrp-note-link {
+  @apply font-bold text-[rgb(var(--tone))] underline-offset-2 hover:underline;
+}
+.mrp-msg {
+  @apply mt-2 rounded-xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.1)] px-3 py-2 text-caption font-semibold leading-snug text-[rgb(var(--tone))];
+}
+.mrp-msg strong {
+  @apply text-fg;
+}
+.mrp-err {
+  @apply mt-2 text-small text-danger;
+}
+
+/* Locked (not unlocked yet) */
+.mrp-page .ui-card.mrp-locked {
+  @apply mx-auto mt-4 flex max-w-[560px] flex-col items-center rounded-3xl border-warning/35 px-6 py-8 text-center
+         bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--warning-rgb)/0.14),transparent_65%)];
+}
+.mrp-locked-icon {
+  @apply mb-2 grid size-16 place-items-center rounded-2xl border border-warning/40 bg-warning/12 text-[32px]
+         shadow-[0_0_30px_-8px_rgb(var(--warning-rgb)/0.7)];
+}
+.mrp-locked-title {
+  @apply m-0 text-heading font-extrabold text-warning;
+}
+.mrp-locked-text {
+  @apply mx-auto mt-2 mb-0 max-w-[440px] text-small leading-relaxed text-fg-muted;
+}
+.mrp-perks {
+  @apply mx-auto my-4 flex list-none flex-col gap-1.5 p-0 text-left text-small text-fg;
+}
+.mrp-wallet {
+  @apply text-small text-fg-muted;
+}
+.mrp-wallet strong {
+  @apply text-fg;
+}
+.mrp-page .ui-btn.mrp-unlock {
+  @apply mt-3 min-w-[200px];
+}
+.mrp-locked-foot {
+  @apply mt-3 text-caption text-fg-subtle;
+}
+
+/* Build: side switch in the tools row */
+.mrp-page .mgp-seg.mrp-side {
+  @apply h-8 flex-none;
+}
+.mrp-side .mgp-seg-btn {
+  @apply px-2.5;
+}
+/* Phones: icons only so side, evals, reset and copy share one row. No Full
+   button there: iPhone Safari can't make an element fullscreen, and the
+   phone layout already fills the screen. */
+.mrp-side-l {
+  @apply max-tablet:hidden;
+}
+.mrp-page .ui-btn.mrp-full {
+  @apply max-tablet:hidden;
+}
+/* Very small phones (≤380px): tighter buttons so the row still fits */
+.mrp-page .mos-bar {
+  @apply max-[380px]:gap-1 max-[380px]:px-2;
+}
+.mrp-page .mos-bar .mos-bar-chip,
+.mrp-page .mos-bar .ui-btn.mos-bar-btn {
+  @apply max-[380px]:px-2;
+}
+
+/* Right card: as tall as the board column on desktop; the line scrolls inside */
+.mrp-page .ui-select.mrp-pv-count {
+  @apply h-8 w-auto min-w-0 rounded-xl py-0 pr-7 pl-2.5 text-caption;
+}
+.mrp-notation {
+  @apply min-h-[160px] flex-auto overflow-y-auto max-desktop:max-h-[380px] desktop:h-0 desktop:min-h-[120px] desktop:grow;
+}
+.mrp-moves {
+  @apply overflow-hidden rounded-xl border border-edge bg-canvas/40 text-body;
+}
+.mrp-moves-empty {
+  @apply rounded-xl border border-dashed border-edge px-3 py-6 text-center text-small text-fg-subtle;
+}
+.mrp-row {
+  @apply grid grid-cols-[40px_1fr_1fr] items-stretch border-b border-edge/60 last:border-b-0;
+}
+.mrp-num {
+  @apply flex items-center justify-center bg-raised/50 py-1 text-caption tabular-nums text-fg-subtle;
+}
+.mrp-cell {
+  @apply flex items-center border-l border-edge/60 px-1.5 py-0.5;
+}
+.mrp-move {
+  @apply m-0 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 font-sans text-body font-bold text-fg transition-colors duration-100
+         hover:bg-accent/15 hover:text-accent;
+}
+.mrp-move:disabled {
+  @apply cursor-default hover:bg-transparent hover:text-fg;
+}
+/* Engine review marks (Study Duel's shared Analyze): ?! ? ?? */
+.mrp-mark {
+  @apply ml-0.5 font-black;
+}
+.mrp-move.is-inaccuracy .mrp-mark { @apply text-[#56b4e9]; }
+.mrp-move.is-mistake .mrp-mark { @apply text-warning; }
+.mrp-move.is-blunder .mrp-mark { @apply text-danger; }
+.mrp-move.is-current .mrp-mark { @apply text-canvas; }
+.mrp-move.is-noted {
+  @apply shadow-[inset_0_-2px_0_rgb(var(--warning-rgb))];
+}
+.mrp-move.is-current {
+  @apply bg-accent text-canvas hover:bg-accent hover:text-canvas;
+}
+.mrp-extra {
+  @apply border-b border-edge/60 bg-raised/30 px-3 py-1.5 text-small leading-relaxed text-fg-muted last:border-b-0;
+}
+.mrp-var {
+  @apply text-fg-muted;
+}
+.mrp-vnum {
+  @apply mr-0.5 text-fg-subtle;
+}
+.mrp-vmove {
+  @apply m-0 cursor-pointer rounded border-0 bg-transparent px-0.5 font-sans text-small font-semibold text-fg-muted hover:text-accent;
+}
+.mrp-vmove.is-current {
+  @apply bg-accent text-canvas hover:text-canvas;
+}
+.mrp-vcomment {
+  @apply italic text-fg-subtle;
+}
+.mrp-hint {
+  @apply mt-2 px-1 text-caption leading-snug text-fg-subtle;
+}
+.mrp-hint strong {
+  @apply text-fg-muted;
+}
+
+/* Note on the current move */
+.mrp-comment {
+  @apply mt-2 flex shrink-0 flex-col gap-1;
+}
+.mrp-comment-l {
+  @apply text-caption text-fg-muted;
+}
+.mrp-comment-l strong {
+  @apply text-fg;
+}
+.mrp-page .ui-input.mrp-comment-in {
+  @apply min-h-[52px] resize-y py-2 text-small;
+}
+
+/* Save row */
+/* Name + Save share a row when there's room; otherwise Save wraps under it */
+.mrp-save {
+  @apply mt-2 flex shrink-0 flex-wrap items-center gap-2 border-t border-edge pt-2.5;
+}
+.mrp-page .ui-input.mrp-name {
+  @apply h-10 min-w-[150px] flex-[1_1_170px];
+}
+.mrp-page .ui-btn.mrp-save-btn {
+  @apply h-10 flex-[1_0_auto] whitespace-nowrap;
+}
+
+/* Fullscreen: the build area fills the screen on the theme's background */
+.mrp-build.is-full {
+  @apply m-0 overflow-y-auto bg-canvas p-4;
+}
+
+/* Your repertoire */
+.mrp-lines {
+  @apply mt-2;
+}
+.mrp-lines-head {
+  @apply mb-2.5 flex flex-wrap items-center gap-2;
+}
+.mrp-h {
+  @apply m-0 text-subheading font-extrabold text-fg;
+}
+.mrp-sub {
+  @apply mt-1 mb-2 text-small text-fg-muted;
+}
+.mrp-sub strong {
+  @apply text-fg;
+}
+.mrp-pill {
+  @apply inline-flex items-center rounded-full border border-[rgb(var(--tone,var(--accent-rgb))/0.3)] bg-[rgb(var(--tone,var(--accent-rgb))/0.1)] px-2.5 py-0.5
+         text-caption font-bold tabular-nums text-[rgb(var(--tone,var(--accent-rgb)))];
+}
+.mrp-grid {
+  @apply grid gap-3 tablet:grid-cols-2 desktop:grid-cols-3;
+}
+@media (min-width: 1500px) {
+  .mrp-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.mrp-line {
+  @apply flex min-w-0 flex-col gap-2 rounded-2xl border border-edge bg-panel p-3 shadow-card
+         transition-[border-color,box-shadow] duration-150 hover:border-accent/45 hover:shadow-[0_10px_28px_-14px_rgb(var(--accent-rgb)/0.6)];
+}
+.mrp-line-top {
+  @apply flex min-w-0 items-center gap-2.5;
+}
+.mrp-line-side {
+  @apply grid size-9 shrink-0 place-items-center rounded-xl border border-edge bg-raised text-[20px] leading-none text-fg;
+}
+.mrp-line[data-side="white"] .mrp-line-side {
+  @apply bg-[#ececec] text-[#111];
+}
+.mrp-line[data-side="black"] .mrp-line-side {
+  @apply bg-[#2e323b] text-white;
+}
+.mrp-line-text {
+  @apply min-w-0 flex-1;
+}
+.mrp-line-name {
+  @apply truncate text-small font-bold text-fg;
+}
+.mrp-line-meta {
+  @apply truncate text-caption text-fg-subtle;
+}
+.mrp-due {
+  @apply shrink-0 rounded-full bg-warning/15 px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.05em] text-warning;
+}
+.mrp-chips {
+  @apply flex flex-wrap gap-1;
+}
+.mrp-chip {
+  @apply rounded-md bg-raised px-1.5 py-0.5 text-caption font-semibold tabular-nums text-fg;
+}
+.mrp-chip.is-more {
+  @apply text-fg-subtle;
+}
+.mrp-line-actions {
+  @apply mt-auto flex gap-2;
+}
+.mrp-page .ui-btn.mrp-load {
+  @apply flex-1;
+}
+.mrp-ico {
+  @apply size-4;
+}
+.mrp-page .ui-btn.mrp-del {
+  @apply text-fg-muted hover:bg-danger/10 hover:text-danger;
+}
+.mrp-page .ui-empty.mrp-lines-empty,
+.mrp-page .ui-empty.mrp-empty {
+  @apply rounded-2xl py-10;
+}
+.mrp-empty-text {
+  @apply m-0 mb-3 max-w-[420px] text-small text-fg-muted;
+}
+
+/* Train */
+.mrp-drill-top {
+  @apply mb-2 flex items-center justify-between gap-2;
+}
+.mrp-progress {
+  @apply mb-3 h-1.5 overflow-hidden rounded-full bg-edge;
+}
+.mrp-progress-fill {
+  @apply block h-full rounded-full bg-accent transition-[width] duration-300;
+}
+.mrp-played {
+  @apply mb-3;
+}
+.mrp-turn {
+  @apply rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-small font-bold text-accent;
+}
+.mrp-wait {
+  @apply flex items-center gap-2 px-1 py-2 text-small text-fg-muted;
+}
+.mrp-drill-foot {
+  @apply mt-auto flex flex-col gap-2 pt-3;
+}
+
+/* Check my games */
+.mrp-check {
+  @apply mx-auto flex max-w-[860px] flex-col gap-4;
+}
+.mrp-page .ui-card.mrp-check-card {
+  @apply rounded-2xl p-4;
+}
+.mrp-check-row {
+  @apply grid grid-cols-2 gap-2 tablet:flex tablet:items-center;
+}
+.mrp-page .ui-select.mrp-check-platform {
+  @apply tablet:w-[180px] tablet:flex-none;
+}
+.mrp-page .ui-select.mrp-check-name,
+.mrp-page .ui-input.mrp-check-name {
+  @apply min-w-0 tablet:flex-1;
+}
+.mrp-page .ui-btn.mrp-scan {
+  @apply col-span-2 shrink-0 tablet:min-w-[120px];
+}
+.mrp-devs {
+  @apply flex flex-col gap-2;
+}
+.mrp-dev {
+  @apply flex items-center gap-3 rounded-2xl border border-edge bg-panel px-3 py-2.5 shadow-card;
+}
+.mrp-dev-no {
+  @apply grid size-9 shrink-0 place-items-center rounded-xl bg-raised text-small font-extrabold tabular-nums text-fg-muted;
+}
+.mrp-dev-text {
+  @apply min-w-0 flex-1;
+}
+.mrp-dev-title {
+  @apply truncate text-small font-bold text-fg;
+}
+.mrp-dev-vs {
+  @apply font-medium text-fg-subtle;
+}
+.mrp-dev-moves {
+  @apply mt-0.5 flex flex-wrap items-center gap-x-1.5 text-caption text-fg-muted;
+}
+.mrp-dev-bad {
+  @apply rounded-md bg-danger/12 px-1.5 font-bold text-danger;
+}
+.mrp-dev-good {
+  @apply rounded-md bg-success/12 px-1.5 font-bold text-success;
+}
+.mrp-dev-arrow {
+  @apply text-fg-subtle;
+}

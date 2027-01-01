@@ -1,0 +1,72 @@
+/* css/choose-topic.css — /choose-topic (pages/ChooseTopic.jsx), the first
+ * step of a Timed Race, in the theme system. Built on .ui-card / .ui-btn.
+ *
+ *   head · topic cards (3 → 2 → 1 columns) · time picker modal
+ *
+ * Difficulty is the only coloured tag (it tells you something); the puzzle
+ * count is grey.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes ct-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ct-pop  { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+
+.ui-page.ct-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%)];
+}
+.ct-wrap { @apply mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-3 tablet:px-5 desktop:px-6; }
+
+.ct-head { @apply flex flex-col gap-1.5; }
+.ct-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.ct-sub { @apply m-0 text-body text-fg-muted; }
+
+.ct-page .ui-card.ct-state { @apply m-0 flex flex-col items-center gap-2 px-6 py-14 text-center; }
+.ct-state-icon { @apply mb-2 text-[52px] leading-none; }
+.ct-state-title { @apply m-0 text-heading font-bold text-fg; }
+.ct-state-text { @apply m-0 text-body text-fg-muted; }
+
+/* ── Topic cards ───────────────────────────────────────────────────────── */
+.ct-grid { @apply grid grid-cols-1 gap-4 min-[560px]:grid-cols-2 desktop:grid-cols-3; }
+.ct-page .ui-card.ct-card {
+  @apply m-0 flex w-full cursor-pointer flex-col items-center gap-2 p-6 text-center font-sans text-fg
+         transition-[transform,box-shadow,border-color] duration-200
+         hover:-translate-y-1 hover:border-accent/40 hover:shadow-[0_14px_30px_-16px_rgb(var(--accent-rgb)/0.6)]
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         motion-safe:animate-[ct-rise_0.45s_ease-out_both];
+}
+.ct-card-icon { @apply mb-1 text-[48px] leading-none transition-transform duration-200; }
+.ct-card:hover .ct-card-icon { @apply scale-110 rotate-3; }
+.ct-card-title { @apply text-subheading font-bold text-fg; }
+.ct-card-desc { @apply flex-1 text-small leading-relaxed text-fg-muted; }
+.ct-card-meta { @apply mt-2 flex w-full items-center justify-between gap-2 border-t border-edge pt-3; }
+
+.ct-chip {
+  @apply rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-fg-muted;
+}
+.ct-chip[data-level="beginner"]     { @apply border-success/30 bg-success/10 text-success; }
+.ct-chip[data-level="intermediate"] { @apply border-warning/30 bg-warning/10 text-warning; }
+.ct-chip[data-level="advanced"]     { @apply border-danger/30 bg-danger/10 text-danger; }
+.ct-count { @apply text-caption font-medium tabular-nums text-fg-subtle; }
+
+/* ── Time picker ───────────────────────────────────────────────────────── */
+.ct-overlay { @apply fixed inset-0 z-[1000] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm; }
+.ct-page .ui-card.ct-modal {
+  @apply m-0 flex max-h-[92dvh] w-full max-w-[520px] flex-col gap-5 overflow-y-auto p-6 text-center
+         motion-safe:animate-[ct-pop_0.25s_ease-out_both] tablet:p-8;
+}
+.ct-modal-title { @apply m-0 px-6 text-heading font-bold text-fg; }
+.ct-modal-sub { @apply m-0 -mt-3 text-body text-fg-muted; }
+.ct-times { @apply grid grid-cols-3 gap-2.5; }
+.ct-time {
+  @apply m-0 flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border border-edge bg-raised/40 px-2 py-4 font-sans
+         transition-[border-color,background-color,transform] duration-150
+         hover:border-accent/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.ct-time[aria-checked="true"] { @apply scale-[1.03] border-accent/50 bg-accent/15; }
+.ct-time-val { @apply text-[26px] font-bold tabular-nums leading-tight text-fg-muted; }
+.ct-time-label { @apply text-caption text-fg-subtle; }
+.ct-time[aria-checked="true"] .ct-time-val,
+.ct-time[aria-checked="true"] .ct-time-label { @apply text-accent; }
+.ct-modal-actions { @apply flex flex-wrap justify-center gap-3 max-tablet:flex-col-reverse; }

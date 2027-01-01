@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, Fragment } from 'react';
 import api from '../../api';
 import CoachChatFab from '../../components/coach/CoachChatFab';
-import './CoachAttendancePage.css';
+import '../../css/coach-attendance.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // ─── The coach's own calendar ────────────────────────────────────────────────
@@ -18,8 +18,8 @@ const monthName = (y, m) => new Date(y, m - 1, 1).toLocaleString('en-IN', { mont
 
 // ─── Status badge ────────────────────────────────────────────────────────────
 const StatusBadge = ({ s }) => {
-  const cls = s === 'Present' ? 'badge-present' : s === 'Absent' ? 'badge-absent' : 'badge-catchup';
-  return <span className={`cap-badge ${cls}`}>{s}</span>;
+  const tone = s === 'Present' ? 'ok' : s === 'Absent' ? 'no' : 'warn';
+  return <span className="cap-badge" data-tone={tone}>{s}</span>;
 };
 
 // ─── Download bar (attendance + payments CSV) ─────────────────────────────────
@@ -58,33 +58,33 @@ function DownloadBar() {
   };
 
   return (
-    <div className="cap-card" style={{ marginBottom: 20 }}>
-      <div className="cap-card-hdr" style={{ justifyContent: 'flex-start', gap: 10, flexWrap: 'wrap' }}>
-        <h3 style={{ margin: 0 }}>{tr("⬇️ Download reports")}</h3>
-      </div>
-      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
-        <div>
-          <label className="cap-label">{tr("Period")}</label>
-          <select className="cap-input" value={range} onChange={e => setRange(e.target.value)}>
+    <div className="cap-card">
+      <h3 className="cap-h2"><span className="cap-h-icon" aria-hidden="true">⬇️</span>{tr("⬇️ Download reports").replace(/^⬇️\s*/u, '')}</h3>
+      <div className="cap-dl">
+        <div className="ui-field cap-dl-field">
+          <label className="ui-label" htmlFor="cap-dl-range">{tr("Period")}</label>
+          <select id="cap-dl-range" className="ui-select" value={range} onChange={e => setRange(e.target.value)}>
             <option value="1">{tr("This month")}</option>
             <option value="6">{tr("Past 6 months")}</option>
           </select>
         </div>
-        <div>
-          <label className="cap-label">{tr("Student")}</label>
-          <select className="cap-input" value={student} onChange={e => setStudent(e.target.value)}>
+        <div className="ui-field cap-dl-field">
+          <label className="ui-label" htmlFor="cap-dl-student">{tr("Student")}</label>
+          <select id="cap-dl-student" className="ui-select" value={student} onChange={e => setStudent(e.target.value)}>
             <option value="all">{tr("All students")}</option>
             {players.map(p => (
               <option key={p._id} value={p.studentId}>{p.studentName}</option>
             ))}
           </select>
         </div>
-        <button className="cap-btn cap-btn-cyan" disabled={busy === 'attendance'} onClick={() => download('attendance')}>
-          {busy === 'attendance' ? 'Preparing…' : '📝 Attendance CSV'}
-        </button>
-        <button className="cap-btn cap-btn-green" disabled={busy === 'payments'} onClick={() => download('payments')}>
-          {busy === 'payments' ? 'Preparing…' : '💰 Payments CSV'}
-        </button>
+        <div className="cap-dl-btns">
+          <button type="button" className="ui-btn ui-btn-secondary" disabled={busy === 'attendance'} onClick={() => download('attendance')}>
+            {busy === 'attendance' ? 'Preparing…' : '📝 Attendance CSV'}
+          </button>
+          <button type="button" className="ui-btn ui-btn-secondary" disabled={busy === 'payments'} onClick={() => download('payments')}>
+            {busy === 'payments' ? 'Preparing…' : '💰 Payments CSV'}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -95,43 +95,47 @@ export default function CoachAttendancePage() {
   const [tab, setTab] = useState('dashboard');
 
   return (
-    <div className="cap-wrap">
-      <div className="cap-header">
-        <div>
-          <h1 className="cap-title">{tr("📋 Coach Attendance")}</h1>
+    <section className="ui-theme ui-page cap">
+      <div className="ui-container cap-wrap">
+        <header className="cap-top">
+          <h1 className="cap-h1">
+            <span className="cap-h1-icon" aria-hidden="true">📋</span>
+            {tr("📋 Coach Attendance").replace(/^📋\s*/u, '')}
+          </h1>
           <p className="cap-sub">{tr("Track your students' classes, payments and progress")}</p>
+        </header>
+
+        <div className="ui-tablist cap-tabs" role="tablist" aria-label={tr("Coach Attendance")}>
+          {[
+            { id: 'dashboard', label: tr('📊 Dashboard') },
+            { id: 'players',   label: tr('👥 Students') },
+            { id: 'attendance',label: tr('📝 Attendance') },
+            { id: 'payments',  label: tr('💰 Payments') },
+            { id: 'requests',  label: tr('📋 Requests') },
+            { id: 'history',   label: tr('📚 History') },
+          ].map(t => (
+            <button key={t.id} type="button" role="tab" className="ui-tabitem"
+              aria-selected={tab === t.id}
+              data-tour={t.id === 'players' ? 'attendance-students' : undefined}
+              onClick={() => setTab(t.id)}>
+              {t.label}
+            </button>
+          ))}
         </div>
-      </div>
 
-      <div className="cap-tabs">
-        {[
-          { id: 'dashboard', label: tr('📊 Dashboard') },
-          { id: 'players',   label: tr('👥 Students') },
-          { id: 'attendance',label: tr('📝 Attendance') },
-          { id: 'payments',  label: tr('💰 Payments') },
-          { id: 'requests',  label: tr('📋 Requests') },
-          { id: 'history',   label: tr('📚 History') },
-        ].map(t => (
-          <button key={t.id} className={`cap-tab${tab === t.id ? ' cap-tab-active' : ''}`}
-            data-tour={t.id === 'players' ? 'attendance-students' : undefined}
-            onClick={() => setTab(t.id)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="cap-body">
-        {tab === 'dashboard'  && <TabDashboard />}
-        {tab === 'players'    && <TabPlayers />}
-        {tab === 'attendance' && <TabAttendance />}
-        {tab === 'payments'   && <TabPayments />}
-        {tab === 'requests'   && <TabRequests />}
-        {tab === 'history'    && <TabHistory />}
+        <div className="cap-body">
+          {tab === 'dashboard'  && <TabDashboard />}
+          {tab === 'players'    && <TabPlayers />}
+          {tab === 'attendance' && <TabAttendance />}
+          {tab === 'payments'   && <TabPayments />}
+          {tab === 'requests'   && <TabRequests />}
+          {tab === 'history'    && <TabHistory />}
+        </div>
       </div>
 
       {/* Floating message button (opens coach chat popup). */}
       <CoachChatFab />
-    </div>
+    </section>
   );
 }
 
@@ -215,30 +219,30 @@ function TabDashboard() {
   };
 
   return (
-    <div>
+    <div className="cap-stack">
       <DownloadBar />
       {stats && (
         <div className="cap-stat-row">
-          <div className="cap-stat-card cap-stat-cyan">
+          <div className="cap-stat">
             <div className="cap-stat-num">{stats.totalPlayers}</div>
             <div className="cap-stat-lbl">{tr("Total Students")}</div>
           </div>
-          <div className="cap-stat-card cap-stat-green">
-            <div className="cap-stat-num">{stats.paidThisMonth}</div>
+          <div className="cap-stat">
+            <div className="cap-stat-num" data-tone="ok">{stats.paidThisMonth}</div>
             <div className="cap-stat-lbl">{tr("Paid This Month")}</div>
           </div>
-          <div className="cap-stat-card cap-stat-gold">
+          <div className="cap-stat">
             <div className="cap-stat-num">{stats.classesToday}</div>
             <div className="cap-stat-lbl">{tr("Classes Today")}</div>
           </div>
         </div>
       )}
 
-      <div className="cap-card" style={{ marginTop: 24 }}>
-        <div className="cap-card-hdr">
-          <button className="cap-icon-btn" onClick={prevMonth}>‹</button>
-          <h3 style={{ margin: 0 }}>{monthName(year, month)}</h3>
-          <button className="cap-icon-btn" onClick={nextMonth}>›</button>
+      <div className="cap-card">
+        <div className="cap-month-head">
+          <button type="button" className="cap-icon-btn" onClick={prevMonth} aria-label={tr("Previous month")}>‹</button>
+          <h3 className="cap-month">{monthName(year, month)}</h3>
+          <button type="button" className="cap-icon-btn" onClick={nextMonth} aria-label={tr("Next month")}>›</button>
         </div>
 
         {loading ? (
@@ -260,15 +264,22 @@ function TabDashboard() {
                   const { attended, pct } = rowVals(s);
                   return (
                     <tr key={s.studentId}>
-                      <td>{s.studentName}</td>
+                      <td className="cap-td-player">{s.studentName}</td>
                       <td><span className="cap-td-present">{attended}</span></td>
                       <td>{s.remaining}</td>
                       <td>
-                        <span className={s.paid ? 'cap-fee-paid' : 'cap-fee-unpaid'}>
+                        <span className="cap-pill" data-tone={s.paid ? 'ok' : 'no'}>
                           {s.paid ? tr('Paid') : tr('Unpaid')}
                         </span>
                       </td>
-                      <td>{pct == null ? <span className="cap-muted">—</span> : `${pct}%`}</td>
+                      <td>
+                        {pct == null ? <span className="cap-muted">—</span> : (
+                          <span className="cap-pct">
+                            <progress className="cap-bar" value={Math.min(pct, 100)} max={100} />
+                            <span className="cap-pct-num">{pct}%</span>
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
@@ -377,30 +388,37 @@ function TabPlayers() {
   if (loading) return <p className="cap-muted">{tr("Loading students…")}</p>;
 
   return (
-    <div>
-      <div style={{ marginBottom: 16, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input className="cap-input" placeholder={tr("Search students…")} value={search}
-          onChange={e => setSearch(e.target.value)} style={{ maxWidth: 260 }} />
-        <span className="cap-muted" style={{ fontSize: 13 }}>
+    <div className="cap-stack">
+      <div className="cap-toolbar">
+        <input className="ui-input cap-search" placeholder={tr("Search students…")} value={search}
+          onChange={e => setSearch(e.target.value)} aria-label={tr("Search students…")} />
+        <span className="cap-muted">
           {players.filter(p => p.enrolled && !p.onBreak).length} {tr("active")}
           {onBreakCount > 0 && tr(", {onBreakCount} on break", { onBreakCount: onBreakCount })}
         </span>
-        <button className="cap-btn cap-btn-ghost" onClick={load} style={{ fontSize: 12 }}>{tr("↻ Refresh")}</button>
+        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={load}>{tr("↻ Refresh")}</button>
       </div>
 
       {onBreakCount > 0 && (
-        <p className="cap-muted" style={{ fontSize: 13, marginTop: -4, marginBottom: 16 }}>
-          ⏸ {onBreakCount} {tr("student")}{onBreakCount === 1 ? '' : 's'} {tr("on break — rejoin them from the")} <strong>{tr("Payments")}</strong> {tr("tab.")}
+        <p className="cap-note">
+          ⏸ {onBreakCount} {tr("student")}{onBreakCount === 1 ? '' : 's'} {tr("on break — rejoin them from the")} <strong className="cap-strong">{tr("Payments")}</strong> {tr("tab.")}
         </p>
       )}
 
       {error && (
-        <div style={{ marginBottom: 16, padding: '10px 14px', background: 'rgba(248,113,113,0.1)', border: '1px solid rgba(248,113,113,0.3)', borderRadius: 'var(--radius-md)', color: '#fca5a5', fontSize: 13 }}>
+        <div className="ui-alert ui-alert-error">
           ⚠ {error} {tr("— make sure the backend server is running with the latest code.")}
         </div>
       )}
 
-      {!error && !filtered.length && <p className="cap-muted">{tr("No students found. Add students via the main Coach Dashboard first.")}</p>}
+      {!error && !filtered.length && (
+        <div className="cap-card">
+          <div className="ui-empty cap-empty">
+            <div className="ui-empty-icon" aria-hidden="true">👥</div>
+            <div className="ui-empty-title">{tr("No students found. Add students via the main Coach Dashboard first.")}</div>
+          </div>
+        </div>
+      )}
 
       {!!filtered.length && (
         <div className="cap-table-wrap">
@@ -412,19 +430,19 @@ function TabPlayers() {
               <th>{tr("Fee")}</th>
               <th>{tr("Type")}</th>
               <th>{tr("Since")}</th>
-              <th style={{ textAlign: 'right' }}>{tr("Actions")}</th>
+              <th className="cap-th-right">{tr("Actions")}</th>
             </tr></thead>
             <tbody>
               {filtered.map(p => (
                 <Fragment key={p._id}>
-                  <tr>
+                  <tr data-open={editing === p._id ? '1' : undefined}>
                     <td>
                       <div className="cap-td-player">{p.studentName}</div>
-                      <div className="cap-muted" style={{ fontSize: 12 }}>@{p.studentUsername || '—'}</div>
+                      <div className="cap-sub-line">@{p.studentUsername || '—'}</div>
                     </td>
                     <td>
                       {p.enrolled
-                        ? <span className="cap-fee-paid">{tr("Enrolled")}</span>
+                        ? <span className="cap-pill" data-tone="ok">{tr("Enrolled")}</span>
                         : <span className="cap-muted">{tr("Not enrolled")}</span>}
                     </td>
                     <td>{p.enrolled ? p.classesPerMonth : <span className="cap-muted">—</span>}</td>
@@ -433,15 +451,15 @@ function TabPlayers() {
                     <td>{p.enrollmentDate ? fmtDate(p.enrollmentDate) : <span className="cap-muted">—</span>}</td>
                     <td>
                       <div className="cap-row-actions">
-                        <button className="cap-btn cap-btn-ghost"
+                        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm"
                           onClick={() => editing === p._id ? setEditing(null) : startEdit(p)}>
                           {editing === p._id ? 'Cancel' : p.enrolled ? 'Edit' : 'Enroll'}
                         </button>
                         {/* Break moves the player to the Payments tab, where Rejoin lives. */}
                         {p.enrolled && (
-                          <button className="cap-btn cap-btn-warn" onClick={() => putOnBreak(p._id)}>{tr("Break")}</button>
+                          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm cap-warn" onClick={() => putOnBreak(p._id)}>{tr("Break")}</button>
                         )}
-                        <button className="cap-btn cap-btn-danger" onClick={() => removePlayer(p)}>{tr("Delete")}</button>
+                        <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" onClick={() => removePlayer(p)}>{tr("Delete")}</button>
                       </div>
                     </td>
                   </tr>
@@ -451,39 +469,41 @@ function TabPlayers() {
                     <tr className="cap-row-edit">
                       <td colSpan={7}>
                         <div className="cap-enroll-form">
-                          <div className="cap-form-row">
-                            <label>{tr("Classes / Month")}</label>
-                            <input type="number" className="cap-input" min="0" value={form.classesPerMonth}
-                              onChange={e => setForm(f => ({ ...f, classesPerMonth: e.target.value }))} />
-                          </div>
-                          <div className="cap-form-row">
-                            <label>{tr("Monthly Fee")}</label>
-                            <div style={{ display: 'flex', gap: 8 }}>
-                              <select className="cap-input" style={{ width: 80 }} value={form.currency}
-                                onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
-                                <option>{"INR"}</option><option>{"USD"}</option><option>{"EUR"}</option><option>{"GBP"}</option>
+                          <div className="cap-form-grid">
+                            <div className="ui-field">
+                              <label className="ui-label">{tr("Classes / Month")}</label>
+                              <input type="number" className="ui-input" min="0" value={form.classesPerMonth}
+                                onChange={e => setForm(f => ({ ...f, classesPerMonth: e.target.value }))} />
+                            </div>
+                            <div className="ui-field">
+                              <label className="ui-label">{tr("Monthly Fee")}</label>
+                              <div className="cap-money">
+                                <select className="ui-select cap-cur" value={form.currency} aria-label={tr("Currency")}
+                                  onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
+                                  <option>{"INR"}</option><option>{"USD"}</option><option>{"EUR"}</option><option>{"GBP"}</option>
+                                </select>
+                                <input type="number" className="ui-input" min="0" value={form.fees}
+                                  onChange={e => setForm(f => ({ ...f, fees: e.target.value }))} />
+                              </div>
+                            </div>
+                            <div className="ui-field">
+                              <label className="ui-label">{tr("Class Type")}</label>
+                              <select className="ui-select" value={form.classType}
+                                onChange={e => setForm(f => ({ ...f, classType: e.target.value }))}>
+                                <option>{tr("Private")}</option><option>{tr("Group")}</option><option>{tr("Online")}</option>
                               </select>
-                              <input type="number" className="cap-input" min="0" value={form.fees}
-                                onChange={e => setForm(f => ({ ...f, fees: e.target.value }))} />
+                            </div>
+                            <div className="ui-field">
+                              <label className="ui-label">{tr("Enrollment Date")}</label>
+                              <input type="date" className="ui-input" value={form.enrollmentDate}
+                                onChange={e => setForm(f => ({ ...f, enrollmentDate: e.target.value }))} />
                             </div>
                           </div>
-                          <div className="cap-form-row">
-                            <label>{tr("Class Type")}</label>
-                            <select className="cap-input" value={form.classType}
-                              onChange={e => setForm(f => ({ ...f, classType: e.target.value }))}>
-                              <option>{tr("Private")}</option><option>{tr("Group")}</option><option>{tr("Online")}</option>
-                            </select>
-                          </div>
-                          <div className="cap-form-row">
-                            <label>{tr("Enrollment Date")}</label>
-                            <input type="date" className="cap-input" value={form.enrollmentDate}
-                              onChange={e => setForm(f => ({ ...f, enrollmentDate: e.target.value }))} />
-                          </div>
-                          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
-                            <button className="cap-btn cap-btn-cyan" disabled={saving} onClick={() => saveEnroll(p._id)}>
+                          <div className="cap-actions">
+                            <button type="button" className="ui-btn ui-btn-primary" disabled={saving} onClick={() => saveEnroll(p._id)}>
                               {saving ? tr('Saving…') : tr('Save Enrollment')}
                             </button>
-                            {msg && <span style={{ color: msg === tr('Saved!') ? '#10b981' : '#fca5a5', fontSize: 13 }}>{msg}</span>}
+                            {msg && <span className="cap-msg" data-tone={msg === tr('Saved!') ? 'ok' : 'no'}>{msg}</span>}
                           </div>
                         </div>
                       </td>
@@ -505,14 +525,14 @@ function TabPlayers() {
 // applies it. Matching is exact (display name OR username); ambiguous / unknown
 // names are never marked. Only the chosen date is affected.
 const OUTCOME_META = {
-  will_mark: { label: tr('Will mark'), color: '#10b981', icon: '✓' },
-  marked:    { label: tr('Marked'),    color: '#10b981', icon: '✓' },
-  already:   { label: tr('Already'),   color: '#38bdf8', icon: '•' },
-  on_break:  { label: tr('On break'),  color: '#fbbf24', icon: '⏸' },
-  full:      { label: tr('Both classes full'), color: '#fbbf24', icon: '⚠' },
-  ambiguous: { label: tr('Ambiguous'), color: '#fca5a5', icon: '⚠' },
-  not_found: { label: tr('Not found'), color: '#fca5a5', icon: '✗' },
-  duplicate: { label: tr('Duplicate'), color: '#94a3b8', icon: '↺' },
+  will_mark: { label: tr('Will mark'), tone: 'ok',    icon: '✓' },
+  marked:    { label: tr('Marked'),    tone: 'ok',    icon: '✓' },
+  already:   { label: tr('Already'),   tone: 'info',  icon: '•' },
+  on_break:  { label: tr('On break'),  tone: 'warn',  icon: '⏸' },
+  full:      { label: tr('Both classes full'), tone: 'warn', icon: '⚠' },
+  ambiguous: { label: tr('Ambiguous'), tone: 'no',    icon: '⚠' },
+  not_found: { label: tr('Not found'), tone: 'no',    icon: '✗' },
+  duplicate: { label: tr('Duplicate'), tone: 'muted', icon: '↺' },
 };
 
 function PasteMarker({ selDate, onApplied }) {
@@ -582,25 +602,49 @@ function PasteMarker({ selDate, onApplied }) {
 
   const s = preview?.summary;
 
+  const resultTable = (rows) => (
+    <div className="cap-table-wrap">
+      <table className="cap-table cap-table-narrow">
+        <thead><tr><th>{tr("Pasted")}</th><th>{tr("Matched student")}</th><th>{tr("Result")}</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => {
+            const meta = OUTCOME_META[r.outcome] || { label: r.outcome, tone: 'muted', icon: '•' };
+            return (
+              <tr key={i}>
+                <td>{r.input}</td>
+                <td>{r.studentName || <span className="cap-muted">—</span>}</td>
+                <td className="cap-outcome" data-tone={meta.tone}>
+                  {meta.icon} {r.message || meta.label}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+
   return (
-    <div style={{ marginTop: 16, borderTop: '1px solid rgba(148,163,184,0.18)', paddingTop: 14 }}>
-      <button className="cap-btn cap-btn-ghost" onClick={() => setOpen(o => !o)} style={{ fontSize: 13 }}>
+    <div className="cap-paste">
+      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm cap-paste-toggle" onClick={() => setOpen(o => !o)} aria-expanded={open}>
         {open ? '▾' : '▸'} {tr("📋 Paste names to mark attendance")}
       </button>
 
       {open && (
-        <div style={{ marginTop: 14 }}>
-          <div style={{ fontSize: 12.5, color: '#94a3b8', marginBottom: 12 }}>
-            {tr("Paste student names (one per line). They’ll be marked")} <strong>{tr("only for")} {selDate}</strong>.
+        <div className="cap-paste-body">
+          <p className="cap-hint">
+            {tr("Paste student names (one per line). They’ll be marked")} <strong className="cap-strong">{tr("only for")} {selDate}</strong>.
             Names are matched exactly to a student’s display name or username — anything that doesn’t
             match is shown but never marked. Review the preview before confirming.
-          </div>
+          </p>
 
           {/* Status selector — this box decides the status applied to all pasted names */}
-          <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+          <div className="cap-seg" role="group" aria-label={tr("Status")}>
             {['Present', 'Absent', 'Catch-up'].map(st => (
-              <button key={st}
-                className={`cap-att-btn${status === st ? ` cap-att-btn-${st.toLowerCase().replace('-up','up')}` : ''}`}
+              <button key={st} type="button"
+                className="cap-seg-btn"
+                data-kind={st.toLowerCase().replace('-up', 'up')}
+                aria-pressed={status === st}
                 onClick={() => { setStatus(st); setPreview(null); setApplied(null); setMsg(''); }}>
                 {tr("Paste")} {st} {tr("here")}
               </button>
@@ -608,8 +652,7 @@ function PasteMarker({ selDate, onApplied }) {
           </div>
 
           <textarea
-            className="cap-input"
-            style={{ width: '100%', minHeight: 110, resize: 'vertical', fontFamily: 'inherit' }}
+            className="ui-textarea cap-paste-text"
             placeholder={tr("Paste {status} names here — one per line\\nAarav Kumar\\npriya_2015\\n…", { status: status })}
             value={text}
             onChange={e => { setText(e.target.value); invalidate(); }}
@@ -617,92 +660,56 @@ function PasteMarker({ selDate, onApplied }) {
 
           {/* Two-step flow hint — Preview first, then Confirm. Keeps coaches from
               thinking "Preview" did the marking (it doesn't — it only shows the plan). */}
-          <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 10, marginBottom: 6 }}>
+          <p className="cap-hint">
             {!preview
-              ? <>① <strong>{tr("Preview match")}</strong> {tr("to check the names → ② then a")} <strong>Confirm &amp; mark</strong> {tr("button appears to save.")}</>
-              : <>{tr("Review the plan below, then click")} <strong style={{ color: '#10b981' }}>Confirm &amp; mark</strong> {tr("to actually save it.")}</>}
-          </div>
+              ? <>① <strong className="cap-strong">{tr("Preview match")}</strong> {tr("to check the names → ② then a")} <strong className="cap-strong">Confirm &amp; mark</strong> {tr("button appears to save.")}</>
+              : <>{tr("Review the plan below, then click")} <strong className="cap-ok">Confirm &amp; mark</strong> {tr("to actually save it.")}</>}
+          </p>
 
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="cap-actions">
             {!preview ? (
-              <button className="cap-btn cap-btn-cyan" disabled={busy} onClick={doPreview}>
+              <button type="button" className="ui-btn ui-btn-primary" disabled={busy} onClick={doPreview}>
                 {busy ? tr('Checking…') : tr('🔍 Step 1 — Preview match')}
               </button>
             ) : (
               <>
-                <button className="cap-btn cap-btn-green" disabled={busy || (s?.willMark ?? 0) === 0} onClick={doApply}>
+                <button type="button" className="ui-btn ui-btn-primary" disabled={busy || (s?.willMark ?? 0) === 0} onClick={doApply}>
                   {busy ? tr('Marking…') : tr("✓ Step 2 — Confirm & mark {v0} as {status}", { v0: s?.willMark ?? 0, status: status })}
                 </button>
-                <button className="cap-btn cap-btn-ghost" disabled={busy} onClick={() => setPreview(null)}>
+                <button type="button" className="ui-btn ui-btn-ghost" disabled={busy} onClick={() => setPreview(null)}>
                   {tr("Edit list")}
                 </button>
               </>
             )}
-            {msg && <span style={{ fontSize: 13, color: msg.startsWith('✓') ? '#10b981' : '#fca5a5' }}>{msg}</span>}
+            {msg && <span className="cap-msg" data-tone={msg.startsWith('✓') ? 'ok' : 'no'}>{msg}</span>}
           </div>
 
           {preview && (
-            <div style={{ marginTop: 16 }}>
-              <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', fontSize: 12.5, marginBottom: 10 }}>
-                <span style={{ color: '#10b981' }}>{tr("Will mark:")} <strong>{s.willMark}</strong></span>
-                <span style={{ color: '#38bdf8' }}>{tr("Already:")} <strong>{s.already}</strong></span>
-                {s.notFound > 0 && <span style={{ color: '#fca5a5' }}>{tr("Not found:")} <strong>{s.notFound}</strong></span>}
-                {s.ambiguous > 0 && <span style={{ color: '#fca5a5' }}>{tr("Ambiguous:")} <strong>{s.ambiguous}</strong></span>}
-                {s.onBreak > 0 && <span style={{ color: '#fbbf24' }}>{tr("On break:")} <strong>{s.onBreak}</strong></span>}
-                {s.full > 0 && <span style={{ color: '#fbbf24' }}>{tr("Classes full:")} <strong>{s.full}</strong></span>}
-                {s.duplicate > 0 && <span style={{ color: '#94a3b8' }}>{tr("Duplicates:")} <strong>{s.duplicate}</strong></span>}
+            <div className="cap-paste-result">
+              <div className="cap-paste-sum">
+                <span className="cap-sum" data-tone="ok">{tr("Will mark:")} <strong>{s.willMark}</strong></span>
+                <span className="cap-sum" data-tone="info">{tr("Already:")} <strong>{s.already}</strong></span>
+                {s.notFound > 0 && <span className="cap-sum" data-tone="no">{tr("Not found:")} <strong>{s.notFound}</strong></span>}
+                {s.ambiguous > 0 && <span className="cap-sum" data-tone="no">{tr("Ambiguous:")} <strong>{s.ambiguous}</strong></span>}
+                {s.onBreak > 0 && <span className="cap-sum" data-tone="warn">{tr("On break:")} <strong>{s.onBreak}</strong></span>}
+                {s.full > 0 && <span className="cap-sum" data-tone="warn">{tr("Classes full:")} <strong>{s.full}</strong></span>}
+                {s.duplicate > 0 && <span className="cap-sum" data-tone="muted">{tr("Duplicates:")} <strong>{s.duplicate}</strong></span>}
               </div>
-              <div className="cap-table-wrap">
-                <table className="cap-table">
-                  <thead><tr><th>{tr("Pasted")}</th><th>{tr("Matched student")}</th><th>{tr("Result")}</th></tr></thead>
-                  <tbody>
-                    {preview.results.map((r, i) => {
-                      const meta = OUTCOME_META[r.outcome] || { label: r.outcome, color: '#94a3b8', icon: '•' };
-                      return (
-                        <tr key={i}>
-                          <td>{r.input}</td>
-                          <td>{r.studentName || <span className="cap-muted">—</span>}</td>
-                          <td style={{ color: meta.color, fontWeight: 600 }}>
-                            {meta.icon} {r.message || meta.label}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              {resultTable(preview.results)}
             </div>
           )}
 
           {/* AFTER applying: show exactly what was written, so the coach has clear
               confirmation without hunting through the player list below. */}
           {applied && (
-            <div style={{ marginTop: 16 }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: '#10b981', marginBottom: 8 }}>
+            <div className="cap-paste-result">
+              <div className="cap-done">
                 {tr("✓ Done —")} {applied.created} {tr("marked as")} {applied.status} {tr("on")} {applied.date}
               </div>
-              <div className="cap-table-wrap">
-                <table className="cap-table">
-                  <thead><tr><th>{tr("Pasted")}</th><th>{tr("Matched student")}</th><th>{tr("Result")}</th></tr></thead>
-                  <tbody>
-                    {applied.results.map((r, i) => {
-                      const meta = OUTCOME_META[r.outcome] || { label: r.outcome, color: '#94a3b8', icon: '•' };
-                      return (
-                        <tr key={i}>
-                          <td>{r.input}</td>
-                          <td>{r.studentName || <span className="cap-muted">—</span>}</td>
-                          <td style={{ color: meta.color, fontWeight: 600 }}>
-                            {meta.icon} {r.message || meta.label}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="cap-muted" style={{ fontSize: 12, marginTop: 8 }}>
+              {resultTable(applied.results)}
+              <p className="cap-hint">
                 {tr("These marks are now saved and shown in the list below.")}
-              </div>
+              </p>
             </div>
           )}
         </div>
@@ -796,16 +803,16 @@ function TabAttendance() {
   const istNow = new Date().toLocaleString('en-IN', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });   // the coach's own today
 
   return (
-    <div>
-      <div className="cap-card" style={{ marginBottom: 20 }}>
-        <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div>
-            <label className="cap-label">{tr("Date")}{MY_TZ ? ` (${MY_TZ})` : ''}</label>
-            <input type="date" className="cap-input" value={selDate}
+    <div className="cap-stack">
+      <div className="cap-card">
+        <div className="cap-date-row">
+          <div className="ui-field cap-date-field">
+            <label className="ui-label" htmlFor="cap-date">{tr("Date")}{MY_TZ ? ` (${MY_TZ})` : ''}</label>
+            <input id="cap-date" type="date" className="ui-input" value={selDate}
               onChange={e => setSelDate(e.target.value)} />
           </div>
-          <div className="cap-muted" style={{ fontSize: 13 }}>
-            Today: {istNow}
+          <div className="cap-muted">
+            Today: <span className="cap-strong">{istNow}</span>
           </div>
         </div>
 
@@ -816,7 +823,12 @@ function TabAttendance() {
       </div>
 
       {!players.length ? (
-        <p className="cap-muted">{tr("No students found. Add students in the main Coach Dashboard, then come back here.")}</p>
+        <div className="cap-card">
+          <div className="ui-empty cap-empty">
+            <div className="ui-empty-icon" aria-hidden="true">📝</div>
+            <div className="ui-empty-title">{tr("No students found. Add students in the main Coach Dashboard, then come back here.")}</div>
+          </div>
+        </div>
       ) : (
         <div className="cap-card">
           <h3 className="cap-card-title">{tr("Mark Attendance —")} {new Date(selDate + 'T00:00:00').toLocaleDateString('en-IN', { dateStyle: 'full' })}</h3>
@@ -825,21 +837,24 @@ function TabAttendance() {
               const entries = entriesFor(p.studentId);
               const busy = saving.startsWith(`${p.studentId}-`);
               return (
-                <div key={p._id} className="cap-att-row">
-                  <div className="cap-att-avatar">{(p.studentName || '?')[0].toUpperCase()}</div>
-                  <div className="cap-att-name">{p.studentName}</div>
+                <div key={p._id} className="cap-att-row" data-marked={entries.length ? '1' : undefined}>
+                  <div className="cap-att-who">
+                    <div className="cap-att-avatar">{(p.studentName || '?')[0].toUpperCase()}</div>
+                    <div className="cap-att-name">{p.studentName}</div>
+                  </div>
 
                   <div className="cap-att-mark">
                     {/* One set of buttons. Each press ADDS an entry for today. */}
                     <div className="cap-att-btns">
                       {['Present', 'Absent', 'Catch-up'].map(s => (
-                        <button key={s} disabled={busy}
-                          className={`cap-att-btn cap-att-add-${s.toLowerCase().replace('-up', 'up')}`}
+                        <button key={s} type="button" disabled={busy}
+                          className="cap-att-btn"
+                          data-kind={s.toLowerCase().replace('-up', 'up')}
                           onClick={() => addEntry(p.studentId, s)}>
                           + {s}
                         </button>
                       ))}
-                      {busy && <span className="cap-muted" style={{ fontSize: 12 }}>…</span>}
+                      {busy && <span className="ui-spinner cap-att-busy" aria-label={tr("Saving…")} />}
                     </div>
 
                     {/* Today's entries — a chip per class, with a × to remove it. */}
@@ -853,7 +868,8 @@ function TabAttendance() {
                                 hour: '2-digit', minute: '2-digit',
                               })}
                             </span>
-                            <button className="cap-att-chip-x" title={tr("Remove this entry")}
+                            <button type="button" className="cap-att-chip-x" title={tr("Remove this entry")}
+                              aria-label={tr("Remove this entry")}
                               disabled={busy}
                               onClick={() => removeEntry(p.studentId, r._id)}>×</button>
                           </span>
@@ -875,9 +891,9 @@ function TabAttendance() {
               so you can double-check attendance was recorded correctly. */}
           {markedLog.length > 0 && (
             <div className="cap-att-log">
-              <h4 className="cap-att-log-title">{tr("✓ Marked entries for this date")}</h4>
+              <h4 className="cap-h4">{tr("✓ Marked entries for this date")}</h4>
               <div className="cap-table-wrap">
-                <table className="cap-table">
+                <table className="cap-table cap-table-narrow">
                   <thead><tr>
                     <th>{tr("Student")}</th>
                     <th>{tr("Status")}</th>
@@ -887,7 +903,7 @@ function TabAttendance() {
                   <tbody>
                     {markedLog.map(r => (
                       <tr key={r._id}>
-                        <td>{nameFor(r.studentId)}</td>
+                        <td className="cap-td-player">{nameFor(r.studentId)}</td>
                         <td><StatusBadge s={r.status} /></td>
                         <td>{tr("Class")} {r.slot || 1}</td>
                         <td className="cap-muted">{fmtEntryTime(r)}</td>
@@ -1000,20 +1016,17 @@ function TabPayments() {
   const breakPayments  = filtered.filter(p =>  breakIds.has(p.studentId.toString()));
 
   return (
-    <div>
-      <div style={{
-        background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)',
-        borderRadius: 'var(--radius-lg)', padding: '12px 16px', marginBottom: 18, fontSize: 13.5, lineHeight: 1.6, color: 'rgba(226,232,240,0.85)'
-      }}>
-        💰 <strong>{tr("Parents pay you directly.")}</strong> {tr("In ChessNexus you simply track and verify these")}
+    <div className="cap-stack">
+      <div className="cap-note-box">
+        💰 <strong className="cap-strong">{tr("Parents pay you directly.")}</strong> {tr("In ChessNexus you simply track and verify these")}{' '}
         payments yourself — the payment stays entirely between you and the parent. It goes straight to
         your account: no middleman, no delays, no deductions.
       </div>
-      <div style={{ display: 'flex', gap: 12, marginBottom: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-        <button className="cap-btn cap-btn-cyan" onClick={() => { setShowForm(s => !s); setMsg(''); }}>
+      <div className="cap-toolbar">
+        <button type="button" className="ui-btn ui-btn-primary" onClick={() => { setShowForm(s => !s); setMsg(''); }} aria-expanded={showForm}>
           {showForm ? tr('✕ Cancel') : tr('+ Add Payment')}
         </button>
-        <select className="cap-input" style={{ maxWidth: 220 }} value={filterP}
+        <select className="ui-select cap-filter" value={filterP} aria-label={tr("All Students")}
           onChange={e => setFilterP(e.target.value)}>
           <option value="">{tr("All Students")}</option>
           {players.map(p => (
@@ -1025,12 +1038,12 @@ function TabPayments() {
       </div>
 
       {showForm && (
-        <div className="cap-card" style={{ marginBottom: 20 }}>
+        <div className="cap-card" data-open="1">
           <h3 className="cap-card-title">{tr("Record Payment")}</h3>
           <div className="cap-form-grid">
-            <div className="cap-form-row">
-              <label>{tr("Student *")}</label>
-              <select className="cap-input" value={form.studentId}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Student *")}</label>
+              <select className="ui-select" value={form.studentId}
                 onChange={e => {
                   const p = players.find(x => x.studentId.toString() === e.target.value);
                   setForm(f => ({ ...f, studentId: e.target.value, currency: p?.currency || f.currency, amount: p?.fees || f.amount }));
@@ -1039,46 +1052,47 @@ function TabPayments() {
                 {activePlayers.map(p => <option key={p._id} value={p.studentId}>{p.studentName}</option>)}
               </select>
             </div>
-            <div className="cap-form-row">
-              <label>{tr("Amount *")}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <select className="cap-input" style={{ width: 80 }} value={form.currency}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Amount *")}</label>
+              <div className="cap-money">
+                <select className="ui-select cap-cur" value={form.currency} aria-label={tr("Currency")}
                   onChange={e => setForm(f => ({ ...f, currency: e.target.value }))}>
                   <option>{"INR"}</option><option>{"USD"}</option><option>{"EUR"}</option><option>{"GBP"}</option>
                 </select>
-                <input type="number" className="cap-input" min="0" placeholder="0" value={form.amount}
+                <input type="number" className="ui-input" min="0" placeholder="0" value={form.amount}
                   onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
               </div>
             </div>
-            <div className="cap-form-row">
-              <label>{tr("Date Paid *")}</label>
-              <input type="date" className="cap-input" value={form.datePaid}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Date Paid *")}</label>
+              <input type="date" className="ui-input" value={form.datePaid}
                 onChange={e => setForm(f => ({ ...f, datePaid: e.target.value }))} />
             </div>
-            <div className="cap-form-row">
-              <label>{tr("Covers From *")}</label>
-              <input type="date" className="cap-input" value={form.fromDate}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Covers From *")}</label>
+              <input type="date" className="ui-input" value={form.fromDate}
                 onChange={e => setForm(f => ({ ...f, fromDate: e.target.value }))} />
             </div>
-            <div className="cap-form-row">
-              <label>{tr("Covers Until *")}</label>
-              <input type="date" className="cap-input" value={form.untilDate}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Covers Until *")}</label>
+              <input type="date" className="ui-input" value={form.untilDate}
                 onChange={e => setForm(f => ({ ...f, untilDate: e.target.value }))} />
             </div>
-            <div className="cap-form-row">
-              <label>{tr("Notes")}</label>
-              <input type="text" className="cap-input" placeholder={tr("Optional note")} value={form.notes}
+            <div className="ui-field">
+              <label className="ui-label">{tr("Notes")}</label>
+              <input type="text" className="ui-input" placeholder={tr("Optional note")} value={form.notes}
                 onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} />
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12, alignItems: 'center' }}>
-            <button className="cap-btn cap-btn-green" disabled={saving} onClick={handleAdd}>
+          <div className="cap-actions">
+            <button type="button" className="ui-btn ui-btn-primary" disabled={saving} onClick={handleAdd}>
               {saving ? tr('Saving…') : tr('✓ Save Payment')}
             </button>
-            {msg && <span style={{ color: msg.includes('!') ? '#10b981' : '#fca5a5', fontSize: 13 }}>{msg}</span>}
+            {msg && <span className="cap-msg" data-tone={msg.includes('!') ? 'ok' : 'no'}>{msg}</span>}
           </div>
         </div>
       )}
+      {!showForm && msg && <div className={`ui-alert ${msg.includes('!') ? 'ui-alert-success' : 'ui-alert-error'}`}>{msg}</div>}
 
       {/* All payments from the active roster. */}
       <div className="cap-card">
@@ -1093,14 +1107,14 @@ function TabPayments() {
       {/* Students on break, and any payments they made. Kept separate so the
           active roster's history stays clean. */}
       {!loading && breakPlayers.length > 0 && (
-        <div className="cap-card" style={{ marginTop: 20 }}>
+        <div className="cap-card">
           <h3 className="cap-card-title">{tr("⏸ Students on break")}</h3>
 
-          <div className="cap-table-wrap" style={{ marginBottom: 18 }}>
+          <div className="cap-table-wrap">
             <table className="cap-table">
               <thead><tr>
                 <th>{tr("Student")}</th><th>{tr("Classes/mo")}</th><th>{tr("Fee")}</th><th>{tr("Type")}</th><th>{tr("Since")}</th>
-                <th style={{ textAlign: 'right' }}>{tr("Actions")}</th>
+                <th className="cap-th-right">{tr("Actions")}</th>
               </tr></thead>
               <tbody>
                 {breakPlayers.map(p => (
@@ -1112,7 +1126,7 @@ function TabPayments() {
                     <td>{p.enrollmentDate ? fmtDate(p.enrollmentDate) : <span className="cap-muted">—</span>}</td>
                     <td>
                       <div className="cap-row-actions">
-                        <button className="cap-btn cap-btn-green" onClick={() => rejoin(p._id)}>{tr("Rejoin")}</button>
+                        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => rejoin(p._id)}>{tr("Rejoin")}</button>
                       </div>
                     </td>
                   </tr>
@@ -1121,7 +1135,7 @@ function TabPayments() {
             </table>
           </div>
 
-          <h4 style={{ color: '#94a3b8', fontSize: 13, margin: '0 0 10px' }}>
+          <h4 className="cap-h4">
             {tr("Payments from students on break")}
           </h4>
           {!breakPayments.length ? (
@@ -1142,19 +1156,19 @@ function PaymentTable({ rows, playerName, onDelete }) {
       <table className="cap-table">
         <thead><tr>
           <th>{tr("Student")}</th><th>{tr("Amount")}</th><th>{tr("Date Paid")}</th>
-          <th>{tr("Covers From")}</th><th>{tr("Covers Until")}</th><th>{tr("Notes")}</th><th></th>
+          <th>{tr("Covers From")}</th><th>{tr("Covers Until")}</th><th>{tr("Notes")}</th><th><span className="cap-sr">{tr("Actions")}</span></th>
         </tr></thead>
         <tbody>
           {rows.map(p => (
             <tr key={p._id}>
-              <td>{playerName(p.studentId)}</td>
-              <td>{p.currency} {p.amount.toLocaleString()}</td>
+              <td className="cap-td-player">{playerName(p.studentId)}</td>
+              <td className="cap-amount">{p.currency} {p.amount.toLocaleString()}</td>
               <td>{fmtDate(p.datePaid)}</td>
               <td>{fmtDate(p.fromDate)}</td>
               <td>{fmtDate(p.untilDate)}</td>
-              <td>{p.notes || '—'}</td>
-              <td>
-                <button className="cap-btn cap-btn-danger" onClick={() => onDelete(p._id)}>{tr("Del")}</button>
+              <td className="cap-td-notes">{p.notes || '—'}</td>
+              <td className="cap-td-right">
+                <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" onClick={() => onDelete(p._id)}>{tr("Del")}</button>
               </td>
             </tr>
           ))}
@@ -1200,10 +1214,10 @@ function TabRequests() {
   };
 
   return (
-    <div>
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
+    <div className="cap-stack">
+      <div className="cap-seg" role="group" aria-label={tr("Status")}>
         {['pending', 'approved', 'rejected', 'all'].map(s => (
-          <button key={s} className={`cap-btn ${filter === s ? 'cap-btn-cyan' : 'cap-btn-ghost'}`}
+          <button key={s} type="button" className="cap-seg-btn" aria-pressed={filter === s}
             onClick={() => setFilter(s)}>
             {s.charAt(0).toUpperCase() + s.slice(1)}
           </button>
@@ -1212,37 +1226,40 @@ function TabRequests() {
 
       <div className="cap-card">
         {loading ? <p className="cap-muted">{tr("Loading…")}</p> : !requests.length ? (
-          <p className="cap-muted">{tr("No")} {filter !== 'all' ? filter : ''} {tr("payment requests.")}</p>
+          <div className="ui-empty cap-empty">
+            <div className="ui-empty-icon" aria-hidden="true">📋</div>
+            <div className="ui-empty-title">{tr("No")} {filter !== 'all' ? filter : ''} {tr("payment requests.")}</div>
+          </div>
         ) : (
           <div className="cap-req-list">
             {requests.map(r => (
-              <div key={r._id} className={`cap-req-item cap-req-${r.status}`}>
+              <div key={r._id} className="cap-req-item" data-status={r.status}>
                 <div className="cap-req-info">
                   <div className="cap-req-name">{r.studentName}</div>
                   <div className="cap-req-detail">
-                    {r.currency} {r.amount.toLocaleString()}
+                    <strong className="cap-amount">{r.currency} {r.amount.toLocaleString()}</strong>
                     {r.forMonth && ` · ${r.forMonth}`}
                     {r.message && <span className="cap-muted"> · "{r.message}"</span>}
                   </div>
                   {(r.fromDate || r.untilDate || r.paidDate) && (
-                    <div className="cap-muted" style={{ fontSize: 12 }}>
+                    <div className="cap-sub-line">
                       {(r.fromDate || r.untilDate) && (
                         <>{tr("Period:")} {r.fromDate ? fmtDate(r.fromDate) : '—'} – {r.untilDate ? fmtDate(r.untilDate) : '—'}</>
                       )}
                       {r.paidDate && <> · Paid {fmtDate(r.paidDate)}</>}
                     </div>
                   )}
-                  <div className="cap-muted" style={{ fontSize: 12 }}>{tr("Submitted")} {fmtMoment(r.createdAt)}</div>
+                  <div className="cap-sub-line">{tr("Submitted")} {fmtMoment(r.createdAt)}</div>
                 </div>
                 <div className="cap-req-actions">
-                  <span className={`cap-badge ${r.status === 'pending' ? 'badge-catchup' : r.status === 'approved' ? 'badge-present' : 'badge-absent'}`}>
+                  <span className="cap-badge" data-tone={r.status === 'pending' ? 'warn' : r.status === 'approved' ? 'ok' : 'no'}>
                     {r.status}
                   </span>
                   {r.status === 'pending' && (
                     <>
-                      <button className="cap-btn cap-btn-green" disabled={acting === r._id}
+                      <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={acting === r._id}
                         onClick={() => resolve(r._id, 'approved')}>{tr("Approve")}</button>
-                      <button className="cap-btn cap-btn-danger" disabled={acting === r._id}
+                      <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" disabled={acting === r._id}
                         onClick={() => resolve(r._id, 'rejected')}>{tr("Reject")}</button>
                     </>
                   )}
@@ -1302,27 +1319,36 @@ function TabHistory() {
   }
 
   return (
-    <div>
-      <div style={{ marginBottom: 20 }}>
-        <label className="cap-label">{tr("Select Student")}</label>
-        <select className="cap-input" style={{ maxWidth: 280 }} value={selId} onChange={onSelect}>
+    <div className="cap-stack">
+      <div className="ui-field cap-hist-pick">
+        <label className="ui-label" htmlFor="cap-hist-sel">{tr("Select Student")}</label>
+        <select id="cap-hist-sel" className="ui-select" value={selId} onChange={onSelect}>
           <option value="">{tr("Choose a student…")}</option>
           {players.map(p => <option key={p._id} value={p.studentId}>{p.studentName}</option>)}
         </select>
       </div>
 
       {selPlayer && (
-        <div className="cap-card" style={{ marginBottom: 16 }}>
-          <div style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-            <div><span className="cap-muted">{tr("Student:")}</span> <strong>{selPlayer.studentName}</strong></div>
-            <div><span className="cap-muted">{tr("Classes/mo:")}</span> <strong>{selPlayer.classesPerMonth}</strong></div>
-            <div><span className="cap-muted">{tr("Type:")}</span> <strong>{selPlayer.classType}</strong></div>
-            {selPlayer.enrollmentDate && <div><span className="cap-muted">{tr("Since:")}</span> <strong>{fmtDate(selPlayer.enrollmentDate)}</strong></div>}
+        <div className="cap-card">
+          <div className="cap-facts">
+            <div className="cap-fact"><span className="cap-fact-label">{tr("Student:")}</span> <strong className="cap-strong">{selPlayer.studentName}</strong></div>
+            <div className="cap-fact"><span className="cap-fact-label">{tr("Classes/mo:")}</span> <strong className="cap-strong">{selPlayer.classesPerMonth}</strong></div>
+            <div className="cap-fact"><span className="cap-fact-label">{tr("Type:")}</span> <strong className="cap-strong">{selPlayer.classType}</strong></div>
+            {selPlayer.enrollmentDate && <div className="cap-fact"><span className="cap-fact-label">{tr("Since:")}</span> <strong className="cap-strong">{fmtDate(selPlayer.enrollmentDate)}</strong></div>}
           </div>
         </div>
       )}
 
       {loading && <p className="cap-muted">{tr("Loading…")}</p>}
+
+      {!loading && !selId && (
+        <div className="cap-card">
+          <div className="ui-empty cap-empty">
+            <div className="ui-empty-icon" aria-hidden="true">📚</div>
+            <div className="ui-empty-title">{tr("Choose a student…")}</div>
+          </div>
+        </div>
+      )}
 
       {!loading && selId && !history.length && (
         <p className="cap-muted">{tr("No attendance records found for this student.")}</p>
@@ -1335,7 +1361,7 @@ function TabHistory() {
         const catchUp  = recs.filter(r => r.status === 'Catch-up').length;
 
         return (
-          <div key={key} className="cap-card" style={{ marginBottom: 16 }}>
+          <div key={key} className="cap-card">
             <div className="cap-hist-month-hdr">
               <span className="cap-hist-month">{monthName(y, m)}</span>
               <span className="cap-td-present">{present}P</span>
@@ -1344,7 +1370,7 @@ function TabHistory() {
             </div>
             <div className="cap-hist-grid">
               {recs.sort((a, b) => new Date(a.date) - new Date(b.date)).map(rec => (
-                <div key={rec._id} className={`cap-hist-cell cap-hist-${rec.status.toLowerCase().replace('-', '')}`}>
+                <div key={rec._id} className="cap-hist-cell" data-s={rec.status.toLowerCase().replace('-', '')}>
                   <div className="cap-hist-day">{new Date(rec.date).getUTCDate()}</div>
                   <div className="cap-hist-s">{rec.status === 'Catch-up' ? 'CU' : rec.status.charAt(0)}</div>
                 </div>

@@ -1,0 +1,240 @@
+/* css/study.css — the Study hub (/study, pages/study/StudyOverview.jsx).
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card …),
+ * so every theme and gaming skin styles it.
+ *
+ *   study-   the page: the bento grid and its tiles (each with a 3D model)
+ *   seb-     "Try an endgame" board (components/study/StudyEndgameBoard.jsx)
+ *
+ * The 3D models are drawn by pages/study/StudyOverview.jsx into each card's
+ * canvas (components/study/studyModels.js).
+ *
+ * Tones: a card picks one with data-tone; it is read through --tone (an
+ * "R G B" triple), so "success" or "warning" follows the active theme.
+ */
+
+@reference "../styles/tailwind.css";
+
+.study-page,
+.study-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.study-page [data-tone="success"] { --tone: var(--success-rgb); }
+.study-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.study-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+
+/* ── Page & header ─────────────────────────────────────────────────────── */
+/* Tight top like Social Hub (portrait keeps the ☰ clearance). */
+.ui-page.study-page {
+  @apply pt-1 tablet:pt-1 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12;
+}
+
+
+/* The page's name for screen readers only. */
+.study-sr-title {
+  @apply sr-only;
+}
+
+
+/* ── The bento grid ────────────────────────────────────────────────────── */
+/* No visible page title. Phones: one column. From 640px: two (wide tiles
+   take both). From 1280px: four — tiles on the left, the board on the
+   right from the top (its two columns a little narrower):
+
+     Study      Study      | board  board
+     Public     Duel       | board  board
+     Masters    Masters    | Endgames  Endgames
+     Repertoire Repertoire | Books  Mine        (no Books: Mine takes both) */
+.study-bento {
+  @apply grid gap-3 sm:max-[1279px]:grid-cols-2 desktop:gap-4
+         min-[1280px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.78fr)_minmax(0,0.78fr)];
+}
+.study-bento > .seb,
+.study-bento > .study-card.is-wide { @apply sm:col-span-2; }
+.study-bento:not(:has(.study-card--books)) > .study-card--mine { @apply sm:col-span-2; }
+
+@media (min-width: 1280px) {
+  .study-bento > .seb                  { @apply col-start-3 row-span-2 row-start-1 self-start; }
+  .study-bento > .study-card--study    { @apply col-start-1 row-start-1; }
+  .study-bento > .study-card--public   { @apply col-start-1 row-start-2; }
+  .study-bento > .study-card--duel     { @apply col-start-2 row-start-2; }
+  .study-bento > .study-card--masters  { @apply col-start-1 row-start-3; }
+  .study-bento > .study-card--endgames { @apply col-start-3 row-start-3; }
+  .study-bento > .study-card--repertoire { @apply col-start-1 row-start-4; }
+  .study-bento > .study-card--books    { @apply col-start-3 row-start-4; }
+  .study-bento > .study-card--mine     { @apply col-start-4 row-start-4; }
+  .study-bento:not(:has(.study-card--books)) > .study-card--mine { @apply col-start-3; }
+}
+
+
+/* ── "Try an endgame" board ────────────────────────────────────────────── */
+.study-page .ui-card.seb {
+  --tone: var(--warning-rgb);
+  @apply relative overflow-hidden rounded-3xl border-[rgb(var(--tone)/0.3)] border-t-2 border-t-[rgb(var(--tone))] p-0
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.14),transparent_45%)];
+}
+.seb-in {
+  @apply flex h-full flex-col gap-3 p-4 tablet:p-5;
+}
+.seb-head {
+  @apply flex items-center justify-between gap-3;
+}
+.seb-title {
+  @apply m-0 text-subheading font-extrabold leading-tight text-fg;
+}
+.seb-tools {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+/* ↺ a small square; "🎲 Another" small text. */
+.seb-tools .ui-btn.seb-tool {
+  @apply size-7 min-h-0 min-w-0 justify-center p-0 text-small;
+}
+.seb-tools .ui-btn.seb-deal {
+  @apply h-7 min-h-0 min-w-0 gap-1 px-2 py-0 text-caption;
+}
+.seb-board {
+  @apply relative mx-auto aspect-square w-full max-w-[440px] overflow-hidden rounded-md min-[1280px]:max-w-none;
+}
+.seb-veil {
+  @apply absolute inset-0 z-10 grid place-items-center bg-canvas/50 backdrop-blur-[2px];
+}
+.seb-note {
+  @apply m-0 text-center text-small text-fg-muted;
+}
+.seb-note.is-thinking {
+  @apply animate-pulse text-[rgb(var(--warning-rgb))];
+}
+/* Game over: the result and "analyse it?" over the board. */
+.seb-over {
+  @apply mx-4 flex max-w-[300px] flex-col items-center gap-1.5 rounded-xl border border-edge-strong bg-panel/95 px-5 py-4
+         text-center shadow-2xl;
+}
+.seb-over[data-kind="win"]  { @apply border-[rgb(var(--success-rgb)/0.6)]; }
+.seb-over[data-kind="loss"] { @apply border-[rgb(var(--danger-rgb)/0.5)]; }
+.seb-over-icon {
+  @apply text-[34px] leading-none;
+}
+.seb-over-title {
+  @apply m-0 text-body font-extrabold text-fg;
+}
+.seb-over-q {
+  @apply m-0 text-small text-fg-muted;
+}
+.seb-over-btns {
+  @apply mt-1.5 flex flex-wrap justify-center gap-2;
+}
+.ui-alert.seb-note {
+  @apply text-left;
+}
+/* The game's moves: a small scrolling list, shown once there are moves. */
+.seb-moves {
+  @apply m-0 grid max-h-[120px] list-none grid-cols-2 content-start gap-x-3 gap-y-0.5 overflow-y-auto rounded-xl
+         border border-edge bg-raised/40 p-2 text-small tablet:grid-cols-3;
+}
+.seb-moves.is-empty {
+  @apply hidden;
+}
+.seb-moves-empty {
+  @apply col-span-full self-center text-center text-caption text-fg-subtle;
+}
+.seb-move {
+  @apply grid grid-cols-[2.2rem_1fr_1fr] gap-1 font-semibold tabular-nums text-fg;
+}
+.seb-move-no {
+  @apply text-fg-subtle;
+}
+/* The material picker: glyph over name; 4 a row on phones, all 8 from 481px. */
+.seb-pieces {
+  @apply grid grid-cols-4 gap-1.5 min-[481px]:grid-cols-8;
+}
+.seb-piece {
+  @apply flex min-w-0 cursor-pointer flex-col items-center gap-0.5 rounded-lg border border-edge bg-raised/60 px-1 py-1.5
+         text-fg-muted transition-colors duration-150
+         hover:border-[rgb(var(--warning-rgb)/0.5)] hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--warning-rgb))]
+         disabled:cursor-default disabled:opacity-60;
+}
+.seb-piece.is-on {
+  @apply border-[rgb(var(--warning-rgb)/0.7)] bg-[rgb(var(--warning-rgb)/0.14)] text-fg;
+}
+.seb-piece-g {
+  @apply font-['Segoe_UI_Symbol','Noto_Sans_Symbols_2','DejaVu_Sans',serif] text-[22px] leading-none;
+}
+.seb-piece-l {
+  @apply w-full truncate text-center text-[11px] font-semibold leading-tight;
+}
+
+
+/* ── The tiles, each with its own 3D model ────────────────────────────── */
+/* Rounded tiles with a soft fade in their tone. The whole tile is a link
+   (the title link's ::after covers it).
+   Prefixed with .study-page so the gaming skins keep the tile shape. */
+.study-page .ui-card.study-card {
+  @apply relative overflow-hidden rounded-3xl border-[rgb(var(--tone)/0.25)] p-0
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.16),transparent_55%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-1 hover:border-[rgb(var(--tone)/0.6)] hover:shadow-[0_14px_34px_-12px_rgb(var(--tone)/0.45)];
+}
+.study-card-in {
+  @apply relative flex h-full flex-col gap-2 p-3 tablet:p-4;
+}
+/* Wide tiles from 640px: the 3D on the left, the words on the right. */
+.study-card.is-wide .study-card-in {
+  @apply sm:grid sm:grid-cols-[42%_minmax(0,1fr)] sm:grid-rows-[auto_auto_1fr] sm:gap-x-4 sm:gap-y-1.5;
+}
+.study-card.is-wide .study-card-art {
+  @apply sm:row-span-3 sm:m-0 sm:h-full sm:min-h-[160px];
+}
+.study-card.is-wide .study-card-top {
+  @apply sm:self-end sm:pr-9;
+}
+/* The model's stage: a glow in the tile's tone behind the canvas. */
+.study-card-art {
+  @apply relative -mx-1 -mt-1 h-[160px] overflow-hidden rounded-2xl bg-canvas/40
+         bg-[radial-gradient(ellipse_at_50%_60%,rgb(var(--tone)/0.18),transparent_70%)];
+}
+/* Absolute, so the canvas's own pixel size never stretches the tile. */
+.study-card-gl {
+  @apply absolute inset-0 block size-full;
+}
+.study-card-art-icon {
+  @apply grid size-full place-items-center text-[56px] leading-none;
+}
+/* ↗ in the corner, lit on hover. */
+.study-card-go {
+  @apply absolute top-3 right-3 z-[1] grid size-7 place-items-center rounded-full border border-[rgb(var(--tone)/0.35)]
+         bg-panel/70 text-small font-bold text-[rgb(var(--tone))] opacity-60 transition-[opacity,transform,background-color,color] duration-200;
+}
+.study-card:hover .study-card-go,
+.study-card:focus-within .study-card-go {
+  @apply translate-x-0.5 -translate-y-0.5 bg-[rgb(var(--tone))] text-canvas opacity-100;
+}
+.study-card-top {
+  @apply flex items-center gap-2;
+}
+.study-card-title {
+  @apply m-0 min-w-0 truncate text-body font-extrabold text-fg;
+}
+.study-card-link {
+  @apply text-inherit no-underline after:absolute after:inset-0 after:rounded-[inherit] after:content-['']
+         focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2
+         focus-visible:after:outline-[rgb(var(--tone))];
+}
+.study-card-badge {
+  @apply ml-auto shrink-0 rounded-full bg-[rgb(var(--tone)/0.14)] px-2 py-0.5 text-[11px] font-bold text-[rgb(var(--tone))];
+}
+/* Wide tiles have room for the whole text; the small ones show three lines. */
+.study-card-text {
+  @apply m-0 line-clamp-3 text-small leading-relaxed text-fg-muted;
+}
+.study-card.is-wide .study-card-text {
+  @apply sm:line-clamp-none;
+}
+.study-card-foot {
+  @apply mt-auto flex flex-wrap items-center gap-1.5 pt-1;
+}
+.study-stat {
+  @apply rounded-lg bg-raised px-2 py-0.5 text-caption text-fg-muted;
+}
+.study-stat b {
+  @apply font-bold text-fg;
+}

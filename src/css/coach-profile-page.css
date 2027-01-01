@@ -1,0 +1,210 @@
+/* css/coach-profile-page.css — Coach profile (pages/coach/CoachProfile.jsx)
+ *
+ * Modern theme: css/ui.css primitives (.ui-page, .ui-field, .ui-input,
+ * .ui-btn …) plus the `cpp-` classes below. The old pages/coach/CoachProfile.css
+ * is no longer used by this page. (css/coach-profile.css is a different page.)
+ * The verification fee card is styled in css/protection-fee.css, the
+ * testimonial card in css/member-panel.css.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes cpp-rise  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cpp-ring  { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes cpp-flash { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--accent-rgb) / 0); } 30%, 70% { box-shadow: 0 0 0 4px rgb(var(--accent-rgb) / 0.3); } }
+
+/* Same top treatment as the dashboard: the layout pads 32px on desktop, pull
+   up to 16px. Portrait phones/tablets keep room for the floating ☰. */
+.cpp.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.cpp-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.cpp-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+.cpp-rise { @apply motion-safe:animate-[cpp-rise_0.5s_ease-out_both]; }
+.cpp-rise[data-i="1"] { animation-delay: 0.08s; }
+.cpp-rise[data-i="2"] { animation-delay: 0.16s; }
+.cpp-rise[data-i="3"] { animation-delay: 0.24s; }
+
+/* ── hero ── */
+.cpp-hero {
+  @apply relative flex flex-col gap-4 overflow-hidden rounded-2xl border border-edge bg-panel p-4 shadow-card
+         tablet:flex-row tablet:items-start tablet:gap-5 tablet:p-6;
+  background-image: radial-gradient(120% 140% at 0% 0%, rgb(var(--accent-rgb) / 0.12), transparent 55%);
+}
+.cpp-avatar {
+  @apply relative isolate grid size-16 shrink-0 place-items-center rounded-full bg-raised text-[24px] font-extrabold text-accent tablet:size-20 tablet:text-[28px];
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
+}
+.cpp-avatar::before {
+  @apply pointer-events-none absolute -inset-[3px] -z-[1] rounded-full content-['']
+         bg-[conic-gradient(from_0deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)/0.2),rgb(var(--accent-rgb)))]
+         motion-safe:animate-[cpp-ring_6s_linear_infinite];
+}
+.cpp-hero-body { @apply flex min-w-0 flex-1 flex-col gap-2; }
+.cpp-name {
+  @apply m-0 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[22px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[26px];
+}
+.cpp-name-text { @apply min-w-0 break-words; }
+.cpp-meta { @apply m-0 text-small text-fg-muted; }
+.cpp-meta b { @apply font-semibold text-fg; }
+.cpp-hero-chips { @apply flex flex-wrap items-center gap-2; }
+.cpp-hero-actions { @apply flex shrink-0 flex-wrap gap-2 tablet:justify-end; }
+
+/* chips */
+.cpp-chip {
+  @apply inline-flex items-center gap-1 rounded-full border border-edge bg-raised px-2.5 py-1 text-caption font-semibold tracking-normal text-fg-muted;
+}
+.cpp-chip[data-tone="success"] { @apply border-success/35 bg-success/10 text-success; }
+.cpp-chip[data-tone="warning"] { @apply border-warning/35 bg-warning/10 text-warning; }
+
+/* coach code: mono pill with small copy buttons */
+.cpp-code {
+  @apply inline-flex flex-wrap items-center gap-1.5 rounded-full border border-edge bg-raised py-1 pr-1 pl-3;
+}
+.cpp-code-text { @apply font-mono text-small font-bold tracking-[0.06em] text-fg; }
+.cpp-code-btn {
+  @apply inline-flex h-7 cursor-pointer items-center rounded-full border border-accent/30 bg-accent/10 px-3
+         font-sans text-caption font-semibold tracking-normal text-accent no-underline transition-colors duration-150
+         hover:border-accent/60 hover:bg-accent/20 hover:text-accent;
+}
+
+/* ── cards ── */
+.cpp-card { @apply flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-6; }
+.cpp-card-head { @apply flex items-center gap-2.5; }
+.cpp-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[16px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.cpp-h2 { @apply m-0 text-subheading font-bold text-fg; }
+.cpp-h3 { @apply m-0 text-body font-bold text-fg; }
+.cpp-hint { @apply m-0 text-small text-fg-muted; }
+
+/* ── view rows: label (subtle) / value ── */
+.cpp-rows { @apply flex flex-col; }
+.cpp-row {
+  @apply grid grid-cols-1 gap-1 border-b border-edge py-3 last:border-b-0
+         tablet:grid-cols-[180px_minmax(0,1fr)] tablet:gap-4;
+}
+.cpp-row-label { @apply text-caption font-semibold uppercase tracking-[0.06em] text-fg-subtle tablet:pt-0.5; }
+.cpp-row-value { @apply min-w-0 break-words text-body text-fg; }
+.cpp-not-set { @apply text-fg-subtle italic; }
+.cpp-cap { @apply capitalize; }
+
+.cpp-tone[data-tone="success"] { @apply text-success; }
+.cpp-tone[data-tone="warning"] { @apply text-warning; }
+.cpp-tone[data-tone="accent"]  { @apply text-accent; }
+.cpp-strong { @apply font-semibold text-fg; }
+.cpp-strong[data-tone="accent"] { @apply text-accent; }
+
+.cpp-title-badge {
+  @apply inline-flex items-center rounded-md bg-warning/15 px-2 py-0.5 font-mono text-small font-extrabold tracking-[0.06em] text-warning;
+  box-shadow: inset 0 0 0 1px rgb(var(--warning-rgb) / 0.35);
+}
+
+/* links (public page / invite) */
+.cpp-link-row { @apply flex flex-wrap items-center gap-2; }
+.cpp-url {
+  @apply max-w-full truncate rounded-md border border-edge bg-raised px-2 py-1 font-mono text-small text-fg-muted;
+}
+.cpp-link-note { @apply w-full text-small text-fg-muted; }
+
+.cpp-dir { @apply flex flex-col items-start gap-2.5; }
+.cpp-dir-text { @apply text-small text-fg-muted; }
+
+/* ── edit form ── */
+.cpp-form { @apply flex flex-col gap-5; }
+.cpp-grid { @apply grid grid-cols-1 gap-4 sm:grid-cols-2; }
+.cpp-static { @apply flex min-h-11 items-center; }
+
+.cpp-public {
+  @apply flex flex-col gap-5 rounded-xl border border-edge bg-raised/40 p-4 tablet:p-5;
+}
+.cpp-public-head { @apply flex flex-col gap-1; }
+
+/* photo */
+.cpp-photo-row { @apply flex flex-wrap items-center gap-4; }
+.cpp-photo-prev {
+  @apply grid size-20 shrink-0 place-items-center overflow-hidden rounded-full border border-edge bg-panel text-[24px] font-extrabold text-accent;
+}
+.cpp-photo-img { @apply size-full object-cover; }
+.cpp-photo-ctl { @apply flex flex-wrap items-center gap-2; }
+.cpp-file-btn { @apply cursor-pointer; }
+.cpp-photo-hint { @apply w-full; }
+
+/* teaching levels */
+.cpp-levels { @apply flex flex-wrap gap-2; }
+.cpp-level {
+  @apply inline-flex h-9 cursor-pointer items-center rounded-full border border-edge bg-panel px-4 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.cpp-level[data-on] { @apply border-accent/60 bg-accent/15 text-accent hover:text-accent; }
+
+/* gallery */
+.cpp-gal-grid { @apply mt-1 grid grid-cols-2 gap-3 sm:grid-cols-3 desktop:grid-cols-4; }
+.cpp-gal-cell { @apply relative flex flex-col overflow-hidden rounded-xl border border-edge bg-panel; }
+.cpp-gal-img { @apply block aspect-[4/3] w-full object-cover; }
+.cpp-gal-del {
+  @apply absolute top-1.5 right-1.5 grid size-7 cursor-pointer place-items-center rounded-full border-0 bg-black/60 text-[13px] text-white
+         transition-colors duration-150 hover:bg-danger disabled:cursor-wait disabled:opacity-50;
+}
+.cpp-gal-caption {
+  @apply w-full border-0 border-t border-edge bg-transparent px-2.5 py-2 font-sans text-caption text-fg outline-none
+         placeholder:text-fg-subtle focus:bg-raised;
+}
+.cpp-gal-add {
+  @apply flex aspect-[4/3] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-edge-strong text-fg-muted
+         transition-colors duration-150 hover:border-accent/60 hover:text-accent;
+}
+.cpp-gal-add[data-busy] { @apply cursor-wait opacity-60; }
+.cpp-gal-add-ic { @apply text-[28px] leading-none font-light; }
+.cpp-gal-add-tx { @apply text-caption font-semibold; }
+.cpp-gal-foot { @apply mt-2 flex flex-wrap items-center gap-3 text-caption text-fg-subtle; }
+.cpp-gal-err { @apply text-danger; }
+
+/* toggles */
+.cpp-toggles { @apply flex flex-col gap-3; }
+.cpp-toggle {
+  @apply flex cursor-pointer items-start gap-3 rounded-xl border border-edge bg-panel p-3.5 transition-colors duration-150 hover:border-edge-strong;
+}
+.cpp-toggle:has(:checked) { @apply border-accent/45; }
+.cpp-toggle .ui-checkbox { @apply mt-0.5 shrink-0; }
+/* Brief highlight when "Turn it on →" scrolls the form to the checkbox. */
+.cpp-toggle.is-flash { @apply border-accent motion-safe:animate-[cpp-flash_1.1s_ease-in-out_2]; }
+.cpp-toggle-text { @apply flex flex-col gap-0.5; }
+.cpp-toggle-title { @apply text-body font-semibold text-fg; }
+.cpp-toggle-sub { @apply text-small text-fg-muted; }
+
+/* actions: DOM order ghost → main; phones stack main on top */
+.cpp-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
+.cpp-actions.cpp-actions-start { @apply flex-row justify-start; }
+
+/* academy block in the plan card */
+.cpp-academy { @apply flex flex-col gap-2.5 rounded-xl border border-accent/25 bg-accent/5 p-4; }
+.cpp-academy-line { @apply text-small text-fg-muted; }
+.cpp-academy-feats { @apply m-0 grid list-none grid-cols-1 gap-1 p-0 text-small text-fg-muted sm:grid-cols-2; }
+
+/* ── wallet (hidden while COACH_FREE_PROMO is on) ── */
+.cpp-wallet { @apply relative gap-1; }
+.cpp-wallet-label { @apply relative flex items-center gap-2 text-caption font-semibold uppercase tracking-[0.06em] text-fg-subtle; }
+.cpp-wallet-value { @apply text-heading font-extrabold text-fg; }
+.cpp-wallet-foot { @apply text-small text-fg-muted; }
+.cpp-help-btn {
+  @apply grid size-5 cursor-pointer place-items-center rounded-full border border-edge bg-raised p-0 font-sans text-caption font-bold text-fg-muted hover:text-fg;
+}
+.cpp-help-backdrop { @apply fixed inset-0 z-40; }
+.cpp-help-pop {
+  @apply absolute top-7 left-0 z-50 flex w-72 max-w-[80vw] flex-col gap-2 rounded-xl border border-edge bg-panel p-3.5
+         text-small font-normal normal-case tracking-normal text-fg-muted shadow-pop;
+}
+.cpp-help-pop strong { @apply text-fg; }
+
+/* ── grow into an academy (plan card) ── */
+.cpp-grow {
+  @apply flex flex-col gap-3 rounded-xl border border-accent/25 bg-accent/5 p-4 sm:flex-row sm:items-center sm:justify-between;
+}
+.cpp-grow[data-open] { @apply sm:flex-col sm:items-stretch; }
+.cpp-grow-text { @apply flex min-w-0 flex-col gap-1; }
+.cpp-grow-form { @apply flex flex-col gap-3; }
+/* shrink-0: in the row the long text squeezed the button, and Tactical's wide
+   uppercase label was clipped at both ends. */
+.cpp-grow .ui-btn { @apply shrink-0 self-start sm:self-auto; }
+.cpp-upgrade-hint { @apply text-accent; }

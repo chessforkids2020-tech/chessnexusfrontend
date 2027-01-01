@@ -1,6 +1,7 @@
 /* styles/tokens/themes.css
  *
- * THE NINE COLOUR THEMES. Colour only — no sizes, no spacing. Layout lives in
+ * THE FIFTEEN COLOUR THEMES: nine classic palettes plus six gaming themes.
+ * Colour only — no sizes, no spacing. Layout lives in
  * layout.css and is shared by every theme.
  *
  * Selected by a `data-theme` attribute on <html>:
@@ -18,7 +19,7 @@
  *
  * There are ~6,700 rgba() calls in the in-scope code, and most are translucent
  * accents: rgba(6,182,212,0.15) borders, glows and hover washes. If a theme only
- * declared opaque colours, every one of those would stay cyan in all nine themes
+ * declared opaque colours, every one of those would stay cyan in every theme
  * and the feature would visibly half-work.
  *
  * So each theme declares its accent as a space-separated RGB triplet, and the
@@ -32,10 +33,10 @@
  *
  * obsidianGlass was supplied with six keys the others lacked (sidebarBg,
  * borderSubtle, shadowSoft, hover, active, accentGlow). Rather than special-case
- * it, all nine themes declare the full key set — the extras get sensible derived
+ * it, every theme declares the full key set — the extras get sensible derived
  * defaults elsewhere. This means no consumer ever has to ask which theme is
  * active, and a missing key can never silently render as an invalid value.
- * A unit test asserts the nine blocks stay in sync.
+ * Keep every block on the same key set.
  *
  * Themes supplied as --color-* hexes (as Obsidian Emerald, Royal Violet and
  * Gold Sovereign were) must be TRANSLATED to the raw keys before being added.
@@ -49,7 +50,7 @@
 
    Applies when data-theme is missing or unrecognised — a failed localStorage
    read, a crawler, an old prerendered page. Keeps the app dark and legible
-   rather than unstyled. Values match obsidianGlass.
+   rather than unstyled. Values match the default theme, quest.
 
    Selector is `html`, NOT `:root`, and this is load-bearing. `:root` and
    `[data-theme="…"]` have IDENTICAL specificity (0,1,0), so whichever came
@@ -60,23 +61,23 @@
    fallback should do.
    ════════════════════════════════════════════════════════════════════════ */
 html {
-  --accent-rgb: 25 198 211;
-  --accent-2-rgb: 18 168 181;
-  --success-rgb: 36 180 126;
-  --warning-rgb: 215 154 30;
-  --danger-rgb: 239 107 107;
-  --bg: #050505;
-  --surface: #151515;
-  --surface-2: #1e1e1e;
-  --sidebar-bg: #050505;
-  --text: #f2f2f2;
-  --text-muted: #9ca3af;
-  --board-dark: #1f1f1f;
-  --board-light: #737373;
+  --accent-rgb: 212 168 87;
+  --accent-2-rgb: 245 217 139;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+  --bg: #0c0a09;
+  --surface: #1a1613;
+  --surface-2: #2a2420;
+  --sidebar-bg: #0a0807;
+  --text: #e9dcc0;
+  --text-muted: #b5a68a;
+  --board-dark: #2a2420;
+  --board-light: #a8895a;
 }
 
 /* ════════════════════════════════════════════════════════════════════════
-   1. OBSIDIAN GLASS — the default. Pure obsidian dark, cyan accent.
+   1. OBSIDIAN GLASS — the original default. Pure obsidian dark, cyan accent.
    ════════════════════════════════════════════════════════════════════════ */
 [data-theme="obsidianGlass"] {
   --accent-rgb: 25 198 211;
@@ -282,6 +283,148 @@ html {
   --board-light: #a08e6b;
 }
 
+
+/* ════════════════════════════════════════════════════════════════════════
+   GAMING THEMES (10–15)
+
+   Each of these is a palette here PLUS a full visual skin in
+   src/css/ui-styles.css (fonts, card shapes, buttons, backgrounds), keyed on
+   the same data-theme id. Pages built on the shared .ui-* classes get the
+   whole skin; pages not migrated yet still get the palette below, so the
+   app never looks half-switched.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* ════════════════════════════════════════════════════════════════════════
+   10. QUEST — fantasy RPG: torch-lit stone, gold and parchment. THE DEFAULT.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="quest"] {
+  --accent-rgb: 212 168 87;
+  --accent-2-rgb: 245 217 139;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+
+  --bg: #0c0a09;
+  --surface: #1a1613;
+  --surface-2: #2a2420;
+  --sidebar-bg: #0a0807;
+
+  --text: #e9dcc0;
+  --text-muted: #b5a68a;
+
+  --board-dark: #2a2420;
+  --board-light: #a8895a;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   11. NEON — cyberpunk: electric cyan and fuchsia on midnight.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="neon"] {
+  --accent-rgb: 0 229 255;
+  --accent-2-rgb: 217 70 239;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+
+  --bg: #05040d;
+  --surface: #0d0b1a;
+  --surface-2: #16132a;
+  --sidebar-bg: #07060f;
+
+  --text: #eef2ff;
+  --text-muted: #a5a8c8;
+
+  --board-dark: #1e1b3a;
+  --board-light: #6d5bd0;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   12. ARCADE — retro pixel: yellow and pink on indigo.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="arcade"] {
+  --accent-rgb: 255 214 10;
+  --accent-2-rgb: 255 61 127;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+
+  --bg: #0d0826;
+  --surface: #1b1446;
+  --surface-2: #251c5e;
+  --sidebar-bg: #0a061e;
+
+  --text: #e6e2ff;
+  --text-muted: #a9a3dc;
+
+  --board-dark: #1b1446;
+  --board-light: #5b4bd6;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   13. RONIN — samurai ink: black ink, rice paper, vermilion.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="ronin"] {
+  --accent-rgb: 215 55 43;
+  --accent-2-rgb: 236 74 60;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 255 128 110;
+
+  --bg: #0b0a09;
+  --surface: #13110f;
+  --surface-2: #1c1916;
+  --sidebar-bg: #090807;
+
+  --text: #ece6da;
+  --text-muted: #a8a196;
+
+  --board-dark: #2a1f1a;
+  --board-light: #a8a196;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   14. PRISM — holographic foil and liquid chrome.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="prism"] {
+  --accent-rgb: 200 166 255;
+  --accent-2-rgb: 154 212 255;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+
+  --bg: #0a0a10;
+  --surface: #101018;
+  --surface-2: #181822;
+  --sidebar-bg: #08080d;
+
+  --text: #ececf4;
+  --text-muted: #a3a3b8;
+
+  --board-dark: #1e1e2a;
+  --board-light: #8a8aa0;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   15. TACTICAL — military HUD: graphite and signal orange.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="tactical"] {
+  --accent-rgb: 255 140 26;
+  --accent-2-rgb: 234 88 12;
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 248 113 113;
+
+  --bg: #09090b;
+  --surface: #0e0e11;
+  --surface-2: #18181b;
+  --sidebar-bg: #070708;
+
+  --text: #f4f4f5;
+  --text-muted: #a1a1aa;
+
+  --board-dark: #27272a;
+  --board-light: #71717a;
+}
 
 /* ════════════════════════════════════════════════════════════════════════
    DERIVED TOKENS — written once, correct for every theme.

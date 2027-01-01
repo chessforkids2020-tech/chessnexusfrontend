@@ -1,14 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { useNavigate, Link } from 'react-router-dom';
 import api from '../api';
+import '../css/study-learn.css';
+import '../css/user-study.css';
 import { t as tr } from '../i18n/LanguageContext';
 
-const typeColors = {
-  basics:     { color: 'var(--color-success)', bg: 'var(--color-success-a12)', gradient: 'linear-gradient(135deg,var(--color-accent-2),var(--color-accent))' },
-  positional: { color: '#6366f1', bg: 'rgba(99,102,241,0.15)', gradient: 'linear-gradient(135deg,#6366f1,var(--color-accent-2))' },
-  other:      { color: 'var(--color-warning)', bg: 'var(--color-warning-a12)', gradient: 'linear-gradient(135deg,var(--color-warning),var(--color-danger))' },
-};
+// The player's own studies (/my-studies). Tiles like the Study list
+// (css/study-learn.css stl-) plus css/user-study.css (pst- / mys-), on the
+// shared theme components, so every theme and gaming skin applies.
+
+// A tile's colour follows the study's type.
+const toneOf = (type) => (type === 'positional' ? 'accent' : type === 'basics' ? 'success' : 'warning');
 
 export default function MyStudiesPage() {
   const navigate = useNavigate();
@@ -40,6 +42,7 @@ export default function MyStudiesPage() {
   const openNewStudy = () => {
     setNewName(''); setNewPublic(false); setNewType('basics'); setNewErr(''); setNewOpen(true);
   };
+  const openImport = () => { setImportOpen(true); setImportErr(''); setImportOk(''); };
 
   const createStudy = async () => {
     if (!newName.trim()) { setNewErr(tr('Give your study a name')); return; }
@@ -50,7 +53,7 @@ export default function MyStudiesPage() {
       // Straight into the empty chapter, where "Create First Position" waits.
       navigate(`/my-studies/${s.data._id}/chapter/${c.data.chapter._id}`);
     } catch (e) {
-      setNewErr(e.response?.data?.error || 'Could not create the study.');
+      setNewErr(e.response?.data?.error || tr('Could not create the study.'));
       setNewBusy(false);
     }
   };
@@ -71,274 +74,149 @@ export default function MyStudiesPage() {
       setImportOk(tr("✓ Imported “{name}” — chapter “{chapter}” with {positions} position(s).", { name: r.data.name, chapter: r.data.chapter, positions: r.data.positions }));
       setImportUrl(''); setImportName(''); setImportChapter('');
       await loadStudies();
-      // Jump into the freshly imported study after a beat so they see it.
+      // Close after a beat so they see it.
       setTimeout(() => { setImportOpen(false); setImportOk(''); }, 1400);
     } catch (e) {
-      setImportErr(e.response?.data?.error || 'Could not import that study.');
+      setImportErr(e.response?.data?.error || tr('Could not import that study.'));
     } finally { setImportBusy(false); }
   };
 
-  useEffect(() => {
-    api.get('/api/user-studies/mine')
-      .then(res => setStudies(res.data || []))
-      .catch(() => setError(tr('Failed to load your studies')))
-      .finally(() => setLoading(false));
-  }, []);
+  useEffect(() => { loadStudies(); }, []);
 
   const displayed = studies.filter(s => {
     if (filter === 'private') return !s.isPublic;
     if (filter === 'public') return s.isPublic;
     return true;
   });
-
-  const cardStyle = {
-    background: 'rgba(15,15,15,0.8)',
-    border: '1px solid var(--color-white-a07)',
-    borderRadius: 'var(--radius-xl)',
-    backdropFilter: 'blur(20px)',
-    overflow: 'hidden',
-  };
+  const count = displayed.length;
 
   return (
-    <div style={{ background: 'var(--color-bg)', minHeight: '100vh', padding: '24px 20px', fontFamily: "'Segoe UI', sans-serif", color: 'var(--color-text)' }}>
-      <div style={{ position: 'fixed', inset: 0, background: 'radial-gradient(circle at 50% 20%, rgba(99,102,241,0.08) 0%, transparent 50%)', pointerEvents: 'none', zIndex: 0 }} />
-      <div style={{ maxWidth: 1100, margin: '0 auto', position: 'relative', zIndex: 1 }}>
+    <div className="ui-theme ui-page stl-page pst-page mys-page">
+      <div className="ui-container pst-wrap">
+        <header className="stl-head pst-head mys-head">
+          <Link to="/study" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon stl-back" aria-label={tr("Back to Study")} title={tr("Back to Study")}>←</Link>
+          <div className="mys-title">
+            <h1 className="ui-page-title stl-title">{tr("📚 My Studies")}</h1>
+            <p className="mys-sub">{tr("Your private & public position studies")}</p>
+          </div>
+          <div className="mys-actions">
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={openImport}>{tr("♞ Import from Lichess")}</button>
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => navigate('/create-position')}>{tr("+ Add Position")}</button>
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={openNewStudy}>{tr("+ New Study")}</button>
+          </div>
+        </header>
 
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 28, flexWrap: 'wrap' }}>
-          <button onClick={() => navigate(-1)} style={{ padding: '8px 16px', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a10)', borderRadius: 'var(--radius-md)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}>
-            {tr("← Back")}
-          </button>
-          <div>
-            <div style={{ fontSize: 26, fontWeight: 900, color: 'var(--color-accent-2)' }}>{tr("📚 My Studies")}</div>
-            <div style={{ fontSize: 13, color: 'var(--color-text-faint)', marginTop: 2 }}>Your private &amp; public position studies</div>
+        {/* All / Private / Public */}
+        <div className="mys-tabs">
+          <div className="mys-tab-group" role="group" aria-label={tr("Show")}>
+            {[['all', tr('📋 All')], ['private', tr('🔒 Private')], ['public', tr('🌐 Public')]].map(([val, label]) => (
+              <button key={val} type="button" className="mys-tab" aria-pressed={filter === val} onClick={() => setFilter(val)}>{label}</button>
+            ))}
           </div>
-          <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button
-              onClick={() => { setImportOpen(true); setImportErr(''); setImportOk(''); }}
-              style={{ padding: '12px 20px', background: 'rgba(45,212,191,0.12)', border: '1px solid rgba(45,212,191,0.4)', borderRadius: 'var(--radius-lg)', color: '#5eead4', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
-            >
-              {tr("♞ Import from Lichess")}
-            </button>
-            <button
-              onClick={() => navigate('/create-position')}
-              style={{ padding: '12px 22px', background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', borderRadius: 'var(--radius-lg)', color: 'var(--color-accent-2)', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}
-            >
-              {tr("+ Add Position")}
-            </button>
-            <button
-              onClick={openNewStudy}
-              style={{ padding: '12px 22px', background: 'linear-gradient(135deg,var(--color-accent-2),var(--color-accent))', border: 'none', borderRadius: 'var(--radius-lg)', color: '#04211d', fontSize: 14, fontWeight: 800, cursor: 'pointer' }}
-            >
-              {tr("+ New Study")}
-            </button>
-          </div>
+          <span className="pst-count">{count} {tr("stud")}{count !== 1 ? 'ies' : 'y'}</span>
         </div>
 
-        {/* New-study modal */}
-        {newOpen && (
-          <div
-            onClick={() => !newBusy && setNewOpen(false)}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(3,7,12,0.72)', backdropFilter: 'blur(3px)', display: 'grid', placeItems: 'center', zIndex: 9500, padding: 16 }}
-          >
-            <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 420, background: '#0f1520', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 'var(--radius-xl)', padding: 22 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: 'var(--color-accent-2)', marginBottom: 6 }}>{tr("📚 New study")}</div>
-              <div style={{ fontSize: 13, color: 'var(--color-text-muted)', lineHeight: 1.6, marginBottom: 16 }}>
-                {tr("We'll make")} <b>{tr("Chapter 1")}</b> {tr("for you. Add positions, then just play the moves on the board — it's saved automatically.")}
-              </div>
-              <input
-                autoFocus
-                value={newName}
-                onChange={e => setNewName(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !newBusy) createStudy(); }}
-                placeholder={tr("Study name (e.g. Mate in 2 for beginners)")}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, marginBottom: 12 }}
-              />
-              <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-                {[[false, '🔒 Private', 'Only you'], [true, '🌐 Public', 'Anyone can study it']].map(([pub, label, hint]) => {
-                  const on = newPublic === pub;
-                  return (
-                    <button
-                      key={label}
-                      onClick={() => setNewPublic(pub)}
-                      style={{ flex: 1, padding: '9px 6px', borderRadius: 'var(--radius-md)', border: `1px solid ${on ? 'var(--color-accent-2)' : 'var(--color-white-a10)'}`, background: on ? 'rgba(99,102,241,0.18)' : 'transparent', color: on ? 'var(--color-accent-2)' : 'var(--color-text-faint)', cursor: 'pointer', fontSize: 13, fontWeight: on ? 700 : 500 }}
-                    >{label}<div style={{ fontSize: 10.5, fontWeight: 400, opacity: 0.8 }}>{hint}</div></button>
-                  );
-                })}
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--color-text-faint)', marginBottom: 14 }}>
-                {tr("Category:")}
-                {[['basics', '📗 Basics'], ['positional', '📘 Positional']].map(([t, label]) => (
-                  <button
-                    key={t}
-                    onClick={() => setNewType(t)}
-                    style={{ padding: '3px 10px', borderRadius: 999, border: `1px solid ${newType === t ? 'var(--color-warning)' : 'var(--color-white-a10)'}`, background: newType === t ? 'var(--color-warning-a12)' : 'transparent', color: newType === t ? 'var(--color-warning)' : 'var(--color-text-faint)', cursor: 'pointer', fontSize: 11.5, fontWeight: 600 }}
-                  >{label}</button>
-                ))}
-              </div>
-              {newErr && <div style={{ color: 'var(--color-danger)', fontSize: 13, marginBottom: 10 }}>{newErr}</div>}
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button
-                  onClick={createStudy}
-                  disabled={newBusy}
-                  style={{ flex: 1, padding: '11px', borderRadius: 'var(--radius-md)', border: 'none', background: 'linear-gradient(135deg,var(--color-accent),var(--color-accent-2))', color: '#04211d', fontWeight: 800, fontSize: 14, cursor: newBusy ? 'default' : 'pointer', opacity: newBusy ? 0.6 : 1 }}
-                >
-                  {newBusy ? tr('Creating…') : tr('Create study')}
-                </button>
-                <button
-                  onClick={() => !newBusy && setNewOpen(false)}
-                  style={{ padding: '11px 18px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, cursor: 'pointer' }}
-                >
-                  {tr("Cancel")}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Import-from-Lichess modal */}
-        {importOpen && (
-          <div
-            onClick={() => !importBusy && setImportOpen(false)}
-            style={{ position: 'fixed', inset: 0, background: 'rgba(3,7,12,0.72)', backdropFilter: 'blur(3px)', display: 'grid', placeItems: 'center', zIndex: 9500, padding: 16 }}
-          >
-            <div onClick={e => e.stopPropagation()} style={{ width: '100%', maxWidth: 460, background: '#0f1520', border: '1px solid rgba(45,212,191,0.3)', borderRadius: 'var(--radius-xl)', padding: 22 }}>
-              <div style={{ fontSize: 18, fontWeight: 800, color: '#5eead4', marginBottom: 6 }}>{tr("♞ Import a Lichess study")}</div>
-              <div style={{ fontSize: 13, color: 'var(--color-text-muted)', lineHeight: 1.6, marginBottom: 16 }}>
-                {tr("Paste a")} <b>{tr("public")}</b> {tr("(or unlisted) Lichess study link. It becomes")} <b>{tr("one study with one chapter")}</b> {tr("here, and each Lichess chapter becomes a")} <b>{tr("position")}</b> {tr("inside it — ready to teach in the live classroom. Private studies won’t import — make it public/unlisted on Lichess first.")}
-              </div>
-              <input
-                autoFocus
-                value={importUrl}
-                onChange={e => setImportUrl(e.target.value)}
-                placeholder="https://lichess.org/study/AbCdEfGh"
-                style={{ width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, marginBottom: 10 }}
-              />
-              <input
-                value={importName}
-                onChange={e => setImportName(e.target.value)}
-                placeholder={tr("Name for this study (optional)")}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, marginBottom: 10 }}
-              />
-              <input
-                value={importChapter}
-                onChange={e => setImportChapter(e.target.value)}
-                placeholder={tr("Name for the chapter (optional)")}
-                style={{ width: '100%', boxSizing: 'border-box', padding: '11px 13px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, marginBottom: 12 }}
-              />
-              {importErr && <div style={{ color: 'var(--color-danger)', fontSize: 13, marginBottom: 10 }}>{importErr}</div>}
-              {importOk && <div style={{ color: 'var(--color-success)', fontSize: 13, marginBottom: 10 }}>{importOk}</div>}
-              <div style={{ display: 'flex', gap: 10 }}>
-                <button
-                  onClick={runImport}
-                  disabled={importBusy || !importUrl.trim()}
-                  style={{ flex: 1, padding: '11px', borderRadius: 'var(--radius-md)', border: 'none', background: 'linear-gradient(135deg,var(--color-accent),var(--color-accent-2))', color: '#04211d', fontWeight: 800, fontSize: 14, cursor: importBusy ? 'default' : 'pointer', opacity: (importBusy || !importUrl.trim()) ? 0.6 : 1 }}
-                >
-                  {importBusy ? tr('Importing…') : tr('Import study')}
-                </button>
-                <button
-                  onClick={() => !importBusy && setImportOpen(false)}
-                  style={{ padding: '11px 18px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', fontSize: 14, cursor: 'pointer' }}
-                >
-                  {tr("Cancel")}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Filter tabs */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 24 }}>
-          {[['all', '📋 All'], ['private', '🔒 Private'], ['public', '🌐 Public']].map(([val, label]) => (
-            <button
-              key={val}
-              onClick={() => setFilter(val)}
-              style={{ padding: '7px 18px', borderRadius: 'var(--radius-2xl)', border: `1px solid ${filter === val ? 'var(--color-accent-2)' : 'var(--color-white-a10)'}`, background: filter === val ? 'rgba(99,102,241,0.2)' : 'transparent', color: filter === val ? 'var(--color-accent-2)' : 'var(--color-text-faint)', cursor: 'pointer', fontSize: 13, fontWeight: filter === val ? 700 : 400 }}
-            >{label}</button>
-          ))}
-          <span style={{ marginLeft: 'auto', fontSize: 13, color: 'var(--color-text-faint)', alignSelf: 'center' }}>{displayed.length} {tr("stud")}{displayed.length !== 1 ? 'ies' : 'y'}</span>
-        </div>
-
-        {error && <div style={{ color: 'var(--color-danger)', marginBottom: 16, fontSize: 14 }}>{error}</div>}
+        {error && <div className="ui-alert ui-alert-error mys-err" role="alert">{error}</div>}
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: 60, color: 'var(--color-text-faint)' }}>{tr("Loading...")}</div>
-        ) : displayed.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '80px 40px', ...cardStyle }}>
-            <div style={{ fontSize: 48, marginBottom: 12 }}>📚</div>
-            <div style={{ fontSize: 20, fontWeight: 700, color: 'var(--color-accent-2)', marginBottom: 8 }}>
-              {filter === 'all' ? 'No studies yet' : tr("No {filter} studies", { filter: filter })}
-            </div>
-            <div style={{ color: 'var(--color-text-faint)', marginBottom: 24, fontSize: 14 }}>
-              {tr("Start a study, add positions, and play the solution on the board — it's recorded for you.")}
-            </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button onClick={openNewStudy} style={{ padding: '14px 32px', background: 'linear-gradient(135deg,var(--color-accent-2),var(--color-accent))', border: 'none', borderRadius: 'var(--radius-lg)', color: '#04211d', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>
-                {tr("+ New Study")}
-              </button>
-              <button onClick={() => navigate('/create-position')} style={{ padding: '14px 32px', background: 'rgba(99,102,241,0.15)', border: '1px solid rgba(99,102,241,0.4)', borderRadius: 'var(--radius-lg)', color: 'var(--color-accent-2)', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>
-                {tr("+ Create Position")}
-              </button>
+          <div className="stl-state" role="status"><span className="ui-spinner" /> {tr("Loading...")}</div>
+        ) : count === 0 ? (
+          <div className="ui-card mys-empty">
+            <span className="ui-empty-icon" aria-hidden="true">📚</span>
+            <p className="ui-empty-title">{filter === 'all' ? tr('No studies yet') : tr("No {filter} studies", { filter })}</p>
+            <p className="mys-empty-text">{tr("Start a study, add positions, and play the solution on the board — it's recorded for you.")}</p>
+            <div className="mys-empty-btns">
+              <button type="button" className="ui-btn ui-btn-primary" onClick={openNewStudy}>{tr("+ New Study")}</button>
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => navigate('/create-position')}>{tr("+ Create Position")}</button>
             </div>
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 20 }}>
-            {displayed.map((study, i) => {
-              const tc = typeColors[study.studyType] || typeColors.other;
-              return (
-                <motion.div
-                  key={study._id}
-                  initial={{ y: 20, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                  transition={{ delay: i * 0.04 }}
-                  whileHover={{ y: -4, boxShadow: `0 12px 40px ${tc.bg}` }}
-                  onClick={() => navigate(`/my-studies/${study._id}`)}
-                  style={{ ...cardStyle, cursor: 'pointer', position: 'relative' }}
-                >
-                  {/* Accent top bar */}
-                  <div style={{ height: 4, background: tc.gradient }} />
-
-                  <div style={{ padding: '18px 18px 16px' }}>
-                    {/* Badges */}
-                    <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexWrap: 'wrap' }}>
-                      <span style={{ padding: '2px 9px', background: tc.bg, borderRadius: 'var(--radius-sm)', fontSize: 11, color: tc.color, fontWeight: 700, textTransform: 'capitalize' }}>
-                        {study.studyType || 'study'}
-                      </span>
-                      <span style={{ padding: '2px 9px', background: study.isPublic ? 'var(--color-success-a12)' : 'rgba(107,114,128,0.15)', borderRadius: 'var(--radius-sm)', fontSize: 11, color: study.isPublic ? 'var(--color-success)' : 'var(--color-text-muted)', fontWeight: 600 }}>
-                        {study.isPublic ? tr('🌐 Public') : tr('🔒 Private')}
-                      </span>
-                    </div>
-
-                    {/* Name */}
-                    <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--color-text)', marginBottom: 10, lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-                      {study.name}
-                    </div>
-
-                    {/* Stats */}
-                    <div style={{ display: 'flex', gap: 14, marginBottom: 14 }}>
-                      <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: tc.color }}>{study.chapterCount || 0}</div>
-                        <div style={{ fontSize: 11, color: 'var(--color-text-faint)' }}>{tr("Chapters")}</div>
-                      </div>
-                      <div style={{ textAlign: 'center' }}>
-                        <div style={{ fontSize: 18, fontWeight: 800, color: tc.color }}>{study.puzzleCount || 0}</div>
-                        <div style={{ fontSize: 11, color: 'var(--color-text-faint)' }}>{tr("Positions")}</div>
-                      </div>
-                    </div>
-
-                    <div style={{ fontSize: 12, color: 'var(--color-text-faint)' }}>
-                      {new Date(study.updatedAt).toLocaleDateString()}
-                    </div>
+          <ol className="stl-grid">
+            {displayed.map((study) => (
+              <li key={study._id} className="ui-card stl-card" data-tone={toneOf(study.studyType)}>
+                <div className="stl-card-in">
+                  <span className="stl-glyph" aria-hidden="true">♜</span>
+                  <div className="pst-meta">
+                    <span className="stl-num pst-type">{study.studyType || 'study'}</span>
+                    <span className="mys-vis" data-public={study.isPublic ? 'true' : 'false'}>{study.isPublic ? tr('🌐 Public') : tr('🔒 Private')}</span>
                   </div>
-
-                  {/* Open caret */}
-                  <div style={{ position: 'absolute', bottom: 16, right: 18, fontSize: 18, color: tc.color, opacity: 0.6 }}>→</div>
-                </motion.div>
-              );
-            })}
-          </div>
+                  <h2 className="stl-title mys-name">
+                    <Link to={`/my-studies/${study._id}`} className="stl-link">{study.name}</Link>
+                  </h2>
+                  <div className="pst-meta">
+                    <span className="pst-stat">📂 <b>{study.chapterCount || 0}</b> {tr("Chapters")}</span>
+                    <span className="pst-stat">🎯 <b>{study.puzzleCount || 0}</b> {tr("Positions")}</span>
+                  </div>
+                  <p className="pst-by">{study.updatedAt ? new Date(study.updatedAt).toLocaleDateString() : ''}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
         )}
       </div>
+
+      {/* New study */}
+      {newOpen && (
+        <div className="usd-scrim" onClick={() => !newBusy && setNewOpen(false)}>
+          <div className="ui-card mys-dialog" role="dialog" aria-modal="true" aria-labelledby="mys-new-title" onClick={e => e.stopPropagation()}>
+            <h2 className="mys-dialog-title" id="mys-new-title">{tr("📚 New study")}</h2>
+            <p className="mys-dialog-text">
+              {tr("We'll make")} <b>{tr("Chapter 1")}</b> {tr("for you. Add positions, then just play the moves on the board — it's saved automatically.")}
+            </p>
+            <input
+              className="ui-input"
+              autoFocus
+              value={newName}
+              onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter' && !newBusy) createStudy(); }}
+              placeholder={tr("Study name (e.g. Mate in 2 for beginners)")}
+              aria-label={tr("Study name (e.g. Mate in 2 for beginners)")}
+            />
+            <div className="mys-vis-pick" role="group" aria-label={tr("Who can see it")}>
+              {[[false, tr('🔒 Private'), tr('Only you')], [true, tr('🌐 Public'), tr('Anyone can study it')]].map(([pub, label, hint]) => (
+                <button key={String(pub)} type="button" className="mys-pick" aria-pressed={newPublic === pub} onClick={() => setNewPublic(pub)}>
+                  {label}<span className="mys-pick-hint">{hint}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mys-cat" role="group" aria-label={tr("Category:")}>
+              <span>{tr("Category:")}</span>
+              {[['basics', tr('📗 Basics')], ['positional', tr('📘 Positional')]].map(([t, label]) => (
+                <button key={t} type="button" className="mys-tab is-small" aria-pressed={newType === t} onClick={() => setNewType(t)}>{label}</button>
+              ))}
+            </div>
+            {newErr && <p className="usd-err" role="alert">{newErr}</p>}
+            <div className="mys-dialog-btns">
+              <button type="button" className="ui-btn ui-btn-primary" onClick={createStudy} disabled={newBusy}>{newBusy ? tr('Creating…') : tr('Create study')}</button>
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => !newBusy && setNewOpen(false)}>{tr("Cancel")}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import a Lichess study */}
+      {importOpen && (
+        <div className="usd-scrim" onClick={() => !importBusy && setImportOpen(false)}>
+          <div className="ui-card mys-dialog" role="dialog" aria-modal="true" aria-labelledby="mys-imp-title" onClick={e => e.stopPropagation()}>
+            <h2 className="mys-dialog-title" id="mys-imp-title">{tr("♞ Import a Lichess study")}</h2>
+            <p className="mys-dialog-text">
+              {tr("Paste a")} <b>{tr("public")}</b> {tr("(or unlisted) Lichess study link. It becomes")} <b>{tr("one study with one chapter")}</b> {tr("here, and each Lichess chapter becomes a")} <b>{tr("position")}</b> {tr("inside it — ready to teach in the live classroom. Private studies won’t import — make it public/unlisted on Lichess first.")}
+            </p>
+            <input className="ui-input" autoFocus value={importUrl} onChange={e => setImportUrl(e.target.value)}
+                   placeholder="https://lichess.org/study/AbCdEfGh" aria-label={tr("♞ Import a Lichess study")} />
+            <input className="ui-input" value={importName} onChange={e => setImportName(e.target.value)}
+                   placeholder={tr("Name for this study (optional)")} aria-label={tr("Name for this study (optional)")} />
+            <input className="ui-input" value={importChapter} onChange={e => setImportChapter(e.target.value)}
+                   placeholder={tr("Name for the chapter (optional)")} aria-label={tr("Name for the chapter (optional)")} />
+            {importErr && <p className="usd-err" role="alert">{importErr}</p>}
+            {importOk && <p className="usd-err is-ok" role="status">{importOk}</p>}
+            <div className="mys-dialog-btns">
+              <button type="button" className="ui-btn ui-btn-primary" onClick={runImport} disabled={importBusy || !importUrl.trim()}>{importBusy ? tr('Importing…') : tr('Import study')}</button>
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => !importBusy && setImportOpen(false)}>{tr("Cancel")}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

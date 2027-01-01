@@ -1,101 +1,47 @@
-/* Floating coach message button + popup. */
+/* Floating coach message button + the popup that holds <CoachChat>.
+ * (The chat itself, .cchat, has its own stylesheet.) Theme tokens. */
+
+@reference "../../styles/tailwind.css";
 
 .ccfab {
-  position: fixed;
-  bottom: 24px;
-  right: 24px;
-  z-index: 4000;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 20px 12px 16px;
-  background: linear-gradient(135deg, #059669, #10b981);
-  color: #fff;
-  border: none;
-  border-radius: var(--radius-pill);
-  font-size: 15px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 8px 28px rgba(16, 185, 129, 0.4);
-  transition: transform 0.15s, box-shadow 0.15s;
+  @apply fixed right-6 bottom-6 z-[4000] m-0 flex cursor-pointer items-center gap-2 rounded-full border-0 py-3 pr-5 pl-4
+         font-sans text-[15px] font-bold text-on-accent
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)))]
+         transition-[transform,translate,opacity,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-0 hover:text-on-accent active:translate-y-0
+         max-[720px]:p-3.5 motion-safe:animate-[ccfab-in_0.4s_ease-out_0.4s_backwards];
+  box-shadow: 0 8px 28px rgb(var(--accent-rgb) / 0.4);
 }
-.ccfab:hover { transform: translateY(-2px); box-shadow: 0 12px 34px rgba(16, 185, 129, 0.5); }
-.ccfab:active { transform: translateY(0); }
-.ccfab-icon { font-size: 20px; line-height: 1; }
-.ccfab-label { line-height: 1; }
+.ccfab:hover { box-shadow: 0 12px 34px rgb(var(--accent-rgb) / 0.5); }
+/* Hidden while scrolling down (see CoachChatFab.jsx). The entry animation only
+   fills backwards, so it doesn't pin opacity/transform over this state. */
+.ccfab.is-hidden { @apply pointer-events-none translate-y-[160%] opacity-0 hover:translate-y-[160%]; }
+/* In-flow room at the end of the page (button height + its bottom offset). */
+.ccfab-spacer { @apply h-20 shrink-0; }
+@keyframes ccfab-in { from { opacity: 0; transform: translateY(16px) scale(0.9); } to { opacity: 1; transform: none; } }
+.ccfab-icon { @apply text-[20px] leading-none; }
+.ccfab-label { @apply leading-none max-[720px]:hidden; }
 
 .ccfab-badge {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  background: #ef4444;
-  color: #fff;
-  border: 2px solid #0a0a0a;
-  border-radius: var(--radius-lg);
-  font-size: 12px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  @apply absolute -top-1.5 -right-1.5 flex h-[22px] min-w-[22px] items-center justify-center rounded-full border-2 border-[#0a0a0a] bg-danger px-1.5
+         text-[12px] font-extrabold text-white;
 }
 
 /* ── Popup ───────────────────────────────────────────────────────────── */
 .ccfab-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 4500;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 24px;
+  @apply fixed inset-0 z-[4500] flex items-center justify-center bg-black/60 p-6 backdrop-blur-sm
+         max-[720px]:items-stretch max-[720px]:justify-stretch max-[720px]:p-0;
 }
 .ccfab-popup {
-  position: relative;
-  width: 100%;
-  max-width: 900px;
-  /* Fixed-size card so the chat inside always has room (fills 100% of this). */
-  height: 640px;
-  max-height: 86vh;
-  display: flex;
-  flex-direction: column;
-  background: #0f0f0f;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: var(--radius-xl);
-  overflow: hidden;
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.7);
+  @apply relative flex h-[640px] max-h-[86vh] w-full max-w-[900px] flex-col overflow-hidden rounded-2xl border border-edge-strong bg-panel shadow-pop
+         max-[720px]:h-full max-[720px]:max-h-none max-[720px]:max-w-none max-[720px]:rounded-none
+         motion-safe:animate-[ccfab-pop_0.22s_ease-out];
 }
-/* Close button floated at the top-right corner of the message card. */
+@keyframes ccfab-pop { from { opacity: 0; transform: translateY(10px) scale(0.98); } to { opacity: 1; transform: none; } }
 .ccfab-close {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 5;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #d1d5db;
-  font-size: 16px;
-  cursor: pointer;
-  line-height: 1;
-  width: 30px;
-  height: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-md);
+  @apply absolute top-2.5 right-2.5 z-[5] m-0 flex size-[30px] cursor-pointer items-center justify-center rounded-md border border-edge bg-black/45 p-0
+         text-[16px] leading-none text-fg-muted hover:border-edge-strong hover:bg-black/70 hover:text-fg;
 }
-.ccfab-close:hover { color: #fff; background: rgba(0, 0, 0, 0.7); }
-.ccfab-popup-body { flex: 1; min-height: 0; overflow: hidden; padding: 14px; }
+.ccfab-popup-body { @apply min-h-0 flex-1 overflow-hidden p-3.5; }
 
 /* Let the chat fill the popup height instead of its default fixed height. */
-.ccfab-popup-body .cchat { height: 100%; max-height: none; }
-
-@media (max-width: 720px) {
-  .ccfab-overlay { padding: 0; align-items: stretch; justify-content: stretch; }
-  .ccfab-popup { max-width: none; max-height: none; border-radius: 0; height: 100%; }
-  .ccfab-label { display: none; }
-  .ccfab { padding: 14px; }
-}
+.ccfab-popup-body .cchat { @apply h-full max-h-none; }

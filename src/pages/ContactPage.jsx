@@ -1,93 +1,128 @@
 import React, { useState } from "react";
 import api from '../api';
 import SEO from '../components/SEO';
-import "./ContactPage.css";
 import { t as tr } from '../i18n/LanguageContext';
+// Modern theme: shared .ui-* components (css/ui.css, loaded globally) plus the
+// few page-only rules in css/contact.css.
+import '../css/contact.css';
+
+const EMPTY = { name: '', email: '', message: '' };
 
 export default function ContactPage() {
-  const [newContact, setNewContact] = useState({ name: '', email: '', message: '' });
-  const [contactStatus, setContactStatus] = useState('');
+  const [form, setForm] = useState(EMPTY);
+  const [sending, setSending] = useState(false);
+  // { kind: 'success' | 'error', text } — kind is tracked separately because the
+  // text is translated, so it can't be inspected to decide the colour.
+  const [status, setStatus] = useState(null);
 
-  const handleNewContactSubmit = async (e) => {
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setContactStatus('');
+    if (sending) return;
+    setStatus(null);
+    setSending(true);
+    const failed = { kind: 'error', text: tr('Failed to send message. Please try again.') };
     try {
-      const res = await api.post('/api/public/contact', newContact);
+      const res = await api.post('/api/public/contact', form);
       if (res.data && res.data.ok) {
-        setContactStatus(tr('Message sent successfully!'));
-        setNewContact({ name: '', email: '', message: '' });
+        setStatus({ kind: 'success', text: tr('Message sent successfully!') });
+        setForm(EMPTY);
       } else {
-        setContactStatus(tr('Failed to send message. Please try again.'));
+        setStatus(failed);
       }
-    } catch (err) {
-      setContactStatus(tr('Failed to send message. Please try again.'));
+    } catch {
+      setStatus(failed);
+    } finally {
+      setSending(false);
     }
   };
 
   return (
-    <div className="contact-page-container">
+    <div className="ui-theme ui-page">
       <SEO
         title={tr("Contact Us — Chess Nexus")}
         description={tr("Get in touch with the Chess Nexus team. Report issues, suggest features, or ask questions about our free online chess platform.")}
         canonical="/contact"
       />
-      <div className="contact-page-content">
-        <h1 className="contact-page-title">
-          <span className="title-icon">💬</span>
-          {tr("Contact Us")}
-        </h1>
 
-        <div className="contact-admin-section">
+      <div className="ui-container ui-container-narrow">
+        <header className="ui-page-header ui-page-header-center">
+          <p className="ui-eyebrow">{tr("Support")}</p>
+          <h1 className="ui-page-title">{tr("Contact Us")}</h1>
+          <p className="ui-page-subtitle">
+            {tr("Questions, bug reports or feature ideas: we read every message.")}
+          </p>
+        </header>
 
-          <div className="contact-grid">
-            {/* Form Box */}
-            <div className="contact-form-box">
-              <h3 className="form-box-title">{tr("Send your Message")}</h3>
-              <form className="contact-form" onSubmit={handleNewContactSubmit}>
-                <div className="form-group">
-                  <label htmlFor="new-name">{tr("Name")}</label>
+        <div className="ui-card">
+          <div className="ui-card-body">
+            <div className="ui-card-header">
+              <h2 className="ui-card-title">{tr("Send your Message")}</h2>
+            </div>
+
+            <form className="ui-form" onSubmit={handleSubmit}>
+              <div className="ui-form-row">
+                <div className="ui-field">
+                  <label htmlFor="contact-name" className="ui-label">{tr("Name")}</label>
                   <input
                     type="text"
-                    id="new-name"
+                    id="contact-name"
+                    name="name"
+                    autoComplete="name"
+                    className="ui-input"
                     placeholder={tr("Enter your name")}
-                    value={newContact.name}
-                    onChange={e => setNewContact({ ...newContact, name: e.target.value })}
+                    value={form.name}
+                    onChange={update('name')}
                     required
                   />
                 </div>
-                <div className="form-group">
-                  <label htmlFor="new-email">{tr("Email")}</label>
+                <div className="ui-field">
+                  <label htmlFor="contact-email" className="ui-label">{tr("Email")}</label>
                   <input
                     type="email"
-                    id="new-email"
+                    id="contact-email"
+                    name="email"
+                    autoComplete="email"
+                    className="ui-input"
                     placeholder={tr("Enter your email")}
-                    value={newContact.email}
-                    onChange={e => setNewContact({ ...newContact, email: e.target.value })}
+                    value={form.email}
+                    onChange={update('email')}
                     required
                   />
                 </div>
-                <div className="form-group">
-                  <label htmlFor="new-message">{tr("Message")}</label>
-                  <textarea
-                    id="new-message"
-                    placeholder={tr("Write your message here...")}
-                    value={newContact.message}
-                    onChange={e => setNewContact({ ...newContact, message: e.target.value })}
-                    rows="5"
-                    required
-                  ></textarea>
-                </div>
-                <button type="submit" className="submit-btn">
-                  <span>{tr("Send Message")}</span>
-                  <span className="btn-arrow">→</span>
+              </div>
+
+              <div className="ui-field">
+                <label htmlFor="contact-message" className="ui-label">{tr("Message")}</label>
+                <textarea
+                  id="contact-message"
+                  name="message"
+                  className="ui-textarea"
+                  placeholder={tr("Write your message here...")}
+                  value={form.message}
+                  onChange={update('message')}
+                  rows={6}
+                  required
+                />
+              </div>
+
+              {status && (
+                <p
+                  role={status.kind === 'error' ? 'alert' : 'status'}
+                  className={`ui-alert ${status.kind === 'success' ? 'ui-alert-success' : 'ui-alert-error'}`}
+                >
+                  {status.text}
+                </p>
+              )}
+
+              <div className="contact-actions">
+                <button type="submit" className="ui-btn ui-btn-primary contact-submit" disabled={sending}>
+                  {sending && <span className="ui-spinner" aria-hidden="true" />}
+                  {sending ? tr("Sending…") : tr("Send Message")}
                 </button>
-                {contactStatus && (
-                  <p className={`submit-message ${contactStatus.includes('success') ? 'success' : 'error'}`}>
-                    {contactStatus}
-                  </p>
-                )}
-              </form>
-            </div>
+              </div>
+            </form>
           </div>
         </div>
       </div>

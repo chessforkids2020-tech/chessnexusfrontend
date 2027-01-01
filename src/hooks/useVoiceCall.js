@@ -1,5 +1,7 @@
 // hooks/useVoiceCall.js
-// Audio-only LiveKit call (friend-game voice). Mic in, remote voices out.
+// Audio-only LiveKit call (friend-game voice, Study Duel room audio). Mic in,
+// remote voices out. `speakers` / `members` list participant identities
+// (= user ids) for group calls; the friend game only uses peerIn/peerSpeaking.
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 // Same capture settings as the live classroom mic (48 kHz mono matches RNNoise).
@@ -35,6 +37,8 @@ export default function useVoiceCall() {
   const [peerIn, setPeerIn] = useState(false);
   const [peerSpeaking, setPeerSpeaking] = useState(false);
   const [meSpeaking, setMeSpeaking] = useState(false);
+  const [speakers, setSpeakers] = useState([]);   // identities talking right now (incl. you)
+  const [members, setMembers] = useState([]);     // identities of the others in the call
   const [audioBlocked, setAudioBlocked] = useState(false);
   // AUTOMATIC (owner, 2026-11-27): the AI noise cleanup (DeepFilterNet/RNNoise +
   // closest-voice gate, lib/noiseSuppression.js) always runs — no user switch, same
@@ -63,7 +67,10 @@ export default function useVoiceCall() {
       publishDefaults: { dtx: true, red: true },
     });
     roomRef.current = r;
-    const syncPeers = () => setPeerIn(r.remoteParticipants.size > 0);
+    const syncPeers = () => {
+      setPeerIn(r.remoteParticipants.size > 0);
+      setMembers([...r.remoteParticipants.values()].map(p => p.identity));
+    };
 
     r.on(RoomEvent.TrackSubscribed, (track) => {
       if (track.kind !== Track.Kind.Audio) return;
@@ -81,6 +88,7 @@ export default function useVoiceCall() {
       .on(RoomEvent.ActiveSpeakersChanged, (sp) => {
         setPeerSpeaking(sp.some(p => !p.isLocal));
         setMeSpeaking(sp.some(p => p.isLocal));
+        setSpeakers(sp.map(p => p.identity));
       })
       .on(RoomEvent.Reconnecting, () => setState('reconnecting'))
       .on(RoomEvent.Reconnected, () => setState('connected'))
@@ -90,6 +98,7 @@ export default function useVoiceCall() {
         roomRef.current = null;
         removeAudio();
         setPeerIn(false); setPeerSpeaking(false); setMeSpeaking(false); setMicOn(false);
+        setSpeakers([]); setMembers([]);
         // Not our own Leave → the call dropped; offer a rejoin instead of going silent.
         setState(leavingRef.current ? 'idle' : 'dropped');
       });
@@ -127,6 +136,7 @@ export default function useVoiceCall() {
     roomRef.current = null;
     removeAudio();
     setPeerIn(false); setPeerSpeaking(false); setMeSpeaking(false); setMicOn(false);
+    setSpeakers([]); setMembers([]);
     setState('idle');
     setError('');
   }, []);
@@ -165,5 +175,5 @@ export default function useVoiceCall() {
     removeAudio();
   }, []);
 
-  return { state, error, micOn, peerIn, peerSpeaking, meSpeaking, audioBlocked, noiseOn, join, leave, toggleMic, toggleNoise, enableAudio };
+  return { state, error, micOn, peerIn, peerSpeaking, meSpeaking, speakers, members, audioBlocked, noiseOn, join, leave, toggleMic, toggleNoise, enableAudio };
 }

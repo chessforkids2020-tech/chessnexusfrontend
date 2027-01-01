@@ -1,0 +1,95 @@
+/* css/coach-batches.css — Coach batches (pages/coach/CoachBatches.jsx)
+ *
+ * Modern theme: css/ui.css primitives plus the `cbt-` classes below. The old
+ * cb-* styles in pages/coach/CourseBuilder.css are no longer used by this page.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes cbt-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Same top treatment as the dashboard: the layout pads 32px on desktop, pull
+   up to 16px. Portrait phones/tablets keep room for the floating ☰. */
+.cbt.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.cbt-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.cbt-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+/* ── top ── */
+.cbt-top { @apply flex flex-col gap-1; }
+.cbt-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.cbt-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.cbt-sub { @apply m-0 text-small text-fg-muted; }
+
+/* ── cards ── */
+.cbt-card {
+  @apply flex flex-col gap-3.5 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5 motion-safe:animate-[cbt-rise_0.4s_ease-out_both];
+}
+.cbt-h2 { @apply m-0 flex items-center gap-2.5 text-subheading font-bold text-fg; }
+.cbt-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[15px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.cbt-count {
+  @apply ml-auto rounded-full bg-raised px-2 py-0.5 text-caption font-semibold tracking-normal text-fg-subtle tabular-nums;
+}
+.cbt-hint { @apply m-0 text-small text-fg-muted; }
+.cbt-strong { @apply font-semibold text-fg; }
+.cbt-inline { @apply flex flex-col gap-2 sm:flex-row sm:items-center; }
+.cbt-grow { @apply min-w-0 sm:flex-1; }
+.cbt-empty { @apply py-8; }
+
+/* ── one batch ── */
+.cbt-list { @apply flex flex-col gap-2.5; }
+.cbt-group {
+  @apply flex flex-col gap-3 rounded-xl border border-edge bg-canvas/40 p-3 transition-[border-color,background-color] duration-150
+         hover:border-edge-strong tablet:p-3.5 motion-safe:animate-[cbt-rise_0.4s_ease-out_both];
+}
+.cbt-group[data-i="1"] { animation-delay: 0.05s; }
+.cbt-group[data-i="2"] { animation-delay: 0.1s; }
+.cbt-group[data-i="3"] { animation-delay: 0.15s; }
+.cbt-group[data-i="4"] { animation-delay: 0.2s; }
+.cbt-group[data-i="5"] { animation-delay: 0.25s; }
+.cbt-group[data-open] {
+  @apply border-accent/50 bg-accent/5 hover:border-accent/50;
+}
+
+.cbt-group-head { @apply flex items-center gap-3; }
+.cbt-avatar {
+  @apply grid size-9 shrink-0 place-items-center rounded-lg bg-accent/12 text-body font-extrabold text-accent;
+}
+.cbt-group-text { @apply flex min-w-0 flex-1 flex-col; }
+.cbt-group-name { @apply truncate text-body font-bold text-fg; }
+.cbt-group-count { @apply text-caption tracking-normal text-fg-subtle; }
+.cbt-group-tools { @apply flex shrink-0 items-center gap-1.5; }
+.cbt-icon-btn {
+  @apply grid size-9 cursor-pointer place-items-center rounded-lg border border-edge bg-transparent font-sans text-small text-fg-subtle
+         transition-colors duration-150 hover:border-danger/50 hover:bg-danger/10 hover:text-danger;
+}
+
+/* member names at a glance */
+.cbt-names { @apply flex flex-wrap gap-1.5; }
+.cbt-name {
+  @apply inline-flex items-center rounded-full border border-edge bg-panel px-2.5 py-0.5 text-caption font-medium tracking-normal text-fg-muted;
+}
+
+/* editing: tick list + sticky save bar */
+.cbt-members { @apply flex flex-col gap-3; }
+.cbt-checks { @apply grid grid-cols-1 gap-1.5 sm:grid-cols-2 desktop:grid-cols-3; }
+.cbt-check {
+  @apply flex min-w-0 cursor-pointer items-center gap-2.5 rounded-lg border border-edge bg-panel px-3 py-2 text-small text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.cbt-check[data-on] { @apply border-accent/50 bg-accent/10 text-fg; }
+.cbt-check .ui-checkbox { @apply shrink-0; }
+.cbt-check-name { @apply truncate; }
+
+.cbt-save-bar {
+  @apply sticky bottom-3 z-[2] flex items-center justify-between gap-3 rounded-xl border border-edge-strong bg-panel px-3.5 py-2.5 shadow-pop;
+}
+.cbt-save-text { @apply text-small font-semibold text-fg-muted; }
+.cbt-dirty { @apply text-warning; }

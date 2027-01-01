@@ -12,7 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import api from '../../api';
-import './AcademyDashboard.css';
+import '../../css/academy.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function AcademyInvite() {
@@ -60,48 +60,52 @@ export default function AcademyInvite() {
     } finally { setBusy(false); }
   };
 
-  if (loading) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading…")}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-narrow acad-wrap">{children}</div>
+    </section>
+  );
 
-  return (
-    <div className="acad-wrap" style={{ maxWidth: 560 }}>
-      <div className="acad-join-card">
-        <div className="acad-join-emoji">🏛️</div>
+  if (loading) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>);
 
-        {msg && <div className="acad-msg">{msg}</div>}
-        {err && <div className="acad-error">⚠️ {err}</div>}
+  return frame(
+    <div className="acad-join">
+      <div className="acad-join-emoji" aria-hidden="true">🏛️</div>
 
-        {!invite ? (
-          <>
-            <h1>{tr("No pending invitation")}</h1>
-            <p className="acad-muted">
-              You don't have an academy invitation waiting. If you were expecting one,
-              ask the academy to send it to your username.
-            </p>
-            <Link to="/coach/dashboard" className="btn-ghost">{tr("← Back to coaching")}</Link>
-          </>
-        ) : (
-          <>
-            <h1>{invite.academyName}</h1>
-            <p className="acad-join-sub">{tr("has invited you to join as a coach.")}</p>
-            {invite.blurb && <p className="acad-muted">{invite.blurb}</p>}
+      {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
+      {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
 
-            <p className="acad-join-note">
-              The academy covers your subscription plan. Your own students, courses and
-              data stay yours.
-              {invite.needsOnboarding && (
-                <> {tr("You'll set up your coach profile first — it only takes a moment.")}</>
-              )}
-            </p>
+      {!invite ? (
+        <>
+          <h1 className="acad-join-title">{tr("No pending invitation")}</h1>
+          <p className="acad-join-text">
+            You don't have an academy invitation waiting. If you were expecting one,
+            ask the academy to send it to your username.
+          </p>
+          <Link to="/coach/dashboard" className="ui-btn ui-btn-secondary">{tr("← Back to coaching")}</Link>
+        </>
+      ) : (
+        <>
+          <h1 className="acad-join-title">{invite.academyName}</h1>
+          <p className="acad-join-sub">{tr("has invited you to join as a coach.")}</p>
+          {invite.blurb && <p className="acad-join-text">{invite.blurb}</p>}
 
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn-primary" onClick={accept} disabled={busy}>
-                {busy ? tr('Working…') : invite.needsOnboarding ? tr('Accept & set up my profile') : tr('Accept invitation')}
-              </button>
-              <button className="btn-ghost" onClick={decline} disabled={busy}>{tr("Decline")}</button>
-            </div>
-          </>
-        )}
-      </div>
+          <p className="acad-join-note">
+            The academy covers your subscription plan. Your own students, courses and
+            data stay yours.
+            {invite.needsOnboarding && (
+              <> {tr("You'll set up your coach profile first — it only takes a moment.")}</>
+            )}
+          </p>
+
+          <div className="acad-join-btns">
+            <button type="button" className="acad-btn-main" onClick={accept} disabled={busy}>
+              {busy ? tr('Working…') : invite.needsOnboarding ? tr('Accept & set up my profile') : tr('Accept invitation')}
+            </button>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={decline} disabled={busy}>{tr("Decline")}</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

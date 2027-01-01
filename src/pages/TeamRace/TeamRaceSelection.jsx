@@ -3,16 +3,41 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import socket from '../../socket';
 import { useAuth } from '../../contexts/AuthContext';
-import { getTopicTitle } from '../../utils/topicTitles';
-import './TeamRaceSelection.css';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
+import '../../css/team-race.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 function TeamRaceSelection() {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   const { isAdmin, isElite } = useAuth();
   const [races, setRaces] = useState([]);
   const [recentRaces, setRecentRaces] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  // Tick once a second while any race is still waiting to start.
+  const hasUpcoming = races.some(r => r.scheduledStartTime && new Date(r.scheduledStartTime).getTime() > nowMs);
+  useEffect(() => {
+    if (!hasUpcoming) return undefined;
+    const id = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [hasUpcoming]);
+
+  // "2d 4h", "3h 12m", "4m 09s", "45s": no date, time or time zone.
+  const startsIn = (when) => {
+    const ms = new Date(when).getTime() - nowMs;
+    if (!(ms > 0)) return tr('Starting now');
+    const total = Math.floor(ms / 1000);
+    const d = Math.floor(total / 86400);
+    const h = Math.floor((total % 86400) / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const sec = total % 60;
+    if (d > 0) return `${d}d ${h}h`;
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${String(sec).padStart(2, '0')}s`;
+    return `${sec}s`;
+  };
 
   useEffect(() => {
     fetchAvailableRaces();
@@ -71,7 +96,7 @@ function TeamRaceSelection() {
     try {
       const res = await api.get('/api/team-race/recent');
       setRecentRaces(Array.isArray(res.data) ? res.data : []);
-    } catch (err) {
+    } catch {
       // silently ignore
     }
   };
@@ -89,161 +114,125 @@ function TeamRaceSelection() {
     }
   };
 
+  const finishedAgo = (when) => {
+    const mins = Math.floor((Date.now() - new Date(when).getTime()) / 60000);
+    if (mins < 1) return tr('just now');
+    if (mins < 60) return tr("{mins}m ago", { mins: mins });
+    const h = Math.floor(mins / 60);
+    return h < 24 ? tr("{h}h ago", { h: h }) : tr("{v0}d ago", { v0: Math.floor(h / 24) });
+  };
+
+  const openRace = (race) => {
+    if (race.status === 'created') {
+      alert(race.scheduledStartTime
+        ? tr("This race starts in {v0}. Please check back later!", { v0: startsIn(race.scheduledStartTime) })
+        : tr("This race hasn't opened yet. Please check back later!"));
+      return;
+    }
+    navigate(`/team-race/${race._id}/teams`);
+  };
+
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center' }}>{tr("Loading races...")}</div>;
-  }
-
-  return (
-    <div className="team-race-selection">
-      <div className="selection-header">
-        <h1>{tr("🏁 Team Race")}</h1>
-        <p>{tr("Choose a race and join a team to compete!")}</p>
-        <button onClick={() => navigate('/dashboard')} className="btn-back">
-          {tr("← Back to Dashboard")}
-        </button>
-        {(isAdmin || isElite) && (
-          <button
-            onClick={() => navigate(isAdmin ? '/admin/team-race' : '/elite/team-race')}
-            style={{
-              marginLeft: '10px',
-              background: 'linear-gradient(135deg, var(--color-warning-a20), var(--color-warning-a12))',
-              border: '1px solid rgba(251,191,36,0.5)',
-              color: 'var(--color-warning)',
-              padding: '8px 18px',
-              borderRadius: 'var(--radius-md)',
-              fontWeight: 700,
-              cursor: 'pointer',
-              fontSize: '13px',
-            }}
-          >
-            {tr("⚙️ Manage Races")}
-          </button>
-        )}
-      </div>
-
-      {races.length === 0 ? (
-        <div className="empty-state">
-          <div className="empty-icon">🏁</div>
-          <h2>{tr("No Active Races")}</h2>
-          <p>{tr("There are no team races available at the moment.")}</p>
-          <p>{tr("Check back later or contact your admin!")}</p>
-        </div>
-      ) : (
-        <div className="races-grid">
-          {races.map(race => {
-            const badges = {
-              created: { color: 'var(--color-text-faint)', label: tr('📅 Scheduled') },
-              waiting: { color: 'var(--color-warning)', label: tr('⏳ Join Now') },
-              running: { color: 'var(--color-success)', label: tr('🏃 In Progress') }
-            };
-            const badge = badges[race.status] || badges.waiting;
-            
-            return (
-              <div key={race._id} className="race-card" onClick={() => {
-                if (race.status === 'created') {
-                  const t = new Date(race.scheduledStartTime);
-                  const formatted = t.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short', timeZoneName: 'short' });
-                  alert(tr("This race is scheduled to start at {v0} IST. Please check back later!", { v0: new Date(race.scheduledStartTime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) }));
-                  return;
-                }
-                navigate(`/team-race/${race._id}/teams`);
-              }}>
-                <div className="race-status">
-                  <span style={{
-                    backgroundColor: badge.color,
-                    color: 'white',
-                    padding: '6px 14px',
-                    borderRadius: 'var(--radius-lg)',
-                    fontSize: '13px',
-                    fontWeight: 'bold'
-                  }}>
-                    {badge.label}
-                  </span>
-                </div>
-                
-                <h2>{race.raceName}</h2>
-                
-                <div className="race-details">
-                  <div className="detail-row">
-                    <span className="detail-icon">📚</span>
-                    <span className="detail-label">{tr("Topic:")}</span>
-                    <span className="detail-value">{getTopicTitle(race.topic)}</span>
-                  </div>
-                  
-                  <div className="detail-row">
-                    <span className="detail-icon">⏱️</span>
-                    <span className="detail-label">{tr("Duration:")}</span>
-                    <span className="detail-value">{Math.floor(race.duration / 60)} {tr("minutes")}</span>
-                  </div>
-                  
-                  <div className="detail-row">
-                    <span className="detail-icon">⭐</span>
-                    <span className="detail-label">{tr("Points:")}</span>
-                    <span className="detail-value">{race.pointsPerPuzzle} {tr("per puzzle")}</span>
-                  </div>
-
-                  {race.scheduledStartTime && (() => {
-                    const t = new Date(race.scheduledStartTime);
-                    const datePart = t.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-                    const timePart = t.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' });
-                    return (
-                      <div className="detail-row">
-                        <span className="detail-icon">📅</span>
-                        <span className="detail-label">{tr("Starts (IST):")}</span>
-                        <span className="detail-value" style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span>{datePart}</span>
-                          <span style={{ opacity: 0.8 }}>{timePart} {tr("IST")}</span>
-                        </span>
-                      </div>
-                    );
-                  })()}
-                </div>
-
-                <button className="btn-join">
-                  {race.status === 'created' ? 'Coming Soon' : race.status === 'waiting' ? 'Join Race →' : 'View Race →'}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {recentRaces.length > 0 && (
-        <div className="recent-races-section">
-          <h2 style={{ color: 'var(--color-text)', fontSize: 20, fontWeight: 700, marginBottom: 16, marginTop: 40, display: 'flex', alignItems: 'center', gap: 8 }}>
-            {tr("🏆 Recently Finished Team Races")}
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
-            {recentRaces.map(race => (
-              <div key={race._id} style={{
-                background: 'rgba(139,92,246,0.07)',
-                border: '1px solid var(--color-accent-2-a15)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '16px 18px',
-              }}>
-                <div style={{ color: 'var(--color-text)', fontWeight: 700, fontSize: 15, marginBottom: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {race.raceName || tr('Team Race')}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginBottom: 10 }}>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>{tr("📚 Topic:")} <span style={{ color: 'var(--color-text)' }}>{getTopicTitle(race.topic)}</span></div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>{tr("👥 Players:")} <span style={{ color: 'var(--color-text)' }}>{race.playerCount}</span></div>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>{tr("⏱️ Duration:")} <span style={{ color: 'var(--color-text)' }}>{Math.floor(race.duration / 60)} {tr("min")}</span></div>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-faint)' }}>
-                  Finished {(() => {
-                    const diff = Date.now() - new Date(race.finishedAt).getTime();
-                    const mins = Math.floor(diff / 60000);
-                    if (mins < 1) return 'just now';
-                    if (mins < 60) return tr("{mins}m ago", { mins: mins });
-                    const h = Math.floor(mins / 60);
-                    return h < 24 ? tr("{h}h ago", { h: h }) : tr("{v0}d ago", { v0: Math.floor(h / 24) });
-                  })()}
-                </div>
-              </div>
-            ))}
+    return (
+      <div className="ui-page tmr-page">
+        <div className="tmr-wrap">
+          <div className="ui-card tmr-state">
+            <div className="tmr-spinner" aria-hidden="true" />
+            <p>{tr("Loading races...")}</p>
           </div>
         </div>
-      )}
+      </div>
+    );
+  }
+
+  const badges = {
+    created: { state: undefined, label: tr('📅 Scheduled') },
+    waiting: { state: 'soon', label: tr('⏳ Join Now') },
+    running: { state: 'live', label: tr('🏃 In Progress') },
+  };
+
+  return (
+    <div className="ui-page tmr-page">
+      <div className="tmr-wrap">
+        <header className="tmr-head-row">
+          <div className="tmr-head">
+            <h1 className="tmr-title">{tr("🏁 Team Race")}</h1>
+            <p className="tmr-sub">{tr("Choose a race and join a team to compete!")}</p>
+          </div>
+          <div className="tmr-btn-row">
+            <button type="button" onClick={() => navigate('/dashboard')} className="ui-btn ui-btn-ghost ui-btn-sm">
+              {tr("← Back to Dashboard")}
+            </button>
+            {(isAdmin || isElite) && (
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm"
+                onClick={() => navigate(isAdmin ? '/admin/team-race' : '/elite/team-race')}>
+                {tr("⚙️ Manage Races")}
+              </button>
+            )}
+          </div>
+        </header>
+
+        {races.length === 0 ? (
+          <div className="ui-card tmr-state">
+            <div className="tmr-state-icon" aria-hidden="true">🏁</div>
+            <h2 className="tmr-state-title">{tr("No Active Races")}</h2>
+            <p>{tr("There are no team races available at the moment.")}</p>
+            <p>{tr("Check back later or contact your admin!")}</p>
+          </div>
+        ) : (
+          <div className="tmr-grid">
+            {races.map(race => {
+              const badge = badges[race.status] || badges.waiting;
+              return (
+                <div key={race._id} className="ui-card tmr-race" data-state={badge.state} role="button" tabIndex={0}
+                  onClick={() => openRace(race)}
+                  onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openRace(race); } }}>
+                  <span className="tmr-status" data-state={badge.state}>
+                    {badge.state === 'live' && <span className="tmr-live-dot" aria-hidden="true" />}
+                    {badge.label}
+                  </span>
+                  <h2 className="tmr-race-name">{race.raceName}</h2>
+                  <dl className="tmr-facts">
+                    <div className="tmr-fact"><dt>📚 {tr("Topic:")}</dt><dd>{getTopicTitle(race.topic)}</dd></div>
+                    <div className="tmr-fact"><dt>⏱️ {tr("Duration:")}</dt><dd>{Math.floor(race.duration / 60)} {tr("minutes")}</dd></div>
+                    {race.pointsPerPuzzle != null && (
+                      <div className="tmr-fact"><dt>⭐ {tr("Points:")}</dt><dd>{race.pointsPerPuzzle} {tr("per puzzle")}</dd></div>
+                    )}
+                    {race.scheduledStartTime && race.status !== 'running' && (
+                      <div className="tmr-fact">
+                        <dt>⏳ {tr("Starts in:")}</dt>
+                        <dd className="tmr-fact-countdown">{startsIn(race.scheduledStartTime)}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  <span className={`ui-btn ui-btn-block ${race.status === 'created' ? 'ui-btn-secondary' : 'ui-btn-primary'}`} aria-hidden="true">
+                    {race.status === 'created' ? tr('Coming Soon') : race.status === 'waiting' ? tr('Join Race →') : tr('View Race →')}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {recentRaces.length > 0 && (
+          <section className="tmr-section">
+            <h2 className="tmr-h2">{tr("🏆 Recently Finished Team Races")}</h2>
+            <div className="tmr-recent-grid">
+              {recentRaces.map(race => (
+                <div key={race._id} className="tmr-recent">
+                  <h3 className="tmr-recent-name">{race.raceName || tr('Team Race')}</h3>
+                  <div className="tmr-recent-facts">
+                    <span>📚 <b>{getTopicTitle(race.topic)}</b></span>
+                    <span>👥 <b>{race.playerCount}</b></span>
+                    <span>⏱️ <b>{Math.floor(race.duration / 60)} {tr("min")}</b></span>
+                  </div>
+                  <span className="tmr-recent-ago">{tr("Finished")} {finishedAgo(race.finishedAt)}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
     </div>
   );
 }

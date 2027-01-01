@@ -1,0 +1,148 @@
+/* css/member-panel.css — Settings → Member tab
+ *
+ * Used by components/MemberPanel.jsx and components/UpgradeCard.jsx. Shared
+ * pieces (card, textarea, button, alert) come from css/ui.css. ui.css loads
+ * AFTER this file, so rules that change a ui- class double the class.
+ */
+
+@reference "../styles/tailwind.css";
+
+.mp-stack {
+  @apply flex flex-col gap-4 tablet:gap-5;
+}
+
+/* ── Community card ────────────────────────────────────────────────────── */
+
+.ui-card.mp-community {
+  @apply relative overflow-hidden;
+}
+.ui-card.mp-community::before {
+  content: "";
+  @apply pointer-events-none absolute -top-28 -right-20 size-72 rounded-full bg-accent/12 blur-3xl;
+}
+.mp-community > .ui-card-body {
+  @apply relative;
+}
+
+.mp-group-title {
+  @apply m-0 mb-2.5 text-caption font-bold uppercase tracking-[0.14em] text-accent;
+}
+.mp-tiers + .mp-group-title {
+  @apply mt-6;
+}
+
+.mp-tiers {
+  @apply m-0 grid list-none grid-cols-1 gap-2.5 p-0;
+}
+.mp-tiers-3 {
+  @apply sm:grid-cols-3;
+}
+.mp-tiers-4 {
+  @apply sm:grid-cols-2 desktop:grid-cols-4;
+}
+
+/* Tier colours — match the Members page (nx-knight / nx-ns / nx-nx / nx-nc) */
+.mp-tier                    { --tier: 148 163 184; }
+.mp-tier[data-tier="coach"] { --tier: 45 212 191; }
+.mp-tier[data-tier="elite"] { --tier: 251 191 36; }
+.mp-tier[data-tier="knight"]{ --tier: 203 213 225; }
+.mp-tier[data-tier="NS"]    { --tier: 34 211 238; }
+.mp-tier[data-tier="NX"]    { --tier: 167 139 250; }
+.mp-tier[data-tier="NC"]    { --tier: 252 211 77; }
+
+/* Not held: dimmed, but still readable (it's "not yours yet", not locked) */
+.mp-tier {
+  @apply relative flex min-w-0 items-center gap-3 rounded-lg border border-edge bg-canvas/40 px-3.5 py-3
+         opacity-55 saturate-50 transition-[opacity,border-color] duration-150;
+}
+.mp-tier[data-held] {
+  @apply opacity-100 saturate-100;
+  border-color: rgb(var(--tier) / 0.55);
+  background: linear-gradient(135deg, rgb(var(--tier) / 0.14), rgb(var(--tier) / 0.03) 70%);
+  box-shadow: 0 0 18px rgb(var(--tier) / 0.18), inset 0 1px 0 rgb(255 255 255 / 0.04);
+}
+
+.mp-tier-badge {
+  @apply flex size-10 shrink-0 items-center justify-center rounded-full text-lg font-extrabold leading-none;
+  color: rgb(var(--tier));
+  border: 1.5px solid rgb(var(--tier) / 0.5);
+  background: rgb(var(--tier) / 0.08);
+}
+.mp-tier-badge-text {
+  @apply text-[13px] tracking-[0.04em];
+}
+
+.mp-tier-text {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+.mp-tier-name {
+  @apply text-small font-bold leading-tight text-balance text-fg;
+}
+.mp-tier[data-held] .mp-tier-name {
+  color: rgb(var(--tier));
+}
+.mp-tier-desc {
+  @apply text-caption leading-snug text-fg-muted;
+}
+
+/* "✓ You": a corner tag, so it never squeezes the text */
+.mp-tier-you {
+  @apply absolute -top-2 right-2.5 rounded-full px-2 py-px text-[10px] font-extrabold uppercase tracking-[0.08em];
+  color: rgb(var(--tier));
+  border: 1px solid rgb(var(--tier) / 0.55);
+  background: var(--color-panel);
+}
+
+/* Screen-reader-only text */
+.mp-sr {
+  @apply absolute size-px overflow-hidden whitespace-nowrap [clip:rect(0,0,0,0)];
+}
+
+.mp-foot {
+  @apply mt-6 flex flex-wrap items-center gap-x-4 gap-y-3 border-t border-edge pt-5;
+}
+.ui-link.mp-foot-link {
+  @apply ml-auto text-small;
+}
+
+/* ── Testimonial ───────────────────────────────────────────────────────── */
+
+.mp-review {
+  @apply flex flex-col gap-5;
+}
+.mp-rating {
+  @apply m-0 flex flex-col gap-2 border-0 p-0;
+}
+.mp-rating > legend {
+  @apply mb-2 p-0;
+}
+.mp-stars {
+  @apply flex flex-wrap items-center gap-1;
+}
+.mp-star {
+  @apply m-0 flex size-11 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent p-0
+         text-[30px] leading-none text-fg-subtle/40 transition-[color,transform] duration-100
+         hover:border-0 hover:text-warning
+         focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent;
+}
+.mp-star[data-filled] {
+  @apply scale-105 text-warning;
+  text-shadow: 0 0 14px rgb(var(--warning-rgb) / 0.45);
+}
+.mp-rating-value {
+  @apply ml-2 text-small font-medium text-fg-muted tabular-nums;
+}
+.mp-count {
+  @apply self-end tabular-nums;
+}
+.mp-review-actions {
+  @apply flex;
+}
+.mp-review-actions > .ui-btn {
+  @apply w-full sm:w-auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-star { @apply transition-none; }
+  .mp-star[data-filled] { @apply scale-100; }
+}

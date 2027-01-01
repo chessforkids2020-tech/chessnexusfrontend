@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useState } from 'react';
 import api from '../api';
-import './ActivityTracker.css';
+// Styles: css/user-dashboard.css (ud-at-*), loaded by the dashboard page.
 import { t as tr } from '../i18n/LanguageContext';
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -135,90 +135,44 @@ function LineChart({ points, yMax, labels, compact = false }) {
   const fillPath = `${linePath} L${xOf(count - 1).toFixed(1)},${(padTop + chartHeight).toFixed(1)} L${xOf(0).toFixed(1)},${(padTop + chartHeight).toFixed(1)} Z`;
 
   return (
-    <svg className="at-chart-svg" viewBox={`0 0 ${width} ${height}`} width="100%" aria-hidden="true">
-      {/* Gradient stops follow the theme. These were the old brand colours
-          (#06b6d4 → #10b981) hardcoded, which left the line cyan-to-green in
-          every theme while the gridlines and dots around it — already on
-          tokens — changed. The result looked like the theme half-applied.
-
-          `var()` works here because SVG gradient stops are real DOM elements
-          and take the CSS cascade. That is NOT true of a <canvas> chart, which
-          is why Chart.js needs lib/chartTheme.js to resolve tokens in JS. */}
+    <svg className="ud-at-svg" viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
       <defs>
-        <linearGradient id="at-line-gradient" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="var(--color-accent)" />
-          <stop offset="100%" stopColor="var(--color-accent-2)" />
-        </linearGradient>
-        <linearGradient id="at-fill-gradient" x1="0" y1="0" x2="0" y2="1">
-          {/* Opaque accent faded by stop-opacity rather than a translucent
-              colour: --color-accent-a30 already carries alpha, and multiplying
-              the two would make the wash nearly invisible. */}
-          <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.28" />
-          <stop offset="100%" stopColor="var(--color-accent-2)" stopOpacity="0" />
+        <linearGradient id="ud-at-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" className="ud-svg-area-top" />
+          <stop offset="100%" className="ud-svg-area-bot" />
         </linearGradient>
       </defs>
 
       {ticks.map((tick) => (
         <g key={tick}>
-          <line
-            x1={padLeft}
-            y1={yOf(tick)}
-            x2={padLeft + chartWidth}
-            y2={yOf(tick)}
-            stroke="var(--color-white-a07)"
-            strokeWidth="1"
-          />
-          <text
-            x={padLeft - 10}
-            y={yOf(tick)}
-            textAnchor="end"
-            dominantBaseline="middle"
-            fill="var(--color-text-muted)"
-            fontSize="11"
-          >
-            {tick}
-          </text>
+          <line className="ud-svg-grid" x1={padLeft} y1={yOf(tick)} x2={padLeft + chartWidth} y2={yOf(tick)} />
+          <text className="ud-svg-tick" x={padLeft - 10} y={yOf(tick)} textAnchor="end" dominantBaseline="middle">{tick}</text>
         </g>
       ))}
 
-      <path d={fillPath} fill="url(#at-fill-gradient)" />
-      <path
-        d={linePath}
-        fill="none"
-        stroke="url(#at-line-gradient)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      <path d={fillPath} fill="url(#ud-at-fill)" className="ud-svg-area" />
+      <path d={linePath} className="ud-svg-line" pathLength="1" />
 
       {points.map((value, index) => (
         <g key={index}>
           {/* 30 dots at full size merge into a bead chain — shrink them when dense. */}
-          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 4.5 : 8} fill="var(--color-accent-a15)" />
-          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 2.2 : 4} fill="var(--color-text)" stroke="var(--color-accent)" strokeWidth={dense ? 1.5 : 2.5} />
-          {labels[index] && <text
-            x={xOf(index)}
-            y={padTop + chartHeight + 24}
-            textAnchor="middle"
-            fill="var(--color-text-muted)"
-            fontSize="11"
-          >
-            {labels[index]}
-          </text>}
+          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 4.5 : 8} className="ud-svg-halo" />
+          <circle cx={xOf(index)} cy={yOf(value)} r={dense ? 2.2 : 4} className="ud-svg-dot" />
+          {labels[index] && (
+            <text className="ud-svg-tick" x={xOf(index)} y={padTop + chartHeight + 24} textAnchor="middle">{labels[index]}</text>
+          )}
         </g>
       ))}
     </svg>
   );
 }
 
-function MetricRow({ icon, value, label, compactValue = false }) {
+function MetricRow({ icon, value, label }) {
   return (
-    <div className="at-metric-row">
-      <div className="at-metric-icon">{icon}</div>
-      <div className="at-metric-label-wrap">
-        <div className="at-metric-label at-metric-label--inline">{label}</div>
-      </div>
-      <div className={`at-metric-value${compactValue ? ' at-metric-value--compact' : ''}`}>{value}</div>
+    <div className="ud-at-metric">
+      <span className="ud-at-metric-icon" aria-hidden="true">{icon}</span>
+      <span className="ud-at-metric-label">{label}</span>
+      <span className="ud-at-metric-val">{value}</span>
     </div>
   );
 }
@@ -243,17 +197,15 @@ export default function ActivityTracker({ publicData = null }) {
 
   if (loading) {
     return (
-      <div className="activity-tracker">
-        <div className="at-shell">
-          <div className="at-loading">{tr("Loading activity...")}</div>
-        </div>
-      </div>
+      <section className="ui-card ud-at">
+        <div className="ud-state"><span className="ud-spinner" aria-hidden="true" />{tr("Loading activity...")}</div>
+      </section>
     );
   }
 
   const { activeDates = [], dailyMinutes = {}, stats = {} } = data || {};
   const {
-    totalDays = 0, currentStreak = 0, longestStreak = 0, totalMinutes = 0,
+    totalDays = 0, currentStreak = 0, totalMinutes = 0,
     // The PRACTICE streak — days meeting the full bar (10 puzzles, a game, an
     // endgame). Preferred over `currentStreak`, which counts any day with a
     // single puzzle on it, so this card and the dashboard chip agree instead of
@@ -309,74 +261,39 @@ export default function ActivityTracker({ publicData = null }) {
   const RANGES = [[7, tr('7D')], [30, tr('30D')], [90, tr('90D')]];
 
   return (
-    <div className="activity-tracker">
-      <div className="at-shell">
-        <div className="at-shell-header">
-          <div className="at-heading">
-            <span className="at-heading-icon">
-              <TitleIcon />
-            </span>
-            <h2 className="at-title">{tr("Practice Activity")}</h2>
-          </div>
-
-          <div className="at-tabs" role="group" aria-label={tr("Time range")}>
-            {RANGES.map(([d, label]) => (
-              <button
-                key={d}
-                className={`at-tab${range === d ? ' at-tab--active' : ''}`}
-                onClick={() => setRange(d)}
-                type="button"
-                aria-pressed={range === d}
-                title={tr("Last {d} days", { d })}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+    <section className="ui-card ud-at">
+      <div className="ud-at-head">
+        <div className="ud-at-title-row">
+          <span className="ud-at-title-icon"><TitleIcon /></span>
+          <h2 className="ud-at-title">{tr("Practice Activity")}</h2>
         </div>
-
-        <div className="at-shell-body">
-          <div className="at-chart-card">
-            <div className="at-chart-header">
-              <div>
-                <p className="at-kicker">{tr("Last {d} days", { d: range })}</p>
-                <p className="at-chart-caption">{caption}</p>
-              </div>
-              <div className="at-chart-badge">{badge}</div>
-            </div>
-
-            <div className="at-chart-frame">
-              <LineChart points={points} yMax={yMax} labels={labels}
-                         compact={activeDates.length === 0} />
-            </div>
-
-            {/* The "No activity yet" caption that used to sit here was removed:
-                the chart badge above already says exactly that, so it was the
-                same message twice in one card. */}
-
-            <div className="at-metric-list at-metric-list--below-chart">
-              <MetricRow
-                icon={<StreakIcon />}
-                value={shownStreak}
-                label={tr("Practice Streak")}
-              />
-              <MetricRow
-                icon={<TimeIcon />}
-                value={fmtTime(totalMinutes)}
-                label={tr("Time Spent")}
-                compactValue={true}
-              />
-              <MetricRow
-                icon={<DaysIcon />}
-                value={totalDays}
-                label={tr("Days Active")}
-                compactValue={true}
-              />
-            </div>
-          </div>
+        <div className="ud-range" role="group" aria-label={tr("Time range")}>
+          {RANGES.map(([d, label]) => (
+            <button key={d} type="button" className="ud-range-btn" onClick={() => setRange(d)}
+              aria-pressed={range === d} title={tr("Last {d} days", { d })}>
+              {label}
+            </button>
+          ))}
         </div>
       </div>
-    </div>
+
+      <div className="ud-at-chart">
+        <div className="ud-at-chart-head">
+          <div>
+            <p className="ud-eyebrow">{tr("Last {d} days", { d: range })}</p>
+            <p className="ud-at-caption">{caption}</p>
+          </div>
+          <span className="ud-at-badge">{badge}</span>
+        </div>
+        <LineChart points={points} yMax={yMax} labels={labels} compact={activeDates.length === 0} />
+      </div>
+
+      <div className="ud-at-metrics">
+        <MetricRow icon={<StreakIcon />} value={shownStreak} label={tr("Practice Streak")} />
+        <MetricRow icon={<TimeIcon />} value={fmtTime(totalMinutes)} label={tr("Time Spent")} />
+        <MetricRow icon={<DaysIcon />} value={totalDays} label={tr("Days Active")} />
+      </div>
+    </section>
   );
 }
 

@@ -1,0 +1,49 @@
+/* css/inline-board-editor.css — components/PositionEditor/InlineBoardEditor.jsx
+ *
+ * The compact "set up a position" editor used next to FEN inputs (coach
+ * assignments, library, Play vs Stockfish, Monthly Focus). Theme tokens only.
+ * The board is 224px (BOARD_WIDTH in the JSX) — the piece strips match it (w-56).
+ */
+@reference "../styles/tailwind.css";
+
+.ibe {
+  @apply mt-2 flex flex-wrap items-start gap-4 rounded-xl border border-accent/25 bg-accent/5 p-3;
+}
+.ibe-col { @apply flex flex-col gap-2.5; }
+.ibe-col-board { @apply flex-none items-center gap-2; }
+.ibe-col-setup { @apply min-w-[190px] flex-none; }
+.ibe-col-fen { @apply min-w-[220px] flex-[1_1_220px]; }
+
+.ibe-card { @apply rounded-xl border border-edge bg-panel p-3; }
+.ibe-board { @apply flex justify-center p-1; }
+.ibe-label { @apply mb-2 text-caption font-bold uppercase tracking-[0.08em] text-fg-subtle; }
+
+.ibe-strip { @apply flex w-56 justify-center gap-1.5; }
+.ibe-piece {
+  @apply grid size-[34px] cursor-pointer place-items-center rounded-lg border border-edge bg-raised p-[3px] transition-colors duration-150 hover:border-edge-strong;
+}
+.ibe-piece[aria-pressed="true"] { @apply border-2 border-accent bg-accent/20; }
+.ibe-piece-img { @apply size-6 select-none; }
+
+.ibe-tools { @apply flex flex-wrap gap-2; }
+.ibe-btn {
+  @apply inline-flex h-8 cursor-pointer items-center rounded-lg border border-edge bg-raised px-3.5 font-sans text-small font-semibold text-fg
+         transition-colors duration-150 hover:border-edge-strong;
+}
+.ibe-btn[data-tone="danger"]  { @apply border-danger/30 bg-danger/10 text-danger hover:border-danger/50; }
+.ibe-btn[data-tone="success"] { @apply border-success/30 bg-success/10 text-success hover:border-success/50; }
+.ibe-eraser[aria-pressed="true"] { @apply border-2 border-danger bg-danger/15 text-danger; }
+
+.ibe-fen {
+  @apply box-border w-full rounded-lg border border-edge bg-canvas px-2.5 py-2 font-mono text-caption text-fg outline-none focus:border-accent;
+}
+.ibe-error { @apply rounded-lg border border-danger/30 bg-danger/10 px-3 py-2 text-small text-danger; }
+
+.ibe-actions { @apply flex gap-2; }
+.ibe-apply {
+  @apply h-10 flex-[2] cursor-pointer rounded-lg border-0 bg-accent px-2 font-sans text-sm font-bold text-on-accent transition-[filter] duration-150 hover:brightness-110
+         disabled:cursor-not-allowed disabled:bg-raised disabled:text-fg-subtle disabled:hover:brightness-100;
+}
+.ibe-cancel {
+  @apply h-10 flex-1 cursor-pointer rounded-lg border border-edge bg-transparent px-2 font-sans text-sm font-semibold text-fg-muted hover:text-fg;
+}

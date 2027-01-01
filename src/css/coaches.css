@@ -1,0 +1,162 @@
+/* css/coaches.css — the coach directory (/coaches, pages/CoachesDirectoryPage.jsx)
+ * and the coach card it exports (CoachCard), which /coach-hub reuses.
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-input, .ui-select, .ui-btn …), so every theme skins it. Prefix `cd-`.
+ * Replaces pages/CoachesDirectoryPage.css, which is no longer imported.
+ */
+
+@reference "../styles/tailwind.css";
+
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+/* Tight top like Social Hub and Coach Hub (portrait keeps the ☰ clearance). */
+.ui-page.cd-page {
+  @apply pt-2 tablet:pt-2 desktop:-mt-5 desktop:pt-2 max-desktop:portrait:pt-14;
+}
+.ui-page-header.cd-head {
+  @apply mb-5 tablet:mb-6;
+}
+
+/* Search + filters in one card: search on top, filters below; side by side
+   from desktop. */
+.cd-filters-in {
+  @apply flex flex-col gap-3 p-4 tablet:p-5 desktop:flex-row desktop:items-center;
+}
+.cd-search-wrap {
+  @apply relative min-w-0 flex-1;
+}
+.cd-search-icon {
+  @apply pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fg-subtle;
+}
+.ui-input.cd-search {
+  @apply pl-10;
+}
+.cd-filter-row {
+  @apply grid grid-cols-2 gap-2 tablet:flex tablet:flex-wrap tablet:items-center desktop:shrink-0 desktop:flex-nowrap;
+}
+.cd-filter-row > .cd-toggle {
+  @apply col-span-2 tablet:col-span-1;
+}
+.ui-select.cd-select {
+  @apply w-full tablet:w-auto tablet:min-w-[150px];
+}
+/* "Taking students" on/off */
+.ui-btn.cd-toggle[aria-pressed="true"] {
+  @apply border-success/50 bg-success/15 text-success hover:bg-success/20;
+}
+
+.cd-count {
+  @apply m-0 mb-3 mt-6 text-small text-fg-muted;
+}
+.cd-count strong {
+  @apply font-bold text-fg;
+}
+
+.cd-state {
+  @apply mt-6;
+}
+.cd-loading {
+  @apply flex justify-center py-16 text-accent;
+}
+.cd-loading > .ui-spinner {
+  @apply size-8 border-[3px];
+}
+
+
+/* ── Coach card (CoachCard) ────────────────────────────────────────────────
+   Built on .ui-card with ONE inner wrapper (.cd-card-in), because Tactical
+   paints every direct child of a .ui-card. Rules are scoped to
+   .cd-card--themed so they never clash with older cd- styles. */
+.cd-grid {
+  @apply grid grid-cols-1 gap-4 min-[760px]:grid-cols-2 desktop:grid-cols-3;
+}
+.ui-card.cd-card--themed {
+  @apply flex flex-col p-0 no-underline shadow-none hover:translate-y-0;
+}
+.cd-card--themed .cd-card-in {
+  @apply flex h-full flex-col gap-3 p-4;
+}
+.cd-card--themed .cd-card-top {
+  @apply m-0 flex items-start gap-3;
+}
+.cd-card--themed .cd-photo-wrap {
+  @apply relative shrink-0;
+}
+.cd-card--themed .cd-photo {
+  @apply grid size-[72px] place-items-center overflow-hidden rounded-lg bg-accent/15 bg-none text-2xl font-extrabold text-accent;
+}
+.cd-card--themed .cd-photo img {
+  @apply size-full object-cover;
+}
+.cd-card--themed .cd-verified {
+  @apply absolute -bottom-1 -right-1 grid size-[22px] place-items-center rounded-full border-2 border-panel
+         bg-success bg-none text-[11px] font-extrabold text-black;
+}
+.cd-card--themed .cd-id {
+  @apply min-w-0 flex-1;
+}
+.cd-card--themed .cd-name {
+  @apply flex flex-wrap items-center gap-1.5 text-body font-bold leading-tight text-fg;
+}
+.cd-card--themed .cd-title {
+  @apply rounded-sm bg-warning/15 bg-none px-1.5 py-px text-[10.5px] font-extrabold text-warning;
+}
+.cd-card--themed .cd-meta-line {
+  @apply mt-1 flex flex-wrap items-center gap-2 text-caption text-fg-subtle;
+}
+.cd-card--themed .cd-country {
+  @apply m-0 text-caption text-fg-subtle;
+}
+.cd-card--themed .cd-academy {
+  @apply rounded-sm border-0 bg-accent/12 px-1.5 py-px text-[10.5px] font-bold text-accent;
+}
+.cd-card--themed .cd-spec {
+  @apply m-0 mt-1.5 line-clamp-2 text-caption leading-snug text-fg-muted;
+}
+.cd-card--themed .cd-facts {
+  @apply mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-caption text-fg-muted;
+}
+.cd-card--themed .cd-fact b {
+  @apply font-extrabold text-accent;
+}
+.cd-card--themed .cd-fact-rate {
+  @apply font-bold text-fg;
+}
+.cd-card--themed .cd-platforms {
+  @apply mt-2 flex flex-wrap gap-1;
+}
+.cd-card--themed .cd-platform {
+  @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2 py-0.5
+         text-[11px] font-semibold text-fg-muted;
+}
+.cd-card--themed .cd-creds {
+  @apply m-0 flex gap-2;
+}
+.cd-card--themed .cd-cred {
+  @apply min-w-0 flex-1 rounded-md border border-edge bg-raised/60 px-2.5 py-1.5 text-center;
+}
+.cd-card--themed .cd-cred-n {
+  @apply block text-base font-extrabold leading-tight text-accent;
+}
+.cd-card--themed .cd-cred-l {
+  @apply block truncate text-[10.5px] font-semibold text-fg-subtle;
+}
+.cd-card--themed .cd-bio {
+  @apply m-0 line-clamp-3 text-caption leading-relaxed text-fg-muted;
+}
+.cd-card--themed .cd-tags {
+  @apply flex flex-wrap gap-1.5;
+}
+.cd-card--themed .cd-tag {
+  @apply rounded-full border border-edge bg-transparent px-2 py-0.5 text-[11px] font-semibold text-fg-muted;
+}
+.cd-card--themed .cd-tag-open {
+  @apply border-success/40 bg-success/10 text-success;
+}
+.cd-card--themed .cd-view {
+  @apply mt-auto border-t border-edge pt-3 text-caption font-bold text-accent;
+}
+.cd-card--themed:hover .cd-view {
+  @apply underline;
+}

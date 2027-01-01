@@ -18,12 +18,14 @@
 // moves[] where the endgame begins (board opens there).
 import React, { useEffect, useMemo, useState, useCallback, useRef, useLayoutEffect } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Chess } from "chess.js";
 import api from "../api";
 import Chessboard from "../components/Chessboard";
 import stockfishService from "../services/stockfishService";
 import { useAuth } from "../contexts/AuthContext";
+import "../css/endgames.css";
+import { t as tr } from "../i18n/LanguageContext";
 
 // ── Engine analysis helpers (shared style with GameReplay's Stockfish panel) ──
 // The bundled WASM is now Stockfish 18 (public/stockfish.js — lite-single build).
@@ -166,47 +168,31 @@ function EnginePanel({ fen, numLines = ENGINE_LINES }) {
   }, [fen, numLines]);
 
   return (
-    <div style={engineStyles.box}>
-      <div style={engineStyles.head}>
-        <span style={engineStyles.name}>🐟 {ENGINE_LABEL}</span>
-        <span style={engineStyles.depth}>
-          {status === "error" ? "unavailable" : status === "init" ? "loading…" : `depth ${depth}/${ENGINE_DEPTH}`}
+    <div className="eg-engine">
+      <div className="eg-engine-head">
+        <span className="eg-engine-name">🐟 {ENGINE_LABEL}</span>
+        <span className="eg-engine-depth">
+          {status === "error" ? tr("unavailable") : status === "init" ? tr("loading…") : tr("depth {d}/{max}", { d: depth, max: ENGINE_DEPTH })}
         </span>
       </div>
       {status === "error" ? (
-        <div style={engineStyles.empty}>Engine could not start in this browser.</div>
+        <div className="eg-engine-empty">{tr("Engine could not start in this browser.")}</div>
       ) : lines.length === 0 ? (
-        <div style={engineStyles.empty}>Analysing…</div>
+        <div className="eg-engine-empty">{tr("Analysing…")}</div>
       ) : (
-        <table style={{ width: "100%", borderCollapse: "collapse" }}>
-          <tbody>
-            {lines.slice(0, numLines).map((ln) => {
-              const ev = formatEval(ln, sideToMove);
-              const positive = !ev.startsWith("-");
-              return (
-                <tr key={ln.k}>
-                  <td style={{ ...engineStyles.eval, color: positive ? "#10b981" : "#ef4444" }}>{ev}</td>
-                  <td style={engineStyles.pv}>{pvToSan(fen, ln.pv)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        lines.slice(0, numLines).map((ln) => {
+          const ev = formatEval(ln, sideToMove);
+          return (
+            <div key={ln.k} className="eg-engine-line">
+              <span className={`eg-engine-ev${ev.startsWith("-") ? " is-neg" : ""}`}>{ev}</span>
+              <span className="eg-engine-pv">{pvToSan(fen, ln.pv)}</span>
+            </div>
+          );
+        })
       )}
     </div>
   );
 }
-
-const engineStyles = {
-  box: { background: "rgba(0,0,0,0.4)", border: "1px solid rgba(6,182,212,0.25)", borderRadius: 'var(--radius-lg)', padding: 12, marginTop: 12, flex: "0 0 auto" },
-  head: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 },
-  name: { fontWeight: 800, color: "#ffffff", fontSize: 14 },
-  depth: { fontSize: 12, color: "#06b6d4", border: "1px solid rgba(6,182,212,0.4)", borderRadius: 'var(--radius-pill)', padding: "2px 10px" },
-  empty: { color: "#9ca3af", fontSize: 13, padding: "6px 2px" },
-  th: { textAlign: "left", fontSize: 11, letterSpacing: 0.5, textTransform: "uppercase", color: "#6b7280", padding: "4px 6px", borderBottom: "1px solid rgba(255,255,255,0.05)" },
-  eval: { fontWeight: 800, fontFamily: "monospace", padding: "6px 6px", borderBottom: "1px solid rgba(255,255,255,0.05)", whiteSpace: "nowrap", verticalAlign: "top" },
-  pv: { fontFamily: "monospace", fontSize: 13, color: "#e5e7eb", padding: "6px 6px", borderBottom: "1px solid rgba(255,255,255,0.05)", lineHeight: 1.5 },
-};
 
 // The static files live under the backend's public mount.
 const BASE = "/api/public/endgames";
@@ -222,198 +208,20 @@ const FAMILY_ICON = {
   other_mixed: "♚",
 };
 
-// Per-type accent colour — gives each card its own identity.
-const FAMILY_ACCENT = {
-  pawn: "#34d399",          // emerald
-  knight: "#a78bfa",        // violet
-  bishop: "#60a5fa",        // blue
-  bishop_knight: "#22d3ee", // cyan
-  rook: "#f59e0b",          // amber
-  queen: "#f472b6",         // pink
-  queen_rook: "#fb7185",    // rose
-  other_mixed: "#94a3b8",   // slate
-};
 
 const PAGE_SIZE = 24;
 
-const RESULT_STYLE = {
-  "White won": { color: "#047857", bg: "rgba(16,185,129,0.14)" },
-  "Black won": { color: "#1d4ed8", bg: "rgba(59,130,246,0.14)" },
-  Draw: { color: "#b45309", bg: "rgba(245,158,11,0.14)" },
-  Unknown: { color: "#64748b", bg: "rgba(100,116,139,0.12)" },
-};
+// The tone of a result tag.
+const RESULT_TONE = { "White won": "success", "Black won": "accent", Draw: "warning" };
 
-const styles = {
-  // Obsidian glass dark theme (matches StudyOverview and other pages).
-  shell: { position: "relative", minHeight: "100vh", background: "#0a0a0a", overflow: "hidden" },
-
-  // Square-evaluation toggle. Leads the RIGHT column, beside the board, so the
-  // feature is visible on open — under the board it sat below the fold and went
-  // unnoticed. Stacked rather than a horizontal row so the explanation never
-  // wraps raggedly in a ~320px column. Colours are literals to match the rest
-  // of this file, which predates the theme tokens.
-  sqEvalBar: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "flex-start",
-    gap: 4,
-    marginBottom: 12,
-    padding: "9px 12px",
-    background: "rgba(6,182,212,0.08)",
-    border: "1px solid rgba(6,182,212,0.28)",
-    borderRadius: 8,
-  },
-  sqEvalToggle: {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 7,
-    fontSize: 12.5,
-    fontWeight: 700,
-    color: "#e2e8f0",
-    cursor: "pointer",
-  },
-  sqEvalNote: {
-    fontSize: 11.5,
-    lineHeight: 1.45,
-    color: "rgba(148,163,184,0.75)",
-  },
-  bgGlow: {
-    position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0,
-    background: `
-      radial-gradient(circle at 30% 20%, rgba(6, 182, 212, 0.15) 0%, transparent 50%),
-      radial-gradient(circle at 70% 60%, rgba(239, 68, 68, 0.10) 0%, transparent 50%),
-      radial-gradient(circle at 50% 90%, rgba(16, 185, 129, 0.10) 0%, transparent 50%)
-    `,
-  },
-  bgGrid: {
-    position: "fixed", inset: 0, pointerEvents: "none", zIndex: 0, opacity: 0.5,
-    backgroundImage: `
-      linear-gradient(rgba(6, 182, 212, 0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(6, 182, 212, 0.03) 1px, transparent 1px)
-    `,
-    backgroundSize: "50px 50px",
-  },
-  page: { position: "relative", zIndex: 1, padding: 18, paddingTop: 24, fontFamily: "Inter, 'Segoe UI', Arial, sans-serif", maxWidth: 1200, margin: "0 auto" },
-  header: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, flexWrap: "wrap", gap: 12 },
-  title: { fontSize: 24, color: "#f1f5f9", fontWeight: 800, margin: 0 },
-  subtitle: { margin: "4px 0 18px", color: "#94a3b8", fontSize: 13 },
-  secondaryBtn: { padding: "8px 12px", background: "rgba(255,255,255,0.05)", color: "#e2e8f0", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 'var(--radius-md)', cursor: "pointer", fontWeight: 600 },
-  cardGrid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: 18 },
-  // Wide rectangular banner for the curated challenges, above the type grid.
-  challengeBanner: {
-    position: "relative",
-    display: "flex",
-    alignItems: "center",
-    gap: 18,
-    padding: "18px 22px",
-    marginBottom: 20,
-    borderRadius: 'var(--radius-xl)',
-    cursor: "pointer",
-    overflow: "hidden",
-    background: "linear-gradient(120deg, rgba(245,158,11,0.10) 0%, rgba(30,30,34,0.75) 45%, rgba(12,12,14,0.85) 100%)",
-    border: "1px solid rgba(245,158,11,0.20)",
-    boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-    transition: "transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease",
-    flexWrap: "wrap",
-  },
-  challengeIcon: {
-    flex: "0 0 auto", width: 52, height: 52, borderRadius: 'var(--radius-lg)',
-    display: "grid", placeItems: "center", fontSize: 26,
-    background: "rgba(245,158,11,0.14)", color: "#f59e0b",
-    border: "1px solid rgba(245,158,11,0.25)",
-  },
-  challengeTitle: { fontSize: 18, fontWeight: 800, color: "#fff", letterSpacing: -0.2 },
-  challengeSub: { fontSize: 13, color: "#94a3b8", marginTop: 4, lineHeight: 1.55 },
-  challengeCta: {
-    flex: "0 0 auto", padding: "10px 18px", borderRadius: 'var(--radius-pill)',
-    background: "rgba(245,158,11,0.14)", color: "#f59e0b",
-    border: "1px solid rgba(245,158,11,0.35)",
-    fontSize: 13.5, fontWeight: 800, whiteSpace: "nowrap",
-  },
-  card: {
-    position: "relative",
-    background: "linear-gradient(160deg, rgba(30,30,34,0.75) 0%, rgba(12,12,14,0.85) 100%)",
-    backdropFilter: "blur(20px)",
-    padding: "22px 20px",
-    borderRadius: 'var(--radius-xl)',
-    border: "1px solid rgba(255,255,255,0.08)",
-    boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-    cursor: "pointer",
-    overflow: "hidden",
-    transition: "transform .18s cubic-bezier(0.4,0,0.2,1), box-shadow .18s, border-color .18s",
-  },
-  cardTopBar: { position: "absolute", top: 0, left: 0, right: 0, height: 4 },
-  cardGlyph: {
-    position: "absolute", right: -8, bottom: -18, fontSize: 110, lineHeight: 1,
-    opacity: 0.10, pointerEvents: "none", userSelect: "none", fontWeight: 400,
-  },
-  cardIconBadge: {
-    width: 54, height: 54, borderRadius: 'var(--radius-lg)', display: "flex", alignItems: "center",
-    justifyContent: "center", fontSize: 30, lineHeight: 1, marginBottom: 14,
-    border: "1px solid rgba(255,255,255,0.12)",
-  },
-  cardLabel: { fontSize: 16, fontWeight: 800, color: "#f1f5f9", position: "relative", zIndex: 1 },
-  cardCount: { fontSize: 30, fontWeight: 900, marginTop: 4, position: "relative", zIndex: 1, letterSpacing: "-0.5px" },
-  cardCountSub: { fontSize: 11, color: "#94a3b8", fontWeight: 600, marginLeft: 6, letterSpacing: "0.5px" },
-  cardHint: {
-    fontSize: 12, fontWeight: 700, marginTop: 14, position: "relative", zIndex: 1,
-    display: "inline-flex", alignItems: "center", gap: 5, letterSpacing: "0.3px",
-  },
-  toolbar: { display: "flex", gap: 10, alignItems: "center", marginBottom: 14, flexWrap: "wrap" },
-  input: { padding: "8px 12px", borderRadius: 'var(--radius-md)', border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", color: "#e2e8f0", minWidth: 260, fontSize: 14 },
-  tableWrap: { background: "rgba(15,15,15,0.6)", backdropFilter: "blur(20px)", borderRadius: 'var(--radius-lg)', border: "1px solid rgba(255,255,255,0.08)", overflow: "auto", boxShadow: "0 6px 16px rgba(0,0,0,0.35)" },
-  table: { width: "100%", borderCollapse: "collapse", fontSize: 13 },
-  th: { padding: "11px 12px", textAlign: "left", fontWeight: 700, color: "#cbd5e1", borderBottom: "2px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.03)", whiteSpace: "nowrap" },
-  td: { padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.06)", verticalAlign: "middle", color: "#cbd5e1" },
-  rowBtn: { cursor: "pointer" },
-  tag: { padding: "3px 10px", borderRadius: 'var(--radius-lg)', fontSize: 11, fontWeight: 700, display: "inline-block", whiteSpace: "nowrap" },
-  pager: { display: "flex", gap: 10, alignItems: "center", justifyContent: "center", marginTop: 16 },
-  // Modal — Obsidian Glass theme (matches src/styles/obsidian-glass.css)
-  overlay: { position: "fixed", inset: 0, background: "rgba(0,0,0,0.85)", backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 200000, padding: 16 },
-  // Top padding trimmed to 12 (sides/bottom stay 24): the board is the reason
-  // this modal is open, and 24 all round pushed it further down than it needed
-  // to be. Written as a single `padding` shorthand so it cannot be half-
-  // overridden by a later `padding` declaration.
-  modal: { background: "rgba(23,23,23,0.95)", color: "#ffffff", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 'var(--radius-2xl)', padding: "12px 24px 24px", maxWidth: 880, width: "100%", maxHeight: "90vh", overflow: "auto", boxShadow: "0 20px 60px rgba(0,0,0,0.8)", backdropFilter: "blur(20px)", WebkitBackdropFilter: "blur(20px)" },
-  // marginBottom 8, not 16: together with the modal's reduced top padding this
-  // lifts the board up so more of it is visible without scrolling.
-  modalHead: { display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12, marginBottom: 8 },
-  analyzeBtn: { background: "rgba(0,0,0,0.4)", color: "#06b6d4", border: "1px solid rgba(6,182,212,0.4)", borderRadius: 'var(--radius-pill)', padding: "6px 16px", cursor: "pointer", fontWeight: 700, fontSize: 13, alignSelf: "center" },
-  analyzeBtnOn: { background: "linear-gradient(135deg,#06b6d4 0%,#10b981 100%)", color: "#fff", border: "1px solid rgba(6,182,212,0.6)", borderRadius: 'var(--radius-pill)', padding: "6px 16px", cursor: "pointer", fontWeight: 700, fontSize: 13, alignSelf: "center", boxShadow: "0 4px 16px rgba(6,182,212,0.4)" },
-  // ── Play vs Stockfish panel ───────────────────────────────────────────────
-  playPanel: { border: "1px solid rgba(52,211,153,0.3)", background: "rgba(16,185,129,0.06)", borderRadius: 'var(--radius-lg)', padding: 14, marginBottom: 12 },
-  playHead: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 10 },
-  lvlBtn: { flex: 1, padding: "6px 0", borderRadius: 'var(--radius-md)', border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", color: "#cbd5e1", cursor: "pointer", fontSize: 12.5, fontWeight: 700 },
-  lvlBtnOn: { flex: 1, padding: "6px 0", borderRadius: 'var(--radius-md)', border: "1px solid rgba(52,211,153,0.55)", background: "rgba(16,185,129,0.16)", color: "#6ee7b7", cursor: "pointer", fontSize: 12.5, fontWeight: 800 },
-  playResult: { padding: "8px 10px", borderRadius: 'var(--radius-md)', background: "rgba(255,255,255,0.06)", color: "#e6e8ee", fontSize: 13, fontWeight: 700, marginBottom: 8 },
-  playMoves: { maxHeight: 140, overflowY: "auto", lineHeight: 1.9, marginBottom: 10 },
-  playAgainBtn: { width: "100%", padding: "8px 0", borderRadius: 'var(--radius-md)', border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.04)", color: "#cbd5e1", cursor: "pointer", fontSize: 12.5, fontWeight: 700 },
-  playNote: { padding: "8px 10px", borderRadius: 'var(--radius-md)', background: "rgba(245,196,81,0.10)", border: "1px solid rgba(245,196,81,0.3)", color: "#f5c451", fontSize: 12.5, marginBottom: 10 },
-
-  // Board on the left, everything else (controls + moves + meta) in the right column.
-  modalBody: { display: "flex", gap: 28, alignItems: "flex-start", flexWrap: "wrap" },
-  boardCol: { flex: "0 0 auto", display: "flex", flexDirection: "column", alignItems: "center" },
-  rightCol: { flex: "1 1 360px", minWidth: 320, maxHeight: "78vh", overflowY: "auto", paddingRight: 4 },
-  // Compact (student): even 50 / 50 split — board column and engine+moves column.
-  // The right column is a flex column whose moves list flexes to fill the height
-  // of the board column, so there's no empty space under the board and only the
-  // moves list scrolls internally (no outer modal scroll).
-  boardColCompact: { flex: "0 0 50%", maxWidth: "50%", display: "flex", flexDirection: "column", alignItems: "center" },
-  rightColCompact: { flex: "0 0 50%", maxWidth: "50%", minWidth: 0, display: "flex", flexDirection: "column", minHeight: 0 },
-  metaBox: { minWidth: 240 },
-  metaRow: { display: "flex", justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid rgba(255,255,255,0.05)", fontSize: 14 },
-  metaKey: { color: "#9ca3af" },
-  metaVal: { fontWeight: 700, color: "#ffffff", textAlign: "right" },
-  closeBtn: { background: "rgba(0,0,0,0.4)", color: "#9ca3af", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 'var(--radius-md)', width: 34, height: 34, cursor: "pointer", fontSize: 18, lineHeight: 1 },
-  navBtn: { background: "rgba(0,0,0,0.4)", color: "#ffffff", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 'var(--radius-md)', padding: "8px 12px", cursor: "pointer", fontWeight: 700 },
-  navBtnPrimary: { background: "linear-gradient(135deg,#06b6d4 0%,#10b981 100%)", color: "#fff", border: "none", borderRadius: 'var(--radius-md)', padding: "8px 12px", cursor: "pointer", fontWeight: 700, boxShadow: "0 4px 16px rgba(6,182,212,0.4)" },
-  moveList: { display: "flex", flexWrap: "wrap", gap: 4, marginTop: 10, maxHeight: 200, overflowY: "auto", padding: 12, background: "rgba(0,0,0,0.3)", border: "1px solid rgba(255,255,255,0.05)", borderRadius: 'var(--radius-lg)' },
-  moveChip: (active) => ({ cursor: "pointer", padding: "2px 7px", borderRadius: 'var(--radius-sm)', fontSize: 13, background: active ? "#06b6d4" : "transparent", color: active ? "#0a0a0a" : "#e5e7eb", border: active ? "1px solid #06b6d4" : "1px solid rgba(255,255,255,0.1)" }),
-  loading: { padding: 40, textAlign: "center", color: "#6b7280" },
-};
+// The board pop-up's right column width (css/endgames.css --eg-right-w).
+const EG_RIGHT_W = 360;
 
 // ── Board modal: replay startFen + moves[], open at endgamePly ───────────────
-function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
+// `initialMoves` ([{ from, to, promotion }]) are played from the endgame
+// position as soon as the board opens: the Study page's endgame board hands
+// over the move the student already made there.
+function EndgameModal({ game, onClose, compact = false, isAdmin = false, initialMoves = null }) {
   // Build the list of FENs once from startFen + SAN moves.
   const fens = useMemo(() => {
     const out = [{ fen: game.startFen, san: "Start" }];
@@ -423,7 +231,7 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
         const mv = c.move(san, { sloppy: true });
         out.push({ fen: c.fen(), san: mv ? mv.san : san });
       }
-    } catch (e) {
+    } catch {
       // If replay fails for any reason, fall back to just the endgame FEN.
       return [{ fen: game.fen, san: "Endgame" }];
     }
@@ -475,7 +283,11 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
   // Own game object so play-out never mutates the replay tree above.
   const playRef = useRef(null);
   const [playFen, setPlayFen] = useState(null);
-  const [playHistory, setPlayHistory] = useState([]);   // [{san, by}]
+  const [playHistory, setPlayHistory] = useState([]);   // [{san, by, fen, from, to}]
+  // Stepping back through a play-out: null = the live position, -1 = the
+  // starting position, n = after ply n. Any new move snaps back to live.
+  const [playView, setPlayView] = useState(null);
+  const playStartFenRef = useRef(null);
   const [playOver, setPlayOver] = useState(null);       // result text
   // Squares of the move just played, so the board can highlight it during a
   // play-out. Without this you cannot see what the engine just moved — the
@@ -533,9 +345,25 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
       parentId = id;
       prevFen = fens[i].fen;
     }
+    // Moves handed over from elsewhere (the Study page): follow the game's own
+    // move when it is the same, otherwise branch off as a user variation.
+    let openAt = endgameNodeId;
+    for (const m of initialMoves || []) {
+      try {
+        const c = new Chess(nodes[openAt].fen);
+        const mv = c.move({ from: m.from, to: m.to, promotion: m.promotion || "q" });
+        if (!mv) break;
+        const same = nodes[openAt].childIds.find((cid) => nodes[cid].san === mv.san);
+        if (same) { openAt = same; continue; }
+        const id = `u${seqRef.current++}`;
+        nodes[id] = { id, san: mv.san, fen: c.fen(), from: mv.from, to: mv.to, parentId: openAt, childIds: [] };
+        nodes[openAt].childIds.push(id);
+        openAt = id;
+      } catch { break; }
+    }
     setTree({ nodes, endgameNodeId });
-    setCurrentId(endgameNodeId); // open at the endgame position, as before
-  }, [fens, endgameFenIndex]);
+    setCurrentId(openAt); // open at the endgame position (or after the handed-over moves)
+  }, [fens, endgameFenIndex, initialMoves]);
 
   // The node currently shown on the board.
   const nodes = tree?.nodes || { root: { id: "root", san: null, fen: fens[0].fen, from: null, to: null, parentId: null, childIds: [] } };
@@ -610,7 +438,8 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
         promotion: r.bestMove.length > 4 ? r.bestMove[4] : undefined,
       });
       if (mv) {
-        setPlayHistory((h) => [...h, { san: mv.san, by: "bot" }]);
+        setPlayHistory((h) => [...h, { san: mv.san, by: "bot", fen: g.fen(), from: mv.from, to: mv.to }]);
+        setPlayView(null);
         setPlayLastMove({ from: mv.from, to: mv.to });
       }
       setPlayFen(g.fen());
@@ -630,6 +459,8 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
     setPlaySide(side);
     setPlayFen(g.fen());
     setPlayHistory([]);
+    setPlayView(null);
+    playStartFenRef.current = g.fen();
     setPlayOver(null);
     setPlayMsg("");
     setPlayLastMove(null);   // nothing has been played from this position yet
@@ -647,20 +478,44 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
   // A user move during play-out, followed by the engine's reply.
   const onPlayDrop = useCallback((from, to) => {
     const g = playRef.current;
-    if (!g || playOver || playThinking) return false;
+    if (!g || playOver || playThinking || playView !== null) return false;
     if (g.turn() !== playSide) return false;
     const piece = g.get(from);
     const promotion = piece && piece.type === "p" && (to[1] === "8" || to[1] === "1") ? "q" : undefined;
     let mv;
     try { mv = g.move({ from, to, promotion }); } catch { return false; }
     if (!mv) return false;
-    setPlayHistory((h) => [...h, { san: mv.san, by: "you" }]);
+    setPlayHistory((h) => [...h, { san: mv.san, by: "you", fen: g.fen(), from: mv.from, to: mv.to }]);
+    setPlayView(null);
     setPlayFen(g.fen());
     setPlayLastMove({ from: mv.from, to: mv.to });
     if (checkPlayOver(g)) return true;
     playEngineReply(g);
     return true;
-  }, [playOver, playThinking, playSide, checkPlayOver, playEngineReply]);
+  }, [playOver, playThinking, playSide, checkPlayOver, playEngineReply, playView]);
+
+  // What the board shows during a play-out: live, or an earlier position.
+  const playViewing = playing && playView !== null;
+  const playShownFen = !playViewing ? playFen
+    : playView < 0 ? playStartFenRef.current : playHistory[playView]?.fen;
+  const playShownLast = !playViewing ? playLastMove
+    : playView < 0 ? null : { from: playHistory[playView].from, to: playHistory[playView].to };
+  const lastPly = playHistory.length - 1;
+  const playAt = playView === null ? lastPly : playView;   // ply the board shows
+  const playGo = useCallback((i) => {
+    const last = playHistory.length - 1;
+    setPlayView(i >= last ? null : Math.max(-1, i));
+  }, [playHistory.length]);
+  // Move numbers from the start position (the user may be Black at move 57).
+  const playStart = (playStartFenRef.current || "").split(" ");
+  const playStartBlack = playStart[1] === "b";
+  const playStartNo = parseInt(playStart[5], 10) || 1;
+  const plyLabel = (i) => {
+    const k = i + (playStartBlack ? 1 : 0);
+    const no = playStartNo + Math.floor(k / 2);
+    if (k % 2 === 0) return `${no}.`;
+    return i === 0 ? `${no}…` : "";
+  };
   const endgameNodeId = tree?.endgameNodeId || "root";
 
   const shownFen = current.fen;
@@ -814,28 +669,19 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
     const numberLabel = showNumber ? `${moveNo}${isWhiteMove ? "." : "..."}` : "";
     const active = id === currentId;
     return (
-      <span
-        onClick={() => goTo(id)}
-        style={{
-          ...styles.moveChip(active),
-          marginRight: 4,
-          marginBottom: 3,
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 3,
-        }}
-      >
-        {numberLabel && <span style={{ color: active ? "#0b1220" : "#64748b", fontWeight: 700 }}>{numberLabel}</span>}
+      <button type="button" className="eg-mv" aria-current={active ? "true" : undefined} onClick={() => goTo(id)}>
+        {numberLabel && <span className="eg-mv-no">{numberLabel}</span>}
         {node.san}
         {id === endgameNodeId ? " ⚑" : ""}
-      </span>
+      </button>
     );
   };
 
   // Render a line starting at `startId` and following first-children (the "main"
   // continuation of this line). Wherever a node has extra children, those branch
-  // off as indented sub-lines (recursively → a full tree). `depth` styles indent.
-  const renderLine = (startId, depth) => {
+  // off as indented sub-lines (recursively → a full tree; each nested sub-line
+  // indents a little more).
+  const renderLine = (startId) => {
     const tokens = [];
     let id = startId;
     let needNumber = true; // first token in a line always prints its number
@@ -851,26 +697,14 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
       if (children.length > 1) {
         for (let k = 1; k < children.length; k++) {
           const subId = children[k];
-          tokens.push(
-            <div
-              key={`sub-${subId}`}
-              style={{
-                marginLeft: 12 + depth * 12,
-                paddingLeft: 8,
-                borderLeft: "2px solid rgba(34,211,238,0.35)",
-                margin: "4px 0 4px " + (12 + depth * 12) + "px",
-              }}
-            >
-              {renderLine(subId, depth + 1)}
-            </div>
-          );
+          tokens.push(<div key={`sub-${subId}`} className="eg-line-sub">{renderLine(subId)}</div>);
         }
         // After printing sub-lines, the next main token needs its number again.
         needNumber = true;
       }
       id = children[0]; // continue down the main child
     }
-    return <span style={{ lineHeight: 1.9 }}>{tokens}</span>;
+    return <span>{tokens}</span>;
   };
 
   // Make a user move from the current position. If a child with the same SAN
@@ -906,26 +740,36 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
     }
   }, [current]);
 
-  // In compact (student) mode, size the board to ~half the modal-body width so the
-  // board column shrinks to the board exactly (no leftover slack beside it) and the
-  // engine/moves column fills the rest. Admin keeps the fixed 440px board.
-  const bodyRef = useRef(null);
-  const [boardWidth, setBoardWidth] = useState(440);
+  // Board size, from the screen. Desktop: as tall as the pop-up allows after
+  // its header and padding, leaving room for the right column. Phones and
+  // tablets: the pop-up's full width (the moves go under the board).
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useLayoutEffect(() => {
-    if (!compact) return;
-    const measure = () => {
-      if (bodyRef.current) {
-        const w = bodyRef.current.clientWidth; // total body width (both columns + gap)
-        const gap = 16;
-        // Fixed 480px board, but shrink to the column on narrow screens.
-        const colW = (w - gap) / 2;
-        setBoardWidth(Math.max(240, Math.min(480, Math.floor(colW))));
-      }
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [compact]);
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const isPhone = vp.w <= 1024;
+  // Desktop: the board starts at the pop-up's top edge (the chips sit in the
+  // right column) and the tool row (BAR) sits under it.
+  const BAR = 34, PAD = 24, SCRIM = 24, GAP = 12;
+  const trainerFormH = isAdmin && showTrainerForm ? 150 : 0;
+  const boardWidth = isPhone
+    ? Math.max(240, Math.min(732, vp.w - 50, vp.h - 120))
+    : Math.max(320, Math.floor(Math.min(vp.h - SCRIM - PAD - BAR - 8 - trainerFormH, vp.w * 0.98 - PAD - GAP - EG_RIGHT_W, 900)));
+
+  // Tool row under the board: flip + copy FEN.
+  const [flipped, setFlipped] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const boardFen = playing && playShownFen ? playShownFen : shownFen;
+  const copyFen = useCallback(async () => {
+    try { await navigator.clipboard.writeText(boardFen); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ }
+  }, [boardFen]);
+  // Reset: back to the endgame position (or restart the play-out).
+  const resetBoard = useCallback(() => {
+    setSelection(null);
+    if (playing) startPlay(); else setCurrentId(endgameNodeId);
+  }, [playing, startPlay, endgameNodeId]);
 
   const orientation = useMemo(() => {
     // Orient toward the side to move at the endgame position for a natural view.
@@ -940,314 +784,278 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Escape") { onClose(); return; }
-      if (playing) return;
+      if (playing) {
+        // Step through the play-out's own moves (never the game's answer).
+        if (e.key === "ArrowRight") playGo(playAt + 1);
+        else if (e.key === "ArrowLeft") playGo(playAt - 1);
+        return;
+      }
       if (e.key === "ArrowRight") goForward();
       else if (e.key === "ArrowLeft") goBack();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goForward, goBack, onClose, playing]);
+  }, [goForward, goBack, onClose, playing, playGo, playAt]);
 
   const atEndgame = currentId === endgameNodeId;
 
   // Render via a portal to document.body so the overlay escapes the page/layout
   // stacking context (otherwise the sidebar, z-index ~100000, covers it).
-  return createPortal(
-    <div style={styles.overlay} onClick={onClose}>
-      {/* paddingTop 4 on the student view: its header is just a row of buttons
-          (no title block), so the board can sit close to the top of the modal. */}
-      <div style={compact ? { ...styles.modal, maxWidth: 1100, paddingTop: 4 } : styles.modal} onClick={(e) => e.stopPropagation()}>
-        <div style={compact ? { ...styles.modalHead, marginBottom: 0, justifyContent: "flex-end" } : styles.modalHead}>
-          {!compact && (
-            <div>
-              <div style={{ fontSize: 18, fontWeight: 800, color: "#fff" }}>
-                {game.white} <span style={{ color: "#94a3b8" }}>vs</span> {game.black}
-              </div>
-              <div style={{ color: "#94a3b8", fontSize: 13, marginTop: 2 }}>
-                {game.event || "—"} · {game.year}
-              </div>
-            </div>
-          )}
-          <button
-            style={analyzing ? styles.analyzeBtnOn : styles.analyzeBtn}
-            onClick={() => setAnalyzing((v) => !v)}
-            title="Show Stockfish's top 3 lines for this position"
-          >
-            {analyzing ? "✓ Analyzing" : "🐟 Analyze"}
+  const navRow = (
+    <div className="eg-nav">
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goStart} disabled={!hasParent} title={tr("Start")} aria-label={tr("Start")}>⏮</button>
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goBack} disabled={!hasParent} title={tr("Previous (←)")} aria-label={tr("Previous (←)")}>◀</button>
+      <button type="button" className={`ui-btn ui-btn-sm ${atEndgame ? "ui-btn-secondary" : "ui-btn-primary"}`} onClick={() => goTo(endgameNodeId)} title={tr("Jump to the endgame position")}>⚑ {tr("Endgame")}</button>
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goForward} disabled={!hasChild} title={tr("Next (→)")} aria-label={tr("Next (→)")}>▶</button>
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goEnd} disabled={!hasChild} title={tr("End of this line")} aria-label={tr("End of this line")}>⏭</button>
+    </div>
+  );
+
+  const chips = (
+    <>
+          <button type="button" className="eg-chip" data-tone="accent" aria-pressed={analyzing}
+                  onClick={() => setAnalyzing((v) => !v)} title={tr("Show Stockfish's top 3 lines for this position")}>
+            {analyzing ? tr("✓ Analyzing") : tr("🐟 Analyze")}
           </button>
           {/* Play the position out vs the engine. Free for coaches/supporters,
               otherwise a one-off 20 XP unlock for THIS position. */}
           {playing ? (
-            <button
-              style={styles.analyzeBtn}
-              onClick={() => { setPlaying(false); setPlayOver(null); setPlayMsg(""); }}
-              title="Stop playing and go back to the replay"
-            >
-              ← Back to replay
+            <button type="button" className="eg-chip" data-tone="accent"
+                    onClick={() => { setPlaying(false); setPlayOver(null); setPlayMsg(""); }}
+                    title={tr("Stop playing and go back to the replay")}>
+              {tr("← Back to replay")}
             </button>
           ) : playAccess?.playable ? (
-            <button
-              style={{ ...styles.analyzeBtn, color: "#34d399", borderColor: "rgba(52,211,153,0.5)" }}
-              onClick={startPlay}
-              title="Play this position out against Stockfish"
-            >
-              ▶ Play vs Stockfish{playAccess.free ? "" : " ✓"}
+            <button type="button" className="eg-chip" data-tone="success" onClick={startPlay} title={tr("Play this position out against Stockfish")}>
+              {tr("▶ Play vs Stockfish")}{playAccess.free ? "" : " ✓"}
             </button>
           ) : playAccess ? (
-            <button
-              style={{ ...styles.analyzeBtn, color: "#f5c451", borderColor: "rgba(245,196,81,0.5)" }}
-              onClick={unlockPlay}
-              disabled={unlockBusy}
-              title={`Unlock play vs Stockfish for this position (${playAccess.xpPrice} XP). You have ${playAccess.walletXp} XP.`}
-            >
-              {unlockBusy ? "Unlocking…" : `🔓 Play vs Stockfish · ${playAccess.xpPrice} XP`}
+            <button type="button" className="eg-chip" data-tone="warning" onClick={unlockPlay} disabled={unlockBusy}
+                    title={tr("Unlock play vs Stockfish for this position ({xp} XP). You have {wallet} XP.", { xp: playAccess.xpPrice, wallet: playAccess.walletXp })}>
+              {unlockBusy ? tr("Unlocking…") : tr("🔓 Play vs Stockfish · {xp} XP", { xp: playAccess.xpPrice })}
             </button>
           ) : null}
           {isAdmin && (
-            <button
-              style={{ ...styles.analyzeBtn, color: "#f5c451", borderColor: "rgba(245,196,81,0.5)" }}
-              onClick={() => { setShowTrainerForm((v) => !v); setTfMsg(""); }}
-              title="Add the currently shown position as a premium play-out endgame (≤7 pieces)"
-            >
-              ⭐ Add to Trainer
+            <button type="button" className="eg-chip" data-tone="warning" aria-pressed={showTrainerForm}
+                    onClick={() => { setShowTrainerForm((v) => !v); setTfMsg(""); }}
+                    title={tr("Add the currently shown position as a premium play-out endgame (≤7 pieces)")}>
+              {tr("⭐ Add to Trainer")}
             </button>
           )}
-          <button style={styles.closeBtn} onClick={onClose} title="Close (Esc)">×</button>
-        </div>
+    </>
+  );
+  const closeBtn = (
+    <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon eg-close" onClick={onClose} title={tr("Close (Esc)")} aria-label={tr("Close (Esc)")}>✕</button>
+  );
+
+  return createPortal(
+    <div className="ui-theme eg-scrim" onClick={onClose}>
+      <div className="ui-card eg-pop" role="dialog" aria-modal="true" aria-label={tr("Endgame")} onClick={(e) => e.stopPropagation()}>
+        {isPhone && <div className="eg-pop-head">
+          {!compact ? (
+            <div className="eg-pop-title">
+              <p className="eg-pop-players">{game.white} <span>vs</span> {game.black}</p>
+              <p className="eg-pop-event">{game.event || "—"} · {game.year}</p>
+            </div>
+          ) : <span className="eg-pop-spacer" />}
+          {chips}
+          {closeBtn}
+        </div>}
 
         {/* Admin: add the currently shown position as a premium trainer pick. */}
         {isAdmin && showTrainerForm && (() => {
           const pieces = (shownFen.split(" ")[0].match(/[pnbrqkPNBRQK]/g) || []).length;
           const tooBig = pieces > 7;
-          const inputStyle = { padding: "6px 8px", borderRadius: 'var(--radius-sm)', border: "1px solid rgba(255,255,255,0.15)", background: "rgba(255,255,255,0.05)", color: "#e2e8f0", fontSize: 13 };
           const submit = async () => {
             setTfBusy(true); setTfMsg("");
             try {
               await api.post("/api/endgame-trainer/picks", { fen: shownFen, ...tf, xpPrice: Number(tf.xpPrice) || 0 });
-              setTfMsg("✓ Added to the Endgame Mastery trainer.");
+              setTfMsg("✓ " + tr("Added to the Endgame Mastery trainer."));
             } catch (e) {
-              setTfMsg(e.response?.data?.message || "Could not add.");
+              setTfMsg(e.response?.data?.message || tr("Could not add."));
             } finally { setTfBusy(false); }
           };
           return (
-            <div style={{ margin: "0 0 14px", padding: 14, borderRadius: 'var(--radius-lg)', border: "1px solid rgba(245,196,81,0.4)", background: "rgba(245,196,81,0.06)" }}>
-              <div style={{ fontWeight: 800, color: "#f5c451", marginBottom: 8 }}>⭐ Add this position to the Endgame Mastery trainer</div>
-              <div style={{ fontSize: 12, color: "#cbd5e1", marginBottom: 10, wordBreak: "break-all" }}>
-                FEN: {shownFen} · <strong style={{ color: tooBig ? "#f87171" : "#34d399" }}>{pieces} pieces{tooBig ? " — too many (≤7 needed)" : " ✓"}</strong>
+            <div className="eg-tf">
+              <p className="eg-tf-title">{tr("⭐ Add this position to the Endgame Mastery trainer")}</p>
+              <p className="eg-tf-fen">
+                FEN: {shownFen} · <b className={tooBig ? "is-bad" : ""}>{tr("{n} pieces", { n: pieces })}{tooBig ? tr(" — too many (≤7 needed)") : " ✓"}</b>
+              </p>
+              <div className="eg-tf-row">
+                <select className="ui-select" aria-label={tr("Endgame type")} value={tf.family} onChange={(e) => setTf({ ...tf, family: e.target.value })}>
+                  {["pawn", "knight", "bishop", "bishop_knight", "rook", "queen", "queen_rook", "other_mixed"].map((f) => <option key={f} value={f}>{f}</option>)}
+                </select>
+                <select className="ui-select" aria-label={tr("Goal")} value={tf.goal} onChange={(e) => setTf({ ...tf, goal: e.target.value })}>
+                  <option value="white_win">{tr("White to win")}</option>
+                  <option value="black_win">{tr("Black to win")}</option>
+                  <option value="draw">{tr("Hold the draw")}</option>
+                </select>
+                <select className="ui-select" aria-label={tr("Side")} value={tf.side} onChange={(e) => setTf({ ...tf, side: e.target.value })}>
+                  <option value="white">{tr("Play White")}</option>
+                  <option value="black">{tr("Play Black")}</option>
+                </select>
+                <input className="ui-input" placeholder={tr("Title (e.g. Lucena)")} aria-label={tr("Title (e.g. Lucena)")} value={tf.title} onChange={(e) => setTf({ ...tf, title: e.target.value })} />
+                <input className="ui-input" placeholder={tr("Teaching idea")} aria-label={tr("Teaching idea")} value={tf.idea} onChange={(e) => setTf({ ...tf, idea: e.target.value })} />
+                <input className="ui-input eg-tf-xp" type="number" min={0} placeholder={tr("XP price")} aria-label={tr("XP price")} value={tf.xpPrice} onChange={(e) => setTf({ ...tf, xpPrice: e.target.value })} title={tr("0 = free for all")} />
+                <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={tooBig || tfBusy} onClick={submit}>{tfBusy ? tr("Adding…") : tr("Add pick")}</button>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-                <select style={inputStyle} value={tf.family} onChange={(e) => setTf({ ...tf, family: e.target.value })}>
-                  {["pawn","knight","bishop","bishop_knight","rook","queen","queen_rook","other_mixed"].map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
-                <select style={inputStyle} value={tf.goal} onChange={(e) => setTf({ ...tf, goal: e.target.value })}>
-                  <option value="white_win">White to win</option>
-                  <option value="black_win">Black to win</option>
-                  <option value="draw">Hold the draw</option>
-                </select>
-                <select style={inputStyle} value={tf.side} onChange={(e) => setTf({ ...tf, side: e.target.value })}>
-                  <option value="white">Play White</option>
-                  <option value="black">Play Black</option>
-                </select>
-                <input style={{ ...inputStyle, minWidth: 160 }} placeholder="Title (e.g. Lucena)" value={tf.title} onChange={(e) => setTf({ ...tf, title: e.target.value })} />
-                <input style={{ ...inputStyle, minWidth: 200 }} placeholder="Teaching idea" value={tf.idea} onChange={(e) => setTf({ ...tf, idea: e.target.value })} />
-                <input style={{ ...inputStyle, width: 110 }} type="number" min={0} placeholder="XP price" value={tf.xpPrice} onChange={(e) => setTf({ ...tf, xpPrice: e.target.value })} title="0 = free for all" />
-                <button style={{ ...styles.navBtnPrimary, opacity: tooBig || tfBusy ? 0.5 : 1 }} disabled={tooBig || tfBusy} onClick={submit}>{tfBusy ? "Adding…" : "Add pick"}</button>
-              </div>
-              {tfMsg && <div style={{ marginTop: 8, fontSize: 13, color: tfMsg.startsWith("✓") ? "#34d399" : "#f87171" }}>{tfMsg}</div>}
+              {tfMsg && <p className={`eg-tf-msg${tfMsg.startsWith("✓") ? " is-ok" : ""}`}>{tfMsg}</p>}
             </div>
           );
         })()}
 
-        <div ref={bodyRef} style={compact ? { ...styles.modalBody, flexWrap: "nowrap", marginTop: 0, gap: 16, alignItems: "stretch" } : styles.modalBody}>
-          {/* LEFT: chessboard + navigation controls */}
-          {/* No negative marginTop: the board reserves gutter space only on its
-              labelled sides (bottom+left), so cropping the top clips rank 8. */}
-          <div style={compact ? { ...styles.boardColCompact, marginBottom: -20 } : styles.boardCol}>
+        <div className="eg-pop-body">
+          {/* LEFT: the board, as big as the pop-up allows */}
+          <div className="eg-board">
             <Chessboard
               /* While playing, the board follows the play-out game, not the
                  replay tree — so browsing the game's moves can't disturb a
                  game in progress (and vice versa). */
-              position={playing && playFen ? playFen : shownFen}
-              boardWidth={compact ? boardWidth : 440}
-              orientation={playing ? (playSide === "b" ? "black" : "white") : orientation}
+              position={boardFen}
+              boardWidth={boardWidth}
+              resizable={false}
+              coordinatesInside
+              coordinateScale={boardWidth > 560 ? 0.6 : 1}
+              orientation={(() => {
+                const o = playing ? (playSide === "b" ? "black" : "white") : orientation;
+                return flipped ? (o === "white" ? "black" : "white") : o;
+              })()}
               /* Also draggable when square evaluations are on: the board only
                  reports a selection for a draggable board, so without this the
                  feature would silently do nothing on the non-compact (admin)
                  view. */
-              draggable={playing ? !playOver && !playThinking : (compact || squareEvalsOn)}
+              draggable={playing ? !playOver && !playThinking && !playViewing : (compact || squareEvalsOn)}
               /* No onDrop on the admin view even when draggable is forced on
-                 above: a dragged piece simply snaps back, which is the right
-                 behaviour there — the selection (and its evals) is the point,
-                 not editing the position. */
+                 above: a dragged piece simply snaps back — the selection (and
+                 its evals) is the point there, not editing the position. */
               onDrop={playing ? onPlayDrop : (compact ? onUserMove : undefined)}
               /* During a play-out, highlight the move just made — the engine's
-                 reply especially, since otherwise a piece simply appears
-                 somewhere new with no indication of what moved. */
-              lastMove={playing ? playLastMove : shownLastMove}
+                 reply especially. */
+              lastMove={playing ? playShownLast : shownLastMove}
               /* Square evaluations: browsing only. During a play-out this is
-                 deliberately off — that mode is the plain challenge, and
-                 labelling every square would hand over the answer. */
+                 deliberately off — that mode is the plain challenge. */
               onSelectionChange={squareEvalsOn && !playing ? setSelection : undefined}
               squareEvals={squareEvalsOn && !playing ? squareEvals : undefined}
             />
-
-            {!compact && (
-              <div style={{ display: "flex", gap: 8, alignItems: "center", justifyContent: "center", marginTop: 14 }}>
-                <button style={styles.navBtn} onClick={goStart} disabled={!hasParent} title="Start">«</button>
-                <button style={styles.navBtn} onClick={goBack} disabled={!hasParent} title="Previous (←)">‹</button>
-                <button
-                  style={atEndgame ? styles.navBtn : styles.navBtnPrimary}
-                  onClick={() => goTo(endgameNodeId)}
-                  title="Jump to the endgame position"
-                >
-                  ⚑ Endgame
+            {/* Tools under the board. */}
+            <div className="eg-bar">
+              {!playing && (
+                <button type="button" className="eg-chip eg-bar-chip" data-tone="accent" aria-pressed={squareEvalsOn}
+                        onClick={toggleSquareEvals} data-testid="eg-square-evals"
+                        title={tr("Click a piece and every square it can reach shows the eval after moving there.")}>
+                  {tr("🎯 Square evals")}: {squareEvalsOn ? tr("On") : tr("Off")}
                 </button>
-                <button style={styles.navBtn} onClick={goForward} disabled={!hasChild} title="Next (→)">›</button>
-                <button style={styles.navBtn} onClick={goEnd} disabled={!hasChild} title="End of this line">»</button>
-              </div>
-            )}
-            {!compact && (
-              <div style={{ textAlign: "center", marginTop: 10, fontSize: 14, color: "#cbd5e1" }}>
-                {current.id === "root"
-                  ? "Starting position (before endgame)"
-                  : <>Move: {current.san}</>}
-                {atEndgame && <span style={{ color: "#22d3ee", fontWeight: 700 }}>  ← endgame starts here</span>}
-              </div>
-            )}
+              )}
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm eg-bar-btn" onClick={resetBoard} data-testid="eg-reset"
+                      title={playing ? tr("Restart from this position") : tr("Back to the endgame position")}>
+                ↺ <span className="eg-bar-l">{tr("Reset")}</span>
+              </button>
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm eg-bar-btn" onClick={() => setFlipped((f) => !f)} data-testid="eg-flip"
+                      aria-pressed={flipped} title={tr("Flip board")}>
+                ⇅ <span className="eg-bar-l">{tr("Flip board")}</span>
+              </button>
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm eg-bar-btn eg-copy" onClick={copyFen} data-testid="eg-copy-fen" title={boardFen}>
+                {copied ? tr("✓ Copied") : tr("📋 Copy FEN")}
+              </button>
+            </div>
           </div>
 
-          {/* RIGHT: move list + all game details */}
-          <div style={compact ? styles.rightColCompact : styles.rightCol}>
-            {/* Square-evaluation toggle, FIRST in this column rather than tucked
-                under the board — down there it sat below the fold and most
-                people never discovered the feature existed.
-                Hidden during a play-out, where it is deliberately unavailable.
-                Off by default: each click takes the shared engine for a couple
-                of seconds, which should be the user's choice. */}
-            {!playing && (
-              <div style={styles.sqEvalBar}>
-                <label style={styles.sqEvalToggle}>
-                  <input
-                    type="checkbox"
-                    checked={squareEvalsOn}
-                    onChange={toggleSquareEvals}
-                    style={{ cursor: "pointer", flex: "none" }}
-                  />
-                  <span>🎯 Show evaluation on each square</span>
-                </label>
-                <span style={styles.sqEvalNote}>
-                  {squareEvalsOn
-                    ? (evalBusy
-                        ? "Checking each square…"
-                        : "Click a piece to see how good each of its squares is.")
-                    : "Click a piece and every square it can reach shows the eval after moving there."}
-                </span>
-              </div>
-            )}
+          {/* RIGHT: square evals, play-out, engine, moves, navigation, details */}
+          <div className="eg-right">
+            <div className="eg-right-in">
+              {!isPhone && (
+                <div className="eg-right-head">
+                  {!compact && (
+                    <div className="eg-pop-title">
+                      <p className="eg-pop-players">{game.white} <span>vs</span> {game.black}</p>
+                      <p className="eg-pop-event">{game.event || "—"} · {game.year}</p>
+                    </div>
+                  )}
+                  <div className="eg-right-chips">{chips}</div>
+                  {closeBtn}
+                </div>
+              )}
 
-            {/* PLAY-OUT panel. No engine eval and no best-move hints on purpose:
-                this is a challenge, not a lesson. Analyze stays available for
-                the replay when you're not playing. */}
-            {playing && (
-              <div style={styles.playPanel}>
-                <div style={styles.playHead}>
-                  <span style={{ fontWeight: 800, fontSize: 14 }}>
-                    You play {playSide === "w" ? "White" : "Black"}
-                  </span>
-                  {playThinking && <span style={{ color: "#94a3b8", fontSize: 12 }}>Stockfish is thinking…</span>}
+              {/* PLAY-OUT panel. No engine eval and no best-move hints on purpose:
+                  this is a challenge, not a lesson. */}
+              {playing && (
+                <div className="eg-play">
+                  <div className="eg-play-head">
+                    <span>{playSide === "w" ? tr("You play White") : tr("You play Black")}</span>
+                    {playThinking && <span className="eg-thinking">{tr("Stockfish is thinking…")}</span>}
+                  </div>
+                  <div className="eg-levels" role="group" aria-label={tr("Level")}>
+                    {Object.entries(PLAY_LEVELS).map(([k, v]) => (
+                      <button key={k} type="button" className="eg-level" aria-pressed={playLevel === k}
+                              onClick={() => setPlayLevel(k)} title={`Skill ${v.skill}, depth ${v.depth}`}>
+                        {tr(v.label)}
+                      </button>
+                    ))}
+                  </div>
+                  {playOver && <div className="eg-play-result">{tr(playOver)}</div>}
+                  <div className="eg-play-moves" data-testid="eg-play-moves">
+                    {playHistory.length === 0
+                      ? <span className="eg-play-empty">{tr("Your move — play it out.")}</span>
+                      : playHistory.map((m, i) => (
+                          <button key={i} type="button" className={`eg-pmv${m.by === "you" ? "" : " is-bot"}`}
+                                  aria-current={playAt === i ? "true" : undefined} onClick={() => playGo(i)}>
+                            {plyLabel(i) && <span className="eg-mv-no">{plyLabel(i)}</span>}{m.san}
+                          </button>
+                        ))}
+                  </div>
+                  {playHistory.length > 0 && (
+                    <div className="eg-nav" data-testid="eg-play-nav">
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => playGo(-1)} disabled={playAt < 0} title={tr("Start")} aria-label={tr("Start")}>⏮</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => playGo(playAt - 1)} disabled={playAt < 0} title={tr("Previous (←)")} aria-label={tr("Previous (←)")}>◀</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => playGo(playAt + 1)} disabled={playView === null} title={tr("Next (→)")} aria-label={tr("Next (→)")}>▶</button>
+                      <button type="button" className={`ui-btn ui-btn-sm ${playViewing ? "ui-btn-primary" : "ui-btn-secondary"}`} onClick={() => setPlayView(null)} disabled={!playViewing} title={tr("Back to the current position")} aria-label={tr("Back to the current position")}>⏭</button>
+                    </div>
+                  )}
+                  {playViewing && !playOver && <div className="eg-note">{tr("Looking back — press ⏭ to return and keep playing.")}</div>}
+                  <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={startPlay}>{tr("↺ Restart from this position")}</button>
                 </div>
-                <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
-                  {Object.entries(PLAY_LEVELS).map(([k, v]) => (
-                    <button
-                      key={k}
-                      onClick={() => setPlayLevel(k)}
-                      style={playLevel === k ? styles.lvlBtnOn : styles.lvlBtn}
-                      title={`Skill ${v.skill}, depth ${v.depth}`}
-                    >
-                      {v.label}
-                    </button>
-                  ))}
+              )}
+              {playMsg && !playing && <div className="eg-note">{tr(playMsg)}</div>}
+              {/* Unmounted while square evaluations are running: stockfishService
+                  is a single shared worker, so the two would stop() each other. */}
+              {analyzing && !playing && !evalBusy && <EnginePanel fen={shownFen} />}
+              {/* The game's own moves are the ANSWER, so they are hidden while
+                  playing — the play-out stays an honest test. */}
+              {!playing && (
+                <div className="eg-moves">
+                  <button type="button" className="eg-mv" aria-current={currentId === "root" ? "true" : undefined} onClick={() => goTo("root")}>{tr("Start")}</button>
+                  {nodes.root?.childIds?.[0] ? renderLine(nodes.root.childIds[0]) : null}
                 </div>
-                {playOver && (
-                  <div style={styles.playResult}>{playOver}</div>
-                )}
-                <div style={styles.playMoves}>
-                  {playHistory.length === 0
-                    ? <span style={{ color: "#94a3b8", fontSize: 12.5 }}>Your move — play it out.</span>
-                    : playHistory.map((m, i) => (
-                        <span key={i} style={{ color: m.by === "you" ? "#e6e8ee" : "#94a3b8", marginRight: 8, fontSize: 13 }}>
-                          {i % 2 === 0 ? `${Math.floor(i / 2) + 1}.` : ""} {m.san}
-                        </span>
-                      ))}
+              )}
+              {!playing && navRow}
+              {!playing && (
+                <div className="eg-at">
+                  {current.id === "root" ? tr("Starting position (before endgame)") : <>{tr("Move:")} {current.san}</>}
+                  {atEndgame && <b> · {tr("endgame starts here")}</b>}
                 </div>
-                <button style={styles.playAgainBtn} onClick={startPlay}>↺ Restart from this position</button>
-              </div>
-            )}
-            {playMsg && !playing && (
-              <div style={styles.playNote}>{playMsg}</div>
-            )}
-            {/* Unmounted while square evaluations are running: stockfishService
-                is a single shared worker, so if this panel kept its own search
-                going the two would call stop() on each other and BOTH would
-                return nothing. It remounts the moment the squares finish. */}
-            {analyzing && !playing && !evalBusy && <EnginePanel fen={shownFen} />}
-            {/* The game's own moves are the ANSWER: they show how the position
-                was actually won. Hiding them while playing keeps the play-out an
-                honest test — otherwise the student can just copy the winning
-                method off the panel below their board. The play panel above
-                shows their own moves instead. Leaving play restores this. */}
-            {!playing && (
-            <div style={compact
-              ? { ...styles.moveList, flex: "1 1 auto", minHeight: 0, height: "auto", maxHeight: "none", display: "block", marginTop: analyzing ? 12 : 0 }
-              : { ...styles.moveList, display: "block", marginTop: 0 }}>
-              {/* Root chip, then the full tree from root's first child. */}
-              <span
-                onClick={() => goTo("root")}
-                style={{ ...styles.moveChip(currentId === "root"), marginRight: 6, marginBottom: 4, display: "inline-flex" }}
-              >
-                Start
-              </span>
-              {nodes.root?.childIds?.[0] ? renderLine(nodes.root.childIds[0], 0) : null}
-            </div>
-            )}
-            {compact && !playing && (
-              <div style={{ flex: "0 0 auto", display: "flex", gap: 6, alignItems: "center", justifyContent: "center", marginTop: 10 }}>
-                <button style={styles.navBtn} onClick={goStart} disabled={!hasParent} title="Start">«</button>
-                <button style={styles.navBtn} onClick={goBack} disabled={!hasParent} title="Previous (←)">‹</button>
-                <button
-                  style={atEndgame ? styles.navBtn : styles.navBtnPrimary}
-                  onClick={() => goTo(endgameNodeId)}
-                  title="Jump to the endgame position"
-                >
-                  ⚑ Endgame
-                </button>
-                <button style={styles.navBtn} onClick={goForward} disabled={!hasChild} title="Next (→)">›</button>
-                <button style={styles.navBtn} onClick={goEnd} disabled={!hasChild} title="End of this line">»</button>
-              </div>
-            )}
+              )}
 
-            {/* Admin-only meta. Also hidden during play — it states the game's
-                Result, which gives away whether the position is winnable. */}
-            {!compact && !playing && (
-            <div style={{ ...styles.metaBox, marginTop: 18 }}>
-            <div style={styles.metaRow}><span style={styles.metaKey}>White</span><span style={styles.metaVal}>{game.white}</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Black</span><span style={styles.metaVal}>{game.black}</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Result</span><span style={styles.metaVal}>{game.outcome} ({game.result})</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Year</span><span style={styles.metaVal}>{game.year}</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Event</span><span style={styles.metaVal}>{game.event || "—"}</span></div>
-            {game.eco && <div style={styles.metaRow}><span style={styles.metaKey}>ECO</span><span style={styles.metaVal}>{game.eco}</span></div>}
-            <div style={styles.metaRow}><span style={styles.metaKey}>Endgame type</span><span style={styles.metaVal}>{game.type}</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Pieces</span><span style={styles.metaVal}>{game.pieceCount}</span></div>
-            <div style={styles.metaRow}><span style={styles.metaKey}>Starts at move</span><span style={styles.metaVal}>{game.endgameMoveNumber}</span></div>
-            <div style={{ marginTop: 12 }}>
-              <div style={{ fontSize: 12, color: "#94a3b8", marginBottom: 4 }}>FEN (endgame position)</div>
-              <code style={{ display: "block", fontSize: 11, background: "#1e293b", padding: 8, borderRadius: 'var(--radius-sm)', wordBreak: "break-all", color: "#e2e8f0" }}>
-                {game.fen}
-              </code>
+              {/* Admin-only details. Also hidden during play — it states the
+                  game's Result, which gives away whether it is winnable. */}
+              {!compact && !playing && (
+                <>
+                  <dl className="eg-meta">
+                    <dt>{tr("White")}</dt><dd>{game.white}</dd>
+                    <dt>{tr("Black")}</dt><dd>{game.black}</dd>
+                    <dt>{tr("Result")}</dt><dd>{game.outcome} ({game.result})</dd>
+                    <dt>{tr("Year")}</dt><dd>{game.year}</dd>
+                    <dt>{tr("Event")}</dt><dd>{game.event || "—"}</dd>
+                    {game.eco && <><dt>ECO</dt><dd>{game.eco}</dd></>}
+                    <dt>{tr("Endgame type")}</dt><dd>{game.type}</dd>
+                    <dt>{tr("Pieces")}</dt><dd>{game.pieceCount}</dd>
+                    <dt>{tr("Starts at move")}</dt><dd>{game.endgameMoveNumber}</dd>
+                  </dl>
+                  <div className="eg-fen-label">{tr("FEN (endgame position)")}</div>
+                  <code className="eg-fen">{game.fen}</code>
+                  <div className="eg-src">{tr("Source:")} {game.source}</div>
+                </>
+              )}
             </div>
-            <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 10 }}>Source: {game.source}</div>
-            </div>
-            )}
           </div>
         </div>
       </div>
@@ -1260,7 +1068,6 @@ function EndgameModal({ game, onClose, compact = false, isAdmin = false }) {
 // only the back-link target/label differ (passed as props).
 // Accent + destination for the "Endgame Challenges" card. Amber sets it apart from
 // the cyan/violet family accents so it reads as a different kind of activity.
-const CHALLENGE_ACCENT = "#f59e0b";
 
 export default function AdminEndgamesPage({
   backTo = "/admin",
@@ -1296,6 +1103,19 @@ export default function AdminEndgamesPage({
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState(null);  // game for modal
+  const [selectedMoves, setSelectedMoves] = useState(null); // moves to play on open
+
+  // The Study page's endgame board sends { id, moves } in the history state:
+  // open that game straight away, with the student's move already played.
+  // Cleared from the history afterwards so a reload doesn't reopen it.
+  const location = useLocation();
+  const openRequest = location.state?.openEndgame;
+  useEffect(() => {
+    if (!openRequest || !activeFamily || activeFamily.family !== wantedFamily || !rows.length) return;
+    const row = rows.find((r) => r.id === openRequest.id);
+    if (row) { setSelected(row); setSelectedMoves(Array.isArray(openRequest.moves) ? openRequest.moves : null); }
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [openRequest, activeFamily, wantedFamily, rows, navigate, location.pathname, location.search]);
 
   // Load the index once.
   useEffect(() => {
@@ -1304,8 +1124,8 @@ export default function AdminEndgamesPage({
       try {
         const res = await api.get(`${BASE}/index.json`);
         if (alive) setIndex(res.data);
-      } catch (e) {
-        if (alive) setError("Could not load endgame index. Is the data deployed in backend/public/endgames?");
+      } catch {
+        if (alive) setError(tr("Could not load endgame index. Is the data deployed in backend/public/endgames?"));
       } finally {
         if (alive) setLoadingIndex(false);
       }
@@ -1323,8 +1143,8 @@ export default function AdminEndgamesPage({
     try {
       const res = await api.get(`${BASE}/${fam.file}`);
       setRows(Array.isArray(res.data) ? res.data : []);
-    } catch (e) {
-      setError(`Could not load ${fam.label}.`);
+    } catch {
+      setError(tr("Could not load {label}.", { label: fam.label }));
     } finally {
       setLoadingRows(false);
     }
@@ -1382,187 +1202,156 @@ export default function AdminEndgamesPage({
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const pageRows = filtered.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE);
 
+  // Back to the Study (or Admin) page: an icon button with the label as its name.
+  const backName = String(backLabel).replace(/^←\s*/, "");
+  const backBtn = (onClick, label) => (
+    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon eg-back" onClick={onClick}
+            aria-label={tr(label)} title={tr(label)}>←</button>
+  );
+
   // ── Render: landing (family cards) ─────────────────────────────────────────
   if (!activeFamily) {
     return (
-      <div style={styles.shell}>
-        <div style={styles.bgGlow} />
-        <div style={styles.bgGrid} />
-        <div style={styles.page}>
-        <div style={styles.header}>
-          <div>
-            <h1 style={styles.title}>♟ Endgames</h1>
-          </div>
-          <button style={styles.secondaryBtn} onClick={() => navigate(backTo)}>{backLabel}</button>
-        </div>
-        <p style={styles.subtitle}>
-          Endgames extracted from the master games collection (positions with ≤10 pieces).
-          {index ? ` ${index.total?.toLocaleString()} positions across ${index.gamesScanned?.toLocaleString()} games.` : ""}
-          {" "}Pick a type, then click any game to open the board.
-        </p>
+      <div className="ui-theme ui-page eg-page">
+        <div className="ui-container">
+          <header className="eg-head">
+            {backBtn(() => navigate(backTo), backName)}
+            <h1 className="ui-page-title eg-title">{tr("♚ Endgames")}</h1>
+          </header>
+          <p className="eg-sub">
+            {tr("Endgames extracted from the master games collection (positions with ≤10 pieces).")}
+            {index?.total ? " " + (index.gamesScanned
+              ? tr("{total} positions across {games} games.", { total: index.total.toLocaleString(), games: index.gamesScanned.toLocaleString() })
+              : tr("{total} positions.", { total: index.total.toLocaleString() })) : ""}
+            {" "}{tr("Pick a type, then click any game to open the board.")}
+          </p>
 
-        {error && <div style={{ color: "#b91c1c", marginBottom: 12 }}>{error}</div>}
-        {loadingIndex && <div style={styles.loading}>Loading endgame types…</div>}
+          {error && <div className="ui-alert ui-alert-error eg-alert" role="alert">{error}</div>}
+          {loadingIndex && <div className="eg-state" role="status"><span className="ui-spinner" /> {tr("Loading endgame types…")}</div>}
 
-        {/* Curated play-out challenges — a WIDE banner above the type grid. They're
-            a different activity (play vs engine) to browsing positions by type, so
-            they get the full width rather than competing as one square in the grid. */}
-        <div
-          style={styles.challengeBanner}
-          onClick={() => navigate(challengesPath)}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = "translateY(-3px)";
-            e.currentTarget.style.boxShadow = `0 18px 40px rgba(0,0,0,0.5), 0 0 0 1px ${CHALLENGE_ACCENT}66`;
-            e.currentTarget.style.borderColor = `${CHALLENGE_ACCENT}66`;
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = "none";
-            e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,0,0,0.4)";
-            e.currentTarget.style.borderColor = `${CHALLENGE_ACCENT}33`;
-          }}
-        >
-          <div style={{ ...styles.cardTopBar, background: `linear-gradient(90deg, ${CHALLENGE_ACCENT}, transparent)` }} />
-          <div style={styles.challengeIcon}>👑</div>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={styles.challengeTitle}>Endgame Challenges</div>
-            <div style={styles.challengeSub}>
-              Hand-picked endgames to play out against Stockfish — convert the win or hold the draw.
-            </div>
-          </div>
-          <div style={styles.challengeCta}>Play vs Stockfish →</div>
-        </div>
+          {/* Curated play-out challenges — a WIDE banner above the type grid.
+              A different activity (play vs engine) to browsing by type. */}
+          <button type="button" className="ui-card eg-banner" data-tone="warning" onClick={() => navigate(challengesPath)}>
+            <span className="eg-banner-icon" aria-hidden="true">👑</span>
+            <span className="eg-banner-body">
+              <span className="eg-banner-title">{tr("Endgame Challenges")}</span>
+              <span className="eg-banner-text">{tr("Hand-picked endgames to play out against Stockfish — convert the win or hold the draw.")}</span>
+            </span>
+            <span className="eg-banner-cta">{tr("Play vs Stockfish →")}</span>
+          </button>
 
-        {index && (
-          <div style={styles.cardGrid}>
-            {index.families.map((fam) => {
-              const accent = FAMILY_ACCENT[fam.family] || "#22d3ee";
-              const disabled = fam.count === 0;
-              return (
-                <div
-                  key={fam.family}
-                  style={{ ...styles.card, opacity: disabled ? 0.5 : 1, cursor: disabled ? "default" : "pointer" }}
-                  onClick={() => !disabled && openFamily(fam)}
-                  onMouseEnter={(e) => {
-                    if (disabled) return;
-                    e.currentTarget.style.transform = "translateY(-6px)";
-                    e.currentTarget.style.boxShadow = `0 18px 40px rgba(0,0,0,0.5), 0 0 0 1px ${accent}55`;
-                    e.currentTarget.style.borderColor = `${accent}55`;
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = "none";
-                    e.currentTarget.style.boxShadow = "0 8px 24px rgba(0,0,0,0.4)";
-                    e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)";
-                  }}
-                >
-                  <div style={{ ...styles.cardTopBar, background: `linear-gradient(90deg, ${accent}, transparent)` }} />
-                  <div style={{ ...styles.cardGlyph, color: accent }}>{FAMILY_ICON[fam.family] || "♟"}</div>
-                  <div style={{ ...styles.cardIconBadge, background: `${accent}1f`, color: accent }}>
-                    {FAMILY_ICON[fam.family] || "♟"}
-                  </div>
-                  <div style={styles.cardLabel}>{fam.label}</div>
-                  <div style={{ ...styles.cardCount, color: accent }}>
-                    {fam.count.toLocaleString()}
-                    <span style={styles.cardCountSub}>positions</span>
-                  </div>
-                  <div style={{ ...styles.cardHint, color: disabled ? "#64748b" : accent }}>
-                    {disabled ? "None yet" : "Show all →"}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+          {index && (
+            <ul className="eg-grid">
+              {index.families.map((fam) => {
+                const disabled = fam.count === 0;
+                const icon = FAMILY_ICON[fam.family] || "♚";
+                return (
+                  <li key={fam.family}>
+                    <button type="button" className="ui-card eg-card" data-family={fam.family} disabled={disabled} onClick={() => openFamily(fam)}>
+                      <span className="eg-card-glyph eg-glyph-font" aria-hidden="true">{icon}</span>
+                      <span className="eg-card-icon eg-glyph-font" aria-hidden="true">{icon}</span>
+                      <span className="eg-card-label">{tr(fam.label)}</span>
+                      <span className="eg-card-count">
+                        {fam.count.toLocaleString()}
+                        <span className="eg-card-count-sub">{tr("positions")}</span>
+                      </span>
+                      <span className="eg-card-hint">{disabled ? tr("None yet") : tr("Show all →")}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
         </div>
       </div>
     );
   }
 
   // ── Render: family list ────────────────────────────────────────────────────
+  const n = filtered.length;
   return (
-    <div style={styles.shell}>
-      <div style={styles.bgGlow} />
-      <div style={styles.bgGrid} />
-      <div style={styles.page}>
-      <div style={styles.header}>
-        <div>
-          <h1 style={styles.title}>{FAMILY_ICON[activeFamily.family]} {activeFamily.label}</h1>
+    <div className="ui-theme ui-page eg-page">
+      <div className="ui-container">
+        <header className="eg-head" data-family={activeFamily.family}>
+          {backBtn(() => setActiveFamily(null), "All types")}
+          <h1 className="ui-page-title eg-title"><span className="eg-glyph-font">{FAMILY_ICON[activeFamily.family]}</span> {tr(activeFamily.label)}</h1>
+        </header>
+        <p className="eg-sub">
+          {n === 1 ? tr("1 game") : tr("{n} games", { n: n.toLocaleString() })}
+          {search ? " " + tr("matching \"{q}\"", { q: search }) : ""}. {tr("Click a row to view the board with move navigation.")}
+        </p>
+
+        <div className="eg-tools">
+          <input
+            className="ui-input eg-search"
+            type="search"
+            placeholder={tr("Search player, event, year, type…")}
+            aria-label={tr("Search player, event, year, type…")}
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(0); }}
+          />
         </div>
-        <button style={styles.secondaryBtn} onClick={() => setActiveFamily(null)}>← All types</button>
-      </div>
-      <p style={styles.subtitle}>
-        {filtered.length.toLocaleString()} game{filtered.length === 1 ? "" : "s"}
-        {search ? ` matching "${search}"` : ""}. Click a row to view the board with move navigation.
-      </p>
 
-      <div style={styles.toolbar}>
-        <input
-          style={styles.input}
-          placeholder="Search player, event, year, type…"
-          value={search}
-          onChange={(e) => { setSearch(e.target.value); setPage(0); }}
-        />
-      </div>
-
-      {loadingRows ? (
-        <div style={styles.loading}>Loading games…</div>
-      ) : (
-        <>
-          <div style={styles.tableWrap}>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  <th style={styles.th}>#</th>
-                  <th style={styles.th}>White</th>
-                  <th style={styles.th}>Black</th>
-                  <th style={styles.th}>Result</th>
-                  <th style={styles.th}>Year</th>
-                  {!compact && <th style={styles.th}>Type</th>}
-                  {!compact && <th style={styles.th}>Move</th>}
-                  {!compact && <th style={styles.th}>Event</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {pageRows.map((r, i) => {
-                  const rs = RESULT_STYLE[r.outcome] || RESULT_STYLE.Unknown;
-                  return (
-                    <tr
-                      key={r.id || i}
-                      style={styles.rowBtn}
-                      onClick={() => setSelected(r)}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.04)")}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
-                    >
-                      <td style={styles.td}>{page * PAGE_SIZE + i + 1}</td>
-                      <td style={{ ...styles.td, fontWeight: 700, color: "#f1f5f9" }}>{r.white}</td>
-                      <td style={{ ...styles.td, fontWeight: 700, color: "#f1f5f9" }}>{r.black}</td>
-                      <td style={styles.td}><span style={{ ...styles.tag, color: rs.color, background: rs.bg }}>{r.outcome}</span></td>
-                      <td style={styles.td}>{r.year}</td>
-                      {!compact && <td style={{ ...styles.td, color: "#94a3b8" }}>{r.type}</td>}
-                      {!compact && <td style={styles.td}>{r.endgameMoveNumber}</td>}
-                      {!compact && <td style={{ ...styles.td, color: "#64748b", maxWidth: 220, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{r.event || "—"}</td>}
+        {loadingRows ? (
+          <div className="eg-state" role="status"><span className="ui-spinner" /> {tr("Loading games…")}</div>
+        ) : (
+          <>
+            <div className="ui-card eg-table-card">
+              <table className="eg-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>{tr("White")}</th>
+                    <th>{tr("Black")}</th>
+                    <th>{tr("Result")}</th>
+                    <th>{tr("Year")}</th>
+                    {!compact && <th>{tr("Type")}</th>}
+                    {!compact && <th>{tr("Move")}</th>}
+                    {!compact && <th>{tr("Event")}</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {pageRows.map((r, i) => (
+                    <tr key={r.id || i} tabIndex={0} onClick={() => setSelected(r)}
+                        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(r); } }}>
+                      <td>{page * PAGE_SIZE + i + 1}</td>
+                      <td className="eg-player">{r.white}</td>
+                      <td className="eg-player">{r.black}</td>
+                      <td><span className="eg-result" data-tone={RESULT_TONE[r.outcome] || "accent"} data-outcome={RESULT_TONE[r.outcome] ? r.outcome : "Unknown"}>{tr(r.outcome || "Unknown")}</span></td>
+                      <td>{r.year}</td>
+                      {!compact && <td>{r.type}</td>}
+                      {!compact && <td>{r.endgameMoveNumber}</td>}
+                      {!compact && <td className="eg-event">{r.event || "—"}</td>}
                     </tr>
-                  );
-                })}
-                {pageRows.length === 0 && (
-                  <tr><td style={{ ...styles.td, textAlign: "center", color: "#94a3b8" }} colSpan={compact ? 5 : 8}>No games found.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {pageCount > 1 && (
-            <div style={styles.pager}>
-              <button style={styles.secondaryBtn} onClick={() => setPage(0)} disabled={page === 0}>«</button>
-              <button style={styles.secondaryBtn} onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>Prev</button>
-              <span style={{ color: "#94a3b8", fontSize: 13 }}>Page {page + 1} / {pageCount}</span>
-              <button style={styles.secondaryBtn} onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={page >= pageCount - 1}>Next</button>
-              <button style={styles.secondaryBtn} onClick={() => setPage(pageCount - 1)} disabled={page >= pageCount - 1}>»</button>
+                  ))}
+                  {pageRows.length === 0 && (
+                    <tr><td className="eg-none" colSpan={compact ? 5 : 8}>{tr("No games found.")}</td></tr>
+                  )}
+                </tbody>
+              </table>
             </div>
-          )}
-        </>
-      )}
 
-      {selected && <EndgameModal game={selected} onClose={() => setSelected(null)} compact={compact} isAdmin={isAdmin} />}
+            {pageCount > 1 && (
+              <nav className="eg-pager" aria-label={tr("Pages")}>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage(0)} disabled={page === 0} aria-label={tr("First page")}>«</button>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>{tr("Prev")}</button>
+                <span className="eg-pager-at">{tr("Page {p} / {n}", { p: page + 1, n: pageCount })}</span>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage((p) => Math.min(pageCount - 1, p + 1))} disabled={page >= pageCount - 1}>{tr("Next")}</button>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage(pageCount - 1)} disabled={page >= pageCount - 1} aria-label={tr("Last page")}>»</button>
+              </nav>
+            )}
+          </>
+        )}
+
+        {selected && (
+          <EndgameModal
+            game={selected}
+            initialMoves={selectedMoves}
+            onClose={() => { setSelected(null); setSelectedMoves(null); }}
+            compact={compact}
+            isAdmin={isAdmin}
+          />
+        )}
       </div>
     </div>
   );

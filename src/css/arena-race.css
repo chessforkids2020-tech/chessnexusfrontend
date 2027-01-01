@@ -1,0 +1,352 @@
+/* css/arena-race.css — the Arena Race pages (pages/arena-race/*) in the theme
+ * system. One file for all seven, because they share the same pieces: room
+ * code, stat boxes, timers, status chips, player lists.
+ *
+ *   ArenaJoin          /arena, /arena/join     active room · today's races · join | create · recent
+ *   ArenaCreate        /arena/create           topic + time + puzzles form
+ *   ArenaWaiting       /arena/waiting/:id      lobby before the start
+ *   ArenaRace          /arena/race/:id         the race (also the admin live view)
+ *   ArenaResult        /arena/result/:id       podium + standings (also admin)
+ *   ArenaAdmin         /admin/arena            admin: create + manage rooms
+ *   ArenaWaitingAdmin  /admin/arena/waiting/:id
+ *
+ * Built on .ui-card / .ui-btn, so all 5 themes style it. Prefix arn-.
+ * Grey by default: only key values (room code, timers, scores, Live) and the
+ * main buttons stand out.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes arn-rise  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes arn-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.arn-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%)];
+}
+.arn-wrap { @apply mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-3 tablet:px-5 desktop:px-6; }
+.arn-wrap > * { @apply min-w-0 motion-safe:animate-[arn-rise_0.45s_ease-out_both]; }
+
+.arn-head { @apply flex flex-col gap-1.5; }
+.arn-head--center { @apply items-center text-center; }
+.arn-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.arn-sub { @apply m-0 text-body text-fg-muted; }
+.arn-back { @apply w-fit self-start; }
+
+.arn-section { @apply flex flex-col gap-3; }
+.arn-section-head { @apply flex flex-wrap items-center gap-3; }
+.arn-h2 { @apply m-0 pr-8 text-subheading font-bold text-fg; }
+.arn-h2--center { @apply pr-0 text-center; }
+.arn-label { @apply text-[11px] font-semibold uppercase tracking-wider text-fg-subtle; }
+.arn-hint { @apply m-0 text-center text-caption text-fg-subtle; }
+
+/* Grey neutral chip (plain .ui-badge is coloured by quest / ronin). */
+.arn-chip {
+  @apply inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2.5 py-0.5
+         text-caption font-semibold text-fg-muted;
+}
+/* Status chip: grey (scheduled / waiting), amber (soon), green (live). */
+.arn-status {
+  @apply inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2.5 py-0.5
+         text-[11px] font-bold uppercase tracking-wider text-fg-muted;
+}
+.arn-status[data-state="soon"] { @apply border-warning/40 bg-warning/10 text-warning; }
+.arn-status[data-state="live"] { @apply border-success/40 bg-success/10 text-success; }
+.arn-live-dot { @apply size-1.5 rounded-full bg-success motion-safe:animate-[arn-pulse_1.4s_ease-in-out_infinite]; }
+
+.arn-page .ui-card.arn-state { @apply m-0 flex flex-col items-center gap-3 px-6 py-12 text-center text-body text-fg-muted; }
+.arn-page .ui-card.arn-state--error { @apply text-danger; }
+.arn-state-icon { @apply text-[48px] leading-none; }
+.arn-state-title { @apply m-0 text-heading font-bold text-fg; }
+.arn-spinner { @apply size-9 animate-spin rounded-full border-2 border-edge-strong border-t-accent; }
+
+.arn-code { @apply font-mono text-[19px] font-bold tracking-[0.12em] text-accent [overflow-wrap:anywhere] tablet:text-[26px]; }
+.arn-alert { @apply justify-center; }
+
+/* Stat boxes */
+.arn-stats { @apply grid grid-cols-2 gap-2 tablet:grid-cols-3 tablet:gap-3; }
+.arn-stat { @apply flex min-w-0 flex-col gap-1 rounded-lg border border-edge bg-raised/40 px-3 py-2.5; }
+.arn-stat-val { @apply text-small font-semibold text-fg [overflow-wrap:anywhere] tablet:text-body; }
+
+/* Timer box: accent → amber (≤ 5 min) → red (≤ 1 min) */
+.arn-timer { @apply flex flex-col items-center gap-1 rounded-xl border border-accent/30 bg-accent/10 px-4 py-3 text-center; }
+.arn-timer[data-urgency="warning"] { @apply border-warning/40 bg-warning/10; }
+.arn-timer[data-urgency="danger"] { @apply border-danger/40 bg-danger/10; }
+.arn-timer-val { @apply font-mono text-[34px] font-bold tabular-nums leading-tight text-accent; }
+.arn-timer[data-urgency="warning"] .arn-timer-val { @apply text-warning; }
+.arn-timer[data-urgency="danger"] .arn-timer-val { @apply text-danger motion-safe:animate-pulse; }
+
+.arn-facts { @apply grid grid-cols-2 gap-x-3 gap-y-1.5 text-small text-fg-subtle; }
+.arn-facts b { @apply font-medium text-fg-muted; }
+
+/* ── ArenaJoin ─────────────────────────────────────────────────────────── */
+.arn-page .ui-card.arn-room { @apply m-0 flex flex-col gap-4 p-4 tablet:p-6; }
+.arn-page .ui-card.arn-room[data-done="true"] { @apply opacity-55; }
+.arn-room-head { @apply flex items-center gap-3 border-b border-edge pb-3 pr-8; }
+.arn-room-icon { @apply text-[30px] leading-none; }
+.arn-progress { @apply flex flex-col gap-1 rounded-xl border border-edge bg-raised/30 px-4 py-3; }
+.arn-progress-row { @apply flex items-center justify-between py-1 text-small text-fg-muted; }
+.arn-progress-row strong { @apply text-body font-semibold tabular-nums text-fg; }
+
+.arn-race-grid { @apply grid grid-cols-1 gap-4 min-[700px]:grid-cols-2 desktop:grid-cols-3; }
+.arn-page .ui-card.arn-race { @apply m-0 flex flex-col gap-3.5 p-5 transition-transform duration-200 hover:-translate-y-1; }
+.arn-page .ui-card.arn-race[data-state="live"] { @apply border-success/50 shadow-[0_0_20px_rgb(var(--success-rgb)/0.15)]; }
+.arn-race-head { @apply flex items-start gap-2 pr-8; }
+.arn-race-name { @apply m-0 mb-1 text-body font-bold leading-snug text-fg; }
+.arn-race-code { @apply font-mono text-caption font-bold tracking-wider text-fg-muted; }
+.arn-countdown { @apply flex items-center justify-between gap-2 rounded-lg bg-raised/50 px-3.5 py-2.5; }
+.arn-countdown-val { @apply text-subheading font-extrabold tabular-nums text-fg; }
+.arn-race[data-state="live"] .arn-countdown-val { @apply text-success; }
+.arn-race[data-state="soon"] .arn-countdown-val { @apply text-warning; }
+
+.arn-two { @apply grid grid-cols-1 gap-5 tablet:grid-cols-2; }
+.arn-page .ui-card.arn-box { @apply m-0 flex flex-col gap-4 p-5 tablet:p-6; }
+.arn-box-text { @apply m-0 text-center text-body text-fg-muted; }
+.arn-box-btn { @apply mt-auto; }
+.arn-code-input {
+  @apply mx-auto block w-full max-w-[420px] rounded-xl border border-edge-strong bg-canvas/60 px-4 py-4 text-center font-mono
+         text-[28px] font-bold uppercase tracking-[0.35em] text-accent outline-none transition-colors
+         placeholder:text-fg-subtle/50 focus:border-accent disabled:opacity-60 tablet:text-[32px];
+}
+
+.arn-recent-grid { @apply grid grid-cols-1 gap-3 min-[600px]:grid-cols-2 desktop:grid-cols-3; }
+.arn-recent { @apply flex min-w-0 flex-col gap-2 rounded-xl border border-edge bg-raised/30 px-4 py-3.5; }
+.arn-recent-name { @apply truncate text-body font-bold text-fg; }
+.arn-recent-when { @apply text-caption text-fg-subtle; }
+
+/* ── ArenaCreate ───────────────────────────────────────────────────────── */
+.arn-wrap--narrow { @apply max-w-[640px]; }
+.arn-page .ui-card.arn-form-card { @apply m-0 p-5 tablet:p-7; }
+.arn-form { @apply flex flex-col gap-5; }
+.arn-form-row { @apply grid grid-cols-1 gap-5 tablet:grid-cols-2; }
+.arn-input-loading { @apply text-fg-subtle; }
+.arn-range { @apply flex items-center gap-4; }
+.arn-range-input { @apply h-2 min-w-0 flex-1 cursor-pointer accent-accent; }
+.arn-range-val {
+  @apply min-w-16 shrink-0 rounded-md border border-accent/30 bg-accent/10 px-3 py-1.5 text-center text-body font-bold tabular-nums text-accent;
+}
+.arn-note { @apply rounded-xl border border-edge bg-raised/40 px-4 py-3 text-small text-fg-muted; }
+.arn-scoring { @apply flex flex-col gap-2 rounded-xl border border-edge bg-raised/30 px-4 py-4; }
+.arn-scoring-title { @apply mb-1 text-center text-body font-semibold text-fg; }
+.arn-scoring-row { @apply flex items-center justify-between gap-3 text-small text-fg-muted; }
+.arn-scoring-row strong { @apply font-semibold text-fg; }
+
+/* ── ArenaWaiting ──────────────────────────────────────────────────────── */
+/* Status banner: tone = accent (host / scheduled) · warning (waiting) ·
+   success (started) · muted. */
+.arn-page .ui-card.arn-banner { @apply m-0 flex flex-col items-center gap-3 px-4 py-5 text-center tablet:px-6; }
+.arn-page .ui-card.arn-banner[data-tone="accent"]  { @apply border-accent/35; }
+.arn-page .ui-card.arn-banner[data-tone="warning"] { @apply border-warning/35; }
+.arn-page .ui-card.arn-banner[data-tone="success"] { @apply border-success/35; }
+.arn-banner-title { @apply flex items-center justify-center gap-3 px-8; }
+.arn-banner-icon { @apply text-[32px] leading-none motion-safe:animate-pulse; }
+.arn-banner-text { @apply m-0 text-heading font-bold leading-tight text-fg tablet:text-title; }
+.arn-banner[data-tone="accent"] .arn-banner-text  { @apply text-accent; }
+.arn-banner[data-tone="warning"] .arn-banner-text { @apply text-warning; }
+.arn-banner[data-tone="success"] .arn-banner-text { @apply text-success; }
+.arn-banner-sub { @apply m-0 font-mono text-body tabular-nums text-fg-muted; }
+
+.arn-share { @apply flex max-w-full flex-wrap items-center justify-center gap-3 rounded-xl border border-edge bg-raised/40 px-4 py-3; }
+.arn-share .ui-btn[data-copied="true"] { @apply border-success/40 text-success; }
+
+.arn-host { @apply flex w-full max-w-[520px] flex-col items-center gap-2.5; }
+.arn-start-btn { @apply min-w-[220px]; }
+.arn-host-note { @apply m-0 text-small text-fg-muted; }
+.arn-host-note--key { @apply text-caption font-semibold text-accent; }
+.arn-host-need { @apply text-danger; }
+
+.arn-lobby { @apply grid grid-cols-1 items-start gap-5 desktop:grid-cols-[360px_minmax(0,1fr)]; }
+.arn-page .ui-card.arn-lobby-facts,
+.arn-page .ui-card.arn-players-card { @apply m-0 flex min-w-0 flex-col gap-4 p-4 tablet:p-5; }
+.arn-stats--stack { @apply grid-cols-2 tablet:grid-cols-2 desktop:grid-cols-1; }
+.arn-stat--wide { @apply col-span-full; }
+.arn-stat-extra { @apply text-caption font-semibold tabular-nums text-accent; }
+
+.arn-players-head { @apply flex flex-wrap items-center justify-between gap-2; }
+.arn-players-range { @apply text-caption text-fg-subtle; }
+.arn-empty { @apply m-0 rounded-xl border border-dashed border-edge-strong px-4 py-10 text-center text-body text-fg-muted; }
+.arn-players { @apply m-0 flex list-none flex-col gap-1.5 p-0; }
+.arn-player {
+  @apply flex min-w-0 items-center gap-3 rounded-lg border border-edge border-l-[3px] border-l-transparent bg-raised/25 px-3 py-2;
+}
+.arn-player[data-me="true"] { @apply border-l-accent bg-accent/10; }
+.arn-player-num { @apply w-6 shrink-0 text-center text-caption font-semibold tabular-nums text-fg-subtle; }
+.arn-avatar { @apply grid size-8 shrink-0 place-items-center rounded-full bg-raised text-small font-bold text-fg-muted; }
+.arn-player[data-me="true"] .arn-avatar { @apply bg-accent text-on-accent; }
+.arn-player-name { @apply flex min-w-0 flex-1 items-center gap-1.5 truncate text-small font-semibold text-fg; }
+.arn-you { @apply shrink-0 rounded-sm border border-accent/40 bg-accent/15 px-1.5 text-[10px] font-bold text-accent; }
+
+.arn-pager { @apply flex flex-wrap items-center justify-center gap-1.5 border-t border-edge pt-4; }
+.arn-page-btn {
+  @apply m-0 h-8 min-w-8 cursor-pointer rounded-md border border-edge bg-raised/40 px-3 font-sans text-caption font-semibold text-fg-muted
+         transition-colors hover:border-accent/40 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40;
+}
+.arn-page-num { @apply px-0; }
+.arn-page-btn[aria-current="page"] { @apply border-accent/50 bg-accent/15 text-accent hover:text-accent; }
+
+/* ── ArenaRace ─────────────────────────────────────────────────────────── */
+/* No sidebar on this route (and so no ☰): just a little breathing room. */
+.ui-page.arn-page.arn-page--race { @apply pt-5 pb-10 desktop:pt-5; }
+.arn-page--race[data-layout="stacked"] { @apply pt-2.5; }
+
+.arn-race-grid { @apply relative mx-auto w-full; }
+.arn-page--race[data-layout="side"] .arn-race-grid {
+  @apply grid max-w-[1800px] grid-cols-[minmax(190px,1fr)_auto_minmax(190px,1fr)] items-start gap-6 px-6;
+}
+.arn-page--race[data-layout="stacked"] .arn-race-grid { @apply flex flex-col gap-4 px-2.5; }
+
+/* Phones & tablets: whose move (1) → board (2) → info (3) → leaderboard (4) */
+.arn-page--race[data-layout="stacked"] .arn-turn-line { @apply order-1; }
+.arn-page--race[data-layout="stacked"] .arn-race-board { @apply order-2; }
+.arn-page--race[data-layout="stacked"] .arn-race-info { @apply order-3; }
+.arn-page--race[data-layout="stacked"] .arn-lb { @apply order-4; }
+
+.arn-race-board { @apply flex min-w-0 justify-center; }
+/* Edge to edge: break out of the grid's side padding. */
+.arn-page--race[data-layout="stacked"] .arn-race-board { @apply ml-[calc(50%-50vw)] w-screen supports-[width:100dvw]:ml-[calc(50%-50dvw)] supports-[width:100dvw]:w-dvw; }
+
+.arn-turn-line { @apply pt-1 text-center text-subheading font-bold text-fg-muted; }
+.arn-turn-line[data-side="white"] { @apply text-fg; }
+
+.arn-race-info { @apply flex min-w-0 flex-col gap-4; }
+.arn-page--race[data-layout="stacked"] .arn-race-info { @apply gap-3; }
+.arn-page--race[data-layout="stacked"] .arn-skip { @apply order-1; }
+.arn-page--race[data-layout="stacked"] .arn-clock-card { @apply order-2; }
+
+.arn-page .ui-card.arn-puzzle-card { @apply m-0 flex flex-col items-center gap-1 px-4 py-4 text-center; }
+.arn-puzzle-num { @apply text-heading font-bold text-accent; }
+.arn-turn { @apply text-body font-semibold text-fg-muted; }
+.arn-turn[data-side="white"] { @apply text-fg; }
+
+.arn-page .ui-card.arn-clock-card { @apply m-0 grid grid-cols-1 gap-3 p-3; }
+.arn-page--race[data-layout="stacked"] .ui-card.arn-clock-card { @apply grid-cols-3 gap-2; }
+.arn-clock-tile { @apply flex min-w-0 flex-col items-center gap-1 rounded-xl border border-edge bg-raised/40 px-3 py-3.5 text-center; }
+.arn-clock-tile[data-low="true"] { @apply border-danger/40 bg-danger/10; }
+.arn-clock { @apply font-mono text-[32px] font-bold tabular-nums leading-tight text-fg; }
+.arn-clock-tile[data-low="true"] .arn-clock { @apply text-danger motion-safe:animate-pulse; }
+.arn-race-score { @apply text-[28px] font-extrabold tabular-nums leading-tight text-accent; }
+.arn-skip { @apply whitespace-nowrap; }
+
+/* Leaderboard */
+.arn-page .ui-card.arn-lb { @apply m-0 flex min-w-0 flex-col gap-2 p-4; }
+.arn-lb-title { @apply pr-8 text-body font-bold text-fg; }
+.arn-lb-list { @apply m-0 flex list-none flex-col gap-1 p-0; }
+.arn-lb-row { @apply flex min-w-0 items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-small; }
+.arn-lb-row[data-me="true"] { @apply border-accent/35 bg-accent/10; }
+.arn-lb-rank { @apply w-8 shrink-0 font-semibold tabular-nums text-fg-subtle; }
+.arn-lb-name { @apply min-w-0 flex-1 truncate text-fg-muted; }
+.arn-lb-row[data-me="true"] .arn-lb-name { @apply font-semibold text-fg; }
+.arn-lb-score { @apply shrink-0 font-semibold tabular-nums text-fg; }
+.arn-lb-pager { @apply flex items-center justify-center gap-2 border-t border-edge pt-2.5; }
+.arn-lb-range { @apply text-caption tabular-nums text-fg-subtle; }
+
+/* Admin live view */
+.arn-admin-stats { @apply grid grid-cols-1 gap-3 tablet:grid-cols-3; }
+.arn-stat--big { @apply items-center py-4 text-center; }
+.arn-big-val { @apply text-title font-extrabold tabular-nums text-fg; }
+.arn-big-val[data-low="true"] { @apply text-danger; }
+.arn-stat--actions { @apply flex-row flex-wrap items-center justify-center gap-2.5 py-4; }
+
+/* Shared table (admin pages) */
+.arn-page .ui-card.arn-table-card { @apply m-0 flex min-w-0 flex-col gap-3 overflow-hidden p-0; }
+.arn-table-scroll { @apply min-w-0 overflow-x-auto; }
+.arn-table { @apply w-full border-collapse text-left text-small; }
+.arn-table th { @apply whitespace-nowrap border-b border-edge bg-raised/50 px-3.5 py-2.5 text-caption font-bold uppercase tracking-wider text-fg-subtle; }
+.arn-table td { @apply border-b border-edge px-3.5 py-2.5 align-middle text-fg-muted; }
+.arn-table tbody tr:last-child td { @apply border-b-0; }
+.arn-table tbody tr:hover td { @apply bg-raised/30; }
+.arn-num { @apply text-right tabular-nums; }
+.arn-rank-cell { @apply font-semibold tabular-nums text-fg-subtle; }
+.arn-cell-name { @apply font-semibold text-fg; }
+.arn-cell-sub { @apply text-caption text-fg-subtle; }
+.arn-cell-score { @apply font-bold text-fg; }
+.arn-table-card .arn-empty { @apply m-4; }
+
+/* ── ArenaResult ───────────────────────────────────────────────────────── */
+.arn-podium { @apply flex flex-wrap items-end justify-center gap-4 pt-10 tablet:gap-6; }
+.arn-trophy {
+  @apply relative flex size-[150px] flex-col items-center justify-center gap-1 rounded-full border border-edge bg-panel/80 px-3 text-center
+         shadow-[0_8px_32px_rgb(0_0_0/0.45)] tablet:size-[170px];
+}
+.arn-trophy[data-place="1"] {
+  @apply size-[180px] border-warning/60 shadow-[0_0_20px_rgb(var(--warning-rgb)/0.55),0_0_45px_rgb(var(--warning-rgb)/0.3)] tablet:size-[200px];
+}
+.arn-trophy-img { @apply h-[60px] w-auto max-w-[70%] object-contain tablet:h-[72px]; }
+.arn-trophy[data-place="1"] .arn-trophy-img { @apply h-[78px] tablet:h-[96px]; }
+.arn-crown { @apply absolute -top-12 left-1/2 w-[56px] -translate-x-1/2 -rotate-[8deg]; }
+.arn-trophy-rank { @apply text-small font-bold text-fg; }
+.arn-trophy-name { @apply max-w-full truncate text-caption text-fg-muted; }
+/* Phones: 1st on its own row on top, 2nd and 3rd under it. */
+@media (max-width: 480px) {
+  .arn-podium { @apply grid grid-cols-2 justify-items-center gap-x-2 gap-y-12; }
+  .arn-trophy { @apply size-[140px]; }
+  .arn-trophy-img { @apply h-[52px]; }
+  .arn-trophy[data-place="1"] .arn-trophy-img { @apply h-[70px]; }
+  .arn-trophy[data-place="1"] { @apply order-first col-span-2 size-[170px]; }
+}
+
+.arn-table--results tbody tr[data-me="true"] td { @apply bg-accent/10; }
+.arn-table--results tbody tr[data-me="true"] td:first-child { @apply shadow-[inset_3px_0_0_rgb(var(--accent-rgb))]; }
+.arn-perf { @apply text-small capitalize text-fg-muted; }
+.arn-actions-row { @apply flex flex-wrap justify-center gap-3 max-tablet:flex-col-reverse max-tablet:items-stretch; }
+
+/* ── ArenaWaitingAdmin ─────────────────────────────────────────────────── */
+.arn-code--big { @apply text-[28px] tablet:text-[36px]; }
+.arn-stats--four { @apply grid-cols-2 tablet:grid-cols-4; }
+.arn-cap { @apply capitalize; }
+.arn-empty-sub { @apply mt-1 block text-small text-fg-subtle; }
+.arn-admin-players { @apply grid grid-cols-1 gap-2.5 min-[560px]:grid-cols-2 desktop:grid-cols-3; }
+.arn-admin-player { @apply flex min-w-0 items-center gap-3 rounded-xl border border-edge bg-raised/30 px-3.5 py-3; }
+.arn-avatar--lg { @apply size-11 text-body; }
+.arn-admin-actions { @apply flex flex-col items-center gap-3; }
+.arn-note--center { @apply flex w-full max-w-[520px] flex-col items-center gap-1 text-center; }
+.arn-note--center strong { @apply text-body font-semibold text-fg; }
+
+/* ── Admin: race manager (ArenaAdmin) ── */
+.arn-note-title { @apply mb-1 block font-semibold text-fg; }
+.arn-form-card .arn-note { @apply mb-5; }
+.arn-admin-form-grid { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3; }
+.arn-admin-form-grid .ui-field { @apply m-0 min-w-0; }
+.arn-admin-create { @apply mt-6 w-full tablet:w-auto; }
+.arn-section-head--split { @apply mb-4 justify-between; }
+.arn-btn-row { @apply flex flex-wrap gap-2; }
+.arn-cell-mode { @apply text-small capitalize text-fg-muted; }
+.arn-cell-mode[data-auto="true"] { @apply text-fg; }
+.arn-cell-code { @apply whitespace-nowrap font-mono text-caption text-fg-subtle; }
+.arn-table td .ui-btn { @apply whitespace-nowrap; }
+.arn-page .ui-card.arn-cleanup { @apply mx-0 mt-8 mb-0 p-5 pr-8 tablet:p-6 tablet:pr-10; }
+.arn-cleanup-text { @apply m-0 mt-1 max-w-[62ch] text-small text-fg-muted; }
+.arn-cleanup .arn-stats { @apply mt-2; }
+.arn-month-chips { @apply mt-4 flex flex-wrap gap-2; }
+.arn-status[data-state="delete"] { @apply border-danger/40 bg-danger/10 text-danger; }
+
+/* Long names shrink with an ellipsis instead of pushing past the row */
+.arn-page .player-name { @apply max-w-full min-w-0; }
+.arn-player-name > .player-name,
+.arn-cell-name > .player-name,
+.arn-lb-name > .player-name,
+.arn-trophy-name > .player-name { @apply block! truncate; }
+
+/* Small helpers (utility classes in JSX are not generated — source(none)) */
+.arn-state-text { @apply m-0; }
+.arn-nowrap { @apply whitespace-nowrap; }
+.arn-min { @apply min-w-0; }
+.arn-grow { @apply min-w-0 flex-1; }
+.arn-truncate { @apply min-w-0 truncate; }
+.arn-truncate > .player-name { @apply block! truncate; }
+.arn-admin-player > .arn-min { @apply flex-1; }
+.arn-form-card > .arn-h2 { @apply mb-4; }
+.arn-table--admin td:first-child { @apply min-w-40; }
+[data-theme="ronin"] .arn-players-head { @apply pr-6; }
+.arn-table--results .arn-cell-name { @apply min-w-24 max-w-[38vw] tablet:max-w-[340px]; }
+
+/* Race: the player's own live rank, beside time and score */
+.arn-race-rank { @apply text-[28px] font-extrabold tabular-nums leading-tight text-fg; }
+.arn-race-rank-of { @apply text-small font-semibold text-fg-subtle; }
+@media (max-width: 480px) {
+  .arn-page--race[data-layout="stacked"] .arn-clock-tile { @apply px-1.5 py-3; }
+  .arn-page--race[data-layout="stacked"] .arn-clock { @apply text-[26px]; }
+  .arn-page--race[data-layout="stacked"] .arn-race-score,
+  .arn-page--race[data-layout="stacked"] .arn-race-rank { @apply text-[24px]; }
+}

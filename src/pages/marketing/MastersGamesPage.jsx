@@ -112,7 +112,7 @@ export default function MastersGamesPage() {
           self-contained lesson, and you can return to your favourites whenever
           you want to revisit an idea.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/master-games/browse" className="mkt-btn mkt-btn-primary">
             {tr("Browse the game library")}
           </Link>

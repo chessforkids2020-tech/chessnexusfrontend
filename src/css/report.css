@@ -1,0 +1,33 @@
+@reference "../styles/tailwind.css";
+
+/* Report page — only what the shared .ui-* components don't cover. */
+
+/* Submit / follow-up buttons: full width on phones, right-aligned from sm. */
+.report-actions {
+  @apply flex flex-col gap-3 sm:flex-row sm:justify-end;
+}
+.report-actions-center {
+  @apply sm:justify-center;
+}
+.report-btn {
+  @apply w-full sm:w-auto sm:min-w-[168px];
+}
+
+/* Confirmation shown in place of the form after a successful submit. */
+.report-done {
+  @apply flex flex-col items-center gap-3 py-2 text-center tablet:py-4;
+}
+.report-done-icon {
+  @apply flex size-14 items-center justify-center rounded-full border border-success/40 bg-success/10 text-2xl font-bold text-success;
+}
+/* The heading receives focus programmatically (so screen readers announce the
+   result); it is not interactive, so it needs no focus ring. */
+.report-done .ui-card-title:focus {
+  @apply outline-none;
+}
+.report-done-text {
+  @apply max-w-[46ch] text-balance;
+}
+.report-done .report-actions {
+  @apply mt-2 w-full;
+}

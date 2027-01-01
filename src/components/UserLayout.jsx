@@ -28,8 +28,9 @@ const NARROW_SIDEBAR_PATHS = [];
 const HIDDEN_SIDEBAR_PATHS = ['/training/healthy-mix', '/my-coach'];
 // Same, for routes with an id in them. The coach's student page is a wide
 // two-column report built for the full laptop width; beside the 170px coach
-// sidebar its columns wrap. It has its own "Back to students" button.
-const HIDDEN_SIDEBAR_PATTERNS = [/^\/coach\/students\/[^/]+\/?$/];
+// sidebar its columns wrap. It has its own "Back to students" button. A Study
+// Duel room (/study/duel/ABC123) needs the full width for its board.
+const HIDDEN_SIDEBAR_PATTERNS = [/^\/coach\/students\/[^/]+\/?$/, /^\/study\/duel\/[A-Za-z0-9]{6}\/?$/];
 
 // Pages that place the app menu in their own fixed bar rather than using the
 // floating ☰. They open the sidebar with an 'open-app-sidebar' event.
@@ -108,8 +109,13 @@ export default function UserLayout({ children, showFooter = true }) {
 
   // Hide the persistent sidebar on these pages (desktop + landscape). On mobile
   // portrait the hamburger + overlay below still render, so it stays accessible.
+  // Master Games / the repertoire builder with the Masters DB open (?db=1): the
+  // explorer card takes the sidebar's place on the left of the board.
+  const mastersDbOpen = (location.pathname === '/master-games' || location.pathname === '/repertoire')
+    && new URLSearchParams(location.search).get('db') === '1';
   const hideSidebar = HIDDEN_SIDEBAR_PATHS.includes(location.pathname)
-    || HIDDEN_SIDEBAR_PATTERNS.some(re => re.test(location.pathname));
+    || HIDDEN_SIDEBAR_PATTERNS.some(re => re.test(location.pathname))
+    || mastersDbOpen;
   const selfMenu = SELF_MENU_PATHS.includes(location.pathname);
 
   const renderSidebar = (onNavigate) =>
@@ -187,12 +193,12 @@ export default function UserLayout({ children, showFooter = true }) {
                   fixed header instead, so it is not shown there. */}
               {isMobile && !isLandscape && !isSidebarOpen && !selfMenu && (
                 <button
-                  className={`floating-menu-btn${menuHidden ? ' is-hidden' : ''}`}
+                  className={`ui-menu-btn${menuHidden ? ' is-hidden' : ''}`}
                   onClick={() => setIsSidebarOpen(true)}
                   aria-label={tr("Open menu")}
                 >
                   ☰
-                  {newMsgDot && <span className="floating-menu-dot" aria-hidden="true" />}
+                  {newMsgDot && <span className="ui-menu-dot" aria-hidden="true" />}
                 </button>
               )}
             </>

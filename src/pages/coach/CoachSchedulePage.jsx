@@ -12,8 +12,7 @@ import { DAY_NAMES, localToUtc, localDow, localTimeValue, localTimeLabel, localD
 
 // The coach's own browser zone — students in other zones are listed per slot.
 const MY_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })();
-import './CoachDashboard.css';
-import '../MyCoachPortal.css'; // reuse the monthly calendar styles (mcp-cal-*)
+import '../../css/coach-schedule.css';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -218,226 +217,242 @@ export default function CoachSchedulePage() {
   const holidayByDate = {};
   for (const h of holidays) holidayByDate[h.date] = h;
 
-  if (loading) return <div className="coach-loading">{tr("Loading your class schedule…")}</div>;
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page csc">
+        <div className="csc-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading your class schedule…")}</div>
+      </section>
+    );
+  }
 
   return (
-    <div className="coach-dash coach-dash--compact">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("📅 Class Schedule")}</h1>
-          <p className="coach-dash-sub">
+    <section className="ui-theme ui-page csc">
+      <div className="ui-container csc-wrap">
+        <header className="csc-top">
+          <h1 className="csc-h1">
+            <span className="csc-h1-icon" aria-hidden="true">📅</span>
+            {tr("📅 Class Schedule").replace(/^📅\s*/u, '')}
+          </h1>
+          <p className="csc-sub">
             {tr("Set your weekly class days, times and meeting link. Students see it on their My Coach page.")}
           </p>
-        </div>
-      </div>
+        </header>
 
-      {error && <div className="coach-error">⚠️ {error}</div>}
-      {msg && (
-        <div className="coach-empty" style={{ background: 'rgba(16,185,129,0.08)', border: '1px solid rgba(16,185,129,0.3)', color: '#6ee7b7', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <span>✅ {msg}</span>
-          <button onClick={() => setMsg('')} style={{ background: 'none', border: 'none', color: '#6ee7b7', cursor: 'pointer', fontSize: 16 }}>✕</button>
-        </div>
-      )}
-
-      {/* ── Monthly calendar preview (expand/collapse) ── */}
-      <div className="coach-section">
-        <div className="coach-section-head">
-          <h2>{tr("🗓️ Monthly view")}</h2>
-          <button className="btn-ghost" onClick={() => setCalOpen(o => !o)} aria-expanded={calOpen}>
-            {calOpen ? tr('Collapse ▲') : tr('Expand ▼')}
-          </button>
-        </div>
-        {calOpen && (() => {
-          const y = calMonth.getFullYear();
-          const m = calMonth.getMonth();
-          const daysInMonth = new Date(y, m + 1, 0).getDate();
-          const lead = new Date(y, m, 1).getDay();
-          const today = new Date();
-          const isToday = (d) => today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
-          const pad = (n) => String(n).padStart(2, '0');
-          const cells = [];
-          for (let i = 0; i < lead; i++) cells.push(null);
-          for (let d = 1; d <= daysInMonth; d++) cells.push(d);
-          return (
-            <div className="mcp-cal">
-              <div className="mcp-cal-head">
-                <button className="mcp-cal-nav" onClick={() => setCalMonth(new Date(y, m - 1, 1))} aria-label={tr("Previous month")}>‹</button>
-                <div className="mcp-cal-title">{MONTHS[m]} {y}</div>
-                <button className="mcp-cal-nav" onClick={() => setCalMonth(new Date(y, m + 1, 1))} aria-label={tr("Next month")}>›</button>
-              </div>
-              <div className="mcp-cal-grid">
-                {DAY_NAMES.map(dn => <div key={dn} className="mcp-cal-dow">{dn}</div>)}
-                {cells.map((d, i) => {
-                  if (d === null) return <div key={`b${i}`} className="mcp-cal-cell mcp-cal-empty" />;
-                  const iso = `${y}-${pad(m + 1)}-${pad(d)}`;
-                  const holiday = holidayByDate[iso];
-                  const dayClasses = holiday ? [] : classesOnLocalDate(calClasses, new Date(y, m, d));
-                  const has = dayClasses.length > 0;
-                  const cls = `mcp-cal-cell ${holiday ? 'mcp-cal-holiday' : has ? 'mcp-cal-has' : ''} ${isToday(d) ? 'mcp-cal-today' : ''}`;
-                  return (
-                    <div key={d} className={cls} title={holiday ? (holiday.label || 'Holiday') : (has ? dayClasses.map(dc => `${dc.cls.title} · ${dc.time}`).join('\n') : undefined)}>
-                      <div className="mcp-cal-date">{d}</div>
-                      {holiday ? (
-                        <div className="mcp-cal-holtag">🎉 {holiday.label || 'Holiday'}</div>
-                      ) : (
-                        <>
-                          {dayClasses.slice(0, 2).map((dc, j) => (
-                            <div key={j} className="mcp-cal-class">{dc.time}</div>
-                          ))}
-                          {dayClasses.length > 2 && <div className="mcp-cal-more">+{dayClasses.length - 2}</div>}
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mcp-cal-legend">
-                <span className="mcp-cal-legend-item"><span className="mcp-cal-swatch mcp-cal-swatch-class" /> {tr("Class day")}</span>
-                <span className="mcp-cal-legend-item"><span className="mcp-cal-swatch mcp-cal-swatch-holiday" /> {tr("Holiday")}</span>
-                <span style={{ color: 'rgba(226,232,240,0.5)' }}>{tr("Times in your local zone (")}{LOCAL_TZ})</span>
-              </div>
-            </div>
-          );
-        })()}
-      </div>
-
-      {/* ── Add / edit form ── */}
-      <div className="coach-section" data-tour="schedule-add">
-        <div className="coach-section-head">
-          <h2>{editingId ? tr('Edit class') : tr('Add a class')}</h2>
-          {editingId && <button className="btn-ghost" onClick={resetForm}>{tr("Cancel edit")}</button>}
-        </div>
-
-        <form onSubmit={save} className="coach-schedule-form" style={{ display: 'grid', gap: 14, maxWidth: 620 }}>
-          <label>
-            <div className="csf-label">{tr("Batch")}</div>
-            <select value={form.groupId} onChange={e => setForm(f => ({ ...f, groupId: e.target.value }))} className="csf-input">
-              <option value="">{tr("All my students")}</option>
-              {groups.map(g => (
-                <option key={g._id} value={g._id}>{g.name} ({g.memberCount})</option>
-              ))}
-            </select>
-            {groups.length === 0 && (
-              <div className="csf-hint">
-                {tr("Tip: create named batches in")} <Link to="/coach/courses">{tr("Courses")}</Link> {tr("to schedule different timings per batch.")}
-              </div>
-            )}
-          </label>
-
-          <label>
-            <div className="csf-label">{tr("Label (optional)")}</div>
-            <input
-              className="csf-input"
-              type="text"
-              placeholder={tr("e.g. Beginners · Advanced group")}
-              value={form.title}
-              maxLength={80}
-              onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-            />
-          </label>
-
-          <div>
-            <div className="csf-label">{tr("Days")}</div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {DAY_NAMES.map((name, d) => (
-                <button
-                  type="button"
-                  key={d}
-                  className={form.days.includes(d) ? 'btn-primary' : 'btn-ghost'}
-                  style={{ padding: '7px 12px', fontSize: 13 }}
-                  onClick={() => toggleDay(d)}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
+        {error && <div className="ui-alert ui-alert-error">⚠️ {error}</div>}
+        {msg && (
+          <div className="ui-alert ui-alert-success csc-msg" role="status">
+            <span>✅ {msg}</span>
+            <button type="button" className="csc-msg-x" onClick={() => setMsg('')} aria-label={tr("Dismiss")}>✕</button>
           </div>
+        )}
 
-          <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-            <label style={{ flex: 1, minWidth: 140 }}>
-              <div className="csf-label">{tr("Time (your local time)")}</div>
-              <input
-                className="csf-input"
-                type="time"
-                value={form.time}
-                onChange={e => setForm(f => ({ ...f, time: e.target.value }))}
-              />
-              <div className="csf-hint">{tr("Your timezone:")} {LOCAL_TZ}{tr(". Students see this in their own local time.")}</div>
-            </label>
-            <label style={{ flex: 1, minWidth: 140 }}>
-              <div className="csf-label">{tr("Duration (min)")}</div>
-              <input
-                className="csf-input"
-                type="number"
-                min={5}
-                max={600}
-                value={form.durationMinutes}
-                onChange={e => setForm(f => ({ ...f, durationMinutes: e.target.value }))}
-              />
-            </label>
-          </div>
-
-          {canHostLiveClassroom && liveMeetings.length > 0 && (
-            <label>
-              <div className="csf-label">{tr("Use one of my Live Class meetings (in-app video)")}</div>
-              <select
-                className="csf-input"
-                value=""
-                onChange={e => {
-                  const m = liveMeetings.find(x => String(x.id) === e.target.value);
-                  if (m) setForm(f => ({ ...f, meetingLink: buildJoinLink(m.joinCode) }));
-                }}
-              >
-                <option value="">{tr("— pick a meeting to fill the link —")}</option>
-                {liveMeetings.map(m => (
-                  <option key={m.id} value={m.id}>{(m.title || tr('Meeting'))} · {m.durationMinutes} {tr("min")}</option>
-                ))}
-              </select>
-            </label>
-          )}
-
-          <label>
-            <div className="csf-label">{tr("Meeting link (in-app Live Class, Zoom / Meet — optional)")}</div>
-            <input
-              className="csf-input"
-              type="url"
-              placeholder="https://zoom.us/j/…"
-              value={form.meetingLink}
-              onChange={e => setForm(f => ({ ...f, meetingLink: e.target.value }))}
-            />
-          </label>
-
-          {formErr && <div className="form-error">{formErr}</div>}
-
-          <div>
-            <button type="submit" className="btn-primary" disabled={saving}>
-              {saving ? tr('Saving…') : editingId ? tr('Save changes') : tr('＋ Add class')}
+        {/* ── Monthly calendar preview (expand/collapse) ── */}
+        <div className="csc-card">
+          <div className="csc-card-head">
+            <h2 className="csc-h2"><span className="csc-h-icon" aria-hidden="true">🗓️</span>{tr("Monthly view")}</h2>
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setCalOpen(o => !o)} aria-expanded={calOpen}>
+              {calOpen ? tr('Collapse ▲') : tr('Expand ▼')}
             </button>
           </div>
-        </form>
-      </div>
+          {calOpen && (() => {
+            const y = calMonth.getFullYear();
+            const m = calMonth.getMonth();
+            const daysInMonth = new Date(y, m + 1, 0).getDate();
+            const lead = new Date(y, m, 1).getDay();
+            const today = new Date();
+            const isToday = (d) => today.getFullYear() === y && today.getMonth() === m && today.getDate() === d;
+            const pad = (n) => String(n).padStart(2, '0');
+            const cells = [];
+            for (let i = 0; i < lead; i++) cells.push(null);
+            for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+            return (
+              <div className="csc-cal">
+                <div className="csc-cal-head">
+                  <button type="button" className="csc-cal-nav" onClick={() => setCalMonth(new Date(y, m - 1, 1))} aria-label={tr("Previous month")}>‹</button>
+                  <div className="csc-cal-title">{MONTHS[m]} {y}</div>
+                  <button type="button" className="csc-cal-nav" onClick={() => setCalMonth(new Date(y, m + 1, 1))} aria-label={tr("Next month")}>›</button>
+                </div>
+                <div className="csc-cal-grid">
+                  {DAY_NAMES.map(dn => <div key={dn} className="csc-cal-dow">{dn}</div>)}
+                  {cells.map((d, i) => {
+                    if (d === null) return <div key={`b${i}`} className="csc-cal-cell" data-empty="1" />;
+                    const iso = `${y}-${pad(m + 1)}-${pad(d)}`;
+                    const holiday = holidayByDate[iso];
+                    const dayClasses = holiday ? [] : classesOnLocalDate(calClasses, new Date(y, m, d));
+                    const has = dayClasses.length > 0;
+                    return (
+                      <div
+                        key={d}
+                        className="csc-cal-cell"
+                        data-kind={holiday ? 'holiday' : has ? 'class' : undefined}
+                        data-today={isToday(d) ? '1' : undefined}
+                        title={holiday ? (holiday.label || 'Holiday') : (has ? dayClasses.map(dc => `${dc.cls.title} · ${dc.time}`).join('\n') : undefined)}
+                      >
+                        <div className="csc-cal-date">{d}</div>
+                        {holiday ? (
+                          <div className="csc-cal-tag" data-kind="holiday">🎉 <span className="csc-cal-tag-text">{holiday.label || 'Holiday'}</span></div>
+                        ) : (
+                          <>
+                            {dayClasses.slice(0, 2).map((dc, j) => (
+                              <div key={j} className="csc-cal-tag">{dc.time}</div>
+                            ))}
+                            {dayClasses.length > 2 && <div className="csc-cal-more">+{dayClasses.length - 2}</div>}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="csc-cal-legend">
+                  <span className="csc-legend-item"><span className="csc-swatch" data-kind="class" /> {tr("Class day")}</span>
+                  <span className="csc-legend-item"><span className="csc-swatch" data-kind="holiday" /> {tr("Holiday")}</span>
+                  <span>{tr("Times in your local zone (")}{LOCAL_TZ})</span>
+                </div>
+              </div>
+            );
+          })()}
+        </div>
 
-      {/* ── Existing slots ── */}
-      <div className="coach-section">
-        <div className="coach-section-head"><h2>{tr("Your classes")}</h2></div>
-        {slots.length === 0 ? (
-          <div className="coach-empty">{tr("No classes scheduled yet. Add your first class above.")}</div>
-        ) : (
-          <div className="coach-students-grid">
-            {slots.map(slot => (
-              <div key={slot._id} className="coach-student-card" style={{ opacity: slot.active ? 1 : 0.55 }}>
-                <div className="coach-student-name">{batchLabel(slot)}</div>
-                <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>
-                  {[...new Set((slot.days || []).map(d => localDayLabel(d, slot.timeUTC)))].join(', ')}
-                  {' · '}
-                  {localTimeLabel((slot.days || [])[0] ?? 1, slot.timeUTC)}
-                  <span style={{ color: 'rgba(226,232,240,0.55)' }}> {tr("(your time)")}</span>
+        <div className="csc-layout">
+          {/* ── Add / edit form ── */}
+          <div className="csc-card" data-tour="schedule-add" data-editing={editingId ? '1' : undefined}>
+            <div className="csc-card-head">
+              <h2 className="csc-h2">
+                <span className="csc-h-icon" aria-hidden="true">{editingId ? '✏️' : '➕'}</span>
+                {editingId ? tr('Edit class') : tr('Add a class')}
+              </h2>
+              {editingId && <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={resetForm}>{tr("Cancel edit")}</button>}
+            </div>
+
+            <form onSubmit={save} className="csc-form">
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="csc-batch">{tr("Batch")}</label>
+                <select id="csc-batch" className="ui-select" value={form.groupId} onChange={e => setForm(f => ({ ...f, groupId: e.target.value }))}>
+                  <option value="">{tr("All my students")}</option>
+                  {groups.map(g => (
+                    <option key={g._id} value={g._id}>{g.name} ({g.memberCount})</option>
+                  ))}
+                </select>
+                {groups.length === 0 && (
+                  <span className="ui-hint">
+                    {tr("Tip: create named batches in")} <Link className="ui-link" to="/coach/batches">{tr("Batches")}</Link> {tr("to schedule different timings per batch.")}
+                  </span>
+                )}
+              </div>
+
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="csc-title">{tr("Label (optional)")}</label>
+                <input
+                  id="csc-title"
+                  className="ui-input"
+                  type="text"
+                  placeholder={tr("e.g. Beginners · Advanced group")}
+                  value={form.title}
+                  maxLength={80}
+                  onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
+                />
+              </div>
+
+              <div className="ui-field">
+                <span className="ui-label">{tr("Days")}</span>
+                <div className="csc-days" role="group" aria-label={tr("Days")}>
+                  {DAY_NAMES.map((name, d) => (
+                    <button
+                      type="button"
+                      key={d}
+                      className="csc-day"
+                      aria-pressed={form.days.includes(d)}
+                      onClick={() => toggleDay(d)}
+                    >
+                      {name}
+                    </button>
+                  ))}
                 </div>
-                <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', marginBottom: 8 }}>
-                  {slot.durationMinutes} {tr("min")}
-                  {slot.memberCount != null ? tr(" · {memberCount} in batch", { memberCount: slot.memberCount }) : ''}
+              </div>
+
+              <div className="csc-two">
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="csc-time">{tr("Time (your local time)")}</label>
+                  <input
+                    id="csc-time"
+                    className="ui-input"
+                    type="time"
+                    value={form.time}
+                    onChange={e => setForm(f => ({ ...f, time: e.target.value }))}
+                  />
                 </div>
-                {(() => {
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="csc-dur">{tr("Duration (min)")}</label>
+                  <input
+                    id="csc-dur"
+                    className="ui-input"
+                    type="number"
+                    min={5}
+                    max={600}
+                    value={form.durationMinutes}
+                    onChange={e => setForm(f => ({ ...f, durationMinutes: e.target.value }))}
+                  />
+                </div>
+              </div>
+              <span className="ui-hint csc-tz-hint">{tr("Your timezone:")} {LOCAL_TZ}{tr(". Students see this in their own local time.")}</span>
+
+              {canHostLiveClassroom && liveMeetings.length > 0 && (
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="csc-live">{tr("Use one of my Live Class meetings (in-app video)")}</label>
+                  <select
+                    id="csc-live"
+                    className="ui-select"
+                    value=""
+                    onChange={e => {
+                      const m = liveMeetings.find(x => String(x.id) === e.target.value);
+                      if (m) setForm(f => ({ ...f, meetingLink: buildJoinLink(m.joinCode) }));
+                    }}
+                  >
+                    <option value="">{tr("— pick a meeting to fill the link —")}</option>
+                    {liveMeetings.map(m => (
+                      <option key={m.id} value={m.id}>{(m.title || tr('Meeting'))} · {m.durationMinutes} {tr("min")}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="csc-link">{tr("Meeting link (in-app Live Class, Zoom / Meet — optional)")}</label>
+                <input
+                  id="csc-link"
+                  className="ui-input"
+                  type="url"
+                  placeholder="https://zoom.us/j/…"
+                  value={form.meetingLink}
+                  onChange={e => setForm(f => ({ ...f, meetingLink: e.target.value }))}
+                />
+              </div>
+
+              {formErr && <div className="ui-alert ui-alert-error">⚠️ {formErr}</div>}
+
+              <button type="submit" className="ui-btn ui-btn-primary csc-submit" disabled={saving}>
+                {saving ? tr('Saving…') : editingId ? tr('Save changes') : tr('＋ Add class')}
+              </button>
+            </form>
+          </div>
+
+          {/* ── Existing slots ── */}
+          <div className="csc-card">
+            <div className="csc-card-head">
+              <h2 className="csc-h2">
+                <span className="csc-h-icon" aria-hidden="true">🕒</span>
+                {tr("Your classes")}
+                {slots.length > 0 && <span className="csc-count">{slots.length}</span>}
+              </h2>
+            </div>
+            {slots.length === 0 ? (
+              <div className="ui-empty csc-empty">
+                <div className="ui-empty-icon" aria-hidden="true">📅</div>
+                <div className="ui-empty-title">{tr("No classes scheduled yet. Add your first class above.")}</div>
+              </div>
+            ) : (
+              <div className="csc-slots">
+                {slots.map(slot => {
                   // Students in other timezones see a different day/time. Zones
                   // that read the same as the coach's (e.g. Asia/Kolkata vs
                   // Asia/Calcutta aliases) are dropped.
@@ -446,110 +461,108 @@ export default function CoachSchedulePage() {
                     .filter(z => z.tz && z.tz !== MY_TZ)
                     .map(z => ({ ...z, view: zoneSchedule(slot.days, slot.timeUTC, z.tz) }))
                     .filter(z => z.view && !(mine && z.view.days === mine.days && z.view.time === mine.time));
-                  if (abroad.length === 0) return null;
                   return (
-                    <div style={{
-                      fontSize: 12, margin: '0 0 10px', padding: '8px 10px', borderRadius: 8,
-                      background: 'rgba(56,189,248,0.08)', border: '1px solid rgba(56,189,248,0.25)',
-                    }}>
-                      <div style={{ color: 'rgba(226,232,240,0.7)', marginBottom: 4 }}>{tr("🌎 Students in other timezones see:")}</div>
-                      {abroad.map(z => (
-                        <div key={z.tz} style={{ color: '#7dd3fc' }}>
-                          <strong>{z.view.days} · {z.view.time}</strong>
-                          <span style={{ color: 'rgba(226,232,240,0.6)' }}>
-                            {' '}— {z.view.place}{z.view.abbr ? ` (${z.view.abbr})` : ''} · {z.count} student{z.count === 1 ? '' : 's'}
-                          </span>
+                    <div key={slot._id} className="csc-slot" data-inactive={slot.active ? undefined : '1'} data-editing={editingId === slot._id ? '1' : undefined}>
+                      <div className="csc-slot-head">
+                        <span className="csc-slot-name">{batchLabel(slot)}</span>
+                        <span className="csc-slot-dur">{slot.durationMinutes} {tr("min")}</span>
+                      </div>
+                      <div className="csc-slot-when">
+                        <span className="csc-slot-days">{[...new Set((slot.days || []).map(d => localDayLabel(d, slot.timeUTC)))].join(', ')}</span>
+                        <span className="csc-slot-time">{localTimeLabel((slot.days || [])[0] ?? 1, slot.timeUTC)}</span>
+                        <span className="csc-muted">{tr("(your time)")}</span>
+                      </div>
+                      {slot.memberCount != null && (
+                        <div className="csc-muted">{tr(" · {memberCount} in batch", { memberCount: slot.memberCount }).replace(/^\s*·\s*/, '')}</div>
+                      )}
+                      {abroad.length > 0 && (
+                        <div className="csc-abroad">
+                          <div className="csc-abroad-head">{tr("🌎 Students in other timezones see:")}</div>
+                          {abroad.map(z => (
+                            <div key={z.tz} className="csc-abroad-row">
+                              <strong className="csc-abroad-when">{z.view.days} · {z.view.time}</strong>
+                              <span className="csc-muted">
+                                {' '}— {z.view.place}{z.view.abbr ? ` (${z.view.abbr})` : ''} · {z.count} student{z.count === 1 ? '' : 's'}
+                              </span>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      )}
+                      <div className="csc-slot-tools">
+                        {slot.meetingLink && (
+                          <a href={slot.meetingLink} target="_blank" rel="noopener noreferrer" className="ui-btn ui-btn-secondary ui-btn-sm">
+                            {tr("🔗 Open link")}
+                          </a>
+                        )}
+                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => startEdit(slot)}>{tr("Edit")}</button>
+                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm csc-danger" onClick={() => remove(slot)}>{tr("Delete")}</button>
+                      </div>
                     </div>
                   );
-                })()}
-                {slot.meetingLink && (
-                  <a href={slot.meetingLink} target="_blank" rel="noopener noreferrer" className="btn-ghost" style={{ display: 'inline-block', marginBottom: 8 }}>
-                    {tr("🔗 Open link")}
-                  </a>
-                )}
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button className="btn-ghost" onClick={() => startEdit(slot)}>{tr("Edit")}</button>
-                  <button className="btn-ghost" style={{ color: '#f87171' }} onClick={() => remove(slot)}>{tr("Delete")}</button>
-                </div>
+                })}
               </div>
-            ))}
+            )}
           </div>
-        )}
-      </div>
-
-      {/* ── Holidays (academy closed — no classes) ── */}
-      <div className="coach-section" data-tour="schedule-holidays">
-        <div className="coach-section-head"><h2>{tr("🎉 Holidays")}</h2></div>
-        <p className="csf-hint" style={{ margin: '-4px 0 12px' }}>
-          {tr("Mark days your academy is closed. Students see them on their schedule and no class shows on those days.")}
-        </p>
-
-        {/* Single day vs a whole date range (e.g. a Diwali week). */}
-        <div style={{ display: 'flex', gap: 6, marginBottom: 12 }}>
-          <button type="button"
-            className={holMode === 'single' ? 'btn-primary' : 'btn-ghost'}
-            onClick={() => { setHolMode('single'); setHolErr(''); }}>{tr("Single day")}</button>
-          <button type="button"
-            className={holMode === 'range' ? 'btn-primary' : 'btn-ghost'}
-            onClick={() => { setHolMode('range'); setHolErr(''); }}>{tr("Date range")}</button>
         </div>
 
-        <form onSubmit={addHoliday} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
-          <label style={{ minWidth: 150 }}>
-            <div className="csf-label">{holMode === 'range' ? 'From' : 'Date'}</div>
-            <input
-              className="csf-input"
-              type="date"
-              value={holForm.date}
-              onChange={e => setHolForm(f => ({ ...f, date: e.target.value }))}
-            />
-          </label>
-          {holMode === 'range' && (
-            <label style={{ minWidth: 150 }}>
-              <div className="csf-label">{tr("To")}</div>
-              <input
-                className="csf-input"
-                type="date"
-                value={holForm.end}
-                min={holForm.date || undefined}
-                onChange={e => setHolForm(f => ({ ...f, end: e.target.value }))}
-              />
-            </label>
-          )}
-          <label style={{ flex: 1, minWidth: 180 }}>
-            <div className="csf-label">{tr("Reason (optional)")}</div>
-            <input
-              className="csf-input"
-              type="text"
-              placeholder={tr("e.g. Diwali, Public holiday")}
-              value={holForm.label}
-              maxLength={80}
-              onChange={e => setHolForm(f => ({ ...f, label: e.target.value }))}
-            />
-          </label>
-          <button type="submit" className="btn-primary" disabled={holSaving}>
-            {holSaving ? 'Adding…' : (holMode === 'range' ? '＋ Add holidays' : '＋ Add holiday')}
-          </button>
-        </form>
-        {holErr && <div className="form-error" style={{ marginBottom: 12 }}>{holErr}</div>}
-
-        {holidays.length === 0 ? (
-          <div className="coach-empty">{tr("No holidays marked yet.")}</div>
-        ) : (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {holidays.map(h => (
-              <div key={h._id} className="coach-holiday-chip">
-                <span className="coach-holiday-date">{fmtHolidayDate(h.date)}</span>
-                {h.label && <span className="coach-holiday-label">{h.label}</span>}
-                <button className="coach-holiday-x" onClick={() => removeHoliday(h)} title={tr("Remove")}>✕</button>
-              </div>
-            ))}
+        {/* ── Holidays (academy closed — no classes) ── */}
+        <div className="csc-card" data-tour="schedule-holidays">
+          <div className="csc-card-head">
+            <h2 className="csc-h2"><span className="csc-h-icon" aria-hidden="true">🎉</span>{tr("Holidays")}</h2>
           </div>
-        )}
+          <p className="csc-hint">
+            {tr("Mark days your academy is closed. Students see them on their schedule and no class shows on those days.")}
+          </p>
+
+          {/* Single day vs a whole date range (e.g. a Diwali week). */}
+          <div className="csc-seg" role="group" aria-label={tr("Holiday type")}>
+            <button type="button" className="csc-seg-btn" aria-pressed={holMode === 'single'}
+              onClick={() => { setHolMode('single'); setHolErr(''); }}>{tr("Single day")}</button>
+            <button type="button" className="csc-seg-btn" aria-pressed={holMode === 'range'}
+              onClick={() => { setHolMode('range'); setHolErr(''); }}>{tr("Date range")}</button>
+          </div>
+
+          <form onSubmit={addHoliday} className="csc-hol-form" data-mode={holMode}>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="csc-hol-from">{holMode === 'range' ? 'From' : 'Date'}</label>
+              <input id="csc-hol-from" className="ui-input" type="date" value={holForm.date}
+                onChange={e => setHolForm(f => ({ ...f, date: e.target.value }))} />
+            </div>
+            {holMode === 'range' && (
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="csc-hol-to">{tr("To")}</label>
+                <input id="csc-hol-to" className="ui-input" type="date" value={holForm.end} min={holForm.date || undefined}
+                  onChange={e => setHolForm(f => ({ ...f, end: e.target.value }))} />
+              </div>
+            )}
+            <div className="ui-field csc-hol-reason">
+              <label className="ui-label" htmlFor="csc-hol-label">{tr("Reason (optional)")}</label>
+              <input id="csc-hol-label" className="ui-input" type="text" placeholder={tr("e.g. Diwali, Public holiday")}
+                value={holForm.label} maxLength={80}
+                onChange={e => setHolForm(f => ({ ...f, label: e.target.value }))} />
+            </div>
+            <button type="submit" className="ui-btn ui-btn-primary csc-hol-submit" disabled={holSaving}>
+              {holSaving ? 'Adding…' : (holMode === 'range' ? '＋ Add holidays' : '＋ Add holiday')}
+            </button>
+          </form>
+          {holErr && <div className="ui-alert ui-alert-error">⚠️ {holErr}</div>}
+
+          {holidays.length === 0 ? (
+            <p className="csc-hint csc-hol-empty">{tr("No holidays marked yet.")}</p>
+          ) : (
+            <div className="csc-hols">
+              {holidays.map(h => (
+                <span key={h._id} className="csc-hol">
+                  <span className="csc-hol-date">{fmtHolidayDate(h.date)}</span>
+                  {h.label && <span className="csc-hol-label">{h.label}</span>}
+                  <button type="button" className="csc-hol-x" onClick={() => removeHoliday(h)} title={tr("Remove")} aria-label={tr("Remove holiday")}>✕</button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 

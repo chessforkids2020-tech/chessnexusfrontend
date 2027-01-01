@@ -1,0 +1,492 @@
+/* css/social-hub.css — Social Hub (pages/SocialHubPage.jsx):
+ * /social, /players, /invite, /friends, /clubs and the /social/chat shell.
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-btn, .ui-input, .ui-tablist, .ui-stat, .ui-badge, .ui-choice …), so
+ * every theme and gaming skin styles this page the same way it styles
+ * Settings and Contact. Only what is specific to Social Hub lives here.
+ *
+ * Prefix `soc-`: the old pages/SocialHubPage.css (still used by
+ * ClubDetailPage) owns `sh-` and `pl-`, so the two never collide.
+ *
+ * Colours come from theme tokens only. A panel's tone is picked with
+ * data-tone and read through --tone (an "R G B" triple), so "success" or
+ * "accent" follows the active theme instead of a fixed hex colour.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+.soc-page,
+.soc-page [data-tone="accent"]   { --tone: var(--accent-rgb); }
+.soc-page [data-tone="accent-2"] { --tone: var(--accent-2-rgb); }
+.soc-page [data-tone="success"]  { --tone: var(--success-rgb); }
+.soc-page [data-tone="warning"]  { --tone: var(--warning-rgb); }
+.soc-page [data-tone="danger"]   { --tone: var(--danger-rgb); }
+.soc-page [data-tone="muted"]    { --tone: 161 161 170; }
+
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+/* Tighter top than the default .ui-page (24/32/48px, 56px in portrait to
+   clear the floating ☰): 8px everywhere. Doubled class —
+   ui.css loads later. In portrait the heading starts right of the ☰ instead. */
+.ui-page.soc-page {
+  @apply pt-2 tablet:pt-2 desktop:pt-2;
+}
+/* Desktop: UserLayout adds 32px above every page; pull this one up 20px so
+   the title starts 20px from the top (only Social Hub, other pages keep it). */
+.ui-page.soc-page:not(.soc-chat-page) {
+  @apply desktop:-mt-5;
+}
+@media (max-width: 1024px) and (orientation: portrait) {
+  .soc-head > .ui-page-header {
+    padding-left: 44px;
+  }
+}
+.soc-head {
+  @apply mb-6 flex flex-col gap-4 tablet:mb-8
+         desktop:flex-row desktop:items-end desktop:justify-between;
+}
+.soc-head > .ui-page-header {
+  @apply mb-0 min-w-0;
+}
+.soc-title-row {
+  @apply flex flex-wrap items-center gap-3;
+}
+/* Phones: an even 2-column grid (club shortcut across the top), so the
+   buttons line up instead of stacking at three different widths. */
+.soc-head-actions {
+  @apply grid grid-cols-2 gap-2
+         tablet:flex tablet:flex-wrap tablet:items-center
+         desktop:shrink-0 desktop:justify-end;
+}
+.soc-head-actions > .ui-btn {
+  @apply w-full tablet:w-auto;
+}
+.soc-head-actions > .soc-club-pill {
+  @apply col-span-2 max-w-none justify-start tablet:max-w-[240px];
+}
+
+/* Small "Support ChessNexus" pill beside the title */
+.soc-support {
+  @apply inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30
+         bg-accent/10 px-3 py-0 text-caption font-semibold text-accent
+         transition-colors duration-150
+         hover:border-accent/60 hover:bg-accent/20 hover:text-accent
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+
+/* "Most active club" shortcut: a secondary button with two text lines */
+.soc-club-pill {
+  @apply h-auto max-w-[240px] gap-2.5 py-1.5 text-left tablet:h-auto;
+}
+.soc-club-pill-text {
+  @apply flex min-w-0 flex-col leading-tight;
+}
+.soc-club-pill-label {
+  @apply text-[10px] font-semibold uppercase tracking-[0.08em] text-fg-muted;
+}
+.soc-club-pill-name {
+  @apply truncate text-small font-semibold text-fg;
+}
+
+/* Red unread counter (chat button, Requests tab) */
+.soc-count {
+  @apply inline-grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1.5
+         text-[11px] font-bold leading-none text-white;
+}
+
+/* Four tabs: a 2×2 grid on phones (ui-tablist defaults to 3 columns) */
+.ui-tablist.soc-tabs {
+  @apply grid-cols-2;
+}
+
+
+/* ── Loading / empty ───────────────────────────────────────────────────── */
+.soc-loading {
+  @apply flex justify-center py-16 text-accent;
+}
+.soc-loading > .ui-spinner {
+  @apply size-8 border-[3px];
+}
+.soc-none {
+  @apply m-0 py-6 text-center text-small text-fg-muted;
+}
+
+
+/* ── Guest banner ──────────────────────────────────────────────────────── */
+.soc-guest {
+  @apply mb-6 flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/10 p-4
+         tablet:flex-row tablet:items-center tablet:justify-between tablet:p-5;
+}
+.soc-guest-text {
+  @apply m-0 flex items-start gap-3 text-small text-fg;
+}
+.soc-guest-icon {
+  @apply text-2xl leading-none;
+}
+.soc-guest > .ui-btn {
+  @apply shrink-0;
+}
+
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.soc-card {
+  @apply min-w-0 p-4 tablet:p-5;
+}
+.soc-card-title {
+  @apply m-0 mb-3 text-subheading font-semibold text-fg;
+}
+.soc-section {
+  @apply m-0 mb-3 flex items-baseline gap-2 text-subheading font-semibold text-fg;
+}
+.soc-section-count {
+  @apply text-small font-normal text-fg-muted;
+}
+
+/* Panel heading: tinted icon tile + title + one-line subtitle */
+.soc-phead {
+  @apply mb-4 flex items-center gap-3;
+}
+.soc-phead-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-lg border text-xl leading-none
+         border-[rgb(var(--tone)/0.3)] bg-[rgb(var(--tone)/0.12)];
+}
+.soc-phead-text {
+  @apply min-w-0 flex-1;
+}
+.soc-phead-title {
+  @apply m-0 flex flex-wrap items-center gap-2 text-subheading font-semibold text-fg;
+}
+.soc-phead-sub {
+  @apply m-0 text-caption text-fg-muted;
+}
+.soc-live {
+  @apply rounded-full border border-danger/30 bg-danger/15 px-2 py-px text-[10px] font-bold
+         tracking-[0.1em] text-danger;
+  animation: soc-pulse 2s ease-in-out infinite;
+}
+@keyframes soc-pulse {
+  50% { opacity: .55; }
+}
+
+
+/* ── Leaderboard rows ──────────────────────────────────────────────────── */
+.soc-list {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.soc-split {
+  @apply grid gap-x-6 gap-y-1 min-[700px]:grid-cols-2;
+}
+.soc-row {
+  @apply flex min-w-0 items-center gap-2.5 rounded-lg border border-transparent px-2 py-1.5;
+}
+.soc-row.is-top {
+  @apply border-[rgb(var(--tone)/0.22)] bg-[rgb(var(--tone)/0.08)];
+}
+.soc-rank {
+  @apply grid size-7 shrink-0 place-items-center text-small font-bold tabular-nums text-fg-muted;
+}
+.soc-rank.is-medal {
+  @apply text-lg;
+}
+.soc-ava {
+  @apply relative inline-flex shrink-0;
+}
+.soc-ava-dot {
+  @apply absolute right-0 bottom-0 size-2.5 rounded-full bg-success ring-2 ring-panel;
+}
+.soc-row-info {
+  @apply min-w-0 flex-1;
+}
+.soc-row-name {
+  @apply truncate text-small font-semibold text-fg;
+}
+.soc-row-sub {
+  @apply truncate text-caption text-fg-muted;
+}
+.soc-online {
+  @apply text-caption font-medium text-success;
+}
+.soc-score {
+  @apply shrink-0 text-small font-bold tabular-nums text-[rgb(var(--tone))];
+}
+.soc-score-unit {
+  @apply ml-0.5 text-[10px] font-medium text-fg-muted;
+}
+.soc-tally {
+  @apply flex shrink-0 flex-col items-end leading-tight;
+}
+.soc-tally-n {
+  @apply text-small font-bold tabular-nums text-fg;
+}
+.soc-tally-l {
+  @apply text-[10px] uppercase tracking-[0.06em] text-fg-muted;
+}
+
+
+/* ── Players tab ───────────────────────────────────────────────────────── */
+.soc-search {
+  @apply relative mb-5;
+}
+.soc-search-results {
+  @apply absolute inset-x-0 top-full z-30 mt-2 max-h-[360px] overflow-y-auto rounded-xl border
+         border-edge bg-panel p-1.5 shadow-card;
+}
+.soc-search-row {
+  @apply flex w-full cursor-pointer items-center gap-3 rounded-lg border border-transparent
+         bg-transparent px-2.5 py-2 text-left font-sans text-fg transition-colors duration-150
+         hover:border-transparent hover:bg-accent/10 hover:text-fg;
+}
+/* The row is a <button>, so its name lines are spans: make them blocks */
+.soc-search-row .soc-row-name,
+.soc-search-row .soc-row-sub {
+  @apply block;
+}
+.soc-search-go {
+  @apply shrink-0 text-caption font-semibold text-accent;
+}
+
+.soc-players {
+  @apply grid gap-4 tablet:gap-5 desktop:grid-cols-[minmax(300px,1fr)_minmax(0,2.6fr)] desktop:items-start;
+}
+.soc-full {
+  @apply desktop:col-span-2;
+}
+.soc-best {
+  @apply flex min-w-0 flex-col gap-4 tablet:gap-5;
+}
+/* BestRacers / MonthlyFocusLeaderboard bring their own layout */
+.soc-embed {
+  @apply min-w-0 overflow-x-auto;
+}
+.soc-cta {
+  @apply grid gap-3 tablet:grid-cols-2;
+}
+.soc-center {
+  @apply mt-4 flex justify-center;
+}
+
+/* Segmented control (arena tabs, friends sub-tabs) */
+.soc-seg {
+  @apply mb-4 flex gap-1 overflow-x-auto rounded-xl border border-edge bg-canvas p-1;
+}
+.soc-seg-btn {
+  @apply m-0 flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap
+         rounded-lg border border-transparent bg-transparent px-3 py-2 font-sans text-small
+         font-semibold text-fg-muted transition-colors duration-150
+         hover:border-transparent hover:bg-raised hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         tablet:flex-1;
+}
+.soc-seg-btn[aria-pressed="true"] {
+  @apply border-accent/30 bg-accent/15 text-accent hover:border-accent/30 hover:bg-accent/15 hover:text-accent;
+}
+
+.soc-arena-grid {
+  @apply grid gap-3 min-[860px]:grid-cols-3;
+}
+.soc-arena {
+  @apply min-w-0 rounded-xl border border-edge bg-canvas/60 p-3;
+}
+.soc-arena-head {
+  @apply mb-2 flex items-center gap-2 border-b border-edge pb-2 text-small font-bold text-fg;
+}
+
+
+/* ── Invite tab ────────────────────────────────────────────────────────── */
+.soc-invite {
+  @apply grid gap-4 tablet:gap-5 desktop:grid-cols-[300px_minmax(0,1fr)] desktop:items-start;
+}
+/* Phones: your link and progress first, the leaderboard after */
+.soc-invite-side {
+  @apply order-2 desktop:sticky desktop:top-6 desktop:order-none;
+}
+.soc-invite-main {
+  @apply flex min-w-0 flex-col gap-4 tablet:gap-5;
+}
+.soc-ref {
+  @apply mb-3 flex flex-col gap-2 tablet:flex-row;
+}
+.soc-ref-link {
+  @apply min-w-0 flex-1 truncate rounded-md border border-edge bg-canvas px-3.5 py-2.5
+         font-mono text-small text-accent;
+}
+.soc-stats {
+  @apply grid grid-cols-3 gap-3;
+}
+.soc-stats > .ui-stat {
+  @apply items-center p-3 text-center tablet:p-4;
+}
+.soc-stats .ui-stat-value[data-tone] {
+  @apply text-[rgb(var(--tone))];
+}
+
+.soc-between {
+  @apply mb-3 flex flex-wrap items-center justify-between gap-3;
+}
+.soc-meta {
+  @apply text-small text-fg-muted;
+}
+.soc-tier {
+  @apply inline-flex items-center rounded-full border px-3 py-1 text-small font-bold
+         border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.12)] text-[rgb(var(--tone))];
+}
+.soc-tone-text {
+  @apply m-0 text-body font-bold text-[rgb(var(--tone))];
+}
+.soc-progress {
+  @apply h-2 w-full overflow-hidden rounded-full bg-raised;
+}
+.soc-progress-fill {
+  @apply h-full rounded-full transition-[width] duration-500
+         bg-[linear-gradient(90deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)))];
+}
+.soc-progress-fill.is-alt {
+  @apply bg-[linear-gradient(90deg,rgb(var(--accent-2-rgb)),rgb(var(--accent-rgb)))];
+}
+.soc-notes {
+  @apply mt-3 flex flex-wrap gap-x-5 gap-y-1 text-small text-fg-muted;
+}
+
+.soc-tiers {
+  @apply mt-4 flex flex-col gap-1;
+}
+.soc-tier-row {
+  @apply flex items-center gap-3 rounded-lg border border-transparent px-2.5 py-2;
+}
+.soc-tier-row.is-current {
+  @apply border-[rgb(var(--tone)/0.3)] bg-[rgb(var(--tone)/0.08)];
+}
+.soc-tier-row.is-locked {
+  @apply opacity-45;
+}
+.soc-tier-icon {
+  @apply w-7 shrink-0 text-center text-xl leading-none;
+}
+.soc-tier-name {
+  @apply text-small font-semibold text-[rgb(var(--tone))];
+}
+.soc-tier-row.is-locked .soc-tier-name {
+  @apply text-fg-muted;
+}
+.soc-tier-need {
+  @apply text-caption text-fg-subtle;
+}
+.soc-tier-now {
+  @apply text-caption font-bold text-[rgb(var(--tone))];
+}
+
+.soc-steps {
+  @apply m-0 flex list-none flex-col gap-3 p-0;
+}
+.soc-step {
+  @apply flex items-start gap-3;
+}
+.soc-step-num {
+  @apply grid size-7 shrink-0 place-items-center rounded-full border border-accent/30 bg-accent/15
+         text-caption font-bold text-accent;
+}
+.soc-step-text {
+  @apply m-0 pt-1 text-small leading-relaxed text-fg-muted;
+}
+
+
+/* ── People rows (friends, requests, search, invited) ──────────────────── */
+.soc-person {
+  @apply flex flex-wrap items-center gap-3 border-b border-edge py-3 last:border-b-0;
+}
+.soc-person-info {
+  @apply min-w-0 flex-1;
+}
+.soc-name {
+  @apply flex min-w-0 items-center gap-2 truncate text-body font-semibold text-fg;
+}
+.soc-sub {
+  @apply text-small text-fg-muted;
+}
+.soc-actions {
+  @apply ml-auto flex flex-wrap items-center justify-end gap-2;
+}
+.soc-initial {
+  @apply grid size-9 shrink-0 place-items-center rounded-full border border-accent/30 bg-accent/10
+         text-small font-bold text-accent;
+}
+.soc-mb {
+  @apply mb-4;
+}
+
+
+/* ── Clubs tab ─────────────────────────────────────────────────────────── */
+.soc-toolbar {
+  @apply mb-6 flex flex-col gap-2.5 tablet:flex-row tablet:items-center;
+}
+.soc-toolbar > .ui-input {
+  @apply tablet:flex-1;
+}
+.soc-clubs {
+  @apply mb-8 grid gap-3 sm:grid-cols-2 desktop:grid-cols-3;
+}
+.soc-club {
+  @apply flex w-full min-w-0 flex-col items-start gap-1.5 p-4 text-left font-sans text-fg;
+}
+.soc-club.is-mine {
+  @apply border-accent/40 hover:border-accent/70;
+}
+.soc-club-head {
+  @apply flex w-full items-start justify-between gap-2;
+}
+.soc-club-name {
+  @apply min-w-0 truncate text-body font-bold text-fg;
+}
+.soc-club-desc {
+  @apply line-clamp-2 text-small text-fg-muted;
+}
+.soc-club-meta {
+  @apply mt-1 text-caption text-fg-subtle;
+}
+.soc-pag {
+  @apply mt-5 flex flex-wrap justify-center gap-1.5;
+}
+.soc-pag > [aria-current="page"] {
+  @apply border-accent bg-accent/15 text-accent hover:border-accent hover:text-accent;
+}
+
+/* Modals */
+.soc-modal-bg {
+  @apply fixed inset-0 z-[1100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm;
+}
+.soc-modal {
+  @apply max-h-[90dvh] w-full max-w-[440px] overflow-y-auto p-5 tablet:p-6;
+}
+.soc-modal .ui-text-small {
+  @apply mt-1 mb-4;
+}
+.soc-form {
+  @apply flex flex-col gap-3.5;
+}
+.soc-form > .ui-textarea {
+  @apply min-h-[90px];
+}
+.soc-form .ui-label {
+  @apply mb-2 block;
+}
+.soc-modal-actions {
+  @apply mt-1 flex justify-end gap-2.5;
+}
+.soc-code {
+  @apply text-center font-mono text-lg uppercase tracking-[0.3em];
+}
+
+
+/* ── Chat (header and tabs hidden) ─────────────────────────────────────── */
+.soc-chat-page {
+  /* portrait phones/tablets: clear the fixed ☰ button */
+  @apply px-3 pt-2 pb-4 tablet:px-6 max-desktop:portrait:pt-14;
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  .soc-live { animation: none; }
+  .soc-progress-fill { transition: none; }
+}

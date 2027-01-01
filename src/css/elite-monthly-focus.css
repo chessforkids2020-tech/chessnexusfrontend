@@ -1,0 +1,152 @@
+/* css/elite-monthly-focus.css — /elite-monthly-focus (pages/monthlyFocus/
+ * EliteMonthlyFocus.jsx): elite members and coaches create and run their own
+ * Monthly Focus challenge. Theme system: shared .ui-card / .ui-btn / .ui-input
+ * / .ui-select / .ui-alert / .ui-badge, so all 5 themes style it.
+ *
+ *   header:  title · ← Back to Challenges
+ *   grid:    My Challenges (sidebar)  |  selected challenge + days 1–7
+ *   modals:  create challenge · add/edit day · day results · solutions
+ *
+ * Only key things stand out (the main buttons, Live, the selected challenge);
+ * labels and secondary text stay grey.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.emf-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.08),transparent_55%)];
+}
+.emf-wrap { @apply relative mx-auto flex w-full max-w-[1400px] flex-col gap-5 px-3 tablet:px-5 desktop:px-6; }
+.emf-page .ui-card.emf-state { @apply p-8 text-center text-small text-fg-muted; }
+
+.emf-head { @apply flex flex-wrap items-center justify-between gap-3 border-b border-edge pb-4; }
+.emf-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.emf-page .ui-btn.emf-back { @apply text-fg-muted hover:text-accent; }
+
+.emf-error { @apply items-center justify-between; }
+.emf-error-text { @apply min-w-0 flex-1; }
+.emf-error-close { @apply cursor-pointer border-0 bg-transparent px-1 text-heading leading-none text-danger; }
+
+/* ── Layout ────────────────────────────────────────────────────────────── */
+.emf-grid { @apply grid grid-cols-1 items-start gap-5 desktop:grid-cols-[300px_minmax(0,1fr)]; }
+
+/* Sidebar */
+.emf-page .ui-card.emf-side { @apply flex flex-col gap-3 p-4; }
+.emf-side-title { @apply m-0 pr-8 text-subheading font-bold text-fg; }
+.emf-note { @apply rounded-lg border border-edge bg-raised/40 px-3 py-2.5 text-small leading-relaxed text-fg-muted; }
+.emf-note strong { @apply font-semibold text-fg; }
+.emf-note--ok { @apply text-fg; }
+.emf-focus-list { @apply flex flex-col gap-2; }
+.emf-focus {
+  @apply flex w-full cursor-pointer flex-col items-start gap-1 rounded-lg border border-edge bg-raised/30 px-3 py-2.5 text-left font-[inherit] text-fg
+         transition-colors hover:border-edge-strong hover:bg-raised/60;
+}
+.emf-focus.on { @apply border-accent/60 bg-accent/10; }
+.emf-focus-title { @apply w-full truncate text-body font-semibold text-fg; }
+.emf-focus-month { @apply text-caption text-fg-muted; }
+.emf-side-empty { @apply px-2 py-5 text-center text-small text-fg-muted; }
+
+/* Main panel */
+.emf-page .ui-card.emf-main { @apply flex min-w-0 flex-col gap-4 p-4 tablet:p-6; }
+.emf-main-empty { @apply px-4 py-14 text-center; }
+.emf-main-empty-title { @apply m-0 mb-2 text-heading font-bold text-fg; }
+.emf-main-empty-text { @apply m-0 text-body text-fg-muted; }
+
+.emf-focus-head { @apply flex flex-wrap items-start justify-between gap-3 pr-8; }
+.emf-focus-head-text { @apply min-w-0; }
+.emf-focus-name { @apply m-0 mb-1 break-words text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.emf-focus-meta { @apply m-0 text-body text-fg-muted; }
+.emf-visibility { @apply font-semibold text-fg; }
+.emf-focus-actions { @apply flex shrink-0 gap-2; }
+.emf-alert { @apply leading-relaxed; }
+
+/* Auto-start */
+.emf-auto { @apply flex flex-col gap-2 rounded-lg border border-edge bg-raised/30 px-4 py-3; }
+.emf-auto.ready { @apply border-edge-strong; }
+.emf-auto-toggle { @apply font-semibold text-fg; }
+.emf-auto-text { @apply m-0 text-small leading-relaxed text-fg-muted; }
+.emf-auto-text strong { @apply font-semibold text-fg; }
+.emf-indent { @apply tablet:ml-7; }
+
+/* Days */
+.emf-days-head { @apply mt-1 flex items-center justify-between gap-3; }
+.emf-days-title { @apply m-0 text-subheading font-bold text-fg; }
+.emf-days-empty { @apply rounded-lg border border-dashed border-edge-strong px-4 py-10 text-center text-small text-fg-muted; }
+.emf-days { @apply flex flex-col gap-2.5; }
+.emf-day { @apply flex flex-wrap items-center justify-between gap-3 rounded-lg border border-edge-strong bg-raised/30 px-4 py-3; }
+.emf-day.empty { @apply border-dashed border-edge bg-transparent; }
+.emf-day-info { @apply flex min-w-0 flex-wrap items-center gap-2; }
+.emf-day-num { @apply text-body font-bold text-fg; }
+.emf-day-title { @apply text-body text-fg-muted; }
+.emf-day-xp { @apply text-caption font-semibold tabular-nums text-fg-muted; }
+.emf-day-actions { @apply flex flex-wrap gap-1.5; }
+/* Neutral tag. Not .ui-badge: some themes colour every badge, which made
+   task type / ENDED / NOT STARTED shout as loudly as LIVE. */
+.emf-chip { @apply inline-flex items-center rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-caption font-medium text-fg-muted; }
+
+/* ── Modals ────────────────────────────────────────────────────────────── */
+.emf-overlay { @apply fixed inset-0 z-[1000] flex items-start justify-center overflow-y-auto bg-black/65 p-3 backdrop-blur-sm tablet:items-center tablet:p-6; }
+.emf-page .ui-card.emf-modal { @apply my-auto flex max-h-[92dvh] w-full max-w-[800px] flex-col gap-4 overflow-y-auto p-5 tablet:p-6; }
+.emf-page .ui-card.emf-modal--wide { @apply max-w-[900px]; }
+.emf-modal-head { @apply flex items-center justify-between gap-3; }
+.emf-modal-title { @apply m-0 pr-8 text-heading font-bold text-fg; }
+.emf-modal-sub { @apply m-0 -mt-2 text-small text-fg-muted; }
+.emf-modal-sub strong { @apply font-semibold text-fg; }
+.emf-modal-empty { @apply m-0 px-4 py-10 text-center text-small text-fg-muted; }
+.emf-modal-actions { @apply flex flex-wrap gap-2.5 pt-1; }
+
+/* Forms */
+.emf-form { @apply flex flex-col gap-4; }
+.emf-row { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2; }
+.emf-row--1-2 { @apply tablet:grid-cols-[1fr_2fr]; }
+.emf-row--2-1-1 { @apply tablet:grid-cols-[2fr_1fr_1fr]; }
+.emf-row--3 { @apply tablet:grid-cols-3; }
+.emf-stack { @apply flex flex-col gap-2; }
+.emf-narrow { @apply max-w-[220px]; }
+.emf-mono { @apply font-mono text-small; }
+
+.emf-group { @apply flex flex-col gap-3 rounded-lg border border-edge bg-raised/25 p-3 tablet:p-4; }
+.emf-group-head { @apply flex items-center justify-between gap-3; }
+.emf-group-title { @apply text-body font-bold text-fg; }
+.emf-engine { @apply flex flex-col gap-2 rounded-lg border border-edge-strong bg-canvas/40 p-3; }
+.emf-engine-toggle { @apply font-semibold text-fg; }
+
+.emf-item { @apply flex flex-col gap-3 rounded-lg border border-edge bg-canvas/40 p-3; }
+.emf-item-head { @apply flex items-center justify-between gap-3; }
+.emf-item-title { @apply text-small font-bold text-fg; }
+.emf-remove { @apply shrink-0 cursor-pointer rounded-md border-0 bg-transparent px-2 py-1 text-small font-semibold text-danger hover:bg-danger/10; }
+.emf-fen-head { @apply flex items-center justify-between gap-2; }
+.emf-board-editor { @apply mt-1; }
+.emf-inline { @apply flex items-center gap-2; }
+.emf-page .ui-input.emf-move-no { @apply w-24 shrink-0; }
+.emf-page .ui-btn.emf-add-option { @apply self-start; }
+
+/* Results */
+.emf-results { @apply flex flex-col gap-4; }
+.emf-results-count { @apply rounded-lg border border-edge bg-raised/40 px-4 py-3 text-small text-fg-muted; }
+.emf-results-count strong { @apply text-fg; }
+.emf-table-wrap { @apply overflow-x-auto rounded-lg border border-edge; }
+.emf-table { @apply w-full min-w-[560px] border-collapse text-small; }
+.emf-table th { @apply border-b border-edge bg-raised/50 px-3 py-2.5 text-center text-caption font-bold uppercase tracking-wider text-fg-subtle first:text-left; }
+.emf-table td { @apply border-b border-edge px-3 py-2.5 text-center text-fg-muted first:text-left; }
+.emf-table tbody tr:last-child td { @apply border-b-0; }
+.emf-td-user { @apply font-semibold text-fg; }
+.emf-td-xp { @apply font-semibold text-success; }
+
+/* Solutions */
+.emf-answers { @apply flex max-h-[60dvh] flex-col gap-3 overflow-y-auto pr-1; }
+.emf-answer { @apply rounded-lg border border-edge border-l-2 bg-raised/30 p-4; }
+.emf-answer.ok { @apply border-l-success; }
+.emf-answer.no { @apply border-l-danger; }
+.emf-answer-head { @apply mb-2.5 flex items-center justify-between gap-2; }
+.emf-answer-q { @apply text-small text-fg-muted; }
+.emf-answer-fen { @apply mb-2.5 break-all rounded-md bg-canvas/50 px-2 py-1.5 font-mono text-caption text-fg-muted; }
+.emf-answer-grid { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2; }
+.emf-answer-label { @apply mb-1 text-caption font-bold uppercase tracking-wider text-fg-subtle; }
+.emf-answer-box { @apply rounded-md border border-edge bg-canvas/50 px-2.5 py-2 text-small font-medium text-fg-muted; }
+.emf-answer.ok .emf-answer-box--user { @apply text-success; }
+.emf-answer.no .emf-answer-box--user { @apply text-danger; }
+.emf-answer-time { @apply mt-2.5 text-caption text-fg-muted; }
+.emf-answer-time strong { @apply text-fg; }

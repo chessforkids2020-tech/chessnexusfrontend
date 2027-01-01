@@ -1,0 +1,70 @@
+/* css/timed-race.css — the race itself, /timed-race (pages/TimedRace.jsx),
+ * in the theme system. Built on .ui-card / .ui-btn.
+ *
+ *   desktop (> 1024):  [ panel: topic · timer · score · top racers · buttons ] [ board ]
+ *   phones & tablets:  timer | score → board edge to edge → racers → buttons
+ *
+ * The board's size comes from TimedRace.jsx (it must be a number); the CSS
+ * only lays out the frame around it. The timer and the score are the only
+ * bright values; everything else is grey.
+ */
+
+@reference "../styles/tailwind.css";
+
+.ui-page.trc-page {
+  @apply relative min-h-dvh overflow-x-clip pb-20 text-fg desktop:-mt-4 desktop:pb-6 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_20%_0%,rgb(var(--accent-rgb)/0.09),transparent_55%)];
+}
+
+/* ── Desktop ───────────────────────────────────────────────────────────── */
+.trc-grid {
+  @apply mx-auto grid w-full max-w-[1280px] grid-cols-[300px_minmax(0,1fr)] items-start gap-5 px-4 min-[1300px]:grid-cols-[320px_minmax(0,1fr)];
+}
+.trc-page .ui-card.trc-panel { @apply sticky top-3 m-0 flex flex-col gap-3 p-4; }
+.trc-page .ui-card.trc-board-card { @apply m-0 min-w-0 p-3; }
+.trc-board-room { @apply flex min-h-[420px] w-full min-w-0 items-center justify-center; }
+
+/* ── Phones & tablets ──────────────────────────────────────────────────── */
+.trc-stack { @apply mx-auto flex w-full max-w-[1024px] flex-col gap-3 px-2 tablet:px-4; }
+.trc-stats-row { @apply grid grid-cols-2 gap-2; }
+.trc-board-full { @apply flex min-h-[260px] items-center justify-center overflow-hidden; }
+.trc-page .ui-card.trc-card { @apply m-0 flex flex-col gap-3 p-4; }
+
+/* ── Tiles ─────────────────────────────────────────────────────────────── */
+.trc-tile { @apply flex min-w-0 flex-col items-center justify-center rounded-xl border border-edge bg-raised/40 px-2 py-2 text-center; }
+.trc-timer { @apply border-success/30 bg-success/10; }
+.trc-timer[data-low="true"] { @apply border-danger/40 bg-danger/10; }
+.trc-timer-val {
+  @apply font-mono text-[34px] font-bold tabular-nums leading-tight text-success tablet:text-[42px] desktop:text-[48px];
+}
+.trc-timer[data-low="true"] .trc-timer-val { @apply text-danger motion-safe:animate-pulse; }
+.trc-turn { @apply mb-0.5 text-caption font-semibold text-fg-muted; }
+.trc-turn[data-side="white"] { @apply text-fg; }
+.trc-score-val { @apply text-[28px] font-extrabold tabular-nums leading-tight text-accent desktop:text-[32px]; }
+.trc-label { @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-fg-subtle; }
+
+.trc-topic { @apply flex min-w-0 items-center justify-between gap-2 pr-8 text-small; }
+.trc-topic-name { @apply min-w-0 truncate font-bold text-fg; }
+.trc-topic-time { @apply shrink-0 rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-caption font-semibold text-fg-muted; }
+
+/* ── Top racers ────────────────────────────────────────────────────────── */
+.trc-racers { @apply flex flex-col gap-2 rounded-xl border border-edge bg-raised/25 p-3; }
+.trc-racers-title { @apply text-center text-small font-semibold text-fg; }
+.trc-racers-list { @apply m-0 flex list-none flex-col gap-1.5 p-0; }
+.trc-racer { @apply flex items-center gap-2.5 rounded-lg border border-edge bg-canvas/40 px-3 py-1.5 text-caption tablet:text-small; }
+.trc-racer-rank { @apply w-7 shrink-0 font-semibold tabular-nums text-fg-subtle; }
+.trc-racer[data-top="true"] .trc-racer-rank { @apply text-fg-muted; }
+.trc-racer-name { @apply min-w-0 flex-1 truncate text-fg-muted; }
+.trc-racer-pts { @apply shrink-0 font-semibold tabular-nums text-fg; }
+
+.trc-actions { @apply flex flex-col gap-2; }
+
+/* ── Board placeholders ────────────────────────────────────────────────── */
+.trc-note { @apply flex max-w-[360px] flex-col items-center gap-1.5 px-4 py-10 text-center text-body text-fg; }
+.trc-note-icon { @apply mb-2 text-[52px] leading-none tablet:text-[64px]; }
+.trc-note-title { @apply text-subheading font-bold; }
+.trc-note small { @apply text-small text-fg-muted; }
+.trc-note-btn { @apply mt-3; }
+
+/* Ronin's corner ribbon would sit on the board's h8 / a1 corner. */
+[data-theme="ronin"] .trc-page .ui-card.trc-board-card::after { display: none; }

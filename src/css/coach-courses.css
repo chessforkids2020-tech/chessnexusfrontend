@@ -1,0 +1,174 @@
+/* css/coach-courses.css — Coach courses (pages/coach/CourseBuilder.jsx) and
+ * the course progress grid (pages/coach/CourseProgress.jsx).
+ *
+ * Modern theme: css/ui.css primitives plus the `crs-` classes below. The old
+ * pages/coach/CourseBuilder.css is no longer used by these pages.
+ * The round "?" button is .cui-icon-btn from css/coach-ui.css.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes crs-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Same top treatment as the dashboard: the layout pads 32px on desktop, pull
+   up to 16px. Portrait phones/tablets keep room for the floating ☰. */
+.crs.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.crs-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.crs-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+/* ── top ── */
+.crs-top { @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between; }
+.crs-top-text { @apply flex min-w-0 flex-col gap-1; }
+.crs-h1 {
+  @apply m-0 flex min-w-0 items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.crs-h1-text { @apply min-w-0 break-words; }
+.crs-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.cui-icon-btn.crs-help-btn { @apply size-8 text-small font-extrabold; }
+.cui-icon-btn.crs-help-btn[aria-expanded="true"] { @apply border-accent bg-accent text-on-accent; }
+.crs-sub { @apply m-0 text-small text-fg-muted; }
+
+/* help */
+.crs-help {
+  @apply flex flex-col gap-3 rounded-2xl border border-accent/30 bg-accent/5 p-4 tablet:p-5 motion-safe:animate-[crs-rise_0.3s_ease-out];
+}
+.crs-help-head { @apply flex items-center justify-between gap-3; }
+.crs-steps { @apply m-0 flex list-none flex-col gap-2.5 p-0 [counter-reset:crs]; }
+.crs-step {
+  @apply relative pl-9 text-small leading-relaxed text-fg-muted [counter-increment:crs];
+}
+.crs-step::before {
+  @apply absolute top-0 left-0 grid size-6 place-items-center rounded-full bg-accent text-caption font-extrabold text-on-accent content-[counter(crs)];
+}
+
+/* ── layout ── */
+.crs-layout { @apply grid grid-cols-1 items-start gap-5 desktop:grid-cols-[320px_minmax(0,1fr)]; }
+.crs-col { @apply flex min-w-0 flex-col gap-5; }
+
+.crs-card {
+  @apply flex flex-col gap-3.5 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5 motion-safe:animate-[crs-rise_0.4s_ease-out_both];
+}
+.crs-card.ui-empty { @apply items-center py-12 text-center; }
+.crs-h2 { @apply m-0 flex items-center gap-2.5 text-subheading font-bold text-fg; }
+.crs-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[15px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.crs-count {
+  @apply ml-auto rounded-full bg-raised px-2 py-0.5 text-caption font-semibold tracking-normal text-fg-subtle tabular-nums;
+}
+.crs-hint { @apply m-0 text-small text-fg-muted; }
+.crs-note { @apply m-0 border-t border-edge pt-3 text-caption tracking-normal text-fg-subtle; }
+.crs-label { @apply text-caption font-semibold uppercase tracking-[0.06em] text-fg-subtle; }
+.crs-strong { @apply font-semibold text-fg; }
+.crs-self-start { @apply self-start; }
+.crs-form { @apply flex flex-col gap-3.5; }
+.crs-actions { @apply flex flex-col-reverse gap-2 sm:flex-row sm:justify-end; }
+
+/* course list */
+.crs-course-list { @apply flex flex-col gap-1.5; }
+.crs-course {
+  @apply m-0 flex w-full cursor-pointer flex-col gap-0.5 rounded-xl border border-edge bg-canvas/40 px-3.5 py-2.5 text-left font-sans
+         transition-[border-color,background-color,transform] duration-150 hover:-translate-y-px hover:border-edge-strong;
+}
+.crs-course[aria-current="true"] {
+  @apply border-accent/60 bg-accent/10;
+  box-shadow: inset 3px 0 0 rgb(var(--accent-rgb));
+}
+.crs-course-title { @apply break-words text-body font-semibold text-fg; }
+.crs-course[aria-current="true"] .crs-course-title { @apply text-accent; }
+.crs-course-meta { @apply text-caption tracking-normal text-fg-subtle; }
+
+/* selected course header */
+.crs-course-head { @apply flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between; }
+.crs-course-head-text { @apply flex min-w-0 flex-col gap-1; }
+.crs-course-name { @apply m-0 break-words text-heading font-extrabold text-fg; }
+.crs-desc { @apply whitespace-pre-wrap; }
+.crs-course-tools { @apply flex shrink-0 flex-wrap gap-2; }
+.ui-btn.crs-danger { @apply text-danger hover:border-danger/40 hover:bg-danger/10 hover:text-danger; }
+
+/* enroll batches */
+.crs-enroll { @apply flex flex-col gap-2.5 border-t border-edge pt-3.5; }
+.crs-pills { @apply flex flex-wrap gap-2; }
+.crs-pill {
+  @apply inline-flex h-8 cursor-pointer select-none items-center rounded-full border border-edge bg-canvas/40 px-3.5 text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.crs-pill[data-on] { @apply border-accent/60 bg-accent/15 text-accent hover:text-accent; }
+.crs-pill:has(:focus-visible) { @apply outline-2 outline-offset-2 outline-accent; }
+.crs-pill-input { @apply sr-only; }
+.ui-btn.crs-enroll-btn { @apply self-start; }
+
+/* lessons */
+.crs-lessons { @apply m-0 flex list-none flex-col gap-1.5 p-0; }
+.crs-lesson {
+  @apply flex items-center gap-3 rounded-xl border border-edge bg-canvas/40 py-2 pr-2 pl-2.5 transition-colors duration-150 hover:border-edge-strong;
+}
+.crs-lesson-idx {
+  @apply grid size-7 shrink-0 place-items-center rounded-lg bg-accent/12 text-caption font-extrabold text-accent tabular-nums;
+}
+.crs-lesson-title { @apply min-w-0 flex-1 break-words text-small font-medium text-fg; }
+.crs-lesson-tools { @apply flex shrink-0 gap-1; }
+.crs-icon-btn {
+  @apply grid size-8 cursor-pointer place-items-center rounded-lg border border-edge bg-transparent font-sans text-small text-fg-muted
+         transition-colors duration-150 hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-30 disabled:hover:border-edge disabled:hover:text-fg-muted;
+}
+.crs-icon-btn[data-tone="danger"] { @apply hover:border-danger/50 hover:bg-danger/10 hover:text-danger; }
+
+/* add a lesson: type cards + source segments */
+.crs-types { @apply grid grid-cols-2 gap-2 sm:grid-cols-4; }
+.crs-type {
+  @apply m-0 flex h-11 cursor-pointer items-center justify-center rounded-xl border border-edge bg-canvas/40 px-2 font-sans text-small font-bold text-fg-muted
+         transition-[border-color,background-color,color,transform] duration-150 hover:-translate-y-px hover:border-edge-strong hover:text-fg;
+}
+.crs-type[aria-pressed="true"] {
+  @apply border-accent/60 bg-accent/12 text-accent hover:text-accent;
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.12);
+}
+
+.crs-pane { @apply flex flex-col gap-3; }
+.crs-seg { @apply grid w-full auto-cols-fr grid-flow-col gap-1 rounded-xl border border-edge bg-canvas p-1 sm:inline-flex sm:w-auto sm:self-start; }
+.crs-seg-btn {
+  @apply m-0 min-h-8 min-w-0 cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 font-sans text-caption leading-tight font-bold text-fg-muted sm:h-8 sm:px-3 sm:py-0
+         transition-colors duration-150 hover:bg-raised hover:text-fg disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent;
+}
+.crs-seg-btn[aria-pressed="true"] { @apply bg-accent text-on-accent hover:bg-accent hover:text-on-accent; }
+
+.crs-inline { @apply flex flex-col gap-2 sm:flex-row sm:items-center; }
+.crs-grow { @apply min-w-0 sm:flex-1; }
+.crs-two { @apply grid grid-cols-1 gap-2 sm:grid-cols-2; }
+
+.crs-results { @apply flex max-h-64 flex-col overflow-y-auto rounded-xl border border-edge; }
+.crs-result {
+  @apply flex items-center justify-between gap-3 border-t border-edge px-3 py-2 first:border-t-0 hover:bg-accent/5;
+}
+.crs-result-text { @apply min-w-0 text-small text-fg; }
+
+/* ── progress grid (CourseProgress) ── */
+.crs-grid-wrap { @apply overflow-x-auto rounded-xl border border-edge; }
+.crs-grid { @apply w-full min-w-[480px] border-collapse text-small; }
+.crs-grid th {
+  @apply whitespace-nowrap bg-raised/40 px-1.5 py-2.5 text-center text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle;
+}
+.crs-grid td { @apply border-t border-edge p-1 text-center; }
+.crs-grid .crs-grid-name {
+  @apply sticky left-0 z-[1] bg-panel px-3 text-left font-semibold whitespace-nowrap text-fg;
+}
+.crs-grid th.crs-grid-name { @apply bg-raised; }
+.crs-grid-status { @apply px-2 whitespace-nowrap; }
+.crs-done { @apply font-semibold text-success; }
+
+.crs-cell {
+  @apply grid h-8 min-w-8 place-items-center rounded-md bg-raised/60 text-[14px] text-fg-subtle;
+}
+.crs-cell[data-state="done"]    { @apply bg-success/18 font-bold text-success; }
+.crs-cell[data-state="current"] {
+  @apply bg-accent/20 text-accent;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.5);
+}
+.crs-cell-sm { @apply inline-grid h-6 min-w-6 align-middle text-caption; }
+.crs-legend { @apply flex flex-wrap gap-x-4 gap-y-2 text-caption tracking-normal text-fg-subtle; }
+.crs-legend > span { @apply inline-flex items-center gap-1.5; }

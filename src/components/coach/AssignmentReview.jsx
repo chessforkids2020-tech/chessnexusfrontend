@@ -19,6 +19,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Chess } from 'chess.js';
 import Chessboard from '../Chessboard';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/assignment-review.css';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
@@ -28,6 +29,9 @@ function fmtDuration(sec) {
   if (s < 60) return `${s}s`;
   return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`;
 }
+
+// Board size: 360px, but never wider than a phone screen allows.
+const fitBoard = () => Math.max(220, Math.min(360, (typeof window !== 'undefined' ? window.innerWidth : 400) - 72));
 
 export default function AssignmentReview({ assignment, onClose }) {
   const a = assignment;
@@ -41,6 +45,12 @@ export default function AssignmentReview({ assignment, onClose }) {
   const [studentId, setStudentId] = useState(null);
   // Ply the board is showing while stepping through a student's answer.
   const [ply, setPly] = useState(0);
+  const [boardWidth, setBoardWidth] = useState(fitBoard);
+  useEffect(() => {
+    const onResize = () => setBoardWidth(fitBoard());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const completions = a?.completions || [];
   const student = completions.find(c => String(c.studentId) === String(studentId)) || null;
@@ -146,61 +156,65 @@ export default function AssignmentReview({ assignment, onClose }) {
   if (!a) return null;
 
   return (
-    <div style={S.backdrop} onClick={onClose}>
-      <div style={S.modal} onClick={e => e.stopPropagation()}>
-        <div style={S.head}>
-          <div style={{ minWidth: 0 }}>
-            <div style={S.title}>{a.title}</div>
-            <div style={S.sub}>
-              {isFen ? tr('♟️ Play vs Stockfish') : isPuzzle ? tr('🧩 Puzzles') : tr('🔎 Find the blunders')}
+    <div className="car-backdrop" onClick={onClose}>
+      <div className="car-modal" role="dialog" aria-modal="true" aria-label={a.title} onClick={e => e.stopPropagation()}>
+        <div className="car-head">
+          <div className="car-head-text">
+            <div className="car-title">{a.title}</div>
+            <div className="car-sub">
+              {isFen ? tr('🤖 Play vs Stockfish') : isPuzzle ? tr('🧩 Puzzles') : tr('🔎 Find the blunders')}
               {' · '}{items.length}{' '}
               {isFen ? 'position(s)' : isPuzzle ? 'puzzle(s)' : 'game(s)'}
             </div>
           </div>
-          <button style={S.close} onClick={onClose} aria-label={tr("Close")}>×</button>
+          <button type="button" className="car-close" onClick={onClose} aria-label={tr("Close")}>✕</button>
         </div>
 
-        <div style={S.body}>
+        <div className="car-body">
           {/* ── LEFT: board + the assigned items ── */}
-          <div style={S.left}>
-            <Chessboard position={fen} boardWidth={360} />
+          <div className="car-left">
+            <div className="car-board">
+              <Chessboard position={fen} boardWidth={boardWidth} />
+            </div>
 
             {/* Replay controls — only meaningful once there are moves to step. */}
             {line.length > 0 && (
-              <div style={S.nav}>
-                <button style={S.navBtn} onClick={() => setPly(0)} disabled={ply === 0}>⏮</button>
-                <button style={S.navBtn} onClick={() => setPly(p => Math.max(0, p - 1))} disabled={ply === 0}>◀</button>
-                <span style={S.navInfo}>
+              <div className="car-nav">
+                <button type="button" className="car-nav-btn" onClick={() => setPly(0)} disabled={ply === 0} aria-label={tr("First move")}>⏮</button>
+                <button type="button" className="car-nav-btn" onClick={() => setPly(p => Math.max(0, p - 1))} disabled={ply === 0} aria-label={tr("Previous move")}>◀</button>
+                <span className="car-nav-info">
                   {ply === 0
                     ? (replayable ? 'Start' : 'Position')
                     : `${replayable ? '' : tr('Move ')}${ply}. ${lastSan}`}
-                  <span style={{ opacity: .5 }}> / {line.length}</span>
+                  <span className="car-nav-of"> / {line.length}</span>
                 </span>
-                <button style={S.navBtn} onClick={() => setPly(p => Math.min(line.length, p + 1))} disabled={ply >= line.length}>▶</button>
-                <button style={S.navBtn} onClick={() => setPly(line.length)} disabled={ply >= line.length}>⏭</button>
+                <button type="button" className="car-nav-btn" onClick={() => setPly(p => Math.min(line.length, p + 1))} disabled={ply >= line.length} aria-label={tr("Next move")}>▶</button>
+                <button type="button" className="car-nav-btn" onClick={() => setPly(line.length)} disabled={ply >= line.length} aria-label={tr("Last move")}>⏭</button>
               </div>
             )}
 
             {!replayable && line.length > 1 && (
-              <div style={{ ...S.muted, textAlign: 'center', marginTop: 6, fontSize: 11 }}>
+              <div className="car-muted car-center car-tiny">
                 Each move is shown from the starting position — the engine's replies
                 in between aren't recorded.
               </div>
             )}
 
-            {/* What the coach assigned — the second thing that was missing. */}
-            <div style={S.itemsWrap}>
-              <div style={S.itemsHead}>{tr("What you assigned")}</div>
-              <div style={S.items}>
+            {/* What the coach assigned. */}
+            <div className="car-items-wrap">
+              <div className="car-label">{tr("What you assigned")}</div>
+              <div className="car-items">
                 {items.map((it, i) => (
                   <button
+                    type="button"
                     key={i}
-                    style={{ ...S.item, ...(i === itemIdx ? S.itemOn : {}) }}
+                    className="car-item"
+                    data-on={i === itemIdx ? '1' : undefined}
                     onClick={() => setItemIdx(i)}
                   >
                     {it.label}
-                    {it.kind === 'fen' && it.moveCount === 0 && <span style={S.itemHint}> {tr("· play to the end")}</span>}
-                    {it.kind === 'game' && <span style={S.itemHint}> · {it.blunders.length} blunder(s)</span>}
+                    {it.kind === 'fen' && it.moveCount === 0 && <span className="car-item-hint"> {tr("· play to the end")}</span>}
+                    {it.kind === 'game' && <span className="car-item-hint"> · {it.blunders.length} blunder(s)</span>}
                   </button>
                 ))}
               </div>
@@ -208,32 +222,30 @@ export default function AssignmentReview({ assignment, onClose }) {
           </div>
 
           {/* ── RIGHT: students, and the picked student's answer ── */}
-          <div style={S.right}>
-            <div style={S.itemsHead}>{tr("Students")}</div>
-            <div style={S.students}>
+          <div className="car-right">
+            <div className="car-label">{tr("Students")}</div>
+            <div className="car-students">
               {completions.map(c => {
                 const done = c.status === 'completed';
                 const on = String(c.studentId) === String(studentId);
                 return (
                   <button
+                    type="button"
                     key={c.studentId}
-                    style={{ ...S.student, ...(on ? S.studentOn : {}) }}
+                    className="car-student"
+                    data-on={on ? '1' : undefined}
                     onClick={() => setStudentId(on ? null : c.studentId)}
                   >
-                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {c.studentName || tr('Student')}
-                    </span>
-                    <span style={{ color: done ? '#6ee7b7' : '#94a3b8', fontSize: 11, flex: '0 0 auto' }}>
-                      {done ? '✓' : '·'}
-                    </span>
+                    <span className="car-student-name">{c.studentName || tr('Student')}</span>
+                    <span className="car-student-mark" data-done={done ? '1' : undefined}>{done ? '✓' : '·'}</span>
                   </button>
                 );
               })}
             </div>
 
-            <div style={S.answer}>
+            <div className="car-answer">
               {!student ? (
-                <div style={S.muted}>{tr("Pick a student to see what they played.")}</div>
+                <div className="car-muted">{tr("Pick a student to see what they played.")}</div>
               ) : isPuzzle ? (
                 <>
                   <PuzzleTimeSummary results={student.puzzleResults || []} />
@@ -256,30 +268,29 @@ export default function AssignmentReview({ assignment, onClose }) {
 function FenAnswer({ student, item, onJump, ply }) {
   if (!item) return null;
   const r = student.fenResults?.[item.idx];
-  if (!r) return <div style={S.muted}>{student.studentName} hasn't attempted this position yet.</div>;
+  if (!r) return <div className="car-muted">{student.studentName} hasn't attempted this position yet.</div>;
   const moves = r.moves || [];
   return (
     <div>
-      <div style={{ marginBottom: 8 }}>
-        <span style={r.passed ? S.pillOk : S.pillNo}>{r.passed ? '✓ Solved' : '✗ Missed'}</span>
+      <div className="car-verdict">
+        <span className="car-pill" data-tone={r.passed ? 'ok' : 'no'}>{r.passed ? '✓ Solved' : '✗ Missed'}</span>
         {!r.passed && r.engineBestMove && (
-          <span style={S.muted}> {tr("· engine wanted")} <b style={{ color: '#e6e8ee' }}>{r.engineBestMove}</b></span>
+          <span className="car-muted"> {tr("· engine wanted")} <b className="car-strong">{r.engineBestMove}</b></span>
         )}
       </div>
       {/* Prefer the FULL line — student and engine moves interleaved — so the
           coach sees the real game, not a list of orphaned student moves. */}
       {r.line?.length ? (
         <>
-          <div style={S.answerHead}>{tr("The game — click any move to jump")}</div>
-          <div style={S.moveRow}>
+          <div className="car-label">{tr("The game — click any move to jump")}</div>
+          <div className="car-moves">
             {r.line.map((mv, i) => (
               <button
+                type="button"
                 key={i}
-                style={{
-                  ...S.move,
-                  ...(mv.by === 'engine' ? S.moveEngine : S.moveStudent),
-                  ...(ply === i + 1 ? S.moveOn : {}),
-                }}
+                className="car-move"
+                data-by={mv.by === 'engine' ? 'engine' : 'student'}
+                data-on={ply === i + 1 ? '1' : undefined}
                 title={mv.by === 'engine' ? 'Stockfish' : student.studentName}
                 onClick={() => onJump(i + 1)}
               >
@@ -287,33 +298,32 @@ function FenAnswer({ student, item, onJump, ply }) {
               </button>
             ))}
           </div>
-          <div style={{ ...S.muted, marginTop: 6, fontSize: 11 }}>
-            <span style={S.legendStudent}>●</span> {student.studentName}
-            {'   '}
-            <span style={S.legendEngine}>●</span> {tr("Stockfish")}
+          <div className="car-muted car-tiny car-legend">
+            <span className="car-dot" data-by="student">●</span> {student.studentName}
+            <span className="car-dot" data-by="engine">●</span> {tr("Stockfish")}
           </div>
         </>
       ) : moves.length === 0 ? (
-        <div style={S.muted}>{tr("No moves recorded.")}</div>
+        <div className="car-muted">{tr("No moves recorded.")}</div>
       ) : (
         <>
-          <div style={S.answerHead}>{tr("Their moves — click to jump")}</div>
-          <div style={S.moveRow}>
+          <div className="car-label">{tr("Their moves — click to jump")}</div>
+          <div className="car-moves">
             {moves.map((m, i) => (
-              <button key={i} style={{ ...S.move, ...(ply === i + 1 ? S.moveOn : {}) }} onClick={() => onJump(i + 1)}>
+              <button type="button" key={i} className="car-move" data-on={ply === i + 1 ? '1' : undefined} onClick={() => onJump(i + 1)}>
                 {i + 1}. {m}
               </button>
             ))}
           </div>
           {/* Older run: the engine's replies were never stored, so these cannot
               be replayed as a game. */}
-          <div style={{ ...S.muted, marginTop: 6, fontSize: 11 }}>
+          <div className="car-muted car-tiny">
             Each move is shown from the starting position — this run predates
             recording the engine's replies.
           </div>
         </>
       )}
-      <div style={{ ...S.muted, marginTop: 10 }}>
+      <div className="car-muted car-gap">
         Runs: {student.fenRuns || 1} · overall {student.fenSolved || 0}/{student.fenTotal || 0}
       </div>
     </div>
@@ -350,20 +360,20 @@ function PuzzleTimeSummary({ results }) {
     : 0);
 
   return (
-    <div style={S.timeSummary}>
-      <span style={S.timeChip} title={tr("Total time across timed puzzles")}>
+    <div className="car-time-summary">
+      <span className="car-time" title={tr("Total time across timed puzzles")}>
         ⏱ {fmtDuration(total)} {tr("total")}
       </span>
-      <span style={S.timeChip} title={tr("Average over {length} timed puzzle{v1}", { length: timed.length, v1: timed.length === 1 ? '' : 's' })}>
+      <span className="car-time" title={tr("Average over {length} timed puzzle{v1}", { length: timed.length, v1: timed.length === 1 ? '' : 's' })}>
         {fmtDuration(avg(timed))} {tr("avg")}
       </span>
       {solvedRows.length > 0 && (
-        <span style={S.timeChip} title={tr("Average on the {length} they solved", { length: solvedRows.length })}>
+        <span className="car-time" title={tr("Average on the {length} they solved", { length: solvedRows.length })}>
           ✅ {fmtDuration(avg(solvedRows))}
         </span>
       )}
       {missedRows.length > 0 && (
-        <span style={S.timeChip} title={tr("Average on the {length} they missed", { length: missedRows.length })}>
+        <span className="car-time" title={tr("Average on the {length} they missed", { length: missedRows.length })}>
           ❌ {fmtDuration(avg(missedRows))}
         </span>
       )}
@@ -376,35 +386,35 @@ function PuzzleTimeSummary({ results }) {
 // moves, with the engine line beside them so the coach can see how close the
 // student was — a near-miss and a wild guess look identical in a percentage.
 function PuzzleAnswer({ item }) {
-  if (!item) return <div style={S.muted}>{tr("Pick a puzzle on the left.")}</div>;
+  if (!item) return <div className="car-muted">{tr("Pick a puzzle on the left.")}</div>;
   const attempts = item.attempts || [];
   return (
     <div>
-      <div style={S.answerHead}>
+      <div className="car-label car-verdict-line">
         {item.solved ? tr('✅ Solved') : tr('❌ Not solved')}
         {/* Time spent, beside the verdict: a 5-second wrong answer is a guess,
             a 4-minute wrong answer is a misunderstanding — different lessons. */}
         {item.timeTakenSec > 0 && (
-          <span style={S.timeChip} title={tr("Time spent on this puzzle")}>
+          <span className="car-time" title={tr("Time spent on this puzzle")}>
             ⏱ {fmtDuration(item.timeTakenSec)}
           </span>
         )}
       </div>
 
-      <div style={{ ...S.answerHead, marginTop: 12 }}>{tr("They played")}</div>
-      <div style={S.moveRow}>
+      <div className="car-label car-gap">{tr("They played")}</div>
+      <div className="car-moves">
         {attempts.length === 0
-          ? <span style={S.muted}>{tr("No moves recorded.")}</span>
+          ? <span className="car-muted">{tr("No moves recorded.")}</span>
           : attempts.map((x, i) => (
-              <span key={i} style={x.correct ? S.moveOkChip : S.moveNoChip}>{x.move}</span>
+              <span key={i} className="car-chip" data-tone={x.correct ? 'ok' : 'no'}>{x.move}</span>
             ))}
       </div>
 
-      <div style={{ ...S.answerHead, marginTop: 12 }}>{tr("Engine line")}</div>
-      <div style={S.moveRow}>
+      <div className="car-label car-gap">{tr("Engine line")}</div>
+      <div className="car-moves">
         {(item.solution || []).length === 0
-          ? <span style={S.muted}>—</span>
-          : item.solution.map((m, i) => <span key={i} style={S.answerChip}>{m}</span>)}
+          ? <span className="car-muted">—</span>
+          : item.solution.map((m, i) => <span key={i} className="car-answer-chip">{m}</span>)}
       </div>
     </div>
   );
@@ -423,21 +433,21 @@ function BlunderAnswer({ student, item, allItems, gameIndex = 0 }) {
   }, [allItems]);
   return (
     <div>
-      <div style={S.answerHead}>{tr("The answers")}</div>
-      <div style={S.moveRow}>
+      <div className="car-label">{tr("The answers")}</div>
+      <div className="car-moves">
         {answers.map((b, i) => (
-          <span key={i} style={S.answerChip} title={b.explanation || ''}>
+          <span key={i} className="car-answer-chip" title={b.explanation || ''}>
             {b.moveNumber}. {b.move}
             {b.betterMove ? ` → ${b.betterMove}` : ''}
           </span>
         ))}
       </div>
 
-      <div style={{ ...S.answerHead, marginTop: 12 }}>
+      <div className="car-label car-gap">
         {tr("Their attempts (")}{history.length || (student.attempts || 0)})
       </div>
       {history.length === 0 ? (
-        <div style={S.muted}>
+        <div className="car-muted">
           {(student.submittedMoves || []).length
             ? <>Last try: {(student.submittedMoves || []).join(', ')}</>
             : 'No attempts yet.'}
@@ -453,17 +463,17 @@ function BlunderAnswer({ student, item, allItems, gameIndex = 0 }) {
             ? (h.perGame[gameIndex] || [])
             : (h.submittedMoves || []);
           return (
-            <div key={i} style={S.try}>
-              <span style={h.passed ? S.pillOk : S.pillNo}>{tr("Try")} {i + 1}</span>
-              <span style={{ marginLeft: 8 }}>
+            <div key={i} className="car-try">
+              <span className="car-pill" data-tone={h.passed ? 'ok' : 'no'}>{tr("Try")} {i + 1}</span>
+              <span className="car-try-moves">
                 {moves.length
                   ? moves.map((m, j) => {
                       const right = allKeys.has(normalizeMove(m));
-                      return <span key={j} style={right ? S.moveOkChip : S.moveNoChip}>{m}</span>;
+                      return <span key={j} className="car-chip" data-tone={right ? 'ok' : 'no'}>{m}</span>;
                     })
-                  : <span style={S.muted}>{tr("nothing submitted")}</span>}
+                  : <span className="car-muted">{tr("nothing submitted")}</span>}
               </span>
-              <span style={{ ...S.muted, marginLeft: 6 }}>
+              <span className="car-muted car-try-found">
                 {hasPerGame ? tr("found {v0} overall", { v0: h.foundCount || 0 }) : tr("found {v0} (all games)", { v0: h.foundCount || 0 })}
               </span>
             </div>
@@ -473,49 +483,3 @@ function BlunderAnswer({ student, item, allItems, gameIndex = 0 }) {
     </div>
   );
 }
-
-const S = {
-  // Student moves vs Stockfish replies — a coach must be able to tell at a
-  // glance which side played what.
-  moveStudent: { borderColor: 'rgba(52,211,153,0.45)', color: '#6ee7b7' },
-  moveEngine:  { borderColor: 'rgba(148,163,184,0.35)', color: '#94a3b8' },
-  legendStudent: { color: '#6ee7b7' },
-  legendEngine:  { color: '#94a3b8' },
-  backdrop: { position: 'fixed', inset: 0, zIndex: 4000, background: 'rgba(2,6,12,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16, overflowY: 'auto' },
-  modal: { width: '100%', maxWidth: 940, maxHeight: '94vh', overflowY: 'auto', background: '#0b111a', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 'var(--radius-xl)', padding: 18 },
-  head: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
-  title: { fontSize: 17, fontWeight: 800, color: '#e6e8ee' },
-  sub: { fontSize: 12.5, color: '#94a3b8', marginTop: 3 },
-  close: { background: 'none', border: 'none', color: '#94a3b8', fontSize: 26, lineHeight: 1, cursor: 'pointer' },
-  body: { display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' },
-  left: { flex: '0 0 auto', width: 360 },
-  right: { flex: '1 1 300px', minWidth: 260 },
-  nav: { display: 'flex', alignItems: 'center', gap: 6, marginTop: 10, justifyContent: 'center' },
-  navBtn: { padding: '4px 10px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.05)', color: '#cbd5e1', cursor: 'pointer', fontSize: 12 },
-  navInfo: { fontSize: 12, color: '#cbd5e1', minWidth: 92, textAlign: 'center' },
-  itemsWrap: { marginTop: 14 },
-  itemsHead: { fontSize: 10.5, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: 'rgba(226,232,240,0.45)', marginBottom: 6 },
-  items: { display: 'flex', flexDirection: 'column', gap: 5 },
-  item: { textAlign: 'left', padding: '7px 10px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.04)', color: '#cbd5e1', cursor: 'pointer', fontSize: 12.5 },
-  itemOn: { borderColor: 'rgba(52,211,153,0.5)', background: 'rgba(16,185,129,0.14)', color: '#6ee7b7', fontWeight: 700 },
-  itemHint: { color: '#64748b', fontSize: 11 },
-  students: { display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 190, overflowY: 'auto', marginBottom: 12 },
-  student: { display: 'flex', justifyContent: 'space-between', gap: 8, padding: '7px 10px', borderRadius: 'var(--radius-md)', border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.04)', color: '#cbd5e1', cursor: 'pointer', fontSize: 12.5 },
-  studentOn: { borderColor: 'rgba(6,182,212,0.5)', background: 'rgba(6,182,212,0.14)', color: '#67e8f9', fontWeight: 700 },
-  answer: { borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 12 },
-  answerHead: { fontSize: 10.5, fontWeight: 800, letterSpacing: '.5px', textTransform: 'uppercase', color: 'rgba(226,232,240,0.45)', marginBottom: 6 },
-  moveRow: { display: 'flex', gap: 5, flexWrap: 'wrap' },
-  move: { padding: '3px 9px', borderRadius: 'var(--radius-sm)', border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(255,255,255,0.05)', color: '#e6e8ee', cursor: 'pointer', fontSize: 12, fontFamily: 'monospace' },
-  moveOn: { borderColor: 'rgba(6,182,212,0.6)', background: 'rgba(6,182,212,0.18)', color: '#67e8f9' },
-  answerChip: { padding: '3px 9px', borderRadius: 'var(--radius-sm)', background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(52,211,153,0.35)', color: '#6ee7b7', fontSize: 12, fontFamily: 'monospace' },
-  moveOkChip: { padding: '2px 7px', marginRight: 4, borderRadius: 'var(--radius-sm)', background: 'rgba(16,185,129,0.14)', color: '#6ee7b7', fontSize: 11.5, fontFamily: 'monospace' },
-  moveNoChip: { padding: '2px 7px', marginRight: 4, borderRadius: 'var(--radius-sm)', background: 'rgba(239,68,68,0.12)', color: '#fca5a5', fontSize: 11.5, fontFamily: 'monospace' },
-  try: { padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', fontSize: 12 },
-  pillOk: { padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: 'rgba(16,185,129,0.16)', color: '#6ee7b7', fontSize: 11, fontWeight: 700 },
-  pillNo: { padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: 'rgba(239,68,68,0.14)', color: '#fca5a5', fontSize: 11, fontWeight: 700 },
-  muted: { color: '#94a3b8', fontSize: 12 },
-  // Time spent on a puzzle. Deliberately neutral (slate, not red/green): it is
-  // context for the coach, not a pass/fail signal.
-  timeChip: { marginLeft: 8, padding: '2px 8px', borderRadius: 'var(--radius-pill)', background: 'rgba(148,163,184,0.14)', border: '1px solid rgba(148,163,184,0.3)', color: '#cbd5e1', fontSize: 11, fontWeight: 700, textTransform: 'none', letterSpacing: 0 },
-  timeSummary: { display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12, paddingBottom: 10, borderBottom: '1px solid rgba(255,255,255,0.06)' },
-};

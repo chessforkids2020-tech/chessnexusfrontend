@@ -1,0 +1,308 @@
+/* css/study-puzzle.css — a chapter's positions (/study/chapter/:studyId/:chapterId,
+ * pages/study/StudyPuzzleView.jsx).
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin styles it. This route has no sidebar.
+ *
+ * Desktop (≥1025px): one screen, no page scroll — positions | board | moves,
+ * each column scrolling inside itself. The board's size is worked out in
+ * the page from these widths (LEFT_W 200 = the left column's MINIMUM, it grows to 320px; RIGHT_W 300 = the right column's MINIMUM; it grows to 600px
+ * with whatever width the board leaves free, gaps 12, card chrome
+ * 20): keep them in step.
+ * Narrower: back + titles + "Show Puzzles" on top, the board, then the moves;
+ * the positions open as a sheet.
+ */
+
+@reference "../styles/tailwind.css";
+
+.spv-page,
+.spv-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.spv-page [data-tone="success"] { --tone: var(--success-rgb); }
+.spv-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.spv-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.spv-page {
+  @apply flex min-h-dvh flex-col bg-canvas p-3 text-fg
+         bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--accent-rgb)/0.1),transparent_55%)]
+         desktop:px-4 desktop:py-1;
+}
+.spv-state {
+  @apply m-auto flex flex-col items-center gap-4 text-center text-body text-fg-muted;
+}
+.spv-page .ui-card {
+  @apply p-0;
+}
+
+/* Phones & tablets: top bar */
+/* Back, the study and chapter names, and "Show Puzzles" on one line. */
+.spv-top {
+  @apply mb-2 flex items-center justify-between gap-2 desktop:hidden;
+}
+/* The page title, for screen readers only (the names aren't shown). */
+.spv-sr {
+  @apply sr-only;
+}
+
+/* ── Three columns ─────────────────────────────────────────────────────── */
+.spv-main {
+  @apply flex flex-col gap-3
+         desktop:grid desktop:items-start desktop:grid-cols-[minmax(200px,320px)_auto_minmax(300px,600px)];
+}
+/* Desktop: the side cards are one screen tall and stay put while the page
+   scrolls the few pixels down to the tools under the board. */
+.spv-left,
+.spv-right {
+  @apply min-h-0 rounded-3xl desktop:sticky desktop:top-1 desktop:h-[calc(100dvh-8px)];
+}
+.spv-left {
+  @apply hidden desktop:block desktop:overflow-y-auto;
+}
+.spv-left-in {
+  @apply flex flex-col gap-2 p-2;
+}
+/* Back + the chapter name on one line; a long name is cut with "…". */
+.spv-left-head {
+  @apply flex min-w-0 items-center gap-2 border-b border-edge pb-2;
+}
+.spv-left-title {
+  @apply min-w-0 flex-1 truncate text-small font-bold text-fg;
+}
+.spv-page .ui-btn.spv-back {
+  @apply size-8 shrink-0 rounded-lg;
+}
+.spv-left .ui-btn.spv-back {
+  @apply size-7;
+}
+
+/* Positions */
+.spv-list {
+  @apply m-0 flex list-none flex-col gap-0.5 p-0;
+}
+.spv-pos {
+  @apply m-0 flex w-full cursor-pointer items-center gap-2 rounded-lg border border-transparent bg-transparent px-1.5 py-1
+         text-left font-sans text-small font-semibold text-fg-muted transition-colors duration-150
+         hover:border-transparent hover:bg-raised hover:text-fg;
+}
+.spv-pos[aria-current="true"] {
+  @apply border-accent/35 bg-accent/12 text-fg hover:border-accent/35 hover:bg-accent/12;
+}
+.spv-pos-n {
+  @apply grid size-5 shrink-0 place-items-center rounded-md bg-raised text-[11px] font-extrabold tabular-nums text-fg-subtle;
+}
+.spv-pos[aria-current="true"] .spv-pos-n {
+  @apply bg-accent text-canvas shadow-[0_0_12px_rgb(var(--accent-rgb)/0.5)];
+}
+.spv-pos-name {
+  @apply min-w-0 truncate;
+}
+
+/* Phone sheet */
+.spv-scrim {
+  @apply fixed inset-0 z-[999] bg-black/60 backdrop-blur-sm;
+}
+.spv-page .ui-card.spv-sheet {
+  @apply fixed inset-x-3 top-16 z-[1000] max-h-[65dvh] overflow-y-auto rounded-3xl shadow-2xl;
+}
+.spv-sheet-in {
+  @apply p-3;
+}
+
+/* ── Board column ──────────────────────────────────────────────────────── */
+/* Just the board. On desktop the column is never narrower than the board
+   (min-width auto, no inner scroll), so the right column can only take the
+   space the board leaves free. */
+.spv-center {
+  @apply grid min-w-0 grid-cols-[auto] content-start justify-center gap-1.5 desktop:min-h-0 desktop:min-w-auto;
+}
+
+/* Tools under the board (BELOW_BOARD = 6px gap + 34px row). As wide as the
+   board and no wider: w-0 + min-w-full keeps it out of the column's sizing.
+   One row on desktop (the FEN field shrinks); phones may wrap. */
+.spv-bar {
+  @apply flex w-0 min-w-full flex-wrap items-center gap-1.5 desktop:h-[34px] desktop:flex-nowrap;
+}
+.spv-bar .spv-bar-chip {
+  @apply h-8 shrink-0 py-0 disabled:cursor-not-allowed disabled:opacity-45;
+}
+.spv-bar .ui-btn.spv-bar-btn {
+  @apply h-8 shrink-0 whitespace-nowrap px-2.5;
+}
+.spv-bar .ui-btn.spv-copy {
+  @apply ml-auto;
+}
+/* Reset / Edit labels: icons only where the row is tight (phones, and
+   desktops under 1280px where the board is narrower). */
+.spv-bar-l {
+  @apply max-tablet:hidden desktop:max-[1279px]:hidden;
+}
+/* No card around the board: no frame, no skin ornaments, no padding —
+   the board itself is the whole column (BOARD_CARD_CHROME = 0). */
+.spv-board {
+  @apply max-w-full;
+}
+.spv-board-in {
+  @apply flex justify-center;
+}
+
+/* ── Right column ──────────────────────────────────────────────────────── */
+.spv-right {
+  @apply desktop:overflow-y-auto;
+}
+.spv-right-in {
+  @apply flex flex-col gap-2.5 p-3 desktop:min-h-full;
+}
+/* The moves card takes the rest of the right card (StudyMovesCard `fill`);
+   its footer: the nav buttons with whose move beside them. */
+.spv-right .sm-moves-foot {
+  @apply flex-row flex-wrap justify-center gap-x-3;
+}
+
+/* Engine chips: on = filled with the tone */
+.spv-engine {
+  @apply grid grid-cols-2 gap-2;
+}
+.spv-chip {
+  @apply m-0 cursor-pointer truncate rounded-xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.08)] px-2 py-1.5
+         font-sans text-caption font-bold text-[rgb(var(--tone))] transition-colors duration-150
+         hover:bg-[rgb(var(--tone)/0.16)];
+}
+.spv-chip[aria-pressed="true"] {
+  @apply border-[rgb(var(--tone)/0.6)] bg-[rgb(var(--tone)/0.2)] shadow-[0_0_14px_-4px_rgb(var(--tone)/0.7)];
+}
+.spv-chip-sub {
+  @apply font-medium opacity-75;
+}
+.spv-lines {
+  @apply flex flex-col gap-1.5 rounded-xl border border-accent/20 bg-accent/5 px-3 py-2.5 text-caption;
+}
+.spv-lines-wait {
+  @apply animate-pulse text-fg-subtle;
+}
+.spv-line {
+  @apply flex gap-2 leading-normal;
+}
+.spv-line-ev {
+  @apply w-12 shrink-0 font-bold tabular-nums text-fg-subtle;
+}
+.spv-line.is-best .spv-line-ev {
+  @apply text-accent;
+}
+.spv-line-san {
+  @apply break-words text-fg-muted;
+}
+.spv-levels {
+  @apply grid grid-cols-3 gap-1.5;
+}
+.spv-level {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-raised/60 py-1 font-sans text-caption font-bold text-fg-subtle
+         transition-colors hover:text-fg;
+}
+.spv-level[aria-pressed="true"] {
+  @apply border-success/45 bg-success/15 text-success;
+}
+.spv-vs-think {
+  @apply ml-2 animate-pulse text-warning;
+}
+
+/* Whose move (in the moves card's footer) */
+.spv-turn {
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap text-caption font-bold text-fg;
+}
+.spv-turn-king {
+  @apply font-['Segoe_UI_Symbol','Noto_Sans_Symbols_2','DejaVu_Sans',serif] text-[18px] leading-none text-fg;
+}
+.spv-turn[data-turn="b"] .spv-turn-king {
+  @apply text-fg-muted;
+}
+
+/* You play: White / Black (vs Stockfish) */
+.spv-side {
+  @apply flex items-center gap-1.5;
+}
+.spv-side-l {
+  @apply mr-1 whitespace-nowrap text-caption font-bold text-fg-subtle;
+}
+.spv-side .spv-level {
+  @apply flex-1 px-2 disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+/* Notes / explanation / description */
+.spv-note {
+  @apply rounded-2xl border border-edge bg-raised/50 p-4;
+}
+.spv-note-title {
+  @apply m-0 mb-2 text-small font-extrabold tracking-[0.04em] text-accent uppercase;
+}
+.spv-note-text {
+  @apply text-small leading-relaxed text-fg-muted;
+}
+.spv-note-text.is-pre {
+  @apply whitespace-pre-wrap;
+}
+
+/* FEN bar in the right column: a slimmer row */
+.spv-fen .ui-input.fcb-input,
+.spv-fen .ui-btn.fcb-btn {
+  @apply h-8;
+}
+.spv-fen .ui-btn.fcb-btn {
+  @apply px-2.5;
+}
+
+/* ── Edit position (right card, while the board is editable) ───────────── */
+.spv-edit {
+  @apply flex flex-1 flex-col gap-3;
+}
+.spv-edit-title {
+  @apply m-0 text-body font-extrabold text-fg;
+}
+.spv-edit-hint {
+  @apply m-0 text-caption leading-relaxed text-fg-subtle;
+}
+.spv-tools {
+  @apply grid grid-cols-2 gap-1.5;
+}
+.spv-tool {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-raised/60 py-1.5 font-sans text-caption font-bold text-fg-muted
+         transition-colors hover:text-fg;
+}
+.spv-tool[aria-pressed="true"] {
+  @apply border-accent/50 bg-accent/15 text-accent;
+}
+.spv-tool[data-tone="danger"][aria-pressed="true"] {
+  @apply border-danger/50 bg-danger/15 text-danger;
+}
+/* White pieces on the first row, black on the second — on light tiles so
+   the black pieces read on every dark theme. */
+.spv-palette {
+  @apply grid grid-cols-6 gap-1.5;
+}
+.spv-piece {
+  @apply m-0 grid aspect-square cursor-grab touch-none place-items-center rounded-lg border border-edge bg-[rgb(232_226_210/0.88)] p-1
+         transition-[border-color,box-shadow] hover:border-edge-strong;
+}
+.spv-piece[aria-pressed="true"] {
+  @apply border-2 border-accent shadow-[0_0_0_2px_rgb(var(--accent-rgb)/0.35),0_0_14px_-2px_rgb(var(--accent-rgb)/0.7)];
+}
+.spv-piece > img {
+  @apply size-full max-w-10 select-none;
+}
+.spv-edit-row {
+  @apply flex flex-col gap-1.5;
+}
+.spv-edit-label {
+  @apply text-caption font-bold tracking-[0.04em] text-fg-subtle uppercase;
+}
+.spv-seg {
+  @apply grid grid-cols-2 gap-1.5 [&>.spv-level]:truncate [&>.spv-level]:px-2;
+}
+.spv-edit-quick {
+  @apply flex flex-wrap gap-1.5;
+}
+.ui-alert.spv-edit-err {
+  @apply m-0 text-small;
+}
+.spv-edit-go {
+  @apply mt-auto flex flex-col gap-2 pt-1 [&>.ui-btn]:w-full;
+}

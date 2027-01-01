@@ -140,3 +140,4 @@
 
 /* Embedded inside the coach Activities page (member coach, 🏛️ Academy tab). */
 .acad-act-embedded { color: var(--color-text); font-family: 'Poppins', sans-serif; margin-top: 4px; }
+.acad-act-embedded-h2 { margin: 0 0 4px; font-size: 18px; }

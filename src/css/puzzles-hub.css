@@ -1,0 +1,130 @@
+/* css/puzzles-hub.css — the Puzzles Hub (pages/PuzzlesHub.jsx +
+ * components/RacesSection.jsx) in the theme system. Built on the shared
+ * .ui-card / .ui-btn components, so all 5 themes style it. Tones use
+ * data-tone → --tone (an "R G B" triple).
+ *
+ *   desktop:  [ upcoming races ] [ Puzzles · Monthly Focus · race types ]
+ *             [ Find the Blunder (wide)                                 ]
+ *             [ TTT ] [ Bingo ]
+ *   phones:   one column, same order
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+.ph-page,
+.ph-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.ph-page [data-tone="success"] { --tone: var(--success-rgb); }
+.ph-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.ph-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+.ph-page [data-tone="violet"]  { --tone: 167 139 250; }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.ph-page {
+  @apply relative min-h-dvh overflow-x-hidden pt-2 pb-24 desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.06),transparent_60%)];
+}
+.ph-wrap { @apply relative mx-auto flex w-full max-w-[1200px] flex-col gap-4 px-3 tablet:px-5 desktop:gap-5 desktop:px-6; }
+.ph-sr-title { @apply sr-only; }
+
+.ph-section-title { @apply m-0 text-subheading font-bold text-fg; }
+
+/* Icon chip */
+.ph-ic {
+  @apply grid size-11 shrink-0 place-items-center rounded-xl border text-2xl leading-none;
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.12);
+  box-shadow: 0 0 18px rgb(var(--tone) / 0.18);
+}
+.ph-ic--lg { @apply size-14 text-3xl; }
+.ph-go { @apply shrink-0 text-xl text-fg-subtle transition-transform duration-150; }
+
+/* ── Top: races | side column ──────────────────────────────────────────── */
+.ph-top { @apply grid gap-4 desktop:grid-cols-2 desktop:items-stretch desktop:gap-5; }
+.ph-side { @apply flex min-w-0 flex-col gap-4; }
+
+/* Puzzles / Monthly Focus */
+.ph-page .ui-card.ph-quick {
+  @apply grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 p-4 no-underline transition-[transform,box-shadow] duration-150
+         tablet:grid-cols-[auto_1fr_auto] tablet:p-5 hover:-translate-y-0.5;
+  border-top: 2px solid rgb(var(--tone));
+}
+.ph-page .ui-card.ph-quick:hover { box-shadow: 0 10px 28px rgb(var(--tone) / 0.18); }
+.ph-quick-body { @apply flex min-w-0 flex-col gap-0.5; }
+.ph-quick-title { @apply text-subheading font-bold leading-snug text-fg; }
+.ph-quick-sub { @apply text-caption font-normal text-fg-muted; }
+.ph-quick-cta { @apply col-span-2 w-full tablet:col-span-1 tablet:w-auto; }
+
+/* Race types */
+.ph-page .ui-card.ph-modes { @apply flex flex-1 flex-col gap-3 p-4 tablet:p-5; }
+.ph-mode-list { @apply flex flex-col gap-2; }
+.ph-mode {
+  @apply flex items-center gap-3 rounded-lg border border-edge bg-raised/40 px-3 py-2.5 no-underline transition-colors duration-150;
+}
+.ph-mode:hover { border-color: rgb(var(--tone) / 0.5); background: rgb(var(--tone) / 0.08); }
+.ph-mode:hover .ph-go, .ph-card:hover .ph-go, .ph-quick:hover .ph-go { @apply translate-x-0.5 text-fg; }
+.ph-mode-ic { @apply w-7 shrink-0 text-center text-xl; }
+.ph-mode-body { @apply flex min-w-0 flex-1 flex-col; }
+.ph-mode-body b { @apply text-body font-bold leading-snug text-fg; }
+.ph-mode-body span { @apply truncate text-caption font-normal text-fg-muted; }
+.ph-mode-tag {
+  @apply shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.4);
+  background: rgb(var(--tone) / 0.1);
+}
+
+/* ── Upcoming races ────────────────────────────────────────────────────── */
+.ph-page .ui-card.ph-upcoming { @apply flex min-w-0 flex-col gap-3 p-4 tablet:p-5; }
+.ph-race-list { @apply flex flex-col gap-3; }
+.ph-race {
+  @apply rounded-xl border bg-raised/40 p-3.5;
+  border-color: rgb(var(--tone) / 0.3);
+}
+.ph-race-head { @apply mb-2.5 flex items-start justify-between gap-3; }
+.ph-race-name-wrap { @apply min-w-0 flex-1; }
+.ph-race-kind {
+  @apply mb-1.5 inline-block rounded-full px-2.5 py-0.5 text-[11px] font-bold;
+  color: rgb(var(--tone));
+  background: rgb(var(--tone) / 0.15);
+}
+.ph-race-name { @apply truncate text-subheading font-bold leading-snug text-fg; }
+.ph-race-stats { @apply grid grid-cols-3 gap-2; }
+.ph-race-stat { @apply min-w-0 rounded-md bg-canvas/50 px-2 py-1.5; }
+.ph-race-stat-label { @apply mb-0.5 text-[10px] font-semibold uppercase text-fg-subtle; }
+.ph-race-stat-value { @apply truncate text-caption font-semibold text-fg; }
+.ph-race-when { @apply font-bold text-warning; }
+.ph-race-when[data-open="true"] { @apply text-success; }
+.ph-live-dot {
+  @apply mr-1.5 inline-block size-2 rounded-full bg-success align-middle;
+  animation: ph-pulse 1.6s ease-in-out infinite;
+}
+
+.ph-empty {
+  @apply flex flex-1 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-edge px-5 py-10 text-center text-small text-fg-muted;
+}
+.ph-empty p { @apply m-0 max-w-[360px]; }
+.ph-empty-ic { @apply text-4xl; animation: ph-float 3s ease-in-out infinite; }
+
+/* ── Cards: Find the Blunder, TTT, Bingo ───────────────────────────────── */
+.ph-page .ui-card.ph-card {
+  @apply flex items-center gap-4 p-4 no-underline transition-[transform,box-shadow] duration-150 tablet:p-5 hover:-translate-y-0.5;
+  border-left: 3px solid rgb(var(--tone));
+}
+.ph-page .ui-card.ph-card:hover { box-shadow: 0 10px 28px rgb(var(--tone) / 0.18); }
+.ph-page .ui-card.ph-card--wide { @apply tablet:px-6 tablet:py-6; }
+.ph-card-body { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+.ph-tag { @apply text-[11px] font-bold uppercase tracking-wider; color: rgb(var(--tone)); }
+.ph-card-title { @apply text-subheading font-bold leading-snug text-fg; }
+.ph-card--wide .ph-card-title { @apply tablet:text-heading; }
+.ph-card-desc { @apply text-caption font-normal text-fg-muted; }
+
+.ph-fun { @apply flex flex-col gap-3; }
+.ph-fun-grid { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2; }
+
+/* ── Motion ────────────────────────────────────────────────────────────── */
+@keyframes ph-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes ph-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) {
+  .ph-page *, .ph-page *::before, .ph-page *::after { animation: none !important; transition: none !important; }
+}

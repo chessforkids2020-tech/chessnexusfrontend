@@ -4,14 +4,13 @@
 // already accepts. No new backend: GET /api/coach/status returns the whole
 // coachProfile + coachSubscription + access, and /api/coach/dashboard has counts.
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import api, { resolveApiAssetUrl } from '../../api';
 import { copyText } from '../../utils/clipboard';
 import CoachRichText from '../../components/CoachRichText';
 import CoachProse from '../../components/CoachProse';
-import './CoachDashboard.css';
-import './CoachOnboarding.css'; // .btn-ghost / .btn-primary live here
-import './CoachProfile.css';
+import TestimonialCard from '../../components/TestimonialCard';
+import '../../css/coach-profile-page.css';
 import { t as tr } from '../../i18n/LanguageContext';
 import { COACH_FREE_PROMO } from '../../utils/coachPromo';
 import ProtectionFeeCard from '../../components/ProtectionFeeCard';
@@ -40,7 +39,7 @@ const LEVELS = [
 
 // Built once: ~300 ISO currencies with names and symbols.
 const CURRENCY_OPTIONS = currencyOptions();
-const NOT_SET = <span className="cp-not-set">{tr("Not set")}</span>;
+const NOT_SET = <span className="cpp-not-set">{tr("Not set")}</span>;
 
 // Gallery limits. Mirrored from routes/coach.js — the server enforces both;
 // these exist so a coach is told before a doomed upload, not after it.
@@ -67,9 +66,9 @@ function initials(name) {
 
 function Row({ label, children }) {
   return (
-    <div className="cp-row">
-      <span className="cp-row-label">{label}</span>
-      <span className="cp-row-value">{children}</span>
+    <div className="cpp-row">
+      <span className="cpp-row-label">{label}</span>
+      <span className="cpp-row-value">{children}</span>
     </div>
   );
 }
@@ -88,8 +87,8 @@ export default function CoachProfile() {
     const el = document.getElementById('cp-directory-toggle');
     if (!el) return;
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el.classList.add('cp-toggle--flash');
-    const t = setTimeout(() => el.classList.remove('cp-toggle--flash'), 2200);
+    el.classList.add('is-flash');
+    const t = setTimeout(() => el.classList.remove('is-flash'), 2200);
     return () => clearTimeout(t);
   }, [editing, jumpToDirectory]);
   const [form, setForm] = useState({});
@@ -109,6 +108,12 @@ export default function CoachProfile() {
   const [gallery, setGallery] = useState([]);
   const [galleryBusy, setGalleryBusy] = useState(false);
   const [galleryError, setGalleryError] = useState('');
+  // "Grow into an academy" panel in the plan card (solo coach → academy head).
+  const navigate = useNavigate();
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
+  const [upgradeName, setUpgradeName] = useState('');
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradeError, setUpgradeError] = useState('');
 
   const load = async () => {
     try {
@@ -218,8 +223,20 @@ export default function CoachProfile() {
     }
   };
 
-  if (error && !status) return <div className="coach-dash"><div className="coach-error">⚠️ {error}</div></div>;
-  if (!status) return <div className="coach-dash"><div className="coach-empty">{tr("Loading your profile…")}</div></div>;
+  if (error && !status) {
+    return (
+      <section className="ui-theme ui-page cpp">
+        <div className="ui-container ui-container-medium cpp-wrap"><div className="ui-alert ui-alert-error">⚠️ {error}</div></div>
+      </section>
+    );
+  }
+  if (!status) {
+    return (
+      <section className="ui-theme ui-page cpp">
+        <div className="cpp-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading your profile…")}</div>
+      </section>
+    );
+  }
 
   const p = status.coachProfile || {};
   const access = status.access || {};
@@ -287,6 +304,14 @@ export default function CoachProfile() {
   };
 
   const save = async () => {
+    // Switching to "Academy" makes this coach the HEAD of a new academy, and
+    // the academy needs a real name (the server would fall back to the coach's
+    // own name, which is not what they meant).
+    if (form.coachType === 'academy' && !academyLocked && !String(form.academyName || '').trim()) {
+      setError(tr('Please enter your academy name.'));
+      return;
+    }
+    const upgrading = form.coachType === 'academy' && !isAcademy && !academyInfo?.academy;
     setSaving(true);
     setError('');
     try {
@@ -319,6 +344,9 @@ export default function CoachProfile() {
         },
       }));
       setEditing(false);
+      // The server just created the academy and made them its head: re-read so
+      // the plan card shows "Open your academy" instead of the upgrade offer.
+      if (upgrading) load();
     } catch (err) {
       setError(err?.response?.data?.message || 'Could not save. Please try again.');
     } finally {
@@ -357,585 +385,640 @@ export default function CoachProfile() {
 
   const set = (k) => (e) => setForm(f => ({ ...f, [k]: e.target.value }));
 
+  // Solo coach → head of a new multi-coach academy. Same endpoint and same
+  // records as onboarding as an academy; then on to the academy area, which
+  // sends them to billing first if the academy still needs a plan.
+  const upgradeToAcademy = async (e) => {
+    e.preventDefault();
+    const name = upgradeName.trim();
+    if (!name) { setUpgradeError(tr('Please enter your academy name.')); return; }
+    setUpgradeBusy(true);
+    setUpgradeError('');
+    try {
+      await api.put('/api/coach/profile', { coachType: 'academy', academyName: name });
+      const me = await api.get('/api/academy/me').catch(() => ({ data: null }));
+      if (me.data?.isOwner) { navigate('/academy/overview'); return; }
+      // Profile saved but no academy came back: show it rather than pretend.
+      setUpgradeError(tr('Your profile now says Academy, but the academy could not be set up. Please try again or contact us.'));
+      load();
+    } catch (err) {
+      setUpgradeError(err?.response?.data?.message || tr('Could not upgrade. Please try again.'));
+    } finally {
+      setUpgradeBusy(false);
+    }
+  };
+
   return (
-    <div className="coach-dash coach-dash--profile">
-      {/* ── Hero header ──────────────────────────── */}
-      <div className="cp-hero">
-        <div className="cp-avatar" aria-hidden="true">{initials(p.coachName)}</div>
-        <div className="cp-hero-body">
-          <h1 className="cp-hero-name">
-            {p.coachName || tr('Your profile')}
-            {p.verified
-              ? <span className="cp-chip verified">{tr("🎓 Verified Coach")}</span>
-              : <span className="cp-chip pending">{tr("⏳ Awaiting verification")}</span>}
-          </h1>
-          <p className="cp-hero-meta">
-            <b>{isAcademy ? (p.academyName || tr('Academy')) : tr('Individual coach')}</b>
-            {p.coachCountry ? ` · ${p.coachCountry}` : ''}
-            {p.specialization ? ` · ${p.specialization}` : ''}
-            {p.onboardedAt ? tr(" · Coaching since {v0}", { v0: new Date(p.onboardedAt).toLocaleDateString() }) : ''}
-          </p>
-          <div className="cp-hero-chips">
-            {rate && <span className="cp-chip">💵 {rate}</span>}
-            {p.coachCode && (
-              <span className="cp-code">
-                {p.coachCode}
-                <button onClick={copyCode}>{codeCopied ? tr('✓ Copied') : tr('Copy')}</button>
-                {!COACH_FREE_PROMO && <button onClick={copyReferralLink}>{linkCopied ? tr('✓ Copied') : tr('🔗 Copy referral link')}</button>}
-              </span>
-            )}
+    <section className="ui-theme ui-page cpp">
+      <div className="ui-container ui-container-medium cpp-wrap">
+        {/* ── Hero ──────────────────────────────────── */}
+        <header className="cpp-hero cpp-rise">
+          <div className="cpp-avatar" aria-hidden="true">{initials(p.coachName)}</div>
+          <div className="cpp-hero-body">
+            <h1 className="cpp-name">
+              <span className="cpp-name-text">{p.coachName || tr('Your profile')}</span>
+              {p.verified
+                ? <span className="cpp-chip" data-tone="success">{tr("🎓 Verified Coach")}</span>
+                : <span className="cpp-chip" data-tone="warning">{tr("⏳ Awaiting verification")}</span>}
+            </h1>
+            <p className="cpp-meta">
+              <b>{isAcademy ? (p.academyName || tr('Academy')) : tr('Individual coach')}</b>
+              {p.coachCountry ? ` · ${p.coachCountry}` : ''}
+              {p.specialization ? ` · ${p.specialization}` : ''}
+              {p.onboardedAt ? tr(" · Coaching since {v0}", { v0: new Date(p.onboardedAt).toLocaleDateString() }) : ''}
+            </p>
+            <div className="cpp-hero-chips">
+              {rate && <span className="cpp-chip">💵 {rate}</span>}
+              {p.coachCode && (
+                <span className="cpp-code">
+                  <span className="cpp-code-text">{p.coachCode}</span>
+                  <button type="button" className="cpp-code-btn" onClick={copyCode}>{codeCopied ? tr('✓ Copied') : tr('Copy')}</button>
+                  {!COACH_FREE_PROMO && <button type="button" className="cpp-code-btn" onClick={copyReferralLink}>{linkCopied ? tr('✓ Copied') : tr('🔗 Copy referral link')}</button>}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="cp-hero-actions">
-          {!editing && <button className="btn-primary" onClick={startEdit}>{tr("✏️ Edit profile")}</button>}
-          <Link to="/coach/dashboard" className="btn-ghost">{tr("← Dashboard")}</Link>
-        </div>
-      </div>
+          <div className="cpp-hero-actions">
+            <Link to="/coach/dashboard" className="ui-btn ui-btn-ghost ui-btn-sm">{tr("← Dashboard")}</Link>
+            {!editing && <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={startEdit}>{tr("✏️ Edit profile")}</button>}
+          </div>
+        </header>
 
-      {error && <div className="coach-error" style={{ marginBottom: 16 }}>⚠️ {error}</div>}
+        {error && <div className="ui-alert ui-alert-error">⚠️ {error}</div>}
 
-      {/* ── Wallet ───────────────────────────────────
-          The Students and Plan cards were removed: every coach is on the free
-          Coach plan, and the student count is already on the dashboard. Only
-          the referral wallet is left here, and it is hidden while nothing is
-          sold (COACH_FREE_PROMO) — so this row renders nothing for now. */}
-      {counts && !COACH_FREE_PROMO && (
-        <div className="coach-stat-row">
-          {/* Wallet card with a "?" that pops the referral explainer.
-              COACH FREE PROMO (2026-11-26): hidden while nothing is sold. */}
-          {!COACH_FREE_PROMO && (() => {
-            const balances = (wallet?.balances || []).filter(b => b.amount > 0);
-            const rewardPct = Math.round((wallet?.rewardPct ?? 0.25) * 100);
-            const maxPct = Math.round((wallet?.maxDiscountPct ?? 0.5) * 100);
-            const sym = (c) => c === 'INR' ? '₹' : c === 'USD' ? '$' : c === 'EUR' ? '€' : c === 'GBP' ? '£' : c + ' ';
-            const display = balances.length > 0
-              ? balances.map(b => `${sym(b.currency)}${(b.amount / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(' · ')
-              : '₹0';
-            return (
-              <div className="coach-stat-card cp-wallet-stat">
-                <div className="stat-label">
-                  {tr("Wallet")}
-                  <button
-                    type="button"
-                    className="cp-wallet-help-btn"
-                    aria-label={tr("How the referral wallet works")}
-                    onClick={() => setWalletHelp(v => !v)}
-                  >?</button>
-                  {walletHelp && (
-                    <>
-                      <div className="cp-wallet-help-backdrop" onClick={() => setWalletHelp(false)} />
-                      <div className="cp-wallet-help-pop" role="dialog">
-                        Invite another coach with your code. When they make their first paid
-                        {tr("subscription, you earn")} <strong>{rewardPct}%</strong> {tr("of what they pay as")}
-                        {tr("wallet credit — spendable on your own plan (covers up to")} {maxPct}{tr("% of a purchase).")}
-                        <Link to="/coach/subscription" className="cp-wallet-help-link">{tr("Use credit →")}</Link>
-                      </div>
-                    </>
-                  )}
-                </div>
-                <div className="stat-value">{display}</div>
-                <div className="stat-foot">{balances.length > 0 ? 'referral credit' : 'No credit yet'}</div>
-              </div>
-            );
-          })()}
-        </div>
-      )}
-
-      {/* One-time protection fee: receipt once paid, pay card until then. */}
-      <ProtectionFeeCard showPaid />
-
-      {/* ── Profile details ──────────────────────── */}
-      <div className="cp-card">
-        <div className="cp-card-head">
-          <span className="cp-card-ic" aria-hidden="true">👤</span>
-          <h2>{editing ? tr('Edit your details') : tr('About you')}</h2>
-        </div>
-
-        {editing ? (
-          <div className="cp-form">
-            <div className="cp-form-grid">
-              <div className="cp-field">
-                <label>{tr("Name")}</label>
-                <input className="cp-input" value={form.coachName} onChange={set('coachName')} />
-              </div>
-              <div className="cp-field">
-                <label>{tr("Country")}</label>
-                <input className="cp-input" value={form.coachCountry} onChange={set('coachCountry')} />
-              </div>
-              <div className="cp-field">
-                <label>{tr("Coach type")}</label>
-                <select
-                  value={form.coachType}
-                  onChange={set('coachType')}
-                  disabled={academyLocked}
-                >
-                  <option value="individual">{tr("Individual")}</option>
-                  <option value="academy">{tr("Academy")}</option>
-                </select>
-                {academyLocked && (
-                  <span className="cp-hint">
-                    {tr("🏛️ You teach under")} {academyInfo.academy.name}{tr(", so your profile stays")}
-                    listed as part of it. Leave the academy to be listed as an
-                    individual coach.
-                  </span>
+        {/* ── Wallet ───────────────────────────────────
+            Hidden while nothing is sold (COACH_FREE_PROMO), so this renders
+            nothing for now. Kept for when paid plans return. */}
+        {counts && !COACH_FREE_PROMO && (() => {
+          const balances = (wallet?.balances || []).filter(b => b.amount > 0);
+          const rewardPct = Math.round((wallet?.rewardPct ?? 0.25) * 100);
+          const maxPct = Math.round((wallet?.maxDiscountPct ?? 0.5) * 100);
+          const sym = (c) => c === 'INR' ? '₹' : c === 'USD' ? '$' : c === 'EUR' ? '€' : c === 'GBP' ? '£' : c + ' ';
+          const display = balances.length > 0
+            ? balances.map(b => `${sym(b.currency)}${(b.amount / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}`).join(' · ')
+            : '₹0';
+          return (
+            <div className="cpp-card cpp-wallet">
+              <div className="cpp-wallet-label">
+                {tr("Wallet")}
+                <button
+                  type="button"
+                  className="cpp-help-btn"
+                  aria-label={tr("How the referral wallet works")}
+                  onClick={() => setWalletHelp(v => !v)}
+                >?</button>
+                {walletHelp && (
+                  <>
+                    <div className="cpp-help-backdrop" onClick={() => setWalletHelp(false)} />
+                    <div className="cpp-help-pop" role="dialog">
+                      Invite another coach with your code. When they make their first paid
+                      {' '}{tr("subscription, you earn")} <strong>{rewardPct}%</strong> {tr("of what they pay as")}
+                      {' '}{tr("wallet credit — spendable on your own plan (covers up to")} {maxPct}{tr("% of a purchase).")}
+                      <Link to="/coach/subscription" className="ui-link cpp-help-link">{tr("Use credit →")}</Link>
+                    </div>
+                  </>
                 )}
               </div>
-              {form.coachType === 'academy' && (
-                <div className="cp-field">
-                  <label>{tr("Academy name")}</label>
-                  <input
-                    className="cp-input"
-                    value={academyLocked ? academyInfo.academy.name : form.academyName}
-                    onChange={set('academyName')}
-                    disabled={academyLocked}
-                  />
+              <div className="cpp-wallet-value">{display}</div>
+              <div className="cpp-wallet-foot">{balances.length > 0 ? 'referral credit' : 'No credit yet'}</div>
+            </div>
+          );
+        })()}
+
+        {/* One-time verification fee: receipt once paid, pay card until then. */}
+        <ProtectionFeeCard showPaid className="pfc-flush" />
+
+        {/* ── Profile details ──────────────────────── */}
+        <div className="cpp-card cpp-rise" data-i="1">
+          <div className="cpp-card-head">
+            <span className="cpp-h-icon" aria-hidden="true">👤</span>
+            <h2 className="cpp-h2">{editing ? tr('Edit your details') : tr('About you')}</h2>
+          </div>
+
+          {editing ? (
+            <div className="cpp-form">
+              <div className="cpp-grid">
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-name">{tr("Name")}</label>
+                  <input id="cpp-name" className="ui-input" value={form.coachName} onChange={set('coachName')} />
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-country">{tr("Country")}</label>
+                  <input id="cpp-country" className="ui-input" value={form.coachCountry} onChange={set('coachCountry')} />
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-type">{tr("Coach type")}</label>
+                  <select id="cpp-type" className="ui-select" value={form.coachType} onChange={set('coachType')} disabled={academyLocked}>
+                    <option value="individual">{tr("Individual")}</option>
+                    <option value="academy">{tr("Academy")}</option>
+                  </select>
+                  {!academyLocked && !isAcademy && form.coachType === 'academy' && (
+                    <span className="ui-hint cpp-upgrade-hint">
+                      {tr("🏛️ You'll become the head of a new multi-coach academy. You keep all your students and coach tools, and other coaches can join with your academy link.")}
+                    </span>
+                  )}
                   {academyLocked && (
-                    <span className="cp-hint">
-                      {tr("Set by your academy — only")} {academyInfo.academy.name} {tr("can change this.")}
+                    <span className="ui-hint">
+                      {tr("🏛️ You teach under")} {academyInfo.academy.name}{tr(", so your profile stays")}
+                      {' '}listed as part of it. Leave the academy to be listed as an
+                      individual coach.
                     </span>
                   )}
                 </div>
-              )}
-              {/* Two rates, both optional. Many coaches sell a monthly package
-                  and only quote an hourly figure for one-off lessons; others do
-                  the reverse. Leave one blank and only the other is shown. */}
-              <div className="cp-field">
-                <label>{tr("Hourly rate")} <span className="cp-optional">{tr("optional")}</span></label>
-                <input className="cp-input" type="number" min="0" value={form.hourlyRate} onChange={set('hourlyRate')} />
-              </div>
-              <div className="cp-field">
-                <label>{tr("Monthly rate")} <span className="cp-optional">{tr("optional")}</span></label>
-                <input className="cp-input" type="number" min="0" value={form.monthlyRate} onChange={set('monthlyRate')} />
-              </div>
-              <div className="cp-field">
-                <label>{tr("Currency")}</label>
-                {/* Every ISO currency — popular ones first. Was INR / USD only. */}
-                <select value={form.rateCurrency || 'INR'} onChange={set('rateCurrency')}>
-                  <optgroup label={tr("Common")}>
-                    {CURRENCY_OPTIONS.popular.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
-                  </optgroup>
-                  <optgroup label={tr("All currencies")}>
-                    {CURRENCY_OPTIONS.rest.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
-                  </optgroup>
-                </select>
-              </div>
-              <div className="cp-field">
-                <label>{tr("Specialization")}</label>
-                <input className="cp-input" placeholder={tr("e.g. Openings, endgames, kids")} value={form.specialization} onChange={set('specialization')} />
-              </div>
-            </div>
-            <div className="cp-field">
-              <label>{tr("Bio")}</label>
-              {/* Rich text so a coach can head sections and list things, rather
-                  than one unbroken wall of prose. No link button — see
-                  components/CoachRichText.jsx. */}
-              <CoachRichText
-                value={form.bio}
-                onChange={(html) => setForm(f => ({ ...f, bio: html }))}
-                placeholder={tr("Tell students and parents about your coaching. How long you have taught, how a lesson runs, who you work best with. Write as much as you like — there is no limit.")} />
-            </div>
-
-            {/* ── PUBLIC PROFILE ──────────────────────────────────────────
-                Everything below appears on the coach's public page and in the
-                /coaches directory. Separated from the fields above because
-                those are account settings, while these are published. */}
-            <div className="cp-public">
-              <div className="cp-public-head">
-                <h3>{tr("Your public coach page")}</h3>
-                <p>
-                  This is what students and parents see at your own page and in
-                  the coach directory. Everything here is optional.
-                </p>
-              </div>
-
-              {/* Photo. Deliberately not the player avatar: that one is locked
-                  behind invite milestones, and a coach needs a face on their
-                  page from day one. */}
-              <div className="cp-photo-row">
-                <div className="cp-photo-prev">
-                  {form.profilePhotoUrl
-                    ? <img src={form.profilePhotoUrl} alt="" />
-                    : <span>{initials(form.coachName)}</span>}
-                </div>
-                <div className="cp-photo-ctl">
-                  <label className="cp-photo-btn">
-                    📷 {form.profilePhotoUrl ? tr('Change photo') : tr('Add a photo')}
-                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} hidden />
-                  </label>
-                  {form.profilePhotoUrl && (
-                    <button type="button" className="cp-photo-clear"
-                            onClick={() => setForm(f => ({ ...f, profilePhotoUrl: '' }))}>
-                      {tr("Remove")}
-                    </button>
-                  )}
-                  <span className="cp-photo-hint">{tr("PNG, JPG or WebP · up to 700 KB")}</span>
-                </div>
-              </div>
-
-              <div className="cp-form-grid">
-                {/* Read-only. A title is claimed once per USER in Settings →
-                    Profile and granted only after an admin checks an ID
-                    document, so it is not something to re-type per coach
-                    profile. Shown here so a coach can see what will appear. */}
-                <div className="cp-field">
-                  <label>{tr("FIDE title")}</label>
-                  <div className="cp-static">
-                    {myTitle
-                      ? <span className="cp-title-badge">{myTitle}</span>
-                      : <span className="cp-static-empty">{tr("No verified title")}</span>}
-                  </div>
-                  <span className="cp-hint">
-                    {myTitle
-                      ? 'Verified — this shows on your public page.'
-                      : <>{tr("Claim your title in")} <Link to="/settings?tab=profile">{tr("Settings → Profile")}</Link>{tr(". It appears here once approved.")}</>}
-                  </span>
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Years teaching")}</label>
-                  <input className="cp-input" type="number" min="0" max="80" placeholder="e.g. 12"
-                         value={form.experienceYears} onChange={set('experienceYears')} />
-                </div>
-                {/* Public links. The server checks the HOST of each of these, so a
-                    student clicking "Instagram" cannot be sent somewhere else. */}
-                <div className="cp-field">
-                  <label>{tr("Instagram")}</label>
-                  <input className="cp-input" type="url" placeholder="https://instagram.com/yourhandle"
-                         value={form.instagramUrl} onChange={set('instagramUrl')} />
-                </div>
-                <div className="cp-field">
-                  <label>{tr("YouTube")}</label>
-                  <input className="cp-input" type="url" placeholder="https://youtube.com/@yourchannel"
-                         value={form.youtubeUrl} onChange={set('youtubeUrl')} />
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Website")}</label>
-                  <input className="cp-input" type="url" placeholder="https://your-academy.com"
-                         value={form.websiteUrl} onChange={set('websiteUrl')} />
-                  <span className="cp-hint">
-                    Optional. Your Lichess, Chess.com and FIDE profiles are already
-                    linked from your ratings above.
-                  </span>
-                </div>
-                <div className="cp-field">
-                  <label>{tr("FIDE rating")}</label>
-                  <input className="cp-input" type="number" min="0" max="3000" placeholder="e.g. 2145"
-                         value={form.fideRating} onChange={set('fideRating')} />
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Lichess rating")}</label>
-                  <input className="cp-input" type="number" min="0" max="4000" placeholder="e.g. 2280"
-                         value={form.lichessRating} onChange={set('lichessRating')} />
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Chess.com rating")}</label>
-                  <input className="cp-input" type="number" min="0" max="4000" placeholder="e.g. 2190"
-                         value={form.chessComRating} onChange={set('chessComRating')} />
-                </div>
-                {/* The handles that turn the ratings above into LINKS. Without
-                    these the public page can only print the number as plain
-                    text, because it has no profile to point at. */}
-                <div className="cp-field">
-                  <label>{tr("Lichess username")}</label>
-                  <input className="cp-input" placeholder={tr("e.g. yourhandle")}
-                         value={form.lichessUsername} onChange={set('lichessUsername')} />
-                  <span className="cp-hint">{tr("Makes your Lichess rating a link to your profile.")}</span>
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Chess.com username")}</label>
-                  <input className="cp-input" placeholder={tr("e.g. yourhandle")}
-                         value={form.chessComUsername} onChange={set('chessComUsername')} />
-                  <span className="cp-hint">{tr("Makes your Chess.com rating a link to your profile.")}</span>
-                </div>
-                <div className="cp-field">
-                  <label>{tr("Teaching languages")}</label>
-                  <input className="cp-input" placeholder={tr("English, Tamil, Hindi")}
-                         value={form.languages} onChange={set('languages')} />
-                  <span className="cp-hint">{tr("Separate with commas")}</span>
-                </div>
-              </div>
-
-              <div className="cp-field">
-                <label>{tr("Who you teach")}</label>
-                <div className="cp-levels">
-                  {LEVELS.map(l => (
-                    <button key={l.key} type="button"
-                            className={`cp-level ${(form.teaches || []).includes(l.key) ? 'on' : ''}`}
-                            onClick={() => toggleLevel(l.key)}>
-                      {(form.teaches || []).includes(l.key) ? '✓ ' : ''}{l.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="cp-field">
-                <label>{tr("Achievements")}</label>
-                <CoachRichText
-                  value={form.coachAchievements}
-                  onChange={(html) => setForm(f => ({ ...f, coachAchievements: html }))}
-                  placeholder={tr("Titles, tournament results, students you have coached to norms or national events. A bulleted list reads best.")} />
-              </div>
-
-              {/* ── Gallery ─────────────────────────────────────────────────
-                  Photos for the public page: medals, class pictures, event
-                  shots. Uploaded one at a time and saved immediately — they are
-                  files on the server, not part of the profile form, so making
-                  them wait for "Save changes" would be misleading. */}
-              <div className="cp-field">
-                <label>{tr("Gallery")}</label>
-                <div className="cp-hint">
-                  {tr("Up to")} {GALLERY_MAX} {tr("photos, each under 900 KB. Shown on your")}
-                  public page — medals, classes, tournaments.
-                </div>
-
-                <div className="cp-gal-grid">
-                  {gallery.map((img) => (
-                    <div key={img.id || img.url} className="cp-gal-cell">
-                      {/* Gallery URLs are stored RELATIVE ('/api/public/coach-gallery/...').
-                          On localhost the app and API share an origin so that resolved;
-                          in production the frontend is on Vercel and the API on
-                          api.chessnexus.in, so the browser asked the WRONG host and every
-                          photo rendered as a broken-image icon. Resolve against the API
-                          base. */}
-                      <img src={resolveApiAssetUrl(img.url)} alt={img.caption || ''} loading="lazy" />
-                      <button
-                        type="button"
-                        className="cp-gal-del"
-                        onClick={() => removeGalleryImage(img.id)}
-                        disabled={galleryBusy}
-                        aria-label={tr("Remove this photo")}
-                        title={tr("Remove")}
-                      >✕</button>
-                      <input
-                        type="text"
-                        className="cp-gal-caption"
-                        placeholder={tr("Add a caption…")}
-                        defaultValue={img.caption || ''}
-                        maxLength={120}
-                        onBlur={(e) => saveGalleryCaption(img.id, e.target.value)}
-                      />
-                    </div>
-                  ))}
-
-                  {gallery.length < GALLERY_MAX && (
-                    <label className={`cp-gal-add${galleryBusy ? ' is-busy' : ''}`}>
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={onGalleryFile}
-                        disabled={galleryBusy}
-                        hidden
-                      />
-                      <span className="cp-gal-add-ic">{galleryBusy ? '…' : '+'}</span>
-                      <span className="cp-gal-add-tx">
-                        {galleryBusy ? tr('Uploading…') : tr('Add photo')}
+                {form.coachType === 'academy' && (
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-academy">{tr("Academy name")}</label>
+                    <input
+                      id="cpp-academy"
+                      className="ui-input"
+                      value={academyLocked ? academyInfo.academy.name : form.academyName}
+                      onChange={set('academyName')}
+                      disabled={academyLocked}
+                      placeholder={tr("e.g. Knight Moves Chess Academy")}
+                    />
+                    {academyLocked && (
+                      <span className="ui-hint">
+                        {tr("Set by your academy — only")} {academyInfo.academy.name} {tr("can change this.")}
                       </span>
+                    )}
+                  </div>
+                )}
+                {/* Two rates, both optional. Leave one blank and only the other is shown. */}
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-hourly">{tr("Hourly rate")} <span className="ui-label-hint">{tr("optional")}</span></label>
+                  <input id="cpp-hourly" className="ui-input" type="number" min="0" value={form.hourlyRate} onChange={set('hourlyRate')} />
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-monthly">{tr("Monthly rate")} <span className="ui-label-hint">{tr("optional")}</span></label>
+                  <input id="cpp-monthly" className="ui-input" type="number" min="0" value={form.monthlyRate} onChange={set('monthlyRate')} />
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-currency">{tr("Currency")}</label>
+                  {/* Every ISO currency — popular ones first. */}
+                  <select id="cpp-currency" className="ui-select" value={form.rateCurrency || 'INR'} onChange={set('rateCurrency')}>
+                    <optgroup label={tr("Common")}>
+                      {CURRENCY_OPTIONS.popular.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+                    </optgroup>
+                    <optgroup label={tr("All currencies")}>
+                      {CURRENCY_OPTIONS.rest.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+                    </optgroup>
+                  </select>
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="cpp-spec">{tr("Specialization")}</label>
+                  <input id="cpp-spec" className="ui-input" placeholder={tr("e.g. Openings, endgames, kids")} value={form.specialization} onChange={set('specialization')} />
+                </div>
+              </div>
+              <div className="ui-field">
+                <span className="ui-label">{tr("Bio")}</span>
+                {/* Rich text so a coach can head sections and list things. No link
+                    button — see components/CoachRichText.jsx. */}
+                <CoachRichText
+                  value={form.bio}
+                  onChange={(html) => setForm(f => ({ ...f, bio: html }))}
+                  placeholder={tr("Tell students and parents about your coaching. How long you have taught, how a lesson runs, who you work best with. Write as much as you like — there is no limit.")} />
+              </div>
+
+              {/* ── PUBLIC PROFILE ──────────────────────────────────────────
+                  Everything below appears on the coach's public page and in the
+                  /coaches directory. */}
+              <div className="cpp-public">
+                <div className="cpp-public-head">
+                  <h3 className="cpp-h3">{tr("Your public coach page")}</h3>
+                  <p className="cpp-hint">
+                    This is what students and parents see at your own page and in
+                    the coach directory. Everything here is optional.
+                  </p>
+                </div>
+
+                {/* Photo. Deliberately not the player avatar: that one is locked
+                    behind invite milestones, and a coach needs a face from day one. */}
+                <div className="cpp-photo-row">
+                  <div className="cpp-photo-prev">
+                    {form.profilePhotoUrl
+                      ? <img className="cpp-photo-img" src={form.profilePhotoUrl} alt="" />
+                      : <span>{initials(form.coachName)}</span>}
+                  </div>
+                  <div className="cpp-photo-ctl">
+                    <label className="ui-btn ui-btn-secondary ui-btn-sm cpp-file-btn">
+                      📷 {form.profilePhotoUrl ? tr('Change photo') : tr('Add a photo')}
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={onPhoto} hidden />
                     </label>
-                  )}
+                    {form.profilePhotoUrl && (
+                      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm"
+                              onClick={() => setForm(f => ({ ...f, profilePhotoUrl: '' }))}>
+                        {tr("Remove")}
+                      </button>
+                    )}
+                    <span className="ui-hint cpp-photo-hint">{tr("PNG, JPG or WebP · up to 700 KB")}</span>
+                  </div>
                 </div>
 
-                <div className="cp-gal-foot">
-                  <span>{gallery.length} / {GALLERY_MAX} {tr("photos")}</span>
-                  {galleryError && <span className="cp-gal-err">{galleryError}</span>}
-                </div>
-              </div>
-
-              <div className="cp-toggles">
-                <label className="cp-toggle">
-                  <input type="checkbox" checked={!!form.acceptingStudents}
-                         onChange={e => setForm(f => ({ ...f, acceptingStudents: e.target.checked }))} />
-                  <span>
-                    <strong>{tr("I am taking new students")}</strong>
-                    <em>{tr("Shows an \"open to students\" badge. Turn it off when you are full.")}</em>
-                  </span>
-                </label>
-                <label className="cp-toggle" id="cp-directory-toggle">
-                  <input type="checkbox" checked={!!form.publicListed}
-                         onChange={e => setForm(f => ({ ...f, publicListed: e.target.checked }))} />
-                  <span>
-                    <strong>{tr("List me in the public coach directory")}</strong>
-                    <em>
-                      Off by default. Your page only goes live once you are
-                      verified by the Nexus team AND this is on.
-                    </em>
-                  </span>
-                </label>
-              </div>
-            </div>
-            <div className="cp-form-actions">
-              <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : '✓ Save changes'}</button>
-              <button className="btn-ghost" onClick={() => setEditing(false)} disabled={saving}>{tr("Cancel")}</button>
-            </div>
-          </div>
-        ) : (
-          <div className="cp-rows">
-            <Row label={tr("Name")}>{p.coachName || NOT_SET}</Row>
-            <Row label={tr("Country")}>{p.coachCountry || NOT_SET}</Row>
-            <Row label={tr("Coach type")}>{isAcademy ? tr('Academy') : tr('Individual')}</Row>
-            {isAcademy && <Row label={tr("Academy")}>{p.academyName || NOT_SET}</Row>}
-            <Row label={tr("Specialization")}>{p.specialization || NOT_SET}</Row>
-            {/* "Rate", not "Hourly rate" — this line may now show an hourly
-                figure, a monthly one, or both. */}
-            <Row label={tr("Rate")}>{rate || NOT_SET}</Row>
-            <Row label={tr("Bio")}>
-              {p.bio
-                ? <CoachProse html={p.bio} />
-                : NOT_SET}
-            </Row>
-            {/* User.chessTitle — granted by an approved title claim, never
-                typed on this page. */}
-            <Row label={tr("FIDE title")}>
-              {myTitle
-                ? <span className="cp-title-badge">{myTitle}</span>
-                : <>{NOT_SET} · <Link to="/settings?tab=profile">{tr("claim your title")}</Link></>}
-            </Row>
-            <Row label={tr("Ratings")}>
-              {(p.fideRating || p.lichessRating || p.chessComRating)
-                ? [
-                    p.fideRating && tr("FIDE {fideRating}", { fideRating: p.fideRating }),
-                    p.lichessRating && tr("Lichess {lichessRating}", { lichessRating: p.lichessRating }),
-                    p.chessComRating && tr("Chess.com {chessComRating}", { chessComRating: p.chessComRating }),
-                  ].filter(Boolean).join(' · ')
-                : NOT_SET}
-            </Row>
-            <Row label={tr("Years teaching")}>{p.experienceYears ?? NOT_SET}</Row>
-            <Row label={tr("Languages")}>
-              {(p.languages || []).length ? p.languages.join(', ') : NOT_SET}
-            </Row>
-            <Row label={tr("Teaches")}>
-              {(p.teaches || []).length
-                ? p.teaches.map(t => t[0].toUpperCase() + t.slice(1)).join(', ')
-                : NOT_SET}
-            </Row>
-            <Row label={tr("Achievements")}>
-              {p.coachAchievements
-                ? <CoachProse html={p.coachAchievements} />
-                : NOT_SET}
-            </Row>
-            {/* Where the public page stands. Both gates are shown because a
-                coach who ticked "list me" and is still unverified would
-                otherwise wonder why their page 404s. */}
-            <Row label={tr("Public page")}>
-              {!p.publicListed
-                ? <span className="cp-not-set">{tr("Not listed — turn it on in Edit profile")}</span>
-                : !p.verified
-                  ? <span style={{ color: '#fcd34d' }}>{tr("Waiting for verification by the Nexus team")}</span>
-                  : (
-                    <span className="cp-joinlink">
-                      <code>{`${window.location.origin}/coaches/${p.coachCode}`.replace(/^https?:\/\//, '')}</code>
-                      <a href={`/coaches/${p.coachCode}`} target="_blank" rel="noreferrer">{tr("View")}</a>
+                <div className="cpp-grid">
+                  {/* Read-only: a title is claimed once per USER in Settings →
+                      Profile and granted only after an admin checks an ID. */}
+                  <div className="ui-field">
+                    <span className="ui-label">{tr("FIDE title")}</span>
+                    <div className="cpp-static">
+                      {myTitle
+                        ? <span className="cpp-title-badge">{myTitle}</span>
+                        : <span className="cpp-not-set">{tr("No verified title")}</span>}
+                    </div>
+                    <span className="ui-hint">
+                      {myTitle
+                        ? 'Verified — this shows on your public page.'
+                        : <>{tr("Claim your title in")} <Link className="ui-link" to="/settings?tab=profile">{tr("Settings → Profile")}</Link>{tr(". It appears here once approved.")}</>}
                     </span>
-                  )}
-            </Row>
-            <Row label={tr("Coach code")}>
-              {p.coachCode ? (
-                <span className="cp-code">
-                  {p.coachCode}
-                  <button onClick={copyCode}>{codeCopied ? tr('✓ Copied') : tr('Copy')}</button>
-                </span>
-              ) : NOT_SET}
-            </Row>
-            <Row label={tr("Student invite link")}>
-              {p.coachCode ? (
-                <span className="cp-joinlink">
-                  <code>{joinLink.replace(/^https?:\/\//, '')}</code>
-                  <button onClick={copyJoinLink}>{joinCopied ? tr('✓ Copied') : tr('🔗 Copy')}</button>
-                  <em>{tr("Send this to a student or parent. They ask to join, and you approve.")}</em>
-                </span>
-              ) : NOT_SET}
-            </Row>
-            <Row label={tr("Verification")}>
-              {p.verified
-                ? <span style={{ color: '#6ee7b7' }}>{tr("🎓 Verified by the Nexus team")}</span>
-                : <span style={{ color: '#fcd34d' }}>{tr("⏳ Awaiting verification")}</span>}
-            </Row>
-            {p.socialUsername && (
-              <Row label={tr("Social")}>{SOCIAL_LABEL[p.socialPlatform] || p.socialPlatform} · @{p.socialUsername}</Row>
-            )}
-            {p.onboardedAt && (
-              <Row label={tr("Coaching since")}>{new Date(p.onboardedAt).toLocaleDateString()}</Row>
-            )}
-            {/* The directory switch only exists inside Edit profile, so say
-                where it is — and offer a button that opens the form right at it. */}
-            <Row label={tr("Coach directory")}>
-              {p.publicListed ? (
-                <span style={{ color: '#6ee7b7' }}>{tr("✓ Listed in the public coach directory")}</span>
-              ) : (
-                <span className="cp-dir-hint">
-                  <span>
-                    {tr("Not listed. To show in the coach directory, click Edit profile, scroll to the bottom and tick “List me in the public coach directory”.")}
-                  </span>
-                  <button type="button" className="btn-ghost cp-dir-btn" onClick={() => { setJumpToDirectory(true); startEdit(); }}>
-                    {tr("Turn it on →")}
-                  </button>
-                </span>
-              )}
-            </Row>
-          </div>
-        )}
-      </div>
-
-      {/* ── Plan ─────────────────────────────────── */}
-      {!editing && (
-        <div className="cp-card">
-          <div className="cp-card-head">
-            <span className="cp-card-ic" aria-hidden="true">⭐</span>
-            <h2>{tr("Your plan")}</h2>
-          </div>
-          <div className="cp-rows">
-            <Row label={tr("Plan")}><span style={{ textTransform: 'capitalize' }}>{access.plan || 'free'}</span></Row>
-            <Row label={tr("Student limit")}>{access.maxStudents ?? '—'}</Row>
-            {counts && <Row label={tr("Slots remaining")}>{counts.studentsRemaining ?? '—'}</Row>}
-            {access.daysRemaining != null && <Row label={tr("Days remaining")}>{access.daysRemaining}</Row>}
-            {status?.coachSubscription?.sponsoredByAcademy && academyInfo?.academy && (
-              <Row label={tr("Academy")}>
-                <span style={{ color: '#67e8f9' }}>{tr("🏛️ Member of")} {academyInfo.academy.name}</span>
-              </Row>
-            )}
-            {access.downgraded && !status?.coachSubscription?.sponsoredByAcademy && (
-              <Row label={tr("Status")}>
-                <span style={{ color: '#fcd34d' }}>{tr("Your paid plan lapsed — you're on the free tier.")}</span>
-              </Row>
-            )}
-          </div>
-          {status?.coachSubscription?.sponsoredByAcademy && academyInfo?.academy ? (
-            <div className="cp-academy-block">
-              <div className="cp-academy-line">
-                {tr("🏛️ You were added by")} <strong>{academyInfo.academy.name}</strong>
-                {academyInfo.role && academyInfo.role !== 'coach' ? ` · ${academyInfo.role}` : ''}
-              </div>
-              {academyInfo.academy.planName && (
-                <div className="cp-academy-line">
-                  {tr("Plan bought for you:")} <strong style={{ color: '#67e8f9' }}>{academyInfo.academy.planName}</strong>
-                  {academyInfo.academy.planStudentsPerCoach ? tr(" · up to {planStudentsPerCoach} students", { planStudentsPerCoach: academyInfo.academy.planStudentsPerCoach }) : ''}
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-years">{tr("Years teaching")}</label>
+                    <input id="cpp-years" className="ui-input" type="number" min="0" max="80" placeholder="e.g. 12"
+                           value={form.experienceYears} onChange={set('experienceYears')} />
+                  </div>
+                  {/* Public links. The server checks the HOST of each of these. */}
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-ig">{tr("Instagram")}</label>
+                    <input id="cpp-ig" className="ui-input" type="url" placeholder="https://instagram.com/yourhandle"
+                           value={form.instagramUrl} onChange={set('instagramUrl')} />
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-yt">{tr("YouTube")}</label>
+                    <input id="cpp-yt" className="ui-input" type="url" placeholder="https://youtube.com/@yourchannel"
+                           value={form.youtubeUrl} onChange={set('youtubeUrl')} />
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-web">{tr("Website")}</label>
+                    <input id="cpp-web" className="ui-input" type="url" placeholder="https://your-academy.com"
+                           value={form.websiteUrl} onChange={set('websiteUrl')} />
+                    <span className="ui-hint">
+                      Optional. Your Lichess, Chess.com and FIDE profiles are already
+                      linked from your ratings above.
+                    </span>
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-fide">{tr("FIDE rating")}</label>
+                    <input id="cpp-fide" className="ui-input" type="number" min="0" max="3000" placeholder="e.g. 2145"
+                           value={form.fideRating} onChange={set('fideRating')} />
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-lr">{tr("Lichess rating")}</label>
+                    <input id="cpp-lr" className="ui-input" type="number" min="0" max="4000" placeholder="e.g. 2280"
+                           value={form.lichessRating} onChange={set('lichessRating')} />
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-cr">{tr("Chess.com rating")}</label>
+                    <input id="cpp-cr" className="ui-input" type="number" min="0" max="4000" placeholder="e.g. 2190"
+                           value={form.chessComRating} onChange={set('chessComRating')} />
+                  </div>
+                  {/* The handles that turn the ratings above into LINKS. */}
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-lu">{tr("Lichess username")}</label>
+                    <input id="cpp-lu" className="ui-input" placeholder={tr("e.g. yourhandle")}
+                           value={form.lichessUsername} onChange={set('lichessUsername')} />
+                    <span className="ui-hint">{tr("Makes your Lichess rating a link to your profile.")}</span>
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-cu">{tr("Chess.com username")}</label>
+                    <input id="cpp-cu" className="ui-input" placeholder={tr("e.g. yourhandle")}
+                           value={form.chessComUsername} onChange={set('chessComUsername')} />
+                    <span className="ui-hint">{tr("Makes your Chess.com rating a link to your profile.")}</span>
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cpp-lang">{tr("Teaching languages")}</label>
+                    <input id="cpp-lang" className="ui-input" placeholder={tr("English, Tamil, Hindi")}
+                           value={form.languages} onChange={set('languages')} />
+                    <span className="ui-hint">{tr("Separate with commas")}</span>
+                  </div>
                 </div>
-              )}
-              {academyInfo.academy.planFeatures?.length > 0 && (
-                <ul className="cp-academy-feats">
-                  {academyInfo.academy.planFeatures.map(f => <li key={f}>✓ {f}</li>)}
-                </ul>
-              )}
-              <div className="cp-academy-note">
-                {tr("Your academy pays for your subscription — you don't buy a plan yourself.")}
+
+                <div className="ui-field">
+                  <span className="ui-label">{tr("Who you teach")}</span>
+                  <div className="cpp-levels">
+                    {LEVELS.map(l => {
+                      const on = (form.teaches || []).includes(l.key);
+                      return (
+                        <button key={l.key} type="button" className="cpp-level" data-on={on ? '1' : undefined}
+                                aria-pressed={on} onClick={() => toggleLevel(l.key)}>
+                          {on ? '✓ ' : ''}{l.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="ui-field">
+                  <span className="ui-label">{tr("Achievements")}</span>
+                  <CoachRichText
+                    value={form.coachAchievements}
+                    onChange={(html) => setForm(f => ({ ...f, coachAchievements: html }))}
+                    placeholder={tr("Titles, tournament results, students you have coached to norms or national events. A bulleted list reads best.")} />
+                </div>
+
+                {/* ── Gallery ─────────────────────────────────────────────────
+                    Uploaded one at a time and saved immediately — they are files
+                    on the server, not part of the profile form. */}
+                <div className="ui-field">
+                  <span className="ui-label">{tr("Gallery")}</span>
+                  <div className="ui-hint">
+                    {tr("Up to")} {GALLERY_MAX} {tr("photos, each under 900 KB. Shown on your")}
+                    {' '}public page — medals, classes, tournaments.
+                  </div>
+
+                  <div className="cpp-gal-grid">
+                    {gallery.map((img) => (
+                      <div key={img.id || img.url} className="cpp-gal-cell">
+                        {/* Gallery URLs are stored RELATIVE; resolve against the API
+                            base or production asks the wrong host. */}
+                        <img className="cpp-gal-img" src={resolveApiAssetUrl(img.url)} alt={img.caption || ''} loading="lazy" />
+                        <button
+                          type="button"
+                          className="cpp-gal-del"
+                          onClick={() => removeGalleryImage(img.id)}
+                          disabled={galleryBusy}
+                          aria-label={tr("Remove this photo")}
+                          title={tr("Remove")}
+                        >✕</button>
+                        <input
+                          type="text"
+                          className="cpp-gal-caption"
+                          placeholder={tr("Add a caption…")}
+                          defaultValue={img.caption || ''}
+                          maxLength={120}
+                          onBlur={(e) => saveGalleryCaption(img.id, e.target.value)}
+                        />
+                      </div>
+                    ))}
+
+                    {gallery.length < GALLERY_MAX && (
+                      <label className="cpp-gal-add" data-busy={galleryBusy ? '1' : undefined}>
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          onChange={onGalleryFile}
+                          disabled={galleryBusy}
+                          hidden
+                        />
+                        <span className="cpp-gal-add-ic">{galleryBusy ? '…' : '+'}</span>
+                        <span className="cpp-gal-add-tx">{galleryBusy ? tr('Uploading…') : tr('Add photo')}</span>
+                      </label>
+                    )}
+                  </div>
+
+                  <div className="cpp-gal-foot">
+                    <span>{gallery.length} / {GALLERY_MAX} {tr("photos")}</span>
+                    {galleryError && <span className="cpp-gal-err">{galleryError}</span>}
+                  </div>
+                </div>
+
+                <div className="cpp-toggles">
+                  <label className="cpp-toggle">
+                    <input type="checkbox" className="ui-checkbox" checked={!!form.acceptingStudents}
+                           onChange={e => setForm(f => ({ ...f, acceptingStudents: e.target.checked }))} />
+                    <span className="cpp-toggle-text">
+                      <strong className="cpp-toggle-title">{tr("I am taking new students")}</strong>
+                      <span className="cpp-toggle-sub">{tr("Shows an \"open to students\" badge. Turn it off when you are full.")}</span>
+                    </span>
+                  </label>
+                  <label className="cpp-toggle" id="cp-directory-toggle">
+                    <input type="checkbox" className="ui-checkbox" checked={!!form.publicListed}
+                           onChange={e => setForm(f => ({ ...f, publicListed: e.target.checked }))} />
+                    <span className="cpp-toggle-text">
+                      <strong className="cpp-toggle-title">{tr("List me in the public coach directory")}</strong>
+                      <span className="cpp-toggle-sub">
+                        Off by default. Your page only goes live once you are
+                        verified by the Nexus team AND this is on.
+                      </span>
+                    </span>
+                  </label>
+                </div>
               </div>
-              {/* Members (not the head) can ask to leave and go independent. */}
-              {!academyInfo.isOwner && (
-                academyInfo.leaveRequested ? (
-                  <div className="cp-academy-pending">{tr("⏳ Your request to become an individual coach is pending with the academy.")}</div>
-                ) : (
-                  <button className="btn-ghost" style={{ marginTop: 12 }} onClick={requestLeaveAcademy}>
-                    {tr("Become an individual coach")}
-                  </button>
-                )
-              )}
+              <div className="cpp-actions">
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setEditing(false)} disabled={saving}>{tr("Cancel")}</button>
+                <button type="button" className="ui-btn ui-btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : '✓ Save changes'}</button>
+              </div>
             </div>
-          ) : COACH_FREE_PROMO ? null : (
-            // COACH FREE PROMO (2026-11-26): nothing to manage while every coach is free.
-            <div style={{ marginTop: 16 }}>
-              <Link to="/coach/subscription" className="btn-primary">{tr("Manage subscription")}</Link>
+          ) : (
+            <div className="cpp-rows">
+              <Row label={tr("Name")}>{p.coachName || NOT_SET}</Row>
+              <Row label={tr("Country")}>{p.coachCountry || NOT_SET}</Row>
+              <Row label={tr("Coach type")}>{isAcademy ? tr('Academy') : tr('Individual')}</Row>
+              {isAcademy && <Row label={tr("Academy")}>{p.academyName || NOT_SET}</Row>}
+              <Row label={tr("Specialization")}>{p.specialization || NOT_SET}</Row>
+              {/* "Rate", not "Hourly rate" — hourly, monthly, or both. */}
+              <Row label={tr("Rate")}>{rate || NOT_SET}</Row>
+              <Row label={tr("Bio")}>
+                {p.bio ? <CoachProse html={p.bio} /> : NOT_SET}
+              </Row>
+              {/* User.chessTitle — granted by an approved title claim. */}
+              <Row label={tr("FIDE title")}>
+                {myTitle
+                  ? <span className="cpp-title-badge">{myTitle}</span>
+                  : <>{NOT_SET} · <Link className="ui-link" to="/settings?tab=profile">{tr("claim your title")}</Link></>}
+              </Row>
+              <Row label={tr("Ratings")}>
+                {(p.fideRating || p.lichessRating || p.chessComRating)
+                  ? [
+                      p.fideRating && tr("FIDE {fideRating}", { fideRating: p.fideRating }),
+                      p.lichessRating && tr("Lichess {lichessRating}", { lichessRating: p.lichessRating }),
+                      p.chessComRating && tr("Chess.com {chessComRating}", { chessComRating: p.chessComRating }),
+                    ].filter(Boolean).join(' · ')
+                  : NOT_SET}
+              </Row>
+              <Row label={tr("Years teaching")}>{p.experienceYears ?? NOT_SET}</Row>
+              <Row label={tr("Languages")}>
+                {(p.languages || []).length ? p.languages.join(', ') : NOT_SET}
+              </Row>
+              <Row label={tr("Teaches")}>
+                {(p.teaches || []).length
+                  ? p.teaches.map(t => t[0].toUpperCase() + t.slice(1)).join(', ')
+                  : NOT_SET}
+              </Row>
+              <Row label={tr("Achievements")}>
+                {p.coachAchievements ? <CoachProse html={p.coachAchievements} /> : NOT_SET}
+              </Row>
+              {/* Both gates are shown: a coach who ticked "list me" and is still
+                  unverified would otherwise wonder why their page 404s. */}
+              <Row label={tr("Public page")}>
+                {!p.publicListed
+                  ? <span className="cpp-not-set">{tr("Not listed — turn it on in Edit profile")}</span>
+                  : !p.verified
+                    ? <span className="cpp-tone" data-tone="warning">{tr("Waiting for verification by the Nexus team")}</span>
+                    : (
+                      <span className="cpp-link-row">
+                        <code className="cpp-url">{`${window.location.origin}/coaches/${p.coachCode}`.replace(/^https?:\/\//, '')}</code>
+                        <a className="cpp-code-btn" href={`/coaches/${p.coachCode}`} target="_blank" rel="noreferrer">{tr("View")}</a>
+                      </span>
+                    )}
+              </Row>
+              <Row label={tr("Coach code")}>
+                {p.coachCode ? (
+                  <span className="cpp-code">
+                    <span className="cpp-code-text">{p.coachCode}</span>
+                    <button type="button" className="cpp-code-btn" onClick={copyCode}>{codeCopied ? tr('✓ Copied') : tr('Copy')}</button>
+                  </span>
+                ) : NOT_SET}
+              </Row>
+              <Row label={tr("Student invite link")}>
+                {p.coachCode ? (
+                  <span className="cpp-link-row">
+                    <code className="cpp-url">{joinLink.replace(/^https?:\/\//, '')}</code>
+                    <button type="button" className="cpp-code-btn" onClick={copyJoinLink}>{joinCopied ? tr('✓ Copied') : tr('🔗 Copy')}</button>
+                    <span className="cpp-link-note">{tr("Send this to a student or parent. They ask to join, and you approve.")}</span>
+                  </span>
+                ) : NOT_SET}
+              </Row>
+              <Row label={tr("Verification")}>
+                {p.verified
+                  ? <span className="cpp-tone" data-tone="success">{tr("🎓 Verified by the Nexus team")}</span>
+                  : <span className="cpp-tone" data-tone="warning">{tr("⏳ Awaiting verification")}</span>}
+              </Row>
+              {p.socialUsername && (
+                <Row label={tr("Social")}>{SOCIAL_LABEL[p.socialPlatform] || p.socialPlatform} · @{p.socialUsername}</Row>
+              )}
+              {p.onboardedAt && (
+                <Row label={tr("Coaching since")}>{new Date(p.onboardedAt).toLocaleDateString()}</Row>
+              )}
+              {/* The directory switch only exists inside Edit profile, so offer a
+                  button that opens the form right at it. */}
+              <Row label={tr("Coach directory")}>
+                {p.publicListed ? (
+                  <span className="cpp-tone" data-tone="success">{tr("✓ Listed in the public coach directory")}</span>
+                ) : (
+                  <span className="cpp-dir">
+                    <span className="cpp-dir-text">
+                      {tr("Not listed. To show in the coach directory, click Edit profile, scroll to the bottom and tick “List me in the public coach directory”.")}
+                    </span>
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => { setJumpToDirectory(true); startEdit(); }}>
+                      {tr("Turn it on →")}
+                    </button>
+                  </span>
+                )}
+              </Row>
             </div>
           )}
         </div>
-      )}
-    </div>
+
+        {/* ── Plan ─────────────────────────────────── */}
+        {!editing && (
+          <div className="cpp-card cpp-rise" data-i="2">
+            <div className="cpp-card-head">
+              <span className="cpp-h-icon" aria-hidden="true">⭐</span>
+              <h2 className="cpp-h2">{tr("Your plan")}</h2>
+            </div>
+            <div className="cpp-rows">
+              <Row label={tr("Plan")}><span className="cpp-cap">{access.plan || 'free'}</span></Row>
+              <Row label={tr("Student limit")}>{access.maxStudents ?? '—'}</Row>
+              {counts && <Row label={tr("Slots remaining")}>{counts.studentsRemaining ?? '—'}</Row>}
+              {access.daysRemaining != null && <Row label={tr("Days remaining")}>{access.daysRemaining}</Row>}
+              {status?.coachSubscription?.sponsoredByAcademy && academyInfo?.academy && (
+                <Row label={tr("Academy")}>
+                  <span className="cpp-tone" data-tone="accent">{tr("🏛️ Member of")} {academyInfo.academy.name}</span>
+                </Row>
+              )}
+              {access.downgraded && !status?.coachSubscription?.sponsoredByAcademy && (
+                <Row label={tr("Status")}>
+                  <span className="cpp-tone" data-tone="warning">{tr("Your paid plan lapsed — you're on the free tier.")}</span>
+                </Row>
+              )}
+            </div>
+            {/* Academy head: a way back into the academy area. */}
+            {academyInfo?.isOwner && academyInfo?.academy && (
+              <div className="cpp-grow">
+                <div className="cpp-grow-text">
+                  <strong className="cpp-strong">{tr("🏛️ You run")} {academyInfo.academy.name}</strong>
+                  <span className="cpp-hint">{tr("Invite coaches, approve them and manage the whole academy.")}</span>
+                </div>
+                <Link to="/academy/overview" className="ui-btn ui-btn-secondary ui-btn-sm">{tr("Open your academy →")}</Link>
+              </div>
+            )}
+
+            {/* Solo coach, in no academy: the upgrade the onboarding page
+                promises ("start as the only coach, upgrade later"). The server
+                creates the academy and head membership (PUT /api/coach/profile). */}
+            {!academyInfo?.academy && !isAcademy && (
+              <div className="cpp-grow" data-open={upgradeOpen ? '1' : undefined}>
+                <div className="cpp-grow-text">
+                  <strong className="cpp-strong">{tr("🏛️ Taking on your first coach?")}</strong>
+                  <span className="cpp-hint">
+                    {tr("Upgrade to a multi-coach academy. You become the head, keep all your students and coach tools, and other coaches join with your academy link.")}
+                  </span>
+                </div>
+                {!upgradeOpen ? (
+                  <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm"
+                          onClick={() => { setUpgradeName(p.academyName || ''); setUpgradeError(''); setUpgradeOpen(true); }}>
+                    {tr("Upgrade to an academy")}
+                  </button>
+                ) : (
+                  <form className="cpp-grow-form" onSubmit={upgradeToAcademy}>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cpp-up-name">{tr("Academy name")}</label>
+                      <input id="cpp-up-name" className="ui-input" value={upgradeName} maxLength={120} autoFocus
+                             placeholder={tr("e.g. Knight Moves Chess Academy")}
+                             onChange={e => { setUpgradeName(e.target.value); setUpgradeError(''); }} />
+                    </div>
+                    {upgradeError && <div className="ui-alert ui-alert-error">⚠️ {upgradeError}</div>}
+                    <div className="cpp-actions">
+                      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setUpgradeOpen(false)} disabled={upgradeBusy}>{tr("Cancel")}</button>
+                      <button type="submit" className="ui-btn ui-btn-primary ui-btn-sm" disabled={upgradeBusy}>
+                        {upgradeBusy ? tr('Setting up…') : tr('Create my academy')}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {status?.coachSubscription?.sponsoredByAcademy && academyInfo?.academy ? (
+              <div className="cpp-academy">
+                <div className="cpp-academy-line">
+                  {tr("🏛️ You were added by")} <strong className="cpp-strong">{academyInfo.academy.name}</strong>
+                  {academyInfo.role && academyInfo.role !== 'coach' ? ` · ${academyInfo.role}` : ''}
+                </div>
+                {academyInfo.academy.planName && (
+                  <div className="cpp-academy-line">
+                    {tr("Plan bought for you:")} <strong className="cpp-strong" data-tone="accent">{academyInfo.academy.planName}</strong>
+                    {academyInfo.academy.planStudentsPerCoach ? tr(" · up to {planStudentsPerCoach} students", { planStudentsPerCoach: academyInfo.academy.planStudentsPerCoach }) : ''}
+                  </div>
+                )}
+                {academyInfo.academy.planFeatures?.length > 0 && (
+                  <ul className="cpp-academy-feats">
+                    {academyInfo.academy.planFeatures.map(f => <li key={f}>✓ {f}</li>)}
+                  </ul>
+                )}
+                <div className="cpp-hint">
+                  {tr("Your academy pays for your subscription — you don't buy a plan yourself.")}
+                </div>
+                {/* Members (not the head) can ask to leave and go independent. */}
+                {!academyInfo.isOwner && (
+                  academyInfo.leaveRequested ? (
+                    <div className="ui-alert ui-alert-warning">{tr("⏳ Your request to become an individual coach is pending with the academy.")}</div>
+                  ) : (
+                    <div className="cpp-actions cpp-actions-start">
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={requestLeaveAcademy}>
+                        {tr("Become an individual coach")}
+                      </button>
+                    </div>
+                  )
+                )}
+              </div>
+            ) : COACH_FREE_PROMO ? null : (
+              // COACH FREE PROMO (2026-11-26): nothing to manage while every coach is free.
+              <div className="cpp-actions cpp-actions-start">
+                <Link to="/coach/subscription" className="ui-btn ui-btn-primary">{tr("Manage subscription")}</Link>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── Testimonial ──────────────────────────────
+            The same testimonial players leave (POST /api/testimonials), so it
+            lands in the same admin list — only the wording speaks to coaches. */}
+        {!editing && (
+          <div className="cpp-rise" data-i="3">
+            <TestimonialCard variant="coach" />
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

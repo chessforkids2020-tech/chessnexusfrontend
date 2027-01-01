@@ -1,0 +1,227 @@
+@reference "../styles/tailwind.css";
+
+/* Settings page — only what the shared .ui-* components don't cover.
+   Tabs (.ui-tablist) and option tiles (.ui-choice) are shared, in ui.css. */
+
+/* ── Layout: side menu + content ──────────────────────────────────────
+
+   Desktop (1025px+): a 232px side menu, sticky, beside the panel. The
+   container widens to 1120px so the panel keeps the width it had before.
+   Below desktop: the menu becomes an even 3-column tile grid above the
+   panel; the group wrappers and lists use display:contents so all nine
+   buttons share ONE grid instead of three ragged ones. */
+
+/* Tighter top than the default .ui-page (24/32/48px, and 56px in portrait
+   to clear the floating ☰): 16 / 20 / 20px. Doubled class — ui.css loads later.
+   The header's bottom gap shrinks on desktop too (40 → 28px). */
+.ui-page.settings-page {
+  @apply pt-4 tablet:pt-5 desktop:pt-5;
+}
+.settings-page .ui-page-header {
+  @apply desktop:mb-7;
+}
+/* Phones/tablets in portrait: UserLayout's floating ☰ sits at the top-left
+   (fixed, left 10px, ~44px wide, top 8–48px). With the smaller top padding the
+   heading would run under it, so the heading starts to the right of it instead.
+   Only the heading moves — the tabs and panels below keep the full width. */
+@media (max-width: 1024px) and (orientation: portrait) {
+  .settings-page .ui-page-header {
+    padding-left: 44px;
+  }
+}
+
+.ui-container.settings-container {
+  @apply max-w-[1120px];
+}
+.settings-layout {
+  @apply flex flex-col gap-5 desktop:grid desktop:grid-cols-[232px_minmax(0,1fr)] desktop:items-start desktop:gap-8;
+}
+
+.settings-nav {
+  @apply grid auto-rows-fr grid-cols-3 gap-1.5
+         desktop:sticky desktop:top-6 desktop:flex desktop:flex-col desktop:gap-6;
+}
+.settings-nav-group,
+.settings-nav-list,
+.settings-nav-list > li {
+  @apply contents desktop:block;
+}
+/* Desktop: each group's items sit in their own soft panel. */
+.settings-nav-list {
+  @apply m-0 list-none p-0
+         desktop:flex desktop:flex-col desktop:gap-0.5 desktop:rounded-lg desktop:border
+         desktop:border-edge desktop:bg-panel/70 desktop:p-1.5;
+}
+
+/* Group title — must read as a LABEL above a box, not as another row:
+   smaller, accent-coloured, in the skin's display font (Cinzel, Orbitron…;
+   Inter under the classic themes), widely spaced, with a rule running out
+   to the right. */
+.settings-nav-label {
+  @apply hidden
+         desktop:m-0 desktop:mb-2 desktop:flex desktop:items-center desktop:gap-2.5 desktop:px-1
+         desktop:text-[10.5px] desktop:font-bold desktop:uppercase desktop:leading-none
+         desktop:tracking-[0.18em] desktop:text-accent;
+  font-family: var(--skin-display, inherit);
+}
+.settings-nav-label::after {
+  @apply desktop:h-px desktop:flex-1 desktop:bg-gradient-to-r desktop:from-accent/40 desktop:to-transparent desktop:content-[''];
+}
+/* Ronin's brush script is illegible as tiny capitals; the skin itself uses
+   spaced Inter for small titles. */
+[data-theme="ronin"] .settings-nav-label {
+  font-family: inherit;
+}
+/* The 8-bit Arcade font is very wide: keep its label to one line. */
+[data-theme="arcade"] .settings-nav-label {
+  @apply desktop:text-[8px] desktop:tracking-[0.1em];
+}
+
+/* Phones/tablets: a tile. Desktop: a full-width menu row with a left bar. */
+.settings-nav-item {
+  @apply relative m-0 flex h-full min-h-11 w-full cursor-pointer items-center justify-center gap-2
+         rounded-md border border-edge bg-panel px-1 py-2 text-center text-small font-semibold
+         leading-snug text-fg-muted transition-colors duration-150
+         hover:border-edge-strong hover:bg-raised hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         desktop:min-h-10 desktop:justify-start desktop:border-transparent desktop:bg-transparent
+         desktop:px-3 desktop:py-2 desktop:text-left desktop:text-body desktop:font-medium desktop:text-fg
+         desktop:hover:border-transparent desktop:hover:bg-raised/70;
+}
+.settings-nav-item[aria-current="true"] {
+  @apply border-accent bg-accent/15 font-semibold text-accent
+         hover:border-accent hover:bg-accent/15 hover:text-accent
+         desktop:border-transparent desktop:bg-accent/12 desktop:hover:border-transparent desktop:hover:bg-accent/12;
+}
+/* Desktop: accent bar on the left edge of the active row. */
+.settings-nav-item[aria-current="true"]::before {
+  @apply desktop:absolute desktop:top-2 desktop:bottom-2 desktop:left-0 desktop:w-[3px] desktop:rounded-full desktop:bg-accent desktop:content-[''];
+}
+
+.settings-panel {
+  @apply min-w-0;
+}
+.ui-card-header.settings-panel-head {
+  @apply items-start gap-1;
+}
+
+/* Sub-section inside a panel ("Need another language?") */
+.settings-subsection {
+  @apply mt-6 flex flex-col gap-2 border-t border-edge pt-5;
+}
+/* Doubled class: page CSS loads before ui.css (see the note there). */
+.ui-section-title.settings-subtitle {
+  @apply text-subheading;
+}
+
+
+/* ── Board / piece swatches ───────────────────────────────────────────── */
+
+.settings-swatch {
+  @apply relative grid shrink-0 grid-cols-2 grid-rows-2 overflow-hidden rounded-sm shadow-[0_2px_8px_rgb(0_0_0/0.35)];
+}
+.settings-swatch-piece {
+  @apply pointer-events-none absolute top-1/2 left-1/2 size-4/5 -translate-x-1/2 -translate-y-1/2 select-none object-contain;
+}
+
+
+/* ── Board / piece option grid ────────────────────────────────────────── */
+
+.settings-option-grid {
+  @apply mt-6 grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-3 tablet:gap-4;
+}
+/* Three per row on phones: a fixed 140px minimum fit only one card on a
+   ~292px-wide card body. */
+.settings-option-grid-board {
+  @apply grid-cols-[repeat(auto-fill,minmax(min(140px,calc((100%-24px)/3)),1fr))];
+}
+
+.settings-option {
+  @apply relative m-0 flex w-full cursor-pointer flex-col items-center gap-2.5 rounded-lg border-2 border-edge
+         bg-panel px-1.5 pt-6 pb-3.5 text-fg transition-colors duration-150 sm:pt-3.5
+         hover:border-accent/40 hover:bg-accent/5 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.settings-option[aria-pressed="true"] {
+  @apply border-accent bg-accent/10 hover:border-accent;
+}
+.settings-option-name {
+  @apply text-center text-caption leading-tight text-fg-muted;
+}
+.settings-option[aria-pressed="true"] .settings-option-name {
+  @apply font-semibold text-accent;
+}
+/* Phones: tiles are ~95px wide, so every tile gets extra top padding (pt-6
+   above) to keep the corner tag clear of the swatch, and rows stay even. */
+.settings-option-default {
+  @apply absolute top-1.5 right-1.5 rounded-sm bg-raised px-1.5 py-px text-[9px] font-semibold uppercase tracking-[0.05em] text-fg-muted;
+}
+.settings-option-tick {
+  @apply absolute right-1.5 bottom-1.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-on-accent;
+}
+
+/* "Active theme: [swatch] Name" strip */
+.settings-current {
+  @apply mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border border-edge bg-canvas/60 px-4 py-3;
+}
+.settings-current-text {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+.settings-current-name {
+  @apply m-0 text-small font-semibold text-fg;
+}
+
+
+/* ── Games: movement speed + preview board ────────────────────────────── */
+
+.settings-movement {
+  @apply flex flex-wrap items-center gap-5;
+}
+.settings-speed-grid {
+  @apply grid min-w-0 flex-[1_1_300px] grid-cols-3 gap-2.5;
+}
+/* Narrow tiles on phones: let the title and sub-line wrap. */
+.settings-speed-grid > .ui-choice {
+  @apply min-w-0 break-words;
+}
+.settings-preview {
+  @apply m-0 mx-auto flex flex-none flex-col items-center gap-1.5 sm:mx-0;
+}
+.settings-preview-window {
+  @apply pointer-events-none relative overflow-hidden rounded-md;
+}
+.settings-preview-board {
+  @apply absolute;
+}
+
+
+/* ── Language requests ────────────────────────────────────────────────── */
+
+.settings-chips {
+  @apply mt-2 flex flex-wrap gap-2;
+}
+.settings-chip {
+  @apply m-0 inline-flex min-h-9 cursor-pointer items-center rounded-full border border-edge bg-panel px-3.5
+         text-small font-semibold text-fg transition-colors duration-150
+         hover:border-accent/50 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         disabled:cursor-default;
+}
+.settings-chip[aria-pressed="true"] {
+  @apply border-success bg-success/15 text-success hover:border-success hover:text-success;
+}
+.settings-chip:disabled:not([aria-pressed="true"]) {
+  @apply opacity-50;
+}
+.settings-request {
+  @apply mt-3 flex flex-col gap-2 sm:flex-row;
+}
+.settings-request > .ui-input {
+  @apply min-w-0 flex-1;
+}
+.settings-request > .ui-btn {
+  @apply shrink-0;
+}
+.settings-request-msg {
+  @apply mt-3;
+}

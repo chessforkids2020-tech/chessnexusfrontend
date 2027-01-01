@@ -1,0 +1,139 @@
+/* css/monthly-focus-list.css — /monthly-focus (pages/monthlyFocus/
+ * MonthlyFocusList.jsx) in the theme system. Built on the shared .ui-card /
+ * .ui-btn components, so all 5 themes style it.
+ *
+ *   header:  title · sub · active count   |   elite: Create / Manage
+ *   grid:    challenge cards (3 → 2 → 1 columns)
+ *   awards:  badges · what you earn · tips table
+ *
+ * Prefix mfx- / mfxa-: the old mfl- / mfa- rules still load globally with
+ * MonthlyFocusDashboard.css, so new names keep them from leaking in.
+ * Only key things stand out (Live, the main buttons, Champion); the rest is
+ * grey.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes mfx-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.mfx-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.05),transparent_60%)];
+}
+.mfx-wrap { @apply relative mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-3 tablet:px-5 desktop:px-6; }
+
+.mfx-page .ui-card.mfx-state { @apply m-0 flex flex-col items-center gap-3 p-8 text-center text-small text-fg-muted; }
+.mfx-page .ui-card.mfx-state--error { @apply text-danger; }
+.mfx-spinner { @apply size-9 animate-spin rounded-full border-2 border-edge-strong border-t-accent; }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.mfx-head { @apply flex flex-col gap-4 desktop:flex-row desktop:items-end desktop:justify-between; }
+.mfx-head-text { @apply flex flex-col items-start gap-2; }
+.mfx-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.mfx-sub { @apply m-0 max-w-[640px] text-body text-fg-muted; }
+.mfx-count { @apply mt-1 inline-flex items-center gap-2 rounded-full border border-edge bg-raised/60 px-3 py-1 text-small font-semibold text-fg-muted; }
+.mfx-count-dot { @apply size-2 rounded-full bg-success shadow-[0_0_8px_rgb(var(--success-rgb)/0.7)] motion-safe:animate-pulse; }
+.mfx-count--none { @apply font-normal; }
+.mfx-elite { @apply flex flex-col items-start gap-1.5 desktop:items-end; }
+.mfx-elite-note { @apply m-0 text-caption text-fg-subtle; }
+
+/* ── Challenge cards ───────────────────────────────────────────────────── */
+.mfx-grid { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3; }
+.mfx-page .ui-card.mfx-card {
+  @apply flex flex-col overflow-hidden p-0 transition-[transform,box-shadow] duration-200 hover:-translate-y-1
+         hover:shadow-[0_14px_30px_-16px_rgb(var(--accent-rgb)/0.6)] motion-safe:animate-[mfx-rise_0.45s_ease-out_both];
+}
+.mfx-page .ui-card.mfx-card--official { @apply border-t-2 border-t-accent; }
+.mfx-official-badge {
+  @apply mx-4 mt-4 w-fit rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 text-caption font-bold text-accent tablet:mx-5;
+}
+.mfx-card-body { @apply flex flex-1 flex-col gap-3 p-4 tablet:p-5; }
+.mfx-card-status { @apply flex items-center gap-2 pr-8 text-caption; }
+.mfx-status-dot { @apply size-2 rounded-full bg-success shadow-[0_0_8px_rgb(var(--success-rgb)/0.7)]; }
+.mfx-status-text { @apply font-bold uppercase tracking-wider text-success; }
+.mfx-days-left { @apply ml-auto rounded-full bg-raised/60 px-2 py-0.5 font-semibold tabular-nums text-fg-muted; }
+.mfx-card-title { @apply m-0 text-subheading font-bold leading-snug text-fg; }
+.mfx-card-theme { @apply m-0 -mt-1 text-small text-fg-muted; }
+.mfx-locked-note { @apply rounded-lg border border-edge bg-raised/40 px-3 py-2 text-caption text-fg-muted; }
+.mfx-locked-note strong { @apply font-semibold text-fg; }
+
+.mfx-card-progress { @apply flex flex-col gap-1.5; }
+.mfx-progress-row { @apply flex items-center justify-between gap-2 text-caption; }
+.mfx-prog-label { @apply font-semibold text-fg-muted; }
+.mfx-prog-running { @apply text-fg-muted; }
+.mfx-progress { @apply block h-1.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised; }
+.mfx-progress::-webkit-progress-bar { @apply bg-raised; }
+.mfx-progress::-webkit-progress-value { @apply rounded-full bg-accent; }
+.mfx-progress::-moz-progress-bar { @apply rounded-full bg-accent; }
+
+.mfx-card-types { @apply flex flex-wrap gap-1.5; }
+.mfx-type-pill { @apply rounded-full border border-edge bg-raised/50 px-2 py-0.5 text-caption font-medium text-fg-muted; }
+.mfx-card-xp { @apply mt-auto text-caption text-fg-subtle; }
+.mfx-card-xp strong { @apply font-semibold text-fg-muted; }
+
+.mfx-card-footer { @apply border-t border-edge p-4 tablet:px-5; }
+/* Locked challenge: a note, not a button — there is nothing to open. */
+.mfx-enter-btn-locked {
+  @apply flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-edge-strong px-3 py-2 text-center text-small font-semibold leading-snug text-fg-muted;
+}
+
+/* ── Empty ─────────────────────────────────────────────────────────────── */
+.mfx-page .ui-card.mfx-empty { @apply flex flex-col items-center gap-2 px-6 py-12 text-center; }
+.mfx-empty-icon { @apply mb-2 text-[48px] leading-none; }
+.mfx-empty-title { @apply m-0 text-heading font-bold text-fg; }
+.mfx-empty-text { @apply m-0 mb-4 max-w-[420px] text-body text-fg-muted; }
+
+/* ── Awards ────────────────────────────────────────────────────────────── */
+.mfx-page .ui-card.mfx-awards { @apply flex flex-col gap-7 p-5 tablet:p-7; }
+.mfxa-title-row { @apply flex items-center gap-4 pr-8; }
+.mfxa-trophy-icon { @apply grid size-12 shrink-0 place-items-center rounded-xl border border-accent/30 bg-accent/10 text-[26px] leading-none; }
+.mfxa-main-title { @apply m-0 text-heading font-extrabold leading-tight text-fg; }
+.mfxa-subtitle { @apply m-0 mt-1 text-small text-fg-muted; }
+
+.mfxa-block { @apply flex flex-col gap-3; }
+.mfxa-block-title { @apply m-0 text-subheading font-bold text-fg; }
+.mfxa-block-sub { @apply m-0 -mt-1 text-small text-fg-muted; }
+
+/* Badges */
+.mfxa-badges-list { @apply grid grid-cols-1 gap-2 tablet:grid-cols-2; }
+.mfxa-badge-row { @apply flex items-center gap-3 rounded-lg border border-edge bg-raised/30 px-3 py-2.5; }
+.mfxa-badge-row-champion { @apply border-accent/40 bg-accent/10 tablet:col-span-2; }
+.mfxa-badge-icon { @apply grid size-10 shrink-0 place-items-center rounded-lg bg-raised text-[20px] leading-none; }
+.mfxa-badge-row-champion .mfxa-badge-icon { @apply bg-accent/15; }
+.mfxa-badge-info { @apply flex min-w-0 flex-1 flex-col; }
+.mfxa-badge-name { @apply text-body font-bold text-fg; }
+.mfxa-badge-req { @apply text-caption text-fg-muted; }
+.mfxa-badge-tag { @apply shrink-0 rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-caption font-semibold text-fg-muted max-tablet:hidden; }
+.mfxa-tag-trophy { @apply border-accent/40 bg-accent/15 text-accent; }
+
+/* What you earn */
+.mfxa-rewards-grid { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-4; }
+.mfxa-reward-card { @apply flex flex-col gap-1.5 rounded-lg border border-edge bg-raised/30 p-4; }
+.mfxa-reward-top { @apply mb-1 text-[28px] leading-none; }
+.mfxa-reward-name { @apply text-body font-bold text-fg; }
+.mfxa-reward-desc { @apply text-caption leading-relaxed text-fg-muted; }
+
+/* Tips table. On phones each tip becomes a stacked row (icon | tip, what to
+   do, reward) instead of a table you have to scroll sideways. */
+.mfxa-tips-table-wrap { @apply overflow-hidden rounded-lg border border-edge; }
+.mfxa-tips-table { @apply w-full border-collapse text-left text-small; }
+.mfxa-tips-table th { @apply border-b border-edge bg-raised/50 px-3 py-2.5 text-caption font-bold uppercase tracking-wider text-fg-subtle; }
+.mfxa-tips-table td { @apply border-b border-edge px-3 py-2.5 align-middle text-fg-muted; }
+.mfxa-tips-table tbody tr:last-child td { @apply border-b-0; }
+.mfxa-th-icon, .mfxa-td-icon { @apply w-10 text-center; }
+.mfxa-td-icon { @apply text-[18px]; }
+.mfxa-td-tip strong { @apply font-semibold text-fg; }
+.mfxa-td-reward { @apply whitespace-nowrap font-semibold text-fg; }
+.mfxa-reward-trophy { @apply text-accent; }
+
+@media (max-width: 640px) {
+  .mfxa-tips-table thead { @apply hidden; }
+  .mfxa-tips-table tbody tr { @apply grid grid-cols-[40px_1fr] border-b border-edge py-2 last:border-b-0; }
+  .mfxa-tips-table td { @apply col-start-2 border-0 px-2 py-0.5; }
+  .mfxa-tips-table td.mfxa-td-icon { @apply col-start-1 row-span-3 row-start-1 w-auto self-center px-0; }
+  .mfxa-td-reward { @apply whitespace-normal; }
+}

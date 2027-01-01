@@ -1,0 +1,106 @@
+/* css/assignment-review.css — components/coach/AssignmentReview.jsx
+ *
+ * "Show assignment": board on the left, students and their answers on the
+ * right. Theme tokens only, so it follows whichever theme is active.
+ * Student moves are accent-coloured, Stockfish replies grey.
+ */
+@reference "../styles/tailwind.css";
+
+@keyframes car-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes car-pop  { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+.car-backdrop {
+  @apply fixed inset-0 z-[5000] flex items-start justify-center overflow-y-auto bg-black/75 p-3 backdrop-blur-sm max-desktop:portrait:pt-14 tablet:items-center tablet:p-4
+         motion-safe:animate-[car-fade_0.2s_ease-out];
+}
+.car-modal {
+  @apply my-auto flex max-h-[94vh] max-desktop:portrait:max-h-[calc(100dvh-4.5rem)] w-full max-w-[940px] flex-col gap-4 overflow-y-auto rounded-2xl border border-edge-strong bg-panel p-4 font-sans text-fg shadow-pop
+         tablet:p-5 motion-safe:animate-[car-pop_0.25s_ease-out];
+}
+.car-head { @apply flex items-start justify-between gap-3; }
+.car-head-text { @apply min-w-0; }
+.car-title { @apply break-words text-subheading font-extrabold text-fg; }
+.car-sub { @apply mt-0.5 text-small text-fg-muted; }
+.car-close {
+  @apply grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-edge bg-transparent text-[15px] text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+
+.car-body { @apply flex flex-col items-start gap-5 desktop:flex-row; }
+.car-left { @apply flex w-full flex-col items-center desktop:w-auto desktop:shrink-0; }
+.car-board { @apply overflow-hidden rounded-lg shadow-card; }
+.car-right { @apply w-full min-w-0 flex-1; }
+
+/* replay */
+.car-nav { @apply mt-3 flex items-center justify-center gap-1.5; }
+.car-nav-btn {
+  @apply grid h-8 min-w-9 cursor-pointer place-items-center rounded-lg border border-edge bg-raised px-2 font-sans text-small text-fg-muted
+         transition-colors duration-150 hover:border-accent/50 hover:text-accent disabled:cursor-default disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-fg-muted;
+}
+.car-nav-info { @apply min-w-24 text-center text-small font-semibold text-fg tabular-nums; }
+.car-nav-of { @apply text-fg-subtle; }
+
+/* labels + lists */
+.car-label { @apply mb-1.5 flex flex-wrap items-center gap-2 text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle; }
+.car-items-wrap { @apply mt-4 w-full; }
+.car-items { @apply flex flex-col gap-1.5; }
+.car-item,
+.car-student {
+  @apply cursor-pointer rounded-lg border border-edge bg-raised/50 px-3 py-2 text-left font-sans text-small text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.car-item[data-on],
+.car-student[data-on] { @apply border-accent/60 bg-accent/12 font-bold text-accent hover:text-accent; }
+.car-item-hint { @apply text-caption font-normal text-fg-subtle; }
+
+.car-students { @apply mb-3 flex max-h-48 flex-col gap-1.5 overflow-y-auto; }
+.car-student { @apply flex justify-between gap-2; }
+.car-student-name { @apply truncate; }
+.car-student-mark { @apply shrink-0 text-caption text-fg-subtle; }
+.car-student-mark[data-done] { @apply text-success; }
+
+.car-answer { @apply border-t border-edge pt-3; }
+
+.car-muted { @apply text-small text-fg-muted; }
+.car-tiny { @apply mt-1.5 text-caption; }
+.car-center { @apply text-center; }
+.car-gap { @apply mt-3; }
+.car-strong { @apply text-fg; }
+
+.car-verdict { @apply mb-2; }
+.car-pill {
+  @apply inline-flex items-center rounded-full px-2 py-0.5 text-caption font-bold tracking-normal;
+}
+.car-pill[data-tone="ok"] { @apply bg-success/15 text-success; }
+.car-pill[data-tone="no"] { @apply bg-danger/15 text-danger; }
+
+.car-moves { @apply flex flex-wrap gap-1.5; }
+.car-move {
+  @apply cursor-pointer rounded-md border border-edge bg-raised px-2 py-0.5 font-mono text-caption tracking-normal text-fg
+         transition-colors duration-150 hover:border-edge-strong;
+}
+.car-move[data-by="student"] { @apply border-accent/45 text-accent; }
+.car-move[data-by="engine"]  { @apply text-fg-muted; }
+.car-move[data-on] { @apply border-accent bg-accent text-on-accent; }
+
+.car-legend { @apply flex flex-wrap items-center gap-x-1.5 gap-y-1; }
+.car-dot[data-by="student"] { @apply text-accent; }
+.car-dot[data-by="engine"]  { @apply ml-3 text-fg-subtle; }
+
+.car-chip {
+  @apply mr-1 inline-flex rounded-md px-1.5 py-0.5 font-mono text-caption tracking-normal;
+}
+.car-chip[data-tone="ok"] { @apply bg-success/15 text-success; }
+.car-chip[data-tone="no"] { @apply bg-danger/12 text-danger; }
+.car-answer-chip {
+  @apply inline-flex rounded-md border border-success/35 bg-success/10 px-2 py-0.5 font-mono text-caption tracking-normal text-success;
+}
+
+.car-try { @apply flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-edge py-1.5 text-small; }
+.car-try-moves { @apply inline-flex flex-wrap; }
+
+/* time spent: neutral, not pass/fail */
+.car-time-summary { @apply mb-3 flex flex-wrap items-center gap-1.5 border-b border-edge pb-2.5; }
+.car-time {
+  @apply inline-flex items-center rounded-full border border-edge bg-raised px-2 py-0.5 text-caption font-bold normal-case tracking-normal text-fg-muted;
+}

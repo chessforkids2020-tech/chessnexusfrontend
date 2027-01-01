@@ -7,7 +7,7 @@ import { introOf, holdThen, later, INTRO_MOVE_MS } from '../../utils/puzzleIntro
 import io from 'socket.io-client';
 import api from '../../api';
 import PlayerName from '../../components/PlayerName';
-import './TeamRacePuzzle.css';
+import '../../css/team-race.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // Module-level cache to persist across component remounts
@@ -36,7 +36,7 @@ function TeamRacePuzzle() {
   const [score, setScore] = useState(0);
   const [duration, setDuration] = useState(0);
   const [timeLeft, setTimeLeft] = useState(0);
-  const [pointsPerPuzzle, setPointsPerPuzzle] = useState(10);
+  const [, setPointsPerPuzzle] = useState(10);
   const [teamName, setTeamName] = useState('');
   const [position, setPosition] = useState(0);
   const [socket, setSocket] = useState(null);
@@ -54,46 +54,32 @@ function TeamRacePuzzle() {
   const [playerLeaderboard, setPlayerLeaderboard] = useState([]);
   const [myUserId, setMyUserId] = useState('');
   const [playerLbPage, setPlayerLbPage] = useState(0);
-  const [boardWidth, setBoardWidth] = useState(450);
-
-  // Calculate responsive board width
-  const calculateResponsiveBoardWidth = () => {
-    const screenWidth = window.innerWidth;
-    const screenHeight = window.innerHeight;
-    
-    // Account for sidebar and padding (approximately 620px for sidebars + padding)
-    const availableWidth = screenWidth - (screenWidth >= 1024 ? 620 : 0);
-    
-    // For mobile/small screens (< 768px)
-    if (screenWidth < 768) {
-      // Use 95% of available width, but cap between 280px and 400px
-      return Math.min(Math.max(availableWidth * 0.95, 280), 400);
-    }
-    
-    // For tablets (768px - 1024px)
-    if (screenWidth < 1024) {
-      // Use 75% of available width, cap at 550px
-      return Math.min(availableWidth * 0.75, 550);
-    }
-    
-    // For desktop/laptops (> 1024px)
-    // Use 70% of available width, cap at 750px
-    return Math.min(availableWidth * 0.7, 750);
-  };
-
-  // Shrink to fit only when the viewport is genuinely too small for the user's
-  // chosen size. We no longer overwrite their size on every resize event — the
-  // size is shared app-wide now, so clobbering it here would undo a deliberate drag.
+  // Board size. Phones + iPads (<= 1024px, stacked): edge to edge, sized from
+  // the viewport (85% of the height keeps the timer visible). Desktop: the
+  // board fills its middle column, capped by the screen height. The default
+  // board draws a coordinate gutter (b·1.0275 + 2), so solve for the total.
+  const [viewport, setViewport] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  const isMobile = viewport.w <= 1024;
+  const boardRoomRef = useRef(null);
+  const [boardRoom, setBoardRoom] = useState(0);
   useEffect(() => {
-    const handleResize = () => {
-      const fit = calculateResponsiveBoardWidth();
-      setBoardWidth((cur) => (cur > fit ? fit : cur));
-    };
-    handleResize();
-
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
+    const update = () => setViewport({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => { window.removeEventListener('resize', update); window.removeEventListener('orientationchange', update); };
   }, []);
+  useEffect(() => {
+    const el = boardRoomRef.current;
+    if (isMobile || !el) return;
+    const measure = () => setBoardRoom(el.clientWidth);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  });
+  const boardWidth = isMobile
+    ? Math.max(260, Math.min(viewport.w, Math.floor(viewport.h * 0.85)))
+    : Math.max(300, Math.min(820, Math.floor(((boardRoom || 560) - 2) / 1.0275), Math.floor((viewport.h - 60) / 1.0275)));
 
   useEffect(() => {
     // CRITICAL: Use module-level cache to prevent infinite loop across remounts
@@ -163,10 +149,10 @@ function TeamRacePuzzle() {
       }
     });
 
-    newSocket.on('error', (error) => {
+    newSocket.on('error', () => {
     });
 
-    newSocket.on('connect_error', (error) => {
+    newSocket.on('connect_error', () => {
     });
 
     // Fallback: Start race after 3 seconds even if socket doesn't connect
@@ -180,7 +166,6 @@ function TeamRacePuzzle() {
     newSocket.on('teamRaceFinished', (data) => {
       if (data.raceId === raceId) {
         handleFinish();
-      } else {
       }
     });
 
@@ -189,13 +174,6 @@ function TeamRacePuzzle() {
       if (data.success) {
         setScore(data.currentScore);
       }
-    });
-
-    newSocket.on('puzzleSubmitError', (data) => {
-    });
-
-    // Optimized: Receive real-time score updates from other players
-    newSocket.on('teamScoreUpdate', (data) => {
     });
 
     // Listen for live leaderboard updates
@@ -250,8 +228,7 @@ function TeamRacePuzzle() {
       const res = await api.get(`/api/team-race/${raceId}/leaderboard`);
       setLiveLeaderboard(res.data.leaderboard || []);
       setPlayerLeaderboard(res.data.playerLeaderboard || []);
-    } catch (err) {
-    }
+    } catch { /* ignore */ }
   };
 
   
@@ -456,11 +433,10 @@ function TeamRacePuzzle() {
               to: userMoveUCI.slice(2,4),
               promotion: userMoveUCI.length > 4 ? userMoveUCI[4] : undefined
             }, { sloppy: true });
-          } catch (err) {
+          } catch {
             try {
               mUser = resumedGame.move(userMoveUCI, { sloppy: true });
-            } catch (e) {
-            }
+            } catch { /* ignore */ }
           }
           if (mUser) lastMoveData = { from: mUser.from, to: mUser.to };
 
@@ -470,8 +446,7 @@ function TeamRacePuzzle() {
             try { 
               const mOpp = resumedGame.move(solution[oppIndex], { sloppy: true }); 
               if (mOpp) lastMoveData = { from: mOpp.from, to: mOpp.to };
-            } catch (e) { 
-            }
+            } catch { /* ignore */ }
           }
         }
 
@@ -497,14 +472,14 @@ function TeamRacePuzzle() {
         // the opponent's turn if the last resume move had no opponent response to follow.
         setPlayerColor(playerSide);
         setCurrentPuzzleIndex(index);
-      } catch (err) {
+      } catch {
         // Fall back to loading fresh puzzle on error
         loadPuzzle(index + 1, puzzleList);
         return;
       }
     }
     
-    } catch (err) {
+    } catch {
       // Skip problematic puzzle
       loadPuzzle(index + 1, puzzleList);
       return;
@@ -549,7 +524,7 @@ function TeamRacePuzzle() {
       if (!expectedRaw) return '';
       const pre = new Chess(preMoveFen);
       let m = null;
-      try { m = pre.move(expectedRaw, { sloppy: true }); } catch (_) { m = null; }
+      try { m = pre.move(expectedRaw, { sloppy: true }); } catch { m = null; }
       if (!m && expectedRaw.length >= 4) {
         try {
           m = pre.move({
@@ -557,7 +532,7 @@ function TeamRacePuzzle() {
             to: expectedRaw.slice(2, 4),
             promotion: expectedRaw[4] || undefined
           });
-        } catch (_) { m = null; }
+        } catch { m = null; }
       }
       return m ? (m.from + m.to + (m.promotion || '')).toLowerCase() : '';
     })();
@@ -589,9 +564,7 @@ function TeamRacePuzzle() {
             if (oppMoveResult) {
               setGame(newGame);
               setLastMove({ from: oppMoveResult.from, to: oppMoveResult.to });
-            } else {
             }
-          } else {
           }
         }, 140);
       }
@@ -628,8 +601,7 @@ function TeamRacePuzzle() {
         });
 
         setScore(res.data.currentScore);
-      } catch (err) {
-      }
+      } catch { /* ignore */ }
     }
   };
 
@@ -643,7 +615,7 @@ function TeamRacePuzzle() {
       if (rid) {
         await api.post('/api/team-race/finish', { resultId: rid });
       }
-    } catch (err) {
+    } catch {
       // Ignore errors — race is over regardless
     } finally {
       navigate(`/team-race/${raceId}/results`);
@@ -667,242 +639,156 @@ function TeamRacePuzzle() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const getTimerColor = () => {
-    const percentage = (timeLeft / duration) * 100;
-    if (percentage > 50) return 'var(--color-success)';
-    if (percentage > 20) return 'var(--color-warning)';
-    return 'var(--color-danger)';
+  // ok > 50% · warn > 20% · low (data-urgency on the timer)
+  const timerUrgency = () => {
+    const percentage = duration ? (timeLeft / duration) * 100 : 100;
+    if (percentage > 50) return 'ok';
+    if (percentage > 20) return 'warn';
+    return 'low';
   };
 
-  if (loading) {
-    return (
-      <div className="loading-screen">
-        <div className="loading-spinner"></div>
-        <h2>{tr("Loading race...")}</h2>
+  const stateCard = (body) => (
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap tmr-wrap--narrow">
+        <div className="ui-card tmr-state">{body}</div>
       </div>
-    );
+    </div>
+  );
+
+  if (loading && !startedRef.current) {
+    return stateCard(<>
+      <div className="tmr-spinner" aria-hidden="true" />
+      <h2 className="tmr-state-title">{tr("Starting Team Race...")}</h2>
+      <p>{tr("Connecting to server and loading puzzles")}</p>
+    </>);
+  }
+
+  if (loading) {
+    return stateCard(<><div className="tmr-spinner" aria-hidden="true" /><h2 className="tmr-state-title">{tr("Loading race...")}</h2></>);
   }
 
   if (!puzzles || puzzles.length === 0) {
-    return (
-      <div className="error-screen">
-        <h2>{tr("No puzzles available")}</h2>
-        <button onClick={() => navigate('/team-race')} className="btn-back">
-          {tr("Back to Races")}
-        </button>
-      </div>
-    );
+    if (startedRef.current) {
+      return stateCard(<>
+        <div className="tmr-spinner" aria-hidden="true" />
+        <h2 className="tmr-state-title">{tr("Loading puzzles...")}</h2>
+        <p>{tr("Race started, waiting for puzzle data")}</p>
+      </>);
+    }
+    return stateCard(<>
+      <h2 className="tmr-state-title">{tr("No puzzles available")}</h2>
+      <button type="button" onClick={() => navigate('/team-race')} className="ui-btn ui-btn-secondary">{tr("Back to Races")}</button>
+    </>);
   }
 
-  const effectivePuzzles = puzzles.length > 0 ? puzzles : puzzlesRef.current;
-  const currentPuzzle = effectivePuzzles[currentPuzzleIndex];
-  const currentPuzzleDoc = currentPuzzle?.puzzleDoc || currentPuzzle;
-  const progress = effectivePuzzles.length > 0 ? ((currentPuzzleIndex + 1) / effectivePuzzles.length) * 100 : 0;
+  const medal = (i) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`);
+  const teamsSorted = [...liveLeaderboard].sort((a, b) => b.totalScore - a.totalScore);
+  const PL_PER_PAGE = 10;
+  const plTotal = Math.max(1, Math.ceil(playerLeaderboard.length / PL_PER_PAGE));
+  const safePlPage = Math.min(playerLbPage, plTotal - 1);
+  const pageLb = playerLeaderboard.slice(safePlPage * PL_PER_PAGE, safePlPage * PL_PER_PAGE + PL_PER_PAGE);
+  const myRankIdx = myUserId ? playerLeaderboard.findIndex(p => String(p.userId) === myUserId) : -1;
+  const myOnPage = pageLb.some(p => String(p.userId) === myUserId);
+  const myPlayer = myRankIdx >= 0 ? playerLeaderboard[myRankIdx] : null;
 
-  if (effectivePuzzles.length === 0 && startedRef.current) {
-    return (
-      <div style={{ 
-        padding: '40px', 
-        textAlign: 'center', 
-        background: 'var(--color-bg)', 
-        minHeight: '100vh', 
-        color: 'var(--color-text)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>
-        <div style={{ fontSize: '48px', marginBottom: '20px' }}>♟️</div>
-        <div style={{ fontSize: '24px', marginBottom: '10px' }}>{tr("Loading puzzles...")}</div>
-        <div style={{ fontSize: '16px', color: '#C0C0C0' }}>{tr("Race started, waiting for puzzle data")}</div>
-      </div>
-    );
-  }
+  const leaderboards = (
+    <div className="tmr-race-lbs">
+      <section className="ui-card tmr-table-card">
+        <h3 className="tmr-card-title">{tr("🏆 Team Leaderboard")}</h3>
+        <table className="tmr-table tmr-table--compact">
+          <thead><tr><th>#</th><th>{tr("Team")}</th><th className="tmr-num">{tr("Pts")}</th><th className="tmr-num">{tr("Active")}</th></tr></thead>
+          <tbody>
+            {teamsSorted.map((team, index) => (
+              <tr key={team.teamId || index} data-me={team.teamName === teamName ? 'true' : undefined}>
+                <td className="tmr-rank">{medal(index)}</td>
+                <td className="tmr-cell-name">{team.teamName}</td>
+                <td className="tmr-num tmr-score">{team.totalScore}</td>
+                <td className="tmr-num">{team.activePlayers}/{team.totalPlayers}</td>
+              </tr>
+            ))}
+            {liveLeaderboard.length === 0 && <tr><td colSpan="4" className="tmr-empty-cell">{tr("No data yet")}</td></tr>}
+          </tbody>
+        </table>
+      </section>
 
-  if (loading && !startedRef.current) {
-    return (
-      <div style={{ 
-        padding: '40px', 
-        textAlign: 'center', 
-        background: 'var(--color-bg)', 
-        minHeight: '100vh', 
-        color: 'var(--color-text)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center'
-      }}>
-        <div style={{ fontSize: '48px', marginBottom: '20px' }}>♟️</div>
-        <div style={{ fontSize: '24px', marginBottom: '10px' }}>{tr("Starting Team Race...")}</div>
-        <div style={{ fontSize: '16px', color: '#C0C0C0' }}>{tr("Connecting to server and loading puzzles")}</div>
+      <section className="ui-card tmr-table-card">
+        <h3 className="tmr-card-title">🎯 {tr("Top Players")}{playerLeaderboard.length > 0 ? ` (${playerLeaderboard.length})` : ''}</h3>
+        <table className="tmr-table tmr-table--compact">
+          <thead><tr><th>#</th><th>{tr("Player")}</th><th className="tmr-num">{tr("Pts")}</th></tr></thead>
+          <tbody>
+            {pageLb.map((player, i) => (
+              <tr key={player.userId || i} data-me={myUserId && String(player.userId) === myUserId ? 'true' : undefined}>
+                <td className="tmr-rank">{medal(safePlPage * PL_PER_PAGE + i)}</td>
+                <td className="tmr-cell-name"><PlayerName displayName={player.displayName} username={player.username} userId={player.userId} /></td>
+                <td className="tmr-num tmr-score">{player.totalScore}</td>
+              </tr>
+            ))}
+            {myPlayer && !myOnPage && (
+              <tr data-me="true" className="tmr-pinned">
+                <td className="tmr-rank">{medal(myRankIdx)}</td>
+                <td className="tmr-cell-name">📍 <PlayerName displayName={myPlayer.displayName} username={myPlayer.username} userId={myPlayer.userId} /></td>
+                <td className="tmr-num tmr-score">{myPlayer.totalScore}</td>
+              </tr>
+            )}
+            {playerLeaderboard.length === 0 && <tr><td colSpan="3" className="tmr-empty-cell">{tr("No data yet")}</td></tr>}
+          </tbody>
+        </table>
+        {plTotal > 1 && (
+          <div className="tmr-pager">
+            <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" aria-label={tr("‹ Prev")} onClick={() => setPlayerLbPage(p => Math.max(0, p - 1))} disabled={safePlPage === 0}>‹</button>
+            <span className="tmr-pager-info">{safePlPage + 1}/{plTotal}</span>
+            <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" aria-label={tr("Next ›")} onClick={() => setPlayerLbPage(p => Math.min(plTotal - 1, p + 1))} disabled={safePlPage === plTotal - 1}>›</button>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+
+  const info = (
+    <section className="ui-card tmr-race-info">
+      <div className="tmr-timer" data-urgency={timerUrgency()}>
+        <span className="tmr-timer-val">{formatTime(timeLeft)}</span>
+        <span className="tmr-label">{tr("Time Left")}</span>
       </div>
-    );
-  }
+      <dl className="tmr-race-stats">
+        <div><dt>{tr("To Move:")}</dt><dd>{playerColor === 'white' ? `⚪ ${tr('White')}` : `⚫ ${tr('Black')}`}</dd></div>
+        <div><dt>{tr("Your Position:")}</dt><dd>#{position}</dd></div>
+        <div><dt>{tr("Your Points:")}</dt><dd className="tmr-race-points">{score}</dd></div>
+      </dl>
+      {teamName && <span className="tmr-chip tmr-race-team">👥 {teamName}</span>}
+      <button type="button" onClick={handleSkipPuzzle} className="ui-btn ui-btn-secondary ui-btn-block">
+        {tr("⏭️ Skip Puzzle")}
+      </button>
+    </section>
+  );
+
+  const board = (
+    <Chessboard
+      transitionDuration={RACE_MOVE_MS}
+      position={(game || gameRef.current).fen()}
+      onDrop={handleMove}
+      orientation={playerColor}
+      boardWidth={boardWidth}
+      draggable={true}
+      lastMove={lastMove}
+    />
+  );
 
   return (
-    <div className="team-race-puzzle">
-      {/* Three Column Layout */}
-      <div className="race-three-column-layout">
-        {/* LEFT SIDEBAR - Leaderboard */}
-        <div className="left-sidebar">
-          <div className="leaderboard-panel">
-            <h3 className="leaderboard-title">{tr("🏆 Team Leaderboard")}</h3>
-            <table className="lb-sidebar-table">
-              <thead>
-                <tr>
-                  <th>#</th>
-                  <th>{tr("Team")}</th>
-                  <th>{tr("Pts")}</th>
-                  <th>{tr("Active")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...liveLeaderboard]
-                  .sort((a, b) => b.totalScore - a.totalScore)
-                  .map((team, index) => (
-                    <tr
-                      key={team.teamId || index}
-                      className={team.teamName === teamName ? 'lb-my-row' : ''}
-                    >
-                      <td className="lb-rank">
-                        {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
-                      </td>
-                      <td className="lb-name">{team.teamName}</td>
-                      <td className="lb-score">{team.totalScore}</td>
-                      <td className="lb-players">{team.activePlayers}/{team.totalPlayers}</td>
-                    </tr>
-                  ))}
-                {liveLeaderboard.length === 0 && (
-                  <tr><td colSpan="4" className="lb-empty">{tr("No data yet")}</td></tr>
-                )}
-              </tbody>
-            </table>
-
-            {/* Individual Player Leaderboard */}
-            <div className="individual-leaderboard-panel">
-              {(() => {
-                const PL_PER_PAGE = 10;
-                const plTotal = Math.max(1, Math.ceil(playerLeaderboard.length / PL_PER_PAGE));
-                const safePlPage = Math.min(playerLbPage, plTotal - 1);
-                const pagePlayers = playerLeaderboard.slice(safePlPage * PL_PER_PAGE, safePlPage * PL_PER_PAGE + PL_PER_PAGE);
-                const myRankIdx = myUserId ? playerLeaderboard.findIndex(p => String(p.userId) === myUserId) : -1;
-                const myOnPage = pagePlayers.some(p => String(p.userId) === myUserId);
-                const myPlayer = myRankIdx >= 0 ? playerLeaderboard[myRankIdx] : null;
-                return (
-                  <>
-                    <h3 className="leaderboard-title">🎯 Top Players{playerLeaderboard.length > 0 ? ` (${playerLeaderboard.length})` : ''}</h3>
-                    <table className="lb-sidebar-table">
-                      <thead>
-                        <tr><th>#</th><th>{tr("Player")}</th><th>{tr("Pts")}</th></tr>
-                      </thead>
-                      <tbody>
-                        {pagePlayers.map((player, i) => {
-                          const abs = safePlPage * PL_PER_PAGE + i;
-                          return (
-                            <tr key={player.userId || i} className={myUserId && String(player.userId) === myUserId ? 'lb-my-row' : ''}>
-                              <td className="lb-rank">{abs === 0 ? '🥇' : abs === 1 ? '🥈' : abs === 2 ? '🥉' : `#${abs + 1}`}</td>
-                              <td className="lb-name"><PlayerName displayName={player.displayName} username={player.username} userId={player.userId} /></td>
-                              <td className="lb-score">{player.totalScore}</td>
-                            </tr>
-                          );
-                        })}
-                        {myPlayer && !myOnPage && (
-                          <tr className="lb-my-row lb-pinned-row">
-                            <td className="lb-rank">{myRankIdx === 0 ? '🥇' : myRankIdx === 1 ? '🥈' : myRankIdx === 2 ? '🥉' : `#${myRankIdx + 1}`}</td>
-                            <td className="lb-name">📍 <PlayerName displayName={myPlayer.displayName} username={myPlayer.username} userId={myPlayer.userId} /></td>
-                            <td className="lb-score">{myPlayer.totalScore}</td>
-                          </tr>
-                        )}
-                        {playerLeaderboard.length === 0 && (
-                          <tr><td colSpan="3" className="lb-empty">{tr("No data yet")}</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                    {plTotal > 1 && (
-                      <div className="lb-sidebar-pagination">
-                        <button className="lb-page-btn" onClick={() => setPlayerLbPage(p => Math.max(0, p - 1))} disabled={safePlPage === 0}>‹</button>
-                        <span className="lb-page-info">{safePlPage + 1}/{plTotal}</span>
-                        <button className="lb-page-btn" onClick={() => setPlayerLbPage(p => Math.min(plTotal - 1, p + 1))} disabled={safePlPage === plTotal - 1}>›</button>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          </div>
+    <div className="ui-page tmr-page tmr-page--bare tmr-page--race" data-layout={isMobile ? 'stacked' : 'side'}>
+      {isMobile ? (
+        <div className="tmr-race-stack">
+          {info}
+          <div className="board-fullbleed tmr-board-full">{board}</div>
+          {leaderboards}
         </div>
-
-        {/* MIDDLE - Chessboard */}
-        <div className="middle-board-section">
-          <div className="chessboard-wrapper">
-            <Chessboard
-              transitionDuration={RACE_MOVE_MS}
-              position={(game || gameRef.current).fen()}
-              onDrop={handleMove}
-              orientation={playerColor}
-              boardWidth={boardWidth}
-              draggable={true}
-              lastMove={lastMove}
-            />
-            
-            {/* Resize Handle */}
-          </div>
+      ) : (
+        <div className="tmr-race-grid">
+          {leaderboards}
+          <div ref={boardRoomRef} className="tmr-board-room">{board}</div>
+          {info}
         </div>
-
-        {/* RIGHT SIDEBAR - Info Panel */}
-        <div className="right-sidebar">
-          <div className="info-panel">
-            {/* Timer */}
-            <div className="info-timer" style={{ color: getTimerColor() }}>
-              <span className="timer-icon">⏱️</span>
-              <span className="timer-value">{formatTime(timeLeft)}</span>
-            </div>
-
-            {/* Info Table */}
-            <div className="info-table-container">
-              <table className="info-table">
-                <tbody>
-                  <tr>
-                    <td className="info-table-label">{tr("To Move:")}</td>
-                    <td className="info-table-value">
-                      {playerColor === 'white' ? '⚪ White' : '⚫ Black'}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="info-table-label">{tr("Your Position:")}</td>
-                    <td className="info-table-value">#{position}</td>
-                  </tr>
-                  <tr>
-                    <td className="info-table-label">{tr("Your Points:")}</td>
-                    <td className="info-table-value info-points">{score}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-
-            {/* Skip Button */}
-            <div className="info-skip">
-              <button 
-                onClick={handleSkipPuzzle}
-                className="skip-button"
-                style={{
-                  padding: '10px 20px',
-                  background: 'linear-gradient(135deg, var(--color-danger) 0%, #c82333 100%)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-md)',
-                  color: 'var(--color-text)',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  width: '100%',
-                  transition: 'all 0.3s'
-                }}
-              >
-                {tr("⏭️ Skip Puzzle")}
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
+      )}
     </div>
   );
 }

@@ -1,0 +1,64 @@
+@reference "../styles/tailwind.css";
+
+/* My Reports page — only what the shared .ui-* components don't cover. */
+
+/* Header row: title block on the left, "New report" on the right from sm up;
+   stacked (button full width under the text) on phones. The header's own
+   bottom margin moves to the row so the button lines up with the subtitle. */
+.myrep-top {
+  @apply mb-6 flex flex-col gap-4 tablet:mb-8 desktop:mb-10 sm:flex-row sm:items-end sm:justify-between sm:gap-6;
+}
+.myrep-top > .myrep-header {
+  @apply mb-0 min-w-0;
+}
+.myrep-new {
+  @apply w-full shrink-0 sm:w-auto;
+}
+
+.myrep-spinner {
+  @apply size-6 text-accent;
+}
+
+.myrep-list {
+  @apply m-0 flex list-none flex-col gap-4 p-0 tablet:gap-5;
+}
+
+/* One report */
+.myrep-item {
+  @apply flex flex-col;
+}
+/* Subject and badges share a row; badges wrap under a long subject on
+   phones instead of squeezing it. */
+.myrep-item-head {
+  @apply flex flex-col items-start gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-4;
+}
+.myrep-subject {
+  @apply min-w-0 break-words;
+}
+.myrep-badges {
+  @apply flex shrink-0 flex-wrap gap-2;
+}
+.myrep-date {
+  @apply mt-1.5 block text-fg-muted;
+}
+/* User-written text: keep their line breaks, and break long URLs. */
+.myrep-body {
+  @apply mt-3 whitespace-pre-wrap break-words text-fg-muted;
+}
+
+/* The team's reply: success-tinted panel with a left bar. */
+.myrep-reply {
+  @apply mt-4 rounded-md border-l-[3px] border-success bg-success/10 px-4 py-3 tablet:px-5 tablet:py-4;
+}
+.myrep-reply-head {
+  @apply m-0 mb-1.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-small font-semibold text-success;
+}
+.myrep-reply-date {
+  @apply text-caption font-normal text-fg-muted;
+}
+.myrep-reply-body {
+  @apply m-0 whitespace-pre-wrap break-words text-fg;
+}
+.myrep-waiting {
+  @apply mt-4;
+}

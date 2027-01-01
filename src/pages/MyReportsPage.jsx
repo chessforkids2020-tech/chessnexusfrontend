@@ -1,103 +1,158 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api";
 import SEO from "../components/SEO";
 import { t as tr } from '../i18n/LanguageContext';
+// Modern theme: shared .ui-* components (css/ui.css, loaded globally) plus the
+// few page-only rules in css/my-reports.css.
+import '../css/my-reports.css';
 
 const fmt = (d) =>
   d ? new Date(d).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "";
 
-const STATUS_STYLE = {
-  open: { label: tr("Awaiting reply"), color: "var(--color-warning)", bg: "var(--color-warning-a12)" },
-  replied: { label: tr("Replied"), color: "var(--color-success)", bg: "var(--color-success-a12)" },
-  closed: { label: tr("Closed"), color: "var(--color-text-muted)", bg: "rgba(156,163,175,0.12)" },
+// Badge per report status. Unknown statuses fall back to "open".
+const STATUS = {
+  open: { label: () => tr("Awaiting reply"), badge: "ui-badge-warning" },
+  replied: { label: () => tr("Replied"), badge: "ui-badge-success" },
+  closed: { label: () => tr("Closed"), badge: "" },
 };
 
 export default function MyReportsPage() {
   const [reports, setReports] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [state, setState] = useState("loading"); // 'loading' | 'ready' | 'error'
+
+  const load = useCallback(async (isAlive = () => true) => {
+    setState("loading");
+    try {
+      const res = await api.get("/api/reports/mine");
+      const list = Array.isArray(res.data) ? res.data : [];
+      if (!isAlive()) return;
+      setReports(list);
+      setState("ready");
+      // Mark any unread replies as read so the badge clears. The list keeps
+      // its readByUser=false flag for this visit, so the "New" marker stays
+      // visible until the user leaves the page.
+      list
+        .filter((r) => r.status === "replied" && r.readByUser === false)
+        .forEach((r) => api.put(`/api/reports/${r._id}/read`).catch(() => {}));
+    } catch {
+      // Shown as an error, not as "no reports": a failed request must not
+      // tell someone their reports are gone.
+      if (isAlive()) setState("error");
+    }
+  }, []);
 
   useEffect(() => {
     let alive = true;
-    (async () => {
-      try {
-        const res = await api.get("/api/reports/mine");
-        const list = Array.isArray(res.data) ? res.data : [];
-        if (!alive) return;
-        setReports(list);
-        // Mark any unread replies as read so the badge clears.
-        list
-          .filter((r) => r.status === "replied" && r.readByUser === false)
-          .forEach((r) => api.put(`/api/reports/${r._id}/read`).catch(() => {}));
-      } catch {
-        if (alive) setReports([]);
-      } finally {
-        if (alive) setLoading(false);
-      }
-    })();
+    load(() => alive);
     return () => { alive = false; };
-  }, []);
+  }, [load]);
 
   return (
-    <div style={{ maxWidth: 760, margin: "0 auto", padding: "32px 18px 64px", color: "var(--color-text)", fontFamily: "'Poppins', system-ui, sans-serif" }}>
+    <div className="ui-theme ui-page">
       <SEO title={tr("My Reports — Chess Nexus")} canonical="/my-reports" noIndex />
 
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-        <h1 style={{ fontSize: 28, fontWeight: 800, margin: 0 }}>{tr("📨 My Reports")}</h1>
-        <Link
-          to="/report"
-          style={{ textDecoration: "none", color: "var(--color-accent)", fontWeight: 700, fontSize: 14, padding: "8px 16px", borderRadius: 'var(--radius-lg)', background: "var(--color-accent-a12)", border: "1px solid var(--color-accent-a30)" }}
-        >
-          {tr("+ New report")}
-        </Link>
-      </div>
-      <p style={{ color: "var(--color-text-muted)", fontSize: 14, marginTop: 6 }}>
-        {tr("Your reports and replies from the Chess Nexus team.")}
-      </p>
-
-      {loading ? (
-        <p style={{ color: "var(--color-text-muted)", marginTop: 32 }}>{tr("Loading…")}</p>
-      ) : reports.length === 0 ? (
-        <div style={{ marginTop: 40, textAlign: "center", color: "var(--color-text-muted)" }}>
-          <div style={{ fontSize: 40 }}>📭</div>
-          <p>{tr("You haven't sent any reports yet.")}</p>
-          <Link to="/report" style={{ color: "var(--color-accent)", fontWeight: 700 }}>{tr("Submit a report →")}</Link>
+      <div className="ui-container ui-container-medium">
+        {/* Header text and the "New report" action share a row from sm up. The
+            row is its own wrapper, so .ui-page-header (and a skin's divider
+            under it) keeps its normal column layout. */}
+        <div className="myrep-top">
+          <header className="ui-page-header myrep-header">
+          <p className="ui-eyebrow">{tr("Support")}</p>
+          <h1 className="ui-page-title">{tr("My Reports")}</h1>
+          <p className="ui-page-subtitle">
+            {tr("Your reports and replies from the Chess Nexus team.")}
+          </p>
+          </header>
+          {state === "ready" && reports.length > 0 && (
+            <Link to="/report" className="ui-btn ui-btn-primary myrep-new">
+              {tr("New report")}
+            </Link>
+          )}
         </div>
-      ) : (
-        <div style={{ display: "grid", gap: 14, marginTop: 22 }}>
-          {reports.map((r) => {
-            const st = STATUS_STYLE[r.status] || STATUS_STYLE.open;
-            return (
-              <div
-                key={r._id}
-                style={{ padding: "18px 20px", borderRadius: 'var(--radius-xl)', background: "var(--color-white-a04)", border: "1px solid var(--color-white-a07)" }}
-              >
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{r.subject}</h3>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: st.color, background: st.bg, padding: "4px 12px", borderRadius: 'var(--radius-pill)', whiteSpace: "nowrap" }}>
-                    {st.label}
-                  </span>
-                </div>
-                <div style={{ fontSize: 12, color: "var(--color-text-faint)", marginTop: 4 }}>{fmt(r.createdAt)}</div>
-                <p style={{ marginTop: 10, fontSize: 14.5, lineHeight: 1.6, color: "var(--color-text-muted)", whiteSpace: "pre-wrap" }}>{r.details}</p>
 
-                {r.reply ? (
-                  <div style={{ marginTop: 14, padding: "14px 16px", borderRadius: 'var(--radius-lg)', background: "var(--color-success-a12)", borderLeft: "3px solid var(--color-success)" }}>
-                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--color-success)", marginBottom: 6 }}>
-                      {tr("♟️ Chess Nexus Team replied ·")} {fmt(r.repliedAt)}
+        {state === "loading" && (
+          <div className="ui-card">
+            <div className="ui-empty" role="status">
+              <span className="ui-spinner myrep-spinner" aria-hidden="true" />
+              <p className="ui-text-small">{tr("Loading…")}</p>
+            </div>
+          </div>
+        )}
+
+        {state === "error" && (
+          <div className="ui-card">
+            <div className="ui-empty" role="alert">
+              <span className="ui-empty-icon" aria-hidden="true">⚠️</span>
+              <p className="ui-empty-title">{tr("Couldn't load your reports")}</p>
+              <p className="ui-text-small">{tr("Check your connection and try again.")}</p>
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => load()}>
+                {tr("Try again")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {state === "ready" && reports.length === 0 && (
+          <div className="ui-card">
+            <div className="ui-empty">
+              <span className="ui-empty-icon" aria-hidden="true">📭</span>
+              <p className="ui-empty-title">{tr("You haven't sent any reports yet.")}</p>
+              <p className="ui-text-small">
+                {tr("Found a bug or something that needs our attention? We reply to every report.")}
+              </p>
+              <Link to="/report" className="ui-btn ui-btn-primary">
+                {tr("Submit a Report")}
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {state === "ready" && reports.length > 0 && (
+          <ul className="myrep-list">
+            {reports.map((r) => {
+              const st = STATUS[r.status] || STATUS.open;
+              const isNew = r.status === "replied" && r.readByUser === false;
+              return (
+                <li key={r._id} className="ui-card">
+                  <article className="ui-card-body myrep-item">
+                    <div className="myrep-item-head">
+                      <h2 className="ui-card-title myrep-subject">{r.subject}</h2>
+                      <div className="myrep-badges">
+                        {isNew && <span className="ui-badge ui-badge-accent">{tr("New reply")}</span>}
+                        <span className={`ui-badge ${st.badge}`.trim()}>{st.label()}</span>
+                      </div>
                     </div>
-                    <p style={{ margin: 0, fontSize: 14.5, lineHeight: 1.65, color: "var(--color-text)", whiteSpace: "pre-wrap" }}>{r.reply}</p>
-                  </div>
-                ) : (
-                  <p style={{ marginTop: 12, fontSize: 13, color: "var(--color-text-muted)" }}>
-                    {tr("The team will review this and reply here shortly.")}
-                  </p>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+                    <time className="ui-caption myrep-date" dateTime={r.createdAt}>
+                      {fmt(r.createdAt)}
+                    </time>
+
+                    <p className="ui-text myrep-body">{r.details}</p>
+
+                    {r.reply ? (
+                      <section className="myrep-reply" aria-label={tr("Reply from the Chess Nexus team")}>
+                        <p className="myrep-reply-head">
+                          <span>{tr("Chess Nexus Team replied")}</span>
+                          {r.repliedAt && (
+                            <time className="myrep-reply-date" dateTime={r.repliedAt}>
+                              {fmt(r.repliedAt)}
+                            </time>
+                          )}
+                        </p>
+                        <p className="ui-text myrep-reply-body">{r.reply}</p>
+                      </section>
+                    ) : r.status !== "closed" && (
+                      <p className="ui-hint myrep-waiting">
+                        {tr("The team will review this and reply here shortly.")}
+                      </p>
+                    )}
+                  </article>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

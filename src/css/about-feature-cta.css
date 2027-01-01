@@ -1,0 +1,16 @@
+/* css/about-feature-cta.css — components/marketing/AboutFeatureCTA.jsx
+   Quiet "learn more" links at the foot of an in-app hub page. */
+@reference "../styles/tailwind.css";
+
+.afc {
+  @apply mx-auto mt-8 mb-3.5 text-center leading-[1.8];
+}
+.afc-sep {
+  @apply mx-2.5 text-white/[0.18];
+}
+.afc-link {
+  @apply font-sans text-[12.5px] font-medium text-white/[0.34] no-underline transition-colors duration-200;
+}
+.afc-link:hover {
+  @apply text-white/60;
+}

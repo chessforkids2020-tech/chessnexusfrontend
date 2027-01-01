@@ -23,8 +23,15 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import BookDemoModal from '../BookDemoModal';
 import { startCoachTour } from './CoachTour';
+import '../../css/coach-ui.css';
 import './CoachHelpMenu.css';
 import { t as tr } from '../../i18n/LanguageContext';
+
+const HelpIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>
+  </svg>
+);
 
 // iconOnly: show just "❓" (the coach dashboard's top bar), label kept for
 // screen readers and as the hover tooltip.
@@ -57,13 +64,14 @@ export default function CoachHelpMenu({ iconOnly = false }) {
     <div className="chm-wrap" ref={wrapRef}>
       <button
         type="button"
-        className="btn-ghost"
+        className={iconOnly ? 'cui-icon-btn' : 'ui-btn ui-btn-secondary'}
+        data-on={open ? 'true' : undefined}
         onClick={() => setOpen(v => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
         {...(iconOnly ? { title: tr("Help"), 'aria-label': tr("Help") } : {})}
       >
-        {iconOnly ? '❓' : tr("❓ Help")}
+        {iconOnly ? HelpIcon : tr("❓ Help")}
       </button>
 
       {open && (

@@ -7,17 +7,12 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { Line, Bar } from 'react-chartjs-2';
 import api from '../../api';
 import ExpiryReminder from '../../components/ExpiryReminder';
-import './AcademyDashboard.css';
-import { useChartTheme } from '../../lib/chartTheme';
+import '../../css/academy.css';
+import { useChartTheme, chartBaseOptions } from '../../lib/chartTheme';
+import { withAlpha } from './academyText';
 import { t as tr } from '../../i18n/LanguageContext';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Tooltip, Legend);
-
-const CHART_OPTS = {
-  responsive: true, maintainAspectRatio: false,
-  plugins: { legend: { display: false } },
-  scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
-};
 
 const PERIODS = [
   { key: 'week', label: tr('This week') },
@@ -81,44 +76,70 @@ export default function AcademyDashboard() {
 
   const changePeriod = (p) => { setPeriod(p); load(p); };
 
-  if (loading && !data) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading overview…")}</div></div>;
-  if (err && !data) return <div className="acad-wrap"><div className="acad-error">⚠️ {err}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-wrap">{children}</div>
+    </section>
+  );
+
+  if (loading && !data) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading overview…")}</div>);
+  if (err && !data) return frame(<div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>);
   if (!data) return null;
 
   const { academy, kpis, graphs } = data;
   const grain = graphs?.grain || 'day';
   const labels = (graphs?.students || []).map(p => shortLabel(p.label, grain));
   const col = (arr) => (arr || []).map(p => p.count);
-  const barData = { labels, datasets: [{ label: tr('Students joined'), data: col(graphs?.students), backgroundColor: 'rgba(6,182,212,0.6)', borderRadius: 'var(--radius-sm)' }] };
-  const lineData = { labels, datasets: [{ label: tr('Classes'), data: col(graphs?.classes), borderColor: chartColors.success, backgroundColor: chartColors.successFill, fill: true, tension: 0.3 }] };
-  const activityData = { labels, datasets: [{ label: tr('Activities'), data: col(graphs?.activities), backgroundColor: 'rgba(167,139,250,0.6)', borderRadius: 'var(--radius-sm)' }] };
+  // Canvas colours come from the active theme (Chart.js can't read var()).
+  const c = chartColors;
+  const base = chartBaseOptions(c);
+  const chartOpts = {
+    ...base,
+    plugins: { ...base.plugins, legend: { display: false } },
+    scales: { x: base.scales.x, y: { ...base.scales.y, beginAtZero: true, ticks: { ...base.scales.y.ticks, precision: 0 } } },
+  };
+  const stackedOpts = {
+    ...base,
+    plugins: { ...base.plugins, legend: { display: true, position: 'bottom', labels: { color: c.text, boxWidth: 12, usePointStyle: true, font: { size: 11 } } } },
+    scales: { x: { ...base.scales.x, stacked: true }, y: { ...base.scales.y, stacked: true, beginAtZero: true, ticks: { ...base.scales.y.ticks, precision: 0 } } },
+  };
+  const barData = { labels, datasets: [{ label: tr('Students joined'), data: col(graphs?.students), backgroundColor: withAlpha(c.accent, 0.65), hoverBackgroundColor: c.accent, borderRadius: 6 }] };
+  const lineData = { labels, datasets: [{ label: tr('Classes'), data: col(graphs?.classes), borderColor: c.success, backgroundColor: c.successFill, pointBackgroundColor: c.success, fill: true, tension: 0.3 }] };
+  const activityData = { labels, datasets: [{ label: tr('Activities'), data: col(graphs?.activities), backgroundColor: withAlpha(c.accent2, 0.65), hoverBackgroundColor: c.accent2, borderRadius: 6 }] };
   const fee = graphs?.feeRequests || {};
   const feeData = {
     labels,
     datasets: [
-      { label: tr('Pending'), data: col(fee.pending), backgroundColor: 'rgba(245,158,11,0.7)', stack: 'f' },
-      { label: tr('Paid'), data: col(fee.approved), backgroundColor: 'rgba(16,185,129,0.7)', stack: 'f' },
-      { label: tr('Rejected'), data: col(fee.rejected), backgroundColor: 'rgba(239,68,68,0.6)', stack: 'f' },
+      { label: tr('Pending'), data: col(fee.pending), backgroundColor: withAlpha(c.warning, 0.75), stack: 'f' },
+      { label: tr('Paid'), data: col(fee.approved), backgroundColor: withAlpha(c.success, 0.75), stack: 'f' },
+      { label: tr('Rejected'), data: col(fee.rejected), backgroundColor: withAlpha(c.danger, 0.65), stack: 'f' },
     ],
   };
-  const stackedOpts = { ...CHART_OPTS, plugins: { legend: { display: true, position: 'bottom', labels: { color: 'var(--color-text-muted)', boxWidth: 12, font: { size: 11 } } } }, scales: { x: { stacked: true }, y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } } } };
   const periodLabel = PERIODS.find(p => p.key === period)?.label.toLowerCase() || 'this month';
+  const coachWord = (n) => `${tr("coach")}${n === 1 ? '' : 'es'}`;
 
-  return (
-    <div className="acad-wrap">
-      <div className="acad-head">
-        <div>
-          <h1>🏛️ {academy.name}</h1>
-          <div className="acad-code">{tr("Academy code:")} <strong>{academy.academyCode}</strong></div>
+  const CHARTS = [
+    { key: 'students', icon: '🎓', title: tr("Students joined ("), chart: <Bar data={barData} options={chartOpts} /> },
+    { key: 'classes', icon: '🎥', title: tr("Classes taken ("), chart: <Line data={lineData} options={chartOpts} /> },
+    { key: 'activities', icon: '🏁', title: tr("Coach activities ("), chart: <Bar data={activityData} options={chartOpts} /> },
+    { key: 'fees', icon: '💰', title: tr("Fee requests by status ("), chart: <Bar data={feeData} options={stackedOpts} /> },
+  ];
+
+  return frame(
+    <>
+      <header className="acad-top">
+        <div className="acad-top-text">
+          <h1 className="acad-h1"><span className="acad-h1-icon" aria-hidden="true">🏛️</span>{academy.name}</h1>
+          <p className="acad-sub">{tr("Academy code:")} <strong>{academy.academyCode}</strong></p>
         </div>
-        <div className="acad-period-toggle">
+        <div className="acad-seg" role="group" aria-label={tr("Period")}>
           {PERIODS.map(p => (
-            <button key={p.key} className={period === p.key ? 'is-active' : ''} onClick={() => changePeriod(p.key)}>
+            <button key={p.key} type="button" className="acad-seg-btn" aria-pressed={period === p.key} onClick={() => changePeriod(p.key)}>
               {p.label}
             </button>
           ))}
         </div>
-      </div>
+      </header>
 
       {data.isOwner && periodEnd && (
         <ExpiryReminder
@@ -129,14 +150,15 @@ export default function AcademyDashboard() {
         />
       )}
 
-      {msg && <div className="acad-msg">{msg}</div>}
+      {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
+      {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
 
       {/* New coaches requesting to join — act on the Coaches page */}
       {data.isOwner && data.pendingRequests > 0 && (
-        <div className="acad-req" style={{ borderColor: 'var(--color-accent-a30)', background: 'var(--color-accent-a08)' }}>
+        <div className="acad-req" data-tone="accent">
           <div className="acad-req-row">
-            <span>🔔 <strong>{data.pendingRequests}</strong> {tr("coach")}{data.pendingRequests === 1 ? '' : 'es'} {tr("requesting to join your academy")}</span>
-            <Link to="/academy/coaches" className="acad-req-approve" style={{ textDecoration: 'none' }}>{tr("Review →")}</Link>
+            <span className="acad-req-who">🔔 <strong>{data.pendingRequests}</strong> {coachWord(data.pendingRequests)} {tr("requesting to join your academy")}</span>
+            <Link to="/academy/coaches" className="ui-btn ui-btn-sm ui-btn-primary">{tr("Review →")}</Link>
           </div>
         </div>
       )}
@@ -144,12 +166,12 @@ export default function AcademyDashboard() {
       {/* Coaches who asked to leave (become individual) — review + release */}
       {data.isOwner && leaveReqs.length > 0 && (
         <div className="acad-req">
-          <h3>🔔 {leaveReqs.length} {tr("coach")}{leaveReqs.length === 1 ? '' : 'es'} {tr("asked to become individual")}</h3>
+          <h3 className="acad-req-h">🔔 <strong>{leaveReqs.length}</strong> {coachWord(leaveReqs.length)} {tr("asked to become individual")}</h3>
           {leaveReqs.map(r => (
             <div key={r.id} className="acad-req-row">
-              <span>{r.name} {tr("— wants to leave your academy")}</span>
+              <span className="acad-req-who"><strong>{r.name}</strong> {tr("— wants to leave your academy")}</span>
               <div className="acad-req-btns">
-                <button className="acad-req-approve" onClick={() => releaseCoach(r.coachId, r.name)}>{tr("Release")}</button>
+                <button type="button" className="ui-btn ui-btn-sm ui-btn-secondary" onClick={() => releaseCoach(r.coachId, r.name)}>{tr("Release")}</button>
               </div>
             </div>
           ))}
@@ -166,23 +188,16 @@ export default function AcademyDashboard() {
 
       {/* Graphs */}
       <div className="acad-charts">
-        <div className="acad-chart-card">
-          <h3>{tr("Students joined (")}{periodLabel})</h3>
-          <div className="acad-chart"><Bar data={barData} options={CHART_OPTS} /></div>
-        </div>
-        <div className="acad-chart-card">
-          <h3>{tr("Classes taken (")}{periodLabel})</h3>
-          <div className="acad-chart"><Line data={lineData} options={CHART_OPTS} /></div>
-        </div>
-        <div className="acad-chart-card">
-          <h3>{tr("Coach activities (")}{periodLabel})</h3>
-          <div className="acad-chart"><Bar data={activityData} options={CHART_OPTS} /></div>
-        </div>
-        <div className="acad-chart-card">
-          <h3>{tr("Fee requests by status (")}{periodLabel})</h3>
-          <div className="acad-chart"><Bar data={feeData} options={stackedOpts} /></div>
-        </div>
+        {CHARTS.map(ch => (
+          <div key={ch.key} className="acad-card">
+            <h3 className="acad-h2">
+              <span className="acad-h-icon" aria-hidden="true">{ch.icon}</span>
+              <span>{ch.title.replace(/\s*\($/, '')} <span className="acad-chart-period">· {periodLabel}</span></span>
+            </h3>
+            <div className="acad-chart">{ch.chart}</div>
+          </div>
+        ))}
       </div>
-    </div>
+    </>
   );
 }

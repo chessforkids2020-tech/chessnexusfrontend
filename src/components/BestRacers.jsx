@@ -5,7 +5,6 @@ import PlayerName from './PlayerName';
 import { t as tr } from '../i18n/LanguageContext';
 
 const BestRacers = ({ compact = false }) => {
-  const [timedRacers, setTimedRacers] = useState([]);
   const [arenaRacers, setArenaRacers] = useState([]);
   const [teamRaceRacers, setTeamRaceRacers] = useState([]);
   const [showAllModal, setShowAllModal] = useState(false);
@@ -32,27 +31,12 @@ const BestRacers = ({ compact = false }) => {
     }
   };
 
-  const fetchTopicsRacers = async () => {
-    setModalLoading(true);
-    setModalError(null);
-    setModalTitle('Top 5 Racers — 5 min races (by topic)');
-    try {
-      const res = await api.get('/api/auth/top-racers/by-topic?timeLimit=5');
-      setTopicsRacers(res.data.topics || []);
-    } catch (e) {
-      setModalError(tr('Failed to load racers. Please try again.'));
-      setTopicsRacers([]);
-    } finally {
-      setModalLoading(false);
-    }
-  };
-
   const fetchArenaRacers = async () => {
     setModalLoading(true);
     setModalError(null);
-    setModalTitle('Top 5 Arena Racers — 10 min races (by topic)');
+    setModalTitle('Top 5 Arena Racers — 15 min races (by topic)');
     try {
-      const res = await api.get('/api/auth/top-racers/arena');
+      const res = await api.get('/api/auth/top-racers/arena?timeLimit=15');
       setTopicsRacers(res.data.topics || []);
     } catch (e) {
       setModalError(tr('Failed to load racers. Please try again.'));
@@ -65,19 +49,16 @@ const BestRacers = ({ compact = false }) => {
   useEffect(() => {
     const fetchTopRacers = async () => {
       try {
-        // Fetch 5 minute timed racers (checkmate topic only)
-        const timedResponse = await api.get('/api/auth/top-racers?timeLimit=5&topic=checkmate');
-        setTimedRacers(timedResponse.data.timedRacers || []);
-        
-        // Fetch 10 minute arena racers (checkmate topic only)
-        const arenaResponse = await api.get('/api/auth/top-racers?timeLimit=10&topic=checkmate');
+        // Arena race leaderboard: 15-minute races (checkmate topic only).
+        // The individual (timed) race table was removed — Team + Arena only.
+        const arenaResponse = await api.get('/api/auth/top-racers?timeLimit=15&topic=checkmate');
         setArenaRacers(arenaResponse.data.arenaRacers || []);
         
         // Fetch team race racers (checkmate topic only for dashboard display)
         const teamResponse = await api.get('/api/auth/top-racers?topic=checkmate');
         setTeamRaceRacers(teamResponse.data.teamRaceRacers || []);
       } catch {
-          await fetchTopicsRacers();
+        /* leave the tables empty ("No races yet") */
       } finally {
         setLoading(false);
       }
@@ -138,7 +119,7 @@ const BestRacers = ({ compact = false }) => {
       <div style={compact ? { padding: '4px 0' } : styles.container}>
         {!compact && <h2 style={styles.title}>{tr("🏆 Best Racers (Highest Scores)")}</h2>}
       
-      <div style={compact ? { display: 'grid', gridTemplateColumns: 'repeat(3, minmax(220px, 1fr))', gap: '12px', minWidth: '700px' } : styles.grid}>
+      <div style={compact ? { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' } : styles.grid}>
         {/* Team Race Leaderboard */}
         <div style={compactLeaderboard}>
           <h3 style={{ ...styles.sectionTitle, fontSize: compact ? '14px' : '18px', marginBottom: compact ? '10px' : '16px' }}>{tr("👥 Team Race")}</h3>
@@ -173,40 +154,6 @@ const BestRacers = ({ compact = false }) => {
           </div>
         </div>
 
-        {/* Timed Race Leaderboard */}
-        <div style={compactLeaderboard}>
-          <h3 style={{ ...styles.sectionTitle, fontSize: compact ? '14px' : '18px', marginBottom: compact ? '10px' : '16px' }}>{tr("⏱️ Individual Race")}</h3>
-          <div style={styles.racerList}>
-            {timedRacers.length > 0 ? (
-              timedRacers.map((racer, index) => (
-                <div key={racer.userId} style={compactRacerItem}>
-                  <div style={styles.racerRank}>{getMedalEmoji(index)}</div>
-                  <div style={styles.racerInfo}>
-                    <div style={styles.racerName}>
-                      <PlayerName displayName={racer.displayName} username={racer.username} userId={racer.userId} />
-                    </div>
-                    <div style={styles.racerUsername}>{racer.timeLimit}{tr("min race •")} {topicsMap[racer.topic]?.title || racer.topic || 'checkmate'}</div>
-                  </div>
-                  <div style={styles.racerScore}>{racer.timedRaceScore}</div>
-                </div>
-              ))
-            ) : (
-              <div style={{ ...styles.racerItem, color: 'var(--color-text-muted)' }}>{tr("No races yet")}</div>
-            )}
-          </div>
-          <div style={{display: 'flex', justifyContent: 'center', marginTop: 12}}>
-            <button
-              style={styles.seeAllInlineButton}
-              onClick={async () => {
-                setShowAllModal(true);
-                setModalError(null);
-                await fetchTopicsRacers();
-              }}
-              aria-label={tr("See all racers (5 min races by topic)")}
-            >{tr("See all racers")}</button>
-          </div>
-        </div>
-
         {/* Arena Race Leaderboard */}
         <div style={compactLeaderboard}>
           <h3 style={{ ...styles.sectionTitle, fontSize: compact ? '14px' : '18px', marginBottom: compact ? '10px' : '16px' }}>{tr("🏙️ Arena Race")}</h3>
@@ -219,7 +166,7 @@ const BestRacers = ({ compact = false }) => {
                     <div style={styles.racerName}>
                       <PlayerName displayName={racer.displayName} username={racer.username} userId={racer.userId} />
                     </div>
-                    <div style={styles.racerUsername}>{racer.timeLimit || 10}{tr("min race •")} {topicsMap[racer.topic]?.title || racer.topic || 'checkmate'}</div>
+                    <div style={styles.racerUsername}>{racer.timeLimit || 15}{tr("min race •")} {topicsMap[racer.topic]?.title || racer.topic || 'checkmate'}</div>
                   </div>
                   <div style={styles.racerScore}>{racer.arenaRaceScore}</div>
                 </div>

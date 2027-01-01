@@ -1,0 +1,58 @@
+/* css/race-results.css — /racer-results (pages/RaceResults.jsx), the end of
+ * a Timed Race, in the theme system. Built on .ui-card / .ui-btn.
+ *
+ *   guest notice · head · [ points · correct/wrong · accuracy · Race Again ] [ 3 charts ]
+ *
+ * The points total is the one big bright number; labels are grey.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes rr-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+.ui-page.rr-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%)];
+}
+.rr-wrap { @apply mx-auto flex w-full max-w-[1280px] flex-col gap-5 px-3 tablet:px-5 desktop:px-6; }
+.rr-wrap > * { @apply min-w-0 motion-safe:animate-[rr-rise_0.45s_ease-out_both]; }
+
+.rr-guest { @apply flex-wrap items-center justify-between; }
+.rr-guest-note { @apply font-normal text-fg-muted; }
+.rr-guest-btn { @apply shrink-0; }
+
+.rr-head { @apply flex items-center gap-3; }
+.rr-trophy { @apply text-[40px] leading-none tablet:text-[48px]; }
+.rr-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.rr-sub { @apply m-0 text-body text-fg-muted; }
+
+.rr-page .ui-card.rr-none { @apply m-0 flex flex-col items-center gap-3 px-6 py-14 text-center; }
+.rr-none-icon { @apply text-[52px] leading-none; }
+
+.rr-grid { @apply grid grid-cols-1 items-start gap-5 desktop:grid-cols-[340px_minmax(0,1fr)]; }
+.rr-page .ui-card.rr-card { @apply m-0 flex min-w-0 flex-col gap-5 p-5 tablet:p-6; }
+.rr-card-title { @apply m-0 pr-8 text-subheading font-bold text-fg; }
+.rr-label { @apply text-caption font-semibold uppercase tracking-wider text-fg-subtle; }
+
+.rr-points { @apply flex flex-col items-center gap-1 py-2; }
+.rr-points-val { @apply text-[56px] font-black tabular-nums leading-none text-accent tablet:text-[72px]; }
+
+.rr-stats { @apply grid grid-cols-2 gap-3; }
+.rr-stat { @apply flex flex-col items-center gap-1 rounded-xl border border-edge bg-raised/40 px-3 py-4 text-center; }
+.rr-stat-icon { @apply text-[20px] leading-none; }
+.rr-stat-val { @apply text-heading font-extrabold tabular-nums text-fg; }
+
+.rr-acc { @apply flex flex-col gap-2; }
+.rr-acc-row { @apply flex items-center justify-between; }
+.rr-acc-val { @apply text-body font-bold tabular-nums text-fg; }
+.rr-progress { @apply block h-2.5 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised; }
+.rr-progress::-webkit-progress-bar { @apply bg-raised; }
+.rr-progress::-webkit-progress-value { @apply rounded-full bg-accent; }
+.rr-progress::-moz-progress-bar { @apply rounded-full bg-accent; }
+
+.rr-charts { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2; }
+.rr-chart { @apply flex min-w-0 flex-col gap-2 rounded-xl border border-edge bg-raised/25 p-3; }
+.rr-chart--wide { @apply tablet:col-span-2; }
+.rr-chart-title { @apply m-0 text-center text-small font-bold text-fg; }
+.rr-canvas { @apply relative h-[170px] min-w-0 tablet:h-[200px]; }
+.rr-nodata { @apply px-6 py-12 text-center text-body text-fg-muted; }

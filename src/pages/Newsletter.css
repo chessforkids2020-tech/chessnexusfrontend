@@ -449,3 +449,11 @@
   .nl-cover { max-height: 240px; margin-bottom: 15px; }
   .nl-stats { gap: 12px; }
 }
+
+/* Quill 2 writes every list as <ol> and marks bullets with data-list="bullet";
+   without this a bulleted list showed numbers. */
+.nl-body li[data-list="bullet"] { list-style-type: disc; }
+.nl-body li[data-list="ordered"] { list-style-type: decimal; }
+/* A top-level floated picture (moved there by utils/newsletterBookLayout.js)
+   lines up with the first line of the text beside it. */
+.nl-body > img.nl-img-right, .nl-body > img.nl-img-left { margin-top: 6px; }

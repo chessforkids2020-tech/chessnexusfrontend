@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api, { resolveApiAssetUrl } from '../../api';
-import './AcademyDashboard.css';
+import '../../css/academy.css';
+import { plain } from './academyText';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function AcademySettings() {
@@ -76,140 +77,163 @@ export default function AcademySettings() {
     }
   };
 
-  if (!s) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading…")}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-narrow acad-wrap">{children}</div>
+    </section>
+  );
+
+  if (!s) return frame(
+    err
+      ? <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>
+      : <div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>
+  );
   const joinLink = `${window.location.origin}/join-academy/${s.academyCode}`;
 
-  return (
-    <div className="acad-wrap" style={{ maxWidth: 640 }}>
-      <h1 style={{ color: 'var(--color-text)', marginBottom: 18 }}>{tr("⚙️ Academy settings")}</h1>
-      {msg && <div className="acad-msg">{msg}</div>}
-      {err && <div className="acad-error">⚠️ {err}</div>}
+  return frame(
+    <>
+      <h1 className="acad-h1"><span className="acad-h1-icon" aria-hidden="true">⚙️</span>{plain(tr("⚙️ Academy settings"))}</h1>
+      {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
+      {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
 
       {/* Current plan + coach capacity */}
-      <div className="acad-plan-status">
-        <div className="acad-plan-status-head">
-          <span>{tr("📦 Current plan")}</span>
-          <Link to="/academy/billing" className="acad-plan-status-link">{tr("Manage / change →")}</Link>
+      <div className="acad-card">
+        <div className="acad-status-head">
+          <h2 className="acad-h2"><span className="acad-h-icon" aria-hidden="true">📦</span>{plain(tr("📦 Current plan"))}</h2>
+          <Link to="/academy/billing" className="ui-link acad-status-link">{tr("Manage / change →")}</Link>
         </div>
         {s.plan && s.planStatus === 'active' ? (
           <>
-            <div className="acad-plan-status-name">{s.planName}</div>
-            <div className="acad-plan-status-grid">
-              <div><strong>{s.coachCount}</strong><span>{tr("Coaches joined")}</span></div>
+            <div className="acad-status-name">{s.planName}</div>
+            <div className="acad-status-grid">
+              <div className="acad-status-cell"><strong className="acad-status-num">{s.coachCount}</strong><span className="acad-status-lbl">{tr("Coaches joined")}</span></div>
               {/* -1 means UNLIMITED — the server sends it because JSON cannot
                   carry Infinity. Rendered raw it read as "-1 coaches". */}
-              <div><strong>{s.maxCoaches === -1 ? '∞' : (s.maxCoaches ?? '—')}</strong><span>{tr("Plan allows")}</span></div>
-              <div><strong>{s.coachesRemaining === -1 ? '∞' : (s.coachesRemaining ?? '—')}</strong><span>{tr("Seats left")}</span></div>
-              <div><strong>{s.studentsPerCoach ?? '—'}</strong><span>{tr("Students / coach")}</span></div>
+              <div className="acad-status-cell"><strong className="acad-status-num">{s.maxCoaches === -1 ? '∞' : (s.maxCoaches ?? '—')}</strong><span className="acad-status-lbl">{tr("Plan allows")}</span></div>
+              <div className="acad-status-cell"><strong className="acad-status-num">{s.coachesRemaining === -1 ? '∞' : (s.coachesRemaining ?? '—')}</strong><span className="acad-status-lbl">{tr("Seats left")}</span></div>
+              <div className="acad-status-cell"><strong className="acad-status-num">{s.studentsPerCoach ?? '—'}</strong><span className="acad-status-lbl">{tr("Students / coach")}</span></div>
             </div>
             {s.coachesRemaining === 0 && (
-              <div className="acad-plan-status-warn">
+              <div className="acad-status-warn">
                 {tr("You've filled all coach seats. Upgrade to a larger plan to add more coaches.")}
               </div>
             )}
             {s.currentPeriodEnd && (
-              <div className="acad-plan-status-renew">{tr("Renews / expires")} {new Date(s.currentPeriodEnd).toLocaleDateString()}</div>
+              <div className="acad-status-renew">{tr("Renews / expires")} {new Date(s.currentPeriodEnd).toLocaleDateString()}</div>
             )}
           </>
         ) : (
-          <div className="acad-plan-status-none">
+          <div className="acad-status-none">
             <div>{tr("No academy plan yet. Your academy pays for its coaches —")} <strong>{tr("buy a plan before adding coaches")}</strong>.</div>
-            <Link to="/academy/billing" className="btn-primary" style={{ marginTop: 10, display: 'inline-block' }}>{tr("Choose a plan")}</Link>
-            <div className="acad-muted" style={{ marginTop: 8 }}>
+            <Link to="/academy/billing" className="acad-btn-main">{tr("Choose a plan")}</Link>
+            <div className="acad-subtle">
               {s.coachCount} {tr("coach")}{s.coachCount === 1 ? '' : 'es'} {tr("in your academy so far.")}
             </div>
           </div>
         )}
       </div>
 
-      <div className="acad-set-field">
-        <label>{tr("Academy name")}</label>
-        <input value={name} onChange={e => setName(e.target.value)} maxLength={120} />
-      </div>
+      <div className="acad-card">
+        <div className="ui-field">
+          <label className="ui-label" htmlFor="acad-name">{tr("Academy name")}</label>
+          <input id="acad-name" className="ui-input" value={name} onChange={e => setName(e.target.value)} maxLength={120} />
+        </div>
 
-      {/* Academy logo — the academy's badge. It marks every academy-wide
-          activity card so a student can tell an academy event from their own
-          coach's, and watermarks the student's My Coach page. */}
-      <div className="acad-set-field">
-        <label>{tr("Academy logo")}</label>
-        <div className="acad-logo-row">
-          <div className="acad-logo-preview">
-            {logoUrl
-              ? <img src={resolveApiAssetUrl(logoUrl)} alt={tr("Academy logo")} />
-              : <span className="acad-logo-empty">🏛️</span>}
+        {/* Academy logo — the academy's badge. It marks every academy-wide
+            activity card so a student can tell an academy event from their own
+            coach's, and watermarks the student's My Coach page. */}
+        <div className="ui-field">
+          <span className="ui-label">{tr("Academy logo")}</span>
+          <div className="acad-logo-row">
+            <div className="acad-logo-preview">
+              {logoUrl
+                ? <img src={resolveApiAssetUrl(logoUrl)} alt={tr("Academy logo")} className="acad-logo-img" />
+                : <span aria-hidden="true">🏛️</span>}
+            </div>
+            <div className="acad-logo-actions">
+              <div className="acad-logo-btns">
+                <label className="ui-btn ui-btn-sm ui-btn-secondary" aria-disabled={uploading || undefined}>
+                  {uploading ? tr('Uploading…') : (logoUrl ? tr('Replace logo') : tr('Upload logo'))}
+                  <input
+                    type="file"
+                    className="acad-file"
+                    accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
+                    disabled={uploading}
+                    onChange={uploadLogo}
+                  />
+                </label>
+                {logoUrl && (
+                  <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost acad-danger" onClick={removeLogo} disabled={uploading}>
+                    {tr("Remove")}
+                  </button>
+                )}
+              </div>
+              <p className="acad-hint">
+                PNG, JPG, WEBP, GIF or SVG · up to 2 MB. Shown on academy activity
+                cards and to your students.
+              </p>
+            </div>
           </div>
-          <div className="acad-logo-actions">
-            <label className="acad-logo-btn">
-              {uploading ? tr('Uploading…') : (logoUrl ? tr('Replace logo') : tr('Upload logo'))}
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml"
-                hidden
-                disabled={uploading}
-                onChange={uploadLogo}
-              />
-            </label>
-            {logoUrl && (
-              <button type="button" className="acad-logo-remove" onClick={removeLogo} disabled={uploading}>
-                {tr("Remove")}
-              </button>
-            )}
-            <p className="acad-set-hint">
-              PNG, JPG, WEBP, GIF or SVG · up to 2 MB. Shown on academy activity
-              cards and to your students.
-            </p>
+        </div>
+
+        <div className="ui-field">
+          <span className="ui-label">{tr("Join link")}</span>
+          <div className="acad-joinlink">
+            <div className="acad-joinlink-url">{joinLink}</div>
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-secondary acad-copy"
+              data-copied={copied ? '' : undefined}
+              onClick={() => { navigator.clipboard?.writeText(joinLink).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}
+            >
+              {copied ? tr('✓ Copied') : tr('Copy')}
+            </button>
           </div>
         </div>
       </div>
 
-      <div className="acad-set-field">
-        <label>{tr("Join link")}</label>
-        <div className="acad-joinlink">
-          <div className="acad-joinlink-url">{joinLink}</div>
-          <button onClick={() => { navigator.clipboard?.writeText(joinLink).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>
-            {copied ? tr('✓ Copied') : tr('Copy')}
-          </button>
+      <div className="acad-card">
+        <div className="ui-field">
+          <span className="ui-label">{tr("Do you also teach?")}</span>
+          <label className="ui-check-row acad-option">
+            <input type="checkbox" className="ui-checkbox acad-check" checked={usesCoachingTools} onChange={e => setUses(e.target.checked)} />
+            <span>{tr("Show me the coaching tools (I coach too). Turn off to see only the academy.")}</span>
+          </label>
+        </div>
+
+        {/* Academy-wide activities. A coach can ALWAYS run races for their own
+            students — this only governs the roster that spans every coach in the
+            academy, which is why the default is head-only: five coaches each able
+            to summon the whole academy is how you get clashing events. */}
+        <div className="ui-field">
+          <span className="ui-label">{tr("Who can run academy-wide activities?")}</span>
+          <label className="ui-check-row acad-option">
+            <input
+              type="radio"
+              className="ui-checkbox acad-radio"
+              name="activityCreators"
+              checked={activityCreators === 'head'}
+              onChange={() => setActivityCreators('head')}
+            />
+            <span><b>{tr("Only me (head)")}</b> {tr("— I set up races and tournaments for every student in the academy.")}</span>
+          </label>
+          <label className="ui-check-row acad-option">
+            <input
+              type="radio"
+              className="ui-checkbox acad-radio"
+              name="activityCreators"
+              checked={activityCreators === 'any'}
+              onChange={() => setActivityCreators('any')}
+            />
+            <span><b>{tr("Any coach in the academy")}</b> {tr("— any of my coaches can run an activity for all academy students.")}</span>
+          </label>
+          <p className="acad-hint">
+            {tr("Either way, every coach can still run activities for their own students.")}
+          </p>
         </div>
       </div>
 
-      <div className="acad-set-field">
-        <label>{tr("Do you also teach?")}</label>
-        <label className="acad-toggle">
-          <input type="checkbox" checked={usesCoachingTools} onChange={e => setUses(e.target.checked)} />
-          <span>{tr("Show me the coaching tools (I coach too). Turn off to see only the academy.")}</span>
-        </label>
-      </div>
-
-      {/* Academy-wide activities. A coach can ALWAYS run races for their own
-          students — this only governs the roster that spans every coach in the
-          academy, which is why the default is head-only: five coaches each able
-          to summon the whole academy is how you get clashing events. */}
-      <div className="acad-set-field">
-        <label>{tr("Who can run academy-wide activities?")}</label>
-        <label className="acad-toggle">
-          <input
-            type="radio"
-            name="activityCreators"
-            checked={activityCreators === 'head'}
-            onChange={() => setActivityCreators('head')}
-          />
-          <span><b>{tr("Only me (head)")}</b> {tr("— I set up races and tournaments for every student in the academy.")}</span>
-        </label>
-        <label className="acad-toggle">
-          <input
-            type="radio"
-            name="activityCreators"
-            checked={activityCreators === 'any'}
-            onChange={() => setActivityCreators('any')}
-          />
-          <span><b>{tr("Any coach in the academy")}</b> {tr("— any of my coaches can run an activity for all academy students.")}</span>
-        </label>
-        <p className="acad-set-hint">
-          {tr("Either way, every coach can still run activities for their own students.")}
-        </p>
-      </div>
-
-      <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
-    </div>
+      <button type="button" className="acad-btn-main acad-save" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+    </>
   );
 }

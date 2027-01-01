@@ -3,12 +3,13 @@ import { useParams, useNavigate } from 'react-router-dom';
 import io from 'socket.io-client';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../api';
-import { getTopicTitle } from '../../utils/topicTitles';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 import PlayerName from '../../components/PlayerName';
-import './TeamLobby.css';
+import '../../css/team-race.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 function TeamLobby() {
+  useTopicTitles(); // re-render once topic titles load
   const { raceId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -16,7 +17,7 @@ function TeamLobby() {
   const [teams, setTeams] = useState([]);
   const [userTeam, setUserTeam] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [socket, setSocket] = useState(null);
+  const [, setSocket] = useState(null);
   const [raceStarted, setRaceStarted] = useState(false);
   const teamsRef = useRef(teams);
   const userTeamRef = useRef(userTeam);
@@ -58,8 +59,6 @@ function TeamLobby() {
       newSocket.emit('joinTeamRace', { raceId });
     });
 
-    newSocket.on('connect_error', (error) => {
-    });
 
     fetchRaceDetails();
     fetchTeams();
@@ -93,12 +92,10 @@ function TeamLobby() {
         if ((myTeamFromTeams || userTeamRef.current) && !navigatedRef.current) {
           navigatedRef.current = true;
           navigate(`/team-race/${raceId}/race`);
-        } else if (navigatedRef.current) {
-        } else {
+        } else if (!navigatedRef.current) {
           // Try to fetch teams (in case the client doesn't have them yet) so the userTeam will be set if possible
           fetchTeams();
         }
-      } else {
       }
     });
 
@@ -131,8 +128,7 @@ function TeamLobby() {
         if ((myTeamFromTeams || userTeamRef.current) && !navigatedRef.current) {
           navigatedRef.current = true;
           navigate(`/team-race/${raceId}/race`);
-        } else if (navigatedRef.current) {
-        } else {
+        } else if (!navigatedRef.current) {
           // Try to fetch teams (in case the client doesn't have them yet) so the userTeam will be set if possible
           fetchTeams();
         }
@@ -176,10 +172,6 @@ function TeamLobby() {
       }
     });
 
-    // Listen for race countdown
-    newSocket.on('raceCountdown', (data) => {
-      // Could show countdown timer here
-    });
 
     return () => {
       newSocket.disconnect();
@@ -214,26 +206,11 @@ function TeamLobby() {
     }
   }, [race, user, raceStarted, userTeam]);
 
-  const debugRaceState = () => {
 
-    teams.forEach((team, index) => {
-      (team.players || []).forEach(player => {
-        const playerId = player.userId?._id || player.userId?.id || player.userId;
-        const isCurrentUser = String(playerId) === String(user?.id || user?._id);
-      });
-    });
-
-  };
-
-  // Add debug function to window for easy access
-  useEffect(() => {
-    window.debugTeamRace = debugRaceState;
-  }, [raceId, race, teams, user, raceStarted, socket, loading]);  const fetchTeams = async () => {
+  const fetchTeams = async () => {
     try {
       const response = await api.get(`/api/team-race/${raceId}/teams`);
       const data = response.data;
-      (data || []).forEach(team => {
-      });
       setTeams(data || []);
       teamsRef.current = data || [];
 
@@ -257,8 +234,7 @@ function TeamLobby() {
           navigate(`/team-race/${raceId}/race`);
         }
       }
-    } catch (err) {
-    } finally {
+    } catch { /* keep what we have */ } finally {
       setLoading(false);
     }
   };
@@ -267,8 +243,7 @@ function TeamLobby() {
     try {
       const response = await api.get(`/api/team-race/${raceId}`);
       setRace(response.data);
-    } catch (err) {
-    }
+    } catch { /* stays null → "Unable to load race" */ }
   };
 
   const fetchLobbyLeaderboard = async () => {
@@ -280,8 +255,7 @@ function TeamLobby() {
       if (data.leaderboard && data.leaderboard.length > 0) {
         setShowLeaderboard(true);
       }
-    } catch (err) {
-    }
+    } catch { /* the board shows once socket updates arrive */ }
   };
 
   const getUserId = () => {
@@ -310,356 +284,260 @@ function TeamLobby() {
 
     if (race && race.status === 'running') {
       navigate(`/team-race/${raceId}/race`);
-    } else {
     }
   };
 
+  const stateCard = (body) => (
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap tmr-wrap--narrow">
+        <div className="ui-card tmr-state">{body}</div>
+      </div>
+    </div>
+  );
+
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center' }}>{tr("Loading lobby...")}</div>;
+    return stateCard(<><div className="tmr-spinner" aria-hidden="true" /><p>{tr("Loading lobby...")}</p></>);
   }
 
   if (!race) {
-    return (
-      <div style={{ padding: '40px', textAlign: 'center' }}>
-        <h2>{tr("Unable to load race")}</h2>
-        <button onClick={() => navigate('/team-race')} className="btn-back">
-          {tr("← Back to Races")}
-        </button>
-      </div>
-    );
+    return stateCard(<>
+      <h2 className="tmr-state-title">{tr("Unable to load race")}</h2>
+      <button type="button" onClick={() => navigate('/team-race')} className="ui-btn ui-btn-secondary">{tr("← Back to Races")}</button>
+    </>);
   }
 
   if (!userTeam) {
-    // Redirect to team selection so user can join (even during running race)
-    return (
-      <div style={{ padding: '40px', textAlign: 'center' }}>
-        <h2>{tr("You haven't joined a team yet")}</h2>
-        <p>
-          {race && race.status === 'running'
-            ? 'The race is already running — you can still join a team and start playing!'
-            : 'Please select a team first'}
-        </p>
-        <button onClick={() => navigate(`/team-race/${raceId}/select-team`)} className="btn-back">
-          {race && race.status === 'running' ? '➕ Join a Team Now' : '← Select Team'}
+    // Send the player to team selection so they can join (even during a running race)
+    return stateCard(<>
+      <div className="tmr-state-icon" aria-hidden="true">👥</div>
+      <h2 className="tmr-state-title">{tr("You haven't joined a team yet")}</h2>
+      <p>
+        {race.status === 'running'
+          ? tr('The race is already running — you can still join a team and start playing!')
+          : tr('Please select a team first')}
+      </p>
+      <div className="tmr-btn-row tmr-btn-row--center">
+        <button type="button" onClick={() => navigate(`/team-race/${raceId}/teams`)} className="ui-btn ui-btn-primary">
+          {race.status === 'running' ? tr('➕ Join a Team Now') : tr('← Select Team')}
         </button>
-        <button onClick={() => navigate('/team-race')} className="btn-back" style={{ marginLeft: '10px' }}>
+        <button type="button" onClick={() => navigate('/team-race')} className="ui-btn ui-btn-ghost">
           {tr("← Back to Races")}
         </button>
       </div>
-    );
+    </>);
   }
 
+  // Team colour = the team's place in the list (1–4, repeating)
+  const teamNo = (teamId) => {
+    const i = teams.findIndex(t => String(t._id) === String(teamId));
+    return i < 0 ? undefined : (i % 4) + 1;
+  };
+  const medal = (i) => (i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`);
+  const pad = (n) => String(n).padStart(2, '0');
+  const myPosition = (userTeam.players || []).find(p => getUserId() && p.userId._id === getUserId())?.position || '?';
+
+  const allPlayers = getAllPlayers();
+  const totalPages = Math.max(1, Math.ceil(allPlayers.length / PLAYERS_PER_PAGE));
+  const safePage = Math.min(playersPage, totalPages - 1);
+  const pagePlayers = allPlayers.slice(safePage * PLAYERS_PER_PAGE, safePage * PLAYERS_PER_PAGE + PLAYERS_PER_PAGE);
+
+  const PL_PER_PAGE = 10;
+  const plTotal = Math.max(1, Math.ceil(playerLeaderboard.length / PL_PER_PAGE));
+  const safePlPage = Math.min(playerLbPage, plTotal - 1);
+  const pageLb = playerLeaderboard.slice(safePlPage * PL_PER_PAGE, safePlPage * PL_PER_PAGE + PL_PER_PAGE);
+  const myId = String(user?.id || user?._id);
+  const myRankIdx = playerLeaderboard.findIndex(p => String(p.userId) === myId);
+  const myOnPage = pageLb.some(p => String(p.userId) === myId);
+  const myPlayer = myRankIdx >= 0 ? playerLeaderboard[myRankIdx] : null;
+
+  const banner = race.status === 'waiting'
+    ? (countdown !== null && countdown > 0
+      ? { tone: 'accent', text: <>{tr("🕐 Race starts in")} <span className="tmr-countdown">{pad(Math.floor(countdown / 3600000))}:{pad(Math.floor((countdown % 3600000) / 60000))}:{pad(Math.floor((countdown % 60000) / 1000))}</span></> }
+      : countdown === 0
+        ? { tone: 'success', text: tr("⚡ Starting now...") }
+        : { tone: 'muted', text: tr("⏳ Waiting for admin to start the race...") })
+    : race.status === 'running'
+      ? { tone: 'success', text: tr("🏃 Race is running! Redirecting to puzzles...") }
+      : { tone: 'accent', text: tr("🏃 Race is about to begin!") };
+
   return (
-    <div className="team-lobby">
-      <div className="lobby-header">
-        <h1>🏁 {race.raceName} {tr("- Lobby")}</h1>
-        <div className="race-status-banner">
-          {race.status === 'waiting' ? (
-            <div className="status-waiting">
-              {countdown !== null && countdown > 0 ? (
-                <>
-                  {tr("🕐 Race starts in")}{' '}
-                  <span className="countdown-timer">
-                    {String(Math.floor(countdown / 3600000)).padStart(2, '0')}:
-                    {String(Math.floor((countdown % 3600000) / 60000)).padStart(2, '0')}:
-                    {String(Math.floor((countdown % 60000) / 1000)).padStart(2, '0')}
-                  </span>
-                </>
-              ) : countdown === 0 ? (
-                <>{tr("⚡ Starting now...")}</>
-              ) : (
-                <>{tr("⏳ Waiting for admin to start the race...")}</>
-              )}
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap">
+        <header className="tmr-head-row">
+          <div className="tmr-head">
+            <h1 className="tmr-title">🏁 {race.raceName} {tr("- Lobby")}</h1>
+            <div className="tmr-facts-row">
+              <span className="tmr-chip">📚 {getTopicTitle(race.topic)}</span>
+              <span className="tmr-chip">⏱️ {Math.floor(race.duration / 60)} {tr("min")}</span>
+              <span className="tmr-chip">⭐ {race.pointsPerPuzzle} {tr("pts/puzzle")}</span>
             </div>
-          ) : race.status === 'running' ? (
-            <div className="status-running">
-              {tr("🏃 Race is running! Redirecting to puzzles...")}
-            </div>
-          ) : (
-            <div className="status-ready">
-              {tr("🏃 Race is about to begin!")}
-            </div>
-          )}
-        </div>
-        <div style={{ position: 'absolute', top: '10px', right: '10px' }}>
+          </div>
           {liveLeaderboard.length > 0 && (
-            <button
-              onClick={() => setShowLeaderboard(!showLeaderboard)}
-              style={{
-                padding: '8px 16px',
-                backgroundColor: showLeaderboard ? 'var(--color-danger)' : 'var(--color-accent-2)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 'var(--radius-sm)',
-                cursor: 'pointer',
-                fontSize: '14px'
-              }}
-            >
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-pressed={showLeaderboard}
+              onClick={() => setShowLeaderboard(!showLeaderboard)}>
               {showLeaderboard ? tr('📊 Hide Leaderboard') : tr('📊 Show Leaderboard')}
             </button>
           )}
-        </div>
-      </div>
+        </header>
 
-      <div className="lobby-content">
-        {/* Left Section: All Teams Overview */}
-        <div className="teams-overview">
-          <h2>{tr("📊 Teams Overview")}</h2>
-          <div className="teams-list">
-            {teams.map(team => (
-              <div 
-                key={team._id} 
-                className={`team-summary ${team._id === userTeam._id ? 'my-team' : ''}`}
-              >
-                <div className="team-summary-header">
-                  <h3>{team.teamName}</h3>
-                  {team._id === userTeam._id && (
-                    <span className="my-team-badge">{tr("Your Team")}</span>
-                  )}
-                </div>
-                <div className="team-stats">
-                  <div className="stat">
-                    <span className="stat-icon">👥</span>
-                    <span className="stat-value">{(team.players || []).length}/{team.maxPlayers}</span>
-                    <span className="stat-label">{tr("Players")}</span>
-                  </div>
-                </div>
-                <div className="team-mini-players">
-                  {(team.players || []).slice(0, 3).map(player => (
-                    <div key={player.userId._id} className="mini-player">
-                      <PlayerName displayName={player.userId.displayName} username={player.userId.username} userId={player.userId._id} />
-                    </div>
-                  ))}
-                  {(team.players || []).length > 3 && (
-                    <div className="mini-player-more">
-                      +{(team.players || []).length - 3} {tr("more")}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <div className="tmr-banner" data-tone={banner.tone} role="status">{banner.text}</div>
 
-        {/* Right Section: All Players List */}
-        <div className="all-players-section">
-          {(() => {
-            const allPlayers = getAllPlayers();
-            const totalPages = Math.max(1, Math.ceil(allPlayers.length / PLAYERS_PER_PAGE));
-            const safePage = Math.min(playersPage, totalPages - 1);
-            const pagePlayers = allPlayers.slice(safePage * PLAYERS_PER_PAGE, safePage * PLAYERS_PER_PAGE + PLAYERS_PER_PAGE);
-            return (
-              <>
-                <div className="players-section-header">
-                  <h2>{tr("👥 All Participants (")}{allPlayers.length})</h2>
-                  <span className="players-page-info">
-                    {tr("Page")} {safePage + 1} / {totalPages}
-                  </span>
-                </div>
-                <div className="players-table">
-                  <div className="players-table-header">
-                    <div className="header-position">#</div>
-                    <div className="header-player">{tr("Player")}</div>
-                    <div className="header-team">{tr("Team")}</div>
-                  </div>
-                  <div className="players-table-body">
-                    {pagePlayers.map((player) => (
-                      <div key={`${player.teamId}-${player.userId._id}`} className="player-row">
-                        <div className="player-position">
-                          <span className="position-badge">#{player.position}</span>
-                        </div>
-                        <div className="player-name">
-                          <PlayerName displayName={player.userId.displayName} username={player.userId.username} userId={player.userId._id} />
-                        </div>
-                        <div className="player-team">
-                          <span className="team-badge" style={{
-                            background: getTeamColor(player.teamId)
-                          }}>
-                            {player.teamName}
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                    {pagePlayers.length === 0 && (
-                      <div className="players-empty">{tr("No participants yet")}</div>
-                    )}
-                  </div>
-                </div>
-                {totalPages > 1 && (
-                  <div className="players-pagination">
-                    <button
-                      className="pagination-btn"
-                      onClick={() => setPlayersPage(p => Math.max(0, p - 1))}
-                      disabled={safePage === 0}
-                    >
-                      {tr("← Prev")}
-                    </button>
-                    <div className="pagination-dots">
-                      {Array.from({ length: totalPages }).map((_, i) => (
-                        <button
-                          key={i}
-                          className={`pagination-dot ${i === safePage ? 'active' : ''}`}
-                          onClick={() => setPlayersPage(i)}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      className="pagination-btn"
-                      onClick={() => setPlayersPage(p => Math.min(totalPages - 1, p + 1))}
-                      disabled={safePage === totalPages - 1}
-                    >
-                      {tr("Next →")}
-                    </button>
-                  </div>
-                )}
-              </>
-            );
-          })()}
-        </div>
-      </div>
-
-      {/* Live Leaderboard */}
-      {showLeaderboard && (liveLeaderboard.length > 0 || playerLeaderboard.length > 0) && (
-        <div className="live-leaderboard-section">
-          <div className="lb-tables-wrap">
-            {/* Team Standings Table */}
-            <div className="lb-table-block">
-              <h3>{tr("🏆 Team Standings")}</h3>
-              <table className="lb-table">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>{tr("Team")}</th>
-                    <th>{tr("Score")}</th>
-                    <th>{tr("Players")}</th>
-                    <th>{tr("Status")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...liveLeaderboard]
-                    .sort((a, b) => b.totalScore - a.totalScore)
-                    .map((team, index) => (
-                      <tr
-                        key={team.teamId}
-                        className={String(team.teamId) === String(userTeam?._id) ? 'lb-my-row' : ''}
-                      >
-                        <td className="lb-rank">
-                          {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
-                        </td>
-                        <td className="lb-name">{team.teamName}</td>
-                        <td className="lb-score">{team.totalScore}</td>
-                        <td className="lb-players">{team.activePlayers}/{team.totalPlayers}</td>
-                        <td><span className={`status-badge ${team.status}`}>{team.status}</span></td>
+        {showLeaderboard && (liveLeaderboard.length > 0 || playerLeaderboard.length > 0) && (
+          <div className="tmr-lb-two">
+            <section className="ui-card tmr-table-card">
+              <h3 className="tmr-card-title">{tr("🏆 Team Standings")}</h3>
+              <div className="tmr-table-scroll">
+                <table className="tmr-table">
+                  <thead>
+                    <tr><th>#</th><th>{tr("Team")}</th><th className="tmr-num">{tr("Score")}</th><th className="tmr-num">{tr("Players")}</th><th>{tr("Status")}</th></tr>
+                  </thead>
+                  <tbody>
+                    {[...liveLeaderboard].sort((a, b) => b.totalScore - a.totalScore).map((team, index) => (
+                      <tr key={team.teamId} data-me={String(team.teamId) === String(userTeam?._id) ? 'true' : undefined}>
+                        <td className="tmr-rank">{medal(index)}</td>
+                        <td><span className="tmr-team-tag" data-team={teamNo(team.teamId)}>{team.teamName}</span></td>
+                        <td className="tmr-num tmr-score">{team.totalScore}</td>
+                        <td className="tmr-num">{team.activePlayers}/{team.totalPlayers}</td>
+                        <td><span className="tmr-status" data-state={team.status === 'racing' || team.status === 'active' ? 'live' : undefined}>{team.status}</span></td>
                       </tr>
                     ))}
-                  {liveLeaderboard.length === 0 && (
-                    <tr><td colSpan="5" className="lb-empty">{tr("Race hasn't started yet")}</td></tr>
+                    {liveLeaderboard.length === 0 && (
+                      <tr><td colSpan="5" className="tmr-empty-cell">{tr("Race hasn't started yet")}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="ui-card tmr-table-card">
+              <h3 className="tmr-card-title">🎯 {tr("Top Players")}{playerLeaderboard.length > 0 ? ` (${playerLeaderboard.length})` : ''}</h3>
+              <div className="tmr-table-scroll">
+                <table className="tmr-table">
+                  <thead><tr><th>#</th><th>{tr("Player")}</th><th className="tmr-num">{tr("Score")}</th></tr></thead>
+                  <tbody>
+                    {pageLb.map((player, i) => (
+                      <tr key={player.userId} data-me={String(player.userId) === myId ? 'true' : undefined}>
+                        <td className="tmr-rank">{medal(safePlPage * PL_PER_PAGE + i)}</td>
+                        <td className="tmr-cell-name"><PlayerName displayName={player.displayName} username={player.username} userId={player.userId} /></td>
+                        <td className="tmr-num tmr-score">{player.totalScore}</td>
+                      </tr>
+                    ))}
+                    {myPlayer && !myOnPage && (
+                      <tr data-me="true" className="tmr-pinned">
+                        <td className="tmr-rank">{medal(myRankIdx)}</td>
+                        <td className="tmr-cell-name">📍 <PlayerName displayName={myPlayer.displayName} username={myPlayer.username} userId={myPlayer.userId} /></td>
+                        <td className="tmr-num tmr-score">{myPlayer.totalScore}</td>
+                      </tr>
+                    )}
+                    {playerLeaderboard.length === 0 && (
+                      <tr><td colSpan="3" className="tmr-empty-cell">{tr("No player data yet")}</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              {plTotal > 1 && (
+                <div className="tmr-pager">
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setPlayerLbPage(p => Math.max(0, p - 1))} disabled={safePlPage === 0}>{tr("‹ Prev")}</button>
+                  <span className="tmr-pager-info">{safePlPage + 1} / {plTotal}</span>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setPlayerLbPage(p => Math.min(plTotal - 1, p + 1))} disabled={safePlPage === plTotal - 1}>{tr("Next ›")}</button>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        <div className="tmr-lobby">
+          {/* Teams overview */}
+          <section className="tmr-section">
+            <h2 className="tmr-h2">{tr("📊 Teams Overview")}</h2>
+            <div className="tmr-team-list">
+              {teams.map((team, i) => {
+                const mine = team._id === userTeam._id;
+                const players = team.players || [];
+                return (
+                  <div key={team._id} className="tmr-team-sum" data-team={(i % 4) + 1} data-mine={mine ? 'true' : undefined}>
+                    <div className="tmr-team-head">
+                      <h3 className="tmr-team-name"><span className="tmr-team-dot" aria-hidden="true" />{team.teamName}</h3>
+                      {mine
+                        ? <span className="tmr-you">{tr("Your Team")}</span>
+                        : <span className="tmr-count"><b>{players.length}</b>/{team.maxPlayers}</span>}
+                    </div>
+                    {mine && <span className="tmr-count">👥 <b>{players.length}</b>/{team.maxPlayers} {tr("Players")}</span>}
+                    <div className="tmr-mini-players">
+                      {players.slice(0, 3).map(player => (
+                        <span key={player.userId._id} className="tmr-mini-player">
+                          <PlayerName displayName={player.userId.displayName} username={player.userId.username} userId={player.userId._id} />
+                        </span>
+                      ))}
+                      {players.length > 3 && <span className="tmr-member-more">+{players.length - 3} {tr("more")}</span>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* All participants */}
+          <section className="ui-card tmr-table-card">
+            <div className="tmr-card-head">
+              <h2 className="tmr-card-title">👥 {tr("All Participants")} ({allPlayers.length})</h2>
+              {totalPages > 1 && <span className="tmr-pager-info">{tr("Page")} {safePage + 1} / {totalPages}</span>}
+            </div>
+            <div className="tmr-table-scroll">
+              <table className="tmr-table">
+                <thead><tr><th>#</th><th>{tr("Player")}</th><th>{tr("Team")}</th></tr></thead>
+                <tbody>
+                  {pagePlayers.map((player) => (
+                    <tr key={`${player.teamId}-${player.userId._id}`} data-me={String(player.userId._id) === myId ? 'true' : undefined}>
+                      <td className="tmr-rank">#{player.position}</td>
+                      <td className="tmr-cell-name"><PlayerName displayName={player.userId.displayName} username={player.userId.username} userId={player.userId._id} /></td>
+                      <td><span className="tmr-team-tag" data-team={teamNo(player.teamId)}>{player.teamName}</span></td>
+                    </tr>
+                  ))}
+                  {pagePlayers.length === 0 && (
+                    <tr><td colSpan="3" className="tmr-empty-cell">{tr("No participants yet")}</td></tr>
                   )}
                 </tbody>
               </table>
             </div>
-
-            {/* Top Players Table */}
-            <div className="lb-table-block">
-              {(() => {
-                const PL_PER_PAGE = 10;
-                const plTotal = Math.max(1, Math.ceil(playerLeaderboard.length / PL_PER_PAGE));
-                const safePlPage = Math.min(playerLbPage, plTotal - 1);
-                const pagePlayers = playerLeaderboard.slice(safePlPage * PL_PER_PAGE, safePlPage * PL_PER_PAGE + PL_PER_PAGE);
-                const myId = String(user?.id || user?._id);
-                const myRankIdx = playerLeaderboard.findIndex(p => String(p.userId) === myId);
-                const myOnPage = pagePlayers.some(p => String(p.userId) === myId);
-                const myPlayer = myRankIdx >= 0 ? playerLeaderboard[myRankIdx] : null;
-                return (
-                  <>
-                    <h3>🎯 Top Players{playerLeaderboard.length > 0 ? ` (${playerLeaderboard.length})` : ''}</h3>
-                    <table className="lb-table">
-                      <thead>
-                        <tr><th>#</th><th>{tr("Player")}</th><th>{tr("Score")}</th></tr>
-                      </thead>
-                      <tbody>
-                        {pagePlayers.map((player, i) => {
-                          const abs = safePlPage * PL_PER_PAGE + i;
-                          return (
-                            <tr key={player.userId} className={String(player.userId) === myId ? 'lb-my-row' : ''}>
-                              <td className="lb-rank">{abs === 0 ? '🥇' : abs === 1 ? '🥈' : abs === 2 ? '🥉' : `#${abs + 1}`}</td>
-                              <td className="lb-name"><PlayerName displayName={player.displayName} username={player.username} userId={player.userId} /></td>
-                              <td className="lb-score">{player.totalScore}</td>
-                            </tr>
-                          );
-                        })}
-                        {myPlayer && !myOnPage && (
-                          <tr className="lb-my-row lb-pinned-row">
-                            <td className="lb-rank">{myRankIdx === 0 ? '🥇' : myRankIdx === 1 ? '🥈' : myRankIdx === 2 ? '🥉' : `#${myRankIdx + 1}`}</td>
-                            <td className="lb-name">📍 <PlayerName displayName={myPlayer.displayName} username={myPlayer.username} userId={myPlayer.userId} /></td>
-                            <td className="lb-score">{myPlayer.totalScore}</td>
-                          </tr>
-                        )}
-                        {playerLeaderboard.length === 0 && (
-                          <tr><td colSpan="3" className="lb-empty">{tr("No player data yet")}</td></tr>
-                        )}
-                      </tbody>
-                    </table>
-                    {plTotal > 1 && (
-                      <div className="lb-pagination">
-                        <button className="lb-page-btn" onClick={() => setPlayerLbPage(p => Math.max(0, p - 1))} disabled={safePlPage === 0}>{tr("‹ Prev")}</button>
-                        <span className="lb-page-info">{safePlPage + 1} / {plTotal}</span>
-                        <button className="lb-page-btn" onClick={() => setPlayerLbPage(p => Math.min(plTotal - 1, p + 1))} disabled={safePlPage === plTotal - 1}>{tr("Next ›")}</button>
-                      </div>
-                    )}
-                  </>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="lobby-info">
-        <div className="info-card">
-          <h3>{tr("📋 Race Information")}</h3>
-          <div className="info-details">
-            <div className="info-item">
-              <strong>{tr("Topic:")}</strong> {getTopicTitle(race.topic)}
-            </div>
-            <div className="info-item">
-              <strong>{tr("Duration:")}</strong> {Math.floor(race.duration / 60)} {tr("minutes")}
-            </div>
-            <div className="info-item">
-              <strong>{tr("Points per Puzzle:")}</strong> {race.pointsPerPuzzle}
-            </div>
-          </div>
+            {totalPages > 1 && (
+              <div className="tmr-pager">
+                <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setPlayersPage(p => Math.max(0, p - 1))} disabled={safePage === 0}>{tr("← Prev")}</button>
+                <div className="tmr-dots">
+                  {Array.from({ length: totalPages }).map((_, i) => (
+                    <button key={i} type="button" className="tmr-dot" aria-current={i === safePage ? 'page' : undefined}
+                      aria-label={tr("Page") + ' ' + (i + 1)} onClick={() => setPlayersPage(i)} />
+                  ))}
+                </div>
+                <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setPlayersPage(p => Math.min(totalPages - 1, p + 1))} disabled={safePage === totalPages - 1}>{tr("Next →")}</button>
+              </div>
+            )}
+          </section>
         </div>
 
-        <div className="info-card">
-          <h3>{tr("🎯 How It Works")}</h3>
-          <ul className="rules-list">
-            <li>{tr("Each team competes simultaneously")}</li>
-            <li>{tr("Players at the same position get the same puzzles")}</li>
-            <li>{tr("Your position:")} <strong>#{(userTeam.players || []).find(p => getUserId() && p.userId._id === getUserId())?.position || '?'}</strong></li>
-            <li>{tr("Team score = Sum of all player scores")}</li>
-            <li>{tr("Get ready when the admin starts the race!")}</li>
-          </ul>
+        <div className="tmr-info-two">
+          <section className="ui-card tmr-info-card">
+            <h3 className="tmr-card-title">{tr("📋 Race Information")}</h3>
+            <dl className="tmr-facts">
+              <div className="tmr-fact"><dt>{tr("Topic:")}</dt><dd>{getTopicTitle(race.topic)}</dd></div>
+              <div className="tmr-fact"><dt>{tr("Duration:")}</dt><dd>{Math.floor(race.duration / 60)} {tr("minutes")}</dd></div>
+              <div className="tmr-fact"><dt>{tr("Points per Puzzle:")}</dt><dd>{race.pointsPerPuzzle}</dd></div>
+            </dl>
+          </section>
+          <section className="ui-card tmr-info-card">
+            <h3 className="tmr-card-title">{tr("🎯 How It Works")}</h3>
+            <ul className="tmr-rules">
+              <li>{tr("Each team competes simultaneously")}</li>
+              <li>{tr("Players at the same position get the same puzzles")}</li>
+              <li>{tr("Your position:")} <strong>#{myPosition}</strong></li>
+              <li>{tr("Team score = Sum of all player scores")}</li>
+              <li>{tr("Get ready when the admin starts the race!")}</li>
+            </ul>
+          </section>
         </div>
       </div>
     </div>
   );
-}
-
-// Helper function to generate consistent team colors
-function getTeamColor(teamId) {
-  const colors = [
-    'var(--color-accent-2)',
-    'var(--color-success)',
-    'var(--color-warning)',
-    'var(--color-danger)',
-    'var(--color-accent)',
-    '#6f42c1',
-    '#fd7e14',
-    '#20c997'
-  ];
-  const hash = teamId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  return colors[hash % colors.length];
 }
 
 export default TeamLobby;

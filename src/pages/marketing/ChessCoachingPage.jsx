@@ -161,7 +161,7 @@ export default function ChessCoachingPage() {
         <p className="mkt-section-lead">
           {tr("Coach on Chess Nexus for free, with no card required. Up to 150 students, the live classroom, premium tools like the endgame trainer and repertoire builder, 50 saved templates and the premium blunder library are all included.")}
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">
             {tr("Start coaching free")}
           </Link>

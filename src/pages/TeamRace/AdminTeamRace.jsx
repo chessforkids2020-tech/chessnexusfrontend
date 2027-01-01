@@ -2,16 +2,17 @@
 import { useNavigate } from 'react-router-dom';
 import io from 'socket.io-client';
 import api from '../../api';
-import { getTopicTitle } from '../../utils/topicTitles';
-import './AdminTeamRace.css';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
+import '../../css/team-race.css';
 
 function AdminTeamRace() {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   const [races, setRaces] = useState([]);
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [socket, setSocket] = useState(null);
+  const [, setSocket] = useState(null);
   const [liveLeaderboards, setLiveLeaderboards] = useState({});
   const [activeRaceId, setActiveRaceId] = useState(null);
   const [showLiveLeaderboard, setShowLiveLeaderboard] = useState(false);
@@ -24,8 +25,6 @@ function AdminTeamRace() {
     scheduledStartTime: '',
     botCount: 0
   });
-
-  const API = import.meta.env.VITE_API_URL || window.location.origin;
 
   useEffect(() => {
     fetchRaces();
@@ -44,16 +43,15 @@ function AdminTeamRace() {
 
     newSocket.on('connect', async () => {
       // Verify server-side auth before joining the admin monitoring room
+      // (axios: the body is res.data — the old fetch-style res.ok / res.json()
+      // never matched, so the admin room was never joined)
       try {
-        const token = localStorage.getItem('authToken');
         const res = await api.get(`/api/auth/me`);
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data?.user?.role === 'admin') {
+        const me = res.data?.user || res.data;
+        if (me?.role === 'admin') {
           newSocket.emit('joinAdminTeamRaces');
         }
-      } catch (err) {
-      }
+      } catch { /* no live updates; the list still works */ }
     });
 
     // Listen for live leaderboard updates
@@ -71,11 +69,6 @@ function AdminTeamRace() {
       ));
     });
 
-    // Listen for team player updates
-    newSocket.on('teamPlayerUpdate', (data) => {
-      // Could update team counts here if needed
-    });
-
     setSocket(newSocket);
 
     return () => {
@@ -87,8 +80,7 @@ function AdminTeamRace() {
     try {
       const res = await api.get(`/api/admin/team-race`);
       setRaces(res.data);
-    } catch (err) {
-    } finally {
+    } catch { /* empty list */ } finally {
       setLoading(false);
     }
   };
@@ -97,8 +89,7 @@ function AdminTeamRace() {
     try {
       const res = await api.get(`/api/public/racer/topics`);
       setTopics(res.data);
-    } catch (err) {
-    }
+    } catch { /* "No topics found" */ }
   };
 
   const fetchLiveLeaderboard = async (raceId) => {
@@ -108,8 +99,7 @@ function AdminTeamRace() {
         ...prev,
         [raceId]: res.data.leaderboard
       }));
-    } catch (err) {
-    }
+    } catch { /* socket updates fill it in */ }
   };
 
   const handleCreateRace = async (e) => {
@@ -162,335 +152,198 @@ function AdminTeamRace() {
 
 
 
-  const getStatusBadge = (status) => {
-    const badges = {
-      created: { color: 'var(--color-text-faint)', label: 'Created' },
-      waiting: { color: 'var(--color-warning)', label: 'Waiting' },
-      running: { color: 'var(--color-success)', label: 'Running' },
-      finished: { color: 'var(--color-danger)', label: 'Finished' }
-    };
-    const badge = badges[status] || badges.created;
+  const STATUS = {
+    created: { state: undefined, label: 'Created' },
+    waiting: { state: 'soon', label: 'Waiting' },
+    running: { state: 'live', label: 'Running' },
+    finished: { state: undefined, label: 'Finished' },
+  };
+  const statusChip = (status) => {
+    const b = STATUS[status] || STATUS.created;
     return (
-      <span style={{
-        backgroundColor: badge.color,
-        color: 'white',
-        padding: '4px 12px',
-        borderRadius: 'var(--radius-lg)',
-        fontSize: '12px',
-        fontWeight: 'bold'
-      }}>
-        {badge.label}
+      <span className="tmr-status" data-state={b.state}>
+        {b.state === 'live' && <span className="tmr-live-dot" aria-hidden="true" />}{b.label}
       </span>
     );
   };
 
+  const deleteAll = async () => {
+    if (!window.confirm(`Are you sure you want to delete ALL ${races.length} team races? This action cannot be undone!`)) return;
+    try {
+      await Promise.all(races.map(race => api.delete(`/api/admin/team-race/${race._id}`)));
+      alert(`Successfully deleted ${races.length} team races`);
+      setRaces([]);
+    } catch {
+      alert('Failed to delete races. Please check the console for details.');
+    }
+  };
+
+  const setNum = (key, fallback) => (e) => setNewRace({ ...newRace, [key]: parseInt(e.target.value) || fallback });
+
   if (loading) {
-    return <div style={{ padding: '40px', textAlign: 'center' }}>Loading...</div>;
+    return (
+      <div className="ui-page tmr-page tmr-page--bare">
+        <div className="tmr-wrap">
+          <div className="ui-card tmr-state"><div className="tmr-spinner" aria-hidden="true" /><p>Loading...</p></div>
+        </div>
+      </div>
+    );
   }
 
+  const live = activeRaceId ? liveLeaderboards[activeRaceId] : null;
+
   return (
-    <div className="admin-team-race">
-      <div className="admin-team-race-header">
-        <h1>🏁 Team Race Management</h1>
-        <div className="header-actions">
-          <button onClick={() => setShowCreateModal(true)} className="btn-create">
-            ➕ Create New Race
-          </button>
-          {races.length > 0 && (
-            <button 
-              onClick={async () => {
-                if (window.confirm(`Are you sure you want to delete ALL ${races.length} team races? This action cannot be undone!`)) {
-                  try {
-                    // Delete all races
-                    const deletePromises = races.map(race => 
-                      api.delete(`/api/admin/team-race/${race._id}`)
-                    );
-                    
-                    await Promise.all(deletePromises);
-                    alert(`Successfully deleted ${races.length} team races`);
-                    setRaces([]);
-                  } catch (err) {
-                    alert('Failed to delete races. Please check the console for details.');
-                  }
-                }
-              }}
-              className="btn-delete-all"
-              style={{
-                backgroundColor: 'var(--color-danger)',
-                color: 'white',
-                border: '1px solid var(--color-danger)',
-                padding: '8px 16px',
-                borderRadius: 'var(--radius-sm)',
-                cursor: 'pointer',
-                marginLeft: '10px'
-              }}
-            >
-              🗑️ Delete All Races
-            </button>
-          )}
-          <button onClick={() => navigate('/admin')} className="btn-back">
-            ← Back to Admin
-          </button>
-        </div>
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap">
+        <button type="button" onClick={() => navigate('/admin')} className="ui-btn ui-btn-ghost ui-btn-sm tmr-back">← Back to Admin</button>
+
+        <header className="tmr-head-row">
+          <div className="tmr-head">
+            <h1 className="tmr-title">🏁 Team Race Management</h1>
+            <p className="tmr-sub">Create team races and manage their teams.</p>
+          </div>
+          <div className="tmr-btn-row">
+            <button type="button" onClick={() => setShowCreateModal(true)} className="ui-btn ui-btn-primary">➕ Create New Race</button>
+            {races.length > 0 && (
+              <button type="button" onClick={deleteAll} className="ui-btn ui-btn-danger">🗑️ Delete All Races</button>
+            )}
+          </div>
+        </header>
+
+        {races.length === 0 ? (
+          <div className="ui-card tmr-state">
+            <div className="tmr-state-icon" aria-hidden="true">🏁</div>
+            <p>No team races created yet. Click "Create New Race" to get started!</p>
+          </div>
+        ) : (
+          <div className="tmr-admin-list">
+            {races.map(race => (
+              <div key={race._id} className="ui-card tmr-admin-race">
+                <div className="tmr-admin-race-head">
+                  <h3 className="tmr-race-name">{race.raceName}</h3>
+                  {statusChip(race.status)}
+                </div>
+                <dl className="tmr-facts">
+                  <div className="tmr-fact"><dt>Topic</dt><dd>{getTopicTitle(race.topic)}</dd></div>
+                  <div className="tmr-fact"><dt>Duration</dt><dd>{Math.floor(race.duration / 60)} minutes</dd></div>
+                  <div className="tmr-fact"><dt>Points</dt><dd>{race.pointsPerPuzzle} per puzzle</dd></div>
+                  <div className="tmr-fact"><dt>Puzzles</dt><dd>{
+                    race.positionPuzzleCounts && Object.keys(race.positionPuzzleCounts).length > 0
+                      ? Object.entries(race.positionPuzzleCounts).map(([pos, count]) => `Pos ${pos}: ${count}`).join(', ')
+                      : `${race.puzzlesPerPosition} per position`
+                  }</dd></div>
+                  <div className="tmr-fact"><dt>Created</dt><dd>{new Date(race.createdAt).toLocaleDateString()}</dd></div>
+                  {race.scheduledStartTime && (
+                    <div className="tmr-fact"><dt>Scheduled (IST)</dt><dd>{new Date(race.scheduledStartTime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}</dd></div>
+                  )}
+                  {liveLeaderboards[race._id] && (
+                    <div className="tmr-fact"><dt>Live Teams</dt><dd>{liveLeaderboards[race._id].length}</dd></div>
+                  )}
+                </dl>
+                <div className="tmr-btn-row tmr-admin-actions">
+                  <button type="button" onClick={() => navigate(`/admin/team-race/${race._id}`)} className="ui-btn ui-btn-primary ui-btn-sm">⚙️ Manage</button>
+                  {race.status === 'running' && (
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm"
+                      onClick={async () => { setActiveRaceId(race._id); setShowLiveLeaderboard(true); await fetchLiveLeaderboard(race._id); }}>
+                      📊 Live View
+                    </button>
+                  )}
+                  <button type="button" onClick={() => handleDeleteRace(race._id)} className="ui-btn ui-btn-danger ui-btn-sm" disabled={race.status === 'running'}>🗑️ Delete</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {showCreateModal && (
-        <div className="modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h2>Create New Team Race</h2>
-            <form onSubmit={handleCreateRace}>
-              <div className="form-group">
-                <label>Race Name *</label>
-                <input
-                  type="text"
-                  value={newRace.raceName}
-                  onChange={e => setNewRace({ ...newRace, raceName: e.target.value })}
-                  required
-                  placeholder="e.g., Friday Night Blitz"
-                />
+        <div className="tmr-modal-back" role="presentation" onClick={() => setShowCreateModal(false)}>
+          <div className="ui-card tmr-modal" role="dialog" aria-modal="true" aria-labelledby="tmr-create-title" onClick={e => e.stopPropagation()}>
+            <div className="tmr-modal-head">
+              <h2 id="tmr-create-title" className="tmr-h2">Create New Team Race</h2>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm tmr-modal-x" aria-label="Close" onClick={() => setShowCreateModal(false)}>✕</button>
+            </div>
+            <form className="tmr-form" onSubmit={handleCreateRace}>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-name">Race Name *</label>
+                <input id="tmr-name" type="text" className="ui-input" value={newRace.raceName} required placeholder="e.g., Friday Night Blitz"
+                  onChange={e => setNewRace({ ...newRace, raceName: e.target.value })} />
               </div>
-
-              <div className="form-group">
-                <label>Duration (seconds) *</label>
-                <input
-                  type="number"
-                  value={newRace.duration}
-                  onChange={e => setNewRace({ ...newRace, duration: parseInt(e.target.value) })}
-                  required
-                  min="60"
-                  placeholder="600"
-                />
-                <small>{Math.floor(newRace.duration / 60)} minutes</small>
+              <div className="tmr-form-row">
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="tmr-dur">Duration (seconds) *</label>
+                  <input id="tmr-dur" type="number" className="ui-input" value={newRace.duration} required min="60" placeholder="600" onChange={setNum('duration', 600)} />
+                  <p className="ui-hint">{Math.floor(newRace.duration / 60)} minutes</p>
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="tmr-pts">Points Per Puzzle *</label>
+                  <input id="tmr-pts" type="number" className="ui-input" value={newRace.pointsPerPuzzle} required min="1" placeholder="10" onChange={setNum('pointsPerPuzzle', 10)} />
+                </div>
               </div>
-
-              <div className="form-group">
-                <label>Topic * {topics.length === 0 && <span style={{ color: 'var(--color-danger)' }}>({loading ? 'Loading...' : 'No topics available'})</span>}</label>
-                <select
-                  value={newRace.topic}
-                  onChange={e => setNewRace({ ...newRace, topic: e.target.value })}
-                  required
-                  disabled={topics.length === 0}
-                >
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-topic">Topic *</label>
+                <select id="tmr-topic" className="ui-select" value={newRace.topic} required disabled={topics.length === 0}
+                  onChange={e => setNewRace({ ...newRace, topic: e.target.value })}>
                   <option value="">{topics.length === 0 ? 'No topics found' : 'Select Topic'}</option>
                   {topics.map(topic => (
-                    <option key={topic.id} value={topic.id}>
-                      {topic.icon} {topic.title} ({topic.puzzles} puzzles)
-                    </option>
+                    <option key={topic.id} value={topic.id}>{topic.icon} {topic.title} ({topic.puzzles} puzzles)</option>
                   ))}
                 </select>
-                {topics.length === 0 && (
-                  <small style={{ color: 'var(--color-danger)' }}>
-                    {loading ? 'Loading topics...' : 'No topics are available. Please contact admin.'}
-                  </small>
-                )}
+                {topics.length === 0 && <p className="ui-hint tmr-hint-danger">No topics are available. Please contact admin.</p>}
               </div>
-
-              <div className="form-group">
-                <label>Points Per Puzzle *</label>
-                <input
-                  type="number"
-                  value={newRace.pointsPerPuzzle}
-                  onChange={e => setNewRace({ ...newRace, pointsPerPuzzle: parseInt(e.target.value) })}
-                  required
-                  min="1"
-                  placeholder="10"
-                />
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-ppp">Puzzles per Position *</label>
+                <input id="tmr-ppp" type="number" className="ui-input" value={newRace.puzzlesPerPosition} required min="1" max="10000" placeholder="500" onChange={setNum('puzzlesPerPosition', 500)} />
+                <p className="ui-hint">All positions will receive the same number of unique puzzles (e.g., 500 puzzles per position)</p>
               </div>
-
-              <div className="form-group">
-                <label>Puzzles per Position *</label>
-                <input
-                  type="number"
-                  value={newRace.puzzlesPerPosition}
-                  onChange={e => setNewRace({ ...newRace, puzzlesPerPosition: parseInt(e.target.value) })}
-                  required
-                  min="1"
-                  max="10000"
-                  placeholder="500"
-                />
-                <small>All positions will receive the same number of unique puzzles (e.g., 500 puzzles per position)</small>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-when">Scheduled Start Time — IST (Optional)</label>
+                <input id="tmr-when" type="datetime-local" className="ui-input" value={newRace.scheduledStartTime}
+                  onChange={e => setNewRace({ ...newRace, scheduledStartTime: e.target.value })} />
+                <p className="ui-hint">Enter time in Indian Standard Time (IST). The race will start automatically at this time.</p>
               </div>
-
-              <div className="form-group">
-                <label>Scheduled Start Time — IST (Optional)</label>
-                <input
-                  type="datetime-local"
-                  value={newRace.scheduledStartTime}
-                  onChange={e => setNewRace({ ...newRace, scheduledStartTime: e.target.value })}
-                />
-                <small>Enter time in Indian Standard Time (IST). The race will start automatically at this time.</small>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-bots">🤖 Filler players (0–10)</label>
+                <input id="tmr-bots" type="number" className="ui-input" value={newRace.botCount} min="0" max="10" placeholder="0"
+                  onChange={e => setNewRace({ ...newRace, botCount: Math.min(10, Math.max(0, parseInt(e.target.value) || 0)) })} />
+                <p className="ui-hint">Filler players automatically solve puzzles during the race. Only add them if no real players are in that position.</p>
               </div>
-
-              <div className="form-group">
-                <label>♟️ Filler players (0–10)</label>
-                <input
-                  type="number"
-                  value={newRace.botCount}
-                  onChange={e => setNewRace({ ...newRace, botCount: Math.min(10, Math.max(0, parseInt(e.target.value) || 0)) })}
-                  min="0"
-                  max="10"
-                  placeholder="0"
-                />
-                <small>Filler players automatically solve puzzles during the race. Only add them if no real players are in that position.</small>
-              </div>
-
-              <div className="modal-actions">
-                <button type="submit" className="btn-submit">Create Race</button>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn-cancel">
-                  Cancel
-                </button>
+              <div className="tmr-btn-row tmr-modal-actions">
+                <button type="button" onClick={() => setShowCreateModal(false)} className="ui-btn ui-btn-ghost">Cancel</button>
+                <button type="submit" className="ui-btn ui-btn-primary">Create Race</button>
               </div>
             </form>
           </div>
         </div>
       )}
 
-      <div className="races-list">
-        {races.length === 0 ? (
-          <div className="empty-state">
-            <p>No team races created yet. Click "Create New Race" to get started!</p>
-          </div>
-        ) : (
-          races.map(race => (
-            <div key={race._id} className="race-card">
-              <div className="race-header">
-                <h3>{race.raceName}</h3>
-                {getStatusBadge(race.status)}
-                {race.status === 'running' && (
-                  <button
-                    onClick={async () => {
-                      setActiveRaceId(race._id);
-                      setShowLiveLeaderboard(true);
-                      // Fetch current leaderboard immediately
-                      await fetchLiveLeaderboard(race._id);
-                    }}
-                    className="btn-live-leaderboard"
-                    style={{
-                      backgroundColor: 'var(--color-success)',
-                      color: 'white',
-                      border: 'none',
-                      padding: '4px 8px',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      fontSize: '12px',
-                      marginLeft: '10px'
-                    }}
-                  >
-                    📊 Live View
-                  </button>
-                )}
-              </div>
-              
-              <div className="race-details">
-                <div className="detail-item">
-                  <strong>Topic:</strong> {getTopicTitle(race.topic)}
-                </div>
-                <div className="detail-item">
-                  <strong>Duration:</strong> {Math.floor(race.duration / 60)} minutes
-                </div>
-                <div className="detail-item">
-                  <strong>Points:</strong> {race.pointsPerPuzzle} per puzzle
-                </div>
-                <div className="detail-item">
-                  <strong>Puzzles:</strong> {
-                    race.positionPuzzleCounts && Object.keys(race.positionPuzzleCounts).length > 0
-                      ? Object.entries(race.positionPuzzleCounts).map(([pos, count]) => `Pos ${pos}: ${count}`).join(', ')
-                      : `${race.puzzlesPerPosition} per position`
-                  }
-                </div>
-                <div className="detail-item">
-                  <strong>Created:</strong> {new Date(race.createdAt).toLocaleDateString()}
-                </div>
-                {race.scheduledStartTime && (
-                  <div className="detail-item">
-                    <strong>Scheduled (IST):</strong> {new Date(race.scheduledStartTime).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })}
-                  </div>
-                )}
-                {liveLeaderboards[race._id] && (
-                  <div className="detail-item">
-                    <strong>Live Teams:</strong> {liveLeaderboards[race._id].length}
-                  </div>
-                )}
-              </div>
-
-              <div className="race-actions">
-                <button 
-                  onClick={() => navigate(`/admin/team-race/${race._id}`)}
-                  className="btn-manage"
-                >
-                  ⚙️ Manage
-                </button>
-                <button 
-                  onClick={() => handleDeleteRace(race._id)}
-                  className="btn-delete"
-                  disabled={race.status === 'running'}
-                >
-                  🗑️ Delete
-                </button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      {/* Live Leaderboard Modal */}
       {showLiveLeaderboard && activeRaceId && (
-        <div className="modal-overlay" onClick={() => setShowLiveLeaderboard(false)}>
-          <div className="modal-content live-leaderboard-modal" onClick={e => e.stopPropagation()}>
-            <div className="live-leaderboard-header">
-              <h2>🏆 Live Team Race Leaderboard</h2>
-              <button
-                onClick={() => setShowLiveLeaderboard(false)}
-                className="btn-close"
-                style={{
-                  background: 'none',
-                  border: 'none',
-                  fontSize: '24px',
-                  cursor: 'pointer',
-                  color: 'var(--color-text-faint)'
-                }}
-              >
-                Ã—
-              </button>
+        <div className="tmr-modal-back" role="presentation" onClick={() => setShowLiveLeaderboard(false)}>
+          <div className="ui-card tmr-modal tmr-modal--wide" role="dialog" aria-modal="true" aria-labelledby="tmr-live-title" onClick={e => e.stopPropagation()}>
+            <div className="tmr-modal-head">
+              <h2 id="tmr-live-title" className="tmr-h2">🏆 Live Team Race Leaderboard</h2>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm tmr-modal-x" aria-label="Close" onClick={() => setShowLiveLeaderboard(false)}>✕</button>
             </div>
-
-            <div className="live-leaderboard-content">
-              {liveLeaderboards[activeRaceId] ? (
-                <div className="leaderboard-table">
-                  <div className="leaderboard-header">
-                    <div>Rank</div>
-                    <div>Team</div>
-                    <div>Score</div>
-                    <div>Players</div>
-                    <div>Status</div>
-                  </div>
-                  {liveLeaderboards[activeRaceId]
-                    .sort((a, b) => b.totalScore - a.totalScore)
-                    .map((team, index) => (
-                      <div key={team.teamId} className="leaderboard-row">
-                        <div className="rank">
-                          {index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
-                        </div>
-                        <div className="team-name">{team.teamName}</div>
-                        <div className="score">{team.totalScore}</div>
-                        <div className="players">{team.activePlayers}/{team.totalPlayers}</div>
-                        <div className="status">
-                          <span style={{
-                            color: team.status === 'finished' ? 'var(--color-success)' : team.status === 'running' ? 'var(--color-warning)' : 'var(--color-text-faint)',
-                            fontWeight: 'bold'
-                          }}>
-                            {team.status}
-                          </span>
-                        </div>
-                      </div>
+            {live ? (
+              <div className="tmr-table-scroll">
+                <table className="tmr-table">
+                  <thead><tr><th>Rank</th><th>Team</th><th className="tmr-num">Score</th><th className="tmr-num">Players</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {[...live].sort((a, b) => b.totalScore - a.totalScore).map((team, index) => (
+                      <tr key={team.teamId}>
+                        <td className="tmr-rank">{index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}</td>
+                        <td className="tmr-cell-name">{team.teamName}</td>
+                        <td className="tmr-num tmr-score">{team.totalScore}</td>
+                        <td className="tmr-num">{team.activePlayers}/{team.totalPlayers}</td>
+                        <td><span className="tmr-status" data-state={team.status === 'running' ? 'live' : undefined}>{team.status}</span></td>
+                      </tr>
                     ))}
-                </div>
-              ) : (
-                <div className="no-leaderboard">
-                  <p>No live data available yet. Leaderboard will appear once teams start playing.</p>
-                </div>
-              )}
-            </div>
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="tmr-hint">No live data available yet. Leaderboard will appear once teams start playing.</p>
+            )}
           </div>
         </div>
       )}

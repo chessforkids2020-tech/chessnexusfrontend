@@ -1,0 +1,151 @@
+/* css/study-learn.css — the study list (/study/learn, pages/study/StudySelection.jsx)
+ * and the chapter list (/study/learn/:studyId, pages/study/StudyChapterSelection.jsx).
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin styles them. Tiles pick a tone with data-tone, read through
+ * --tone (an "R G B" triple) so it follows the active theme.
+ *
+ *   stl-   study list        stc-   chapter list
+ */
+
+@reference "../styles/tailwind.css";
+
+.stl-page,
+.stl-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.stl-page [data-tone="success"] { --tone: var(--success-rgb); }
+.stl-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.stl-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+/* Compact one-row header: ← back + title (no eyebrow/subtitle, and not
+   .ui-page-header, so skins don't add their underline ornament). */
+.ui-page.stl-page {
+  @apply pt-2 tablet:pt-2 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12;
+}
+.stl-head {
+  @apply mb-4 flex min-w-0 items-center gap-2 desktop:mb-5;
+}
+.stl-page .ui-btn.stl-back {
+  @apply size-9 shrink-0 rounded-xl text-body;
+}
+.stl-page .ui-page-title.stl-title {
+  @apply m-0 min-w-0 truncate text-heading leading-tight desktop:text-title;
+}
+
+.stl-state {
+  @apply flex items-center justify-center gap-3 py-16 text-center text-body text-fg-muted;
+}
+
+/* ── Search ────────────────────────────────────────────────────────────── */
+.stl-tools {
+  @apply mb-4 flex flex-wrap items-center gap-3;
+}
+.ui-input.stl-search {
+  @apply w-full rounded-xl sm:w-80;
+}
+.stl-count {
+  @apply text-small text-fg-subtle;
+}
+
+/* ── Tiles ─────────────────────────────────────────────────────────────── */
+.stl-grid {
+  @apply m-0 grid list-none gap-3 p-0 sm:grid-cols-2 desktop:grid-cols-3 desktop:gap-4;
+}
+/* The whole tile is a link (the title link's ::after covers it). */
+.stl-page .ui-card.stl-card {
+  @apply relative overflow-hidden rounded-3xl border-[rgb(var(--tone)/0.25)] p-0
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.16),transparent_60%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-1 hover:border-[rgb(var(--tone)/0.6)] hover:shadow-[0_14px_34px_-12px_rgb(var(--tone)/0.45)];
+}
+.stl-card-in {
+  @apply relative flex h-full min-h-[190px] flex-col gap-2 p-5;
+}
+/* A big piece in the corner, brighter on hover. */
+.stl-glyph {
+  @apply pointer-events-none absolute -top-3 -right-1 font-['Segoe_UI_Symbol','Noto_Sans_Symbols_2','DejaVu_Sans',serif]
+         text-[110px] leading-none text-[rgb(var(--tone)/0.1)] transition-[color,transform] duration-300;
+}
+.stl-card:hover .stl-glyph {
+  @apply -rotate-6 text-[rgb(var(--tone)/0.2)];
+}
+.stl-num {
+  @apply w-fit rounded-lg bg-[rgb(var(--tone)/0.15)] px-2 py-0.5 text-caption font-extrabold tabular-nums
+         text-[rgb(var(--tone))];
+}
+.stl-title {
+  @apply m-0 pr-10 text-subheading font-extrabold leading-snug text-fg;
+}
+.stl-link {
+  @apply text-inherit no-underline after:absolute after:inset-0 after:rounded-[inherit] after:content-['']
+         focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2
+         focus-visible:after:outline-[rgb(var(--tone))];
+}
+.stl-desc {
+  @apply m-0 line-clamp-3 text-small leading-relaxed text-fg-muted;
+}
+.stl-go {
+  @apply mt-auto inline-flex items-center gap-1.5 pt-2 text-small font-bold text-[rgb(var(--tone))];
+}
+.stl-go > b {
+  @apply transition-transform duration-200;
+}
+.stl-card:hover .stl-go > b {
+  @apply translate-x-1;
+}
+
+
+/* ── Chapter tiles (stc-) ──────────────────────────────────────────────── */
+/* A big chapter number on the left, then kicker + title + description and
+   a progress bar; → on the right. Tone = difficulty. */
+.stc-grid {
+  @apply m-0 grid list-none gap-3 p-0 desktop:grid-cols-2 desktop:gap-4;
+}
+.stl-page .ui-card.stc-card {
+  @apply relative overflow-hidden rounded-3xl border-[rgb(var(--tone)/0.25)] p-0
+         bg-[linear-gradient(110deg,rgb(var(--tone)/0.14),transparent_55%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-0.5 hover:border-[rgb(var(--tone)/0.6)] hover:shadow-[0_14px_34px_-14px_rgb(var(--tone)/0.5)];
+}
+.stc-card-in {
+  @apply relative flex h-full items-center gap-4 p-4 tablet:p-5;
+}
+.stc-num {
+  @apply grid size-14 shrink-0 place-items-center rounded-2xl border border-[rgb(var(--tone)/0.35)]
+         bg-[rgb(var(--tone)/0.12)] text-heading font-black tabular-nums text-[rgb(var(--tone))]
+         shadow-[0_0_22px_-6px_rgb(var(--tone)/0.6)] tablet:size-16;
+}
+.stc-body {
+  @apply flex min-w-0 flex-1 flex-col gap-1;
+}
+.stc-kicker {
+  @apply m-0 flex flex-wrap items-center gap-2 text-caption font-bold tracking-[0.06em] text-fg-subtle uppercase;
+}
+.stc-badge {
+  @apply rounded-full bg-[rgb(var(--tone)/0.15)] px-2 py-0.5 text-[10px] font-extrabold text-[rgb(var(--tone))];
+}
+.stc-title {
+  @apply m-0 text-body font-extrabold leading-snug text-fg tablet:text-subheading;
+}
+.stc-desc {
+  @apply m-0 line-clamp-2 text-small leading-relaxed text-fg-muted;
+}
+.stc-foot {
+  @apply mt-1.5 flex items-center gap-2;
+}
+.stc-progress {
+  @apply h-1.5 flex-1 appearance-none overflow-hidden rounded-full border-0 bg-raised
+         [&::-webkit-progress-bar]:bg-raised
+         [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[rgb(var(--tone))]
+         [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-[rgb(var(--tone))];
+}
+.stc-pct {
+  @apply w-9 text-right text-caption font-bold tabular-nums text-fg-subtle;
+}
+.stc-go {
+  @apply grid size-9 shrink-0 place-items-center rounded-full border border-[rgb(var(--tone)/0.35)] text-body font-bold
+         text-[rgb(var(--tone))] transition-[background-color,color,transform] duration-200 max-tablet:hidden;
+}
+.stc-card:hover .stc-go {
+  @apply translate-x-0.5 bg-[rgb(var(--tone))] text-canvas;
+}

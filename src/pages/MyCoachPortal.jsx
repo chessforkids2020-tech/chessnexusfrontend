@@ -10,6 +10,7 @@ import AskCoachPanel from '../components/AskCoachPanel';
 import { DAY_NAMES, DAY_FULL, localTimeLabel, localDow, soonestClass, classesOnLocalDate } from '../utils/istSchedule';
 import './MyCoachPortal.css';
 import { t as tr } from '../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../utils/topicTitles';
 
 const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
 
@@ -33,6 +34,7 @@ const MCP_TABS = [
 ];
 
 export default function MyCoachPortal() {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   // `?tab=messages` opens a tab directly (e.g. after "Ask my coach" on a game).
   const [tab, setTab] = useState(() => {
@@ -501,7 +503,7 @@ export default function MyCoachPortal() {
                       </div>
                     )}
                     <div className="mcp-class-title">{isTournament ? '🏆' : '🏁'} {a.name || (isTournament ? 'Class Tournament' : 'Class Race')}</div>
-                    <div className="mcp-class-coach">{isTournament ? 'Arena Tournament' : tr("{topic} · {timeLimit} min", { topic: a.topic, timeLimit: a.timeLimit })}</div>
+                    <div className="mcp-class-coach">{isTournament ? 'Arena Tournament' : tr("{topic} · {timeLimit} min", { topic: getTopicTitle(a.topic), timeLimit: a.timeLimit })}</div>
                     <div className="mcp-class-time" style={{ marginTop: 6 }}>
                       {live
                         ? <span style={{ color: 'var(--color-danger)', fontWeight: 700 }}>{tr("🔴 Live now")}</span>

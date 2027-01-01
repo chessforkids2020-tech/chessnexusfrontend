@@ -1,0 +1,575 @@
+/* css/endgames.css — the Endgames pages.
+ *
+ *   eg-    the endgames browser (pages/AdminEndgamesPage.jsx — shared by
+ *          /study/endgames and /admin/endgames) and its board pop-up
+ *   egt-   Endgame Challenges (components/EndgameTrainer.jsx, on
+ *          /study/endgame-challenges) and its study / play pop-up
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin applies. Colours come through --tone (an "R G B" triple): each
+ * endgame type keeps its own colour (data-family), everything else follows
+ * the theme (accent / success / warning / danger).
+ *
+ * The pop-ups are rendered into <body>, so they carry .ui-theme themselves.
+ * Their board size is worked out in the page from the screen (desktop: the
+ * height left after the header; the right column is EG_RIGHT_W wide).
+ */
+
+@reference "../styles/tailwind.css";
+
+.eg-page,
+.eg-pop,
+.eg-page [data-tone="accent"],
+.eg-pop [data-tone="accent"]   { --tone: var(--accent-rgb); }
+.eg-page [data-tone="success"],
+.eg-pop [data-tone="success"]  { --tone: var(--success-rgb); }
+.eg-page [data-tone="warning"],
+.eg-pop [data-tone="warning"]  { --tone: var(--warning-rgb); }
+.eg-page [data-tone="danger"],
+.eg-pop [data-tone="danger"]   { --tone: var(--danger-rgb); }
+
+/* Each endgame type keeps its own colour. */
+.eg-page [data-family="pawn"]          { --tone: 52 211 153; }
+.eg-page [data-family="knight"]        { --tone: 167 139 250; }
+.eg-page [data-family="bishop"]        { --tone: 96 165 250; }
+.eg-page [data-family="bishop_knight"] { --tone: 34 211 238; }
+.eg-page [data-family="rook"]          { --tone: 245 158 11; }
+.eg-page [data-family="queen"]         { --tone: 244 114 182; }
+.eg-page [data-family="queen_rook"]    { --tone: 251 113 133; }
+.eg-page [data-family="other_mixed"]   { --tone: 148 163 184; }
+
+/* Piece glyphs: a symbol font, so they never turn into emoji. */
+.eg-glyph-font {
+  @apply font-['Segoe_UI_Symbol','Noto_Sans_Symbols_2','DejaVu_Sans',serif];
+}
+
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+/* Tight top, like the other Study pages (portrait keeps the ☰ clearance). */
+.ui-page.eg-page {
+  @apply min-h-dvh pt-2 pb-12 tablet:pt-2 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12
+         bg-[radial-gradient(ellipse_at_20%_0%,rgb(var(--warning-rgb)/0.08),transparent_55%),radial-gradient(ellipse_at_90%_10%,rgb(var(--accent-rgb)/0.08),transparent_55%)];
+}
+.user-main-content.no-sidebar > .ui-page.eg-page {
+  @apply desktop:mt-0;
+}
+.eg-head {
+  @apply mb-1 flex min-w-0 flex-wrap items-center gap-2;
+}
+.eg-page .ui-btn.eg-back {
+  @apply size-9 shrink-0 rounded-xl text-body;
+}
+.eg-page .ui-page-title.eg-title {
+  @apply m-0 min-w-0 flex-1 truncate text-heading leading-tight desktop:text-title;
+}
+.eg-sub {
+  @apply m-0 mb-4 max-w-[720px] text-small leading-relaxed text-fg-muted;
+}
+.eg-state {
+  @apply flex items-center justify-center gap-3 py-16 text-center text-body text-fg-muted;
+}
+.ui-alert.eg-alert {
+  @apply mb-4;
+}
+
+/* ── Endgame Challenges banner ─────────────────────────────────────────── */
+.eg-page .ui-card.eg-banner {
+  @apply relative mb-4 flex w-full cursor-pointer flex-wrap items-center gap-4 overflow-hidden rounded-3xl
+         border-[rgb(var(--tone)/0.35)] p-4 text-left font-sans tablet:px-5
+         bg-[linear-gradient(115deg,rgb(var(--tone)/0.16),transparent_60%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-0.5 hover:border-[rgb(var(--tone)/0.7)] hover:shadow-[0_14px_34px_-14px_rgb(var(--tone)/0.55)];
+}
+.eg-banner-icon {
+  @apply grid size-13 shrink-0 place-items-center rounded-2xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.14)]
+         text-[26px] leading-none;
+}
+.eg-banner-body {
+  @apply min-w-0 flex-1;
+}
+.eg-banner-title {
+  @apply m-0 block text-subheading font-extrabold text-fg;
+}
+.eg-banner-text {
+  @apply m-0 mt-0.5 block text-small leading-relaxed text-fg-muted;
+}
+.eg-banner-cta {
+  @apply shrink-0 rounded-full border border-[rgb(var(--tone)/0.45)] bg-[rgb(var(--tone)/0.14)] px-4 py-2 text-small
+         font-extrabold whitespace-nowrap text-[rgb(var(--tone))] max-tablet:w-full max-tablet:text-center;
+}
+
+/* ── Type cards ────────────────────────────────────────────────────────── */
+.eg-grid {
+  @apply m-0 grid list-none grid-cols-2 gap-3 p-0 tablet:grid-cols-3 desktop:grid-cols-4 desktop:gap-4;
+}
+.eg-page .ui-card.eg-card {
+  @apply relative flex h-full w-full cursor-pointer flex-col items-start overflow-hidden rounded-3xl
+         border-[rgb(var(--tone)/0.25)] p-4 text-left font-sans tablet:p-5
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.16),transparent_60%)]
+         transition-[border-color,box-shadow,transform] duration-200
+         enabled:hover:-translate-y-1 enabled:hover:border-[rgb(var(--tone)/0.6)]
+         enabled:hover:shadow-[0_14px_34px_-12px_rgb(var(--tone)/0.45)]
+         disabled:cursor-default disabled:opacity-50;
+}
+.eg-card-glyph {
+  @apply pointer-events-none absolute -right-2 -bottom-5 text-[100px] leading-none text-[rgb(var(--tone)/0.12)]
+         transition-transform duration-300;
+}
+.eg-card:enabled:hover .eg-card-glyph {
+  @apply -rotate-6;
+}
+.eg-card-icon {
+  @apply mb-3 grid size-12 place-items-center rounded-2xl border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.14)]
+         text-[26px] leading-none text-[rgb(var(--tone))];
+}
+.eg-card-label {
+  @apply relative text-body font-extrabold text-fg;
+}
+.eg-card-count {
+  @apply relative mt-0.5 text-heading font-black tabular-nums text-[rgb(var(--tone))];
+}
+.eg-card-count-sub {
+  @apply ml-1.5 text-caption font-semibold text-fg-subtle;
+}
+.eg-card-hint {
+  @apply relative mt-auto pt-3 text-caption font-bold text-[rgb(var(--tone))];
+}
+
+/* ── One type: search + games table ────────────────────────────────────── */
+.eg-tools {
+  @apply mb-3 flex flex-wrap items-center gap-2;
+}
+.ui-input.eg-search {
+  @apply w-full rounded-xl sm:w-80;
+}
+.eg-page .ui-card.eg-table-card {
+  @apply overflow-x-auto rounded-2xl p-0;
+}
+.eg-table {
+  @apply w-full border-collapse text-small;
+}
+.eg-table th {
+  @apply border-b border-edge-strong bg-raised/50 px-3 py-2.5 text-left text-caption font-bold tracking-[0.04em] whitespace-nowrap
+         text-fg-subtle uppercase;
+}
+.eg-table td {
+  @apply border-b border-edge px-3 py-2.5 align-middle text-fg-muted;
+}
+.eg-table tbody tr {
+  @apply cursor-pointer transition-colors hover:bg-raised/60 focus-visible:bg-raised/60 focus-visible:outline-none;
+}
+.eg-table td.eg-player {
+  @apply font-bold text-fg;
+}
+.eg-table td.eg-event {
+  @apply max-w-[220px] truncate text-fg-subtle;
+}
+.eg-table td.eg-none {
+  @apply cursor-default py-8 text-center text-fg-subtle;
+}
+.eg-result {
+  @apply inline-block rounded-full bg-[rgb(var(--tone)/0.14)] px-2.5 py-0.5 text-caption font-bold whitespace-nowrap text-[rgb(var(--tone))];
+}
+.eg-result[data-outcome="Unknown"] {
+  @apply bg-raised text-fg-subtle;
+}
+.eg-pager {
+  @apply mt-4 flex flex-wrap items-center justify-center gap-1.5;
+}
+.eg-pager-at {
+  @apply px-2 text-small text-fg-subtle;
+}
+
+
+/* ── Board pop-ups (eg- and egt-) ──────────────────────────────────────── */
+.eg-scrim {
+  @apply fixed inset-0 z-[200000] flex items-start justify-center overflow-y-auto bg-black/75 p-2 backdrop-blur-md
+         desktop:items-center desktop:p-3;
+}
+.eg-pop.ui-card {
+  @apply relative m-auto flex w-full max-w-[760px] flex-col gap-2 rounded-3xl p-3 shadow-2xl
+         desktop:w-fit desktop:max-w-[98vw] desktop:p-3;
+}
+.eg-pop-head {
+  @apply flex flex-wrap items-center gap-1.5;
+}
+.eg-pop-title {
+  @apply mr-auto min-w-0;
+}
+.eg-pop-players {
+  @apply m-0 truncate text-body font-extrabold text-fg;
+}
+.eg-pop-players span {
+  @apply font-medium text-fg-subtle;
+}
+.eg-pop-event {
+  @apply m-0 truncate text-caption text-fg-subtle;
+}
+.eg-pop-spacer {
+  @apply mr-auto;
+}
+/* Chips in the head: Analyze / Play vs Stockfish / Add to Trainer. */
+.eg-chip {
+  @apply m-0 inline-flex cursor-pointer items-center gap-1 rounded-full border border-[rgb(var(--tone)/0.4)]
+         bg-[rgb(var(--tone)/0.08)] px-3 py-1.5 font-sans text-caption font-bold whitespace-nowrap text-[rgb(var(--tone))]
+         transition-colors hover:bg-[rgb(var(--tone)/0.16)] disabled:cursor-default disabled:opacity-55;
+}
+.eg-chip[aria-pressed="true"] {
+  @apply border-[rgb(var(--tone)/0.7)] bg-[rgb(var(--tone)/0.22)] shadow-[0_0_14px_-4px_rgb(var(--tone)/0.7)];
+}
+.eg-pop .ui-btn.eg-close {
+  @apply size-8 shrink-0 text-body;
+}
+
+/* Board | right column. Desktop: the right column is exactly as tall as the
+   board and scrolls inside itself (its content sits in an absolute box). */
+.eg-pop-body {
+  @apply flex flex-col gap-3 desktop:grid desktop:grid-cols-[auto_var(--eg-right-w)] desktop:items-stretch;
+}
+.eg-pop {
+  --eg-right-w: 360px;
+}
+.eg-board {
+  @apply mx-auto flex w-fit max-w-full flex-col gap-2 desktop:mx-0;
+}
+/* Tool row under the board: square evals, reset, flip, copy FEN.
+   w-0 min-w-full: exactly the board's width, never wider. */
+.eg-bar {
+  @apply flex w-0 min-w-full flex-wrap items-center gap-1.5 desktop:h-[34px] desktop:flex-nowrap;
+}
+.eg-bar .eg-bar-chip {
+  @apply h-8 shrink-0 py-0;
+}
+.eg-bar .ui-btn.eg-bar-btn {
+  @apply h-8 shrink-0 whitespace-nowrap px-2.5;
+}
+.eg-bar .ui-btn.eg-copy {
+  @apply ml-auto;
+}
+.eg-bar-l {
+  @apply max-tablet:hidden;
+}
+/* Desktop: title + chips + close at the top of the right column. */
+.eg-right-head {
+  @apply flex flex-wrap items-start gap-1.5;
+}
+.eg-right-head .eg-pop-title {
+  @apply basis-full order-first pr-10;
+}
+.eg-right-chips {
+  @apply flex min-w-0 flex-1 flex-wrap items-center gap-1.5;
+}
+.eg-right-head:has(.eg-pop-title) .eg-close {
+  @apply absolute right-1 top-0;
+}
+.eg-right {
+  @apply min-w-0 desktop:relative;
+}
+.eg-right-in {
+  @apply flex flex-col gap-2.5 desktop:absolute desktop:inset-0 desktop:overflow-y-auto desktop:pr-1;
+}
+
+/* Square evals */
+
+/* Moves with variations */
+.eg-moves {
+  @apply min-h-[120px] rounded-xl border border-edge bg-raised/40 p-2.5 text-small leading-[1.9]
+         desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto;
+}
+.eg-mv {
+  @apply m-0 mr-1 mb-0.5 inline-flex cursor-pointer items-center gap-1 rounded-md border border-edge bg-transparent px-1.5 py-0
+         font-sans text-small font-semibold text-fg transition-colors hover:border-edge-strong hover:bg-raised;
+}
+.eg-mv[aria-current="true"] {
+  @apply border-accent bg-accent text-canvas;
+}
+.eg-mv-no {
+  @apply font-bold text-fg-subtle;
+}
+.eg-mv[aria-current="true"] .eg-mv-no {
+  @apply text-canvas/70;
+}
+/* Sidelines: each nested one indents a little more. */
+.eg-line-sub {
+  @apply my-1 ml-3 border-l-2 border-accent/35 pl-2;
+}
+
+/* ⏮ ◀ ⚑ Endgame ▶ ⏭ */
+.eg-nav {
+  @apply flex shrink-0 flex-wrap items-center justify-center gap-1.5;
+}
+.eg-nav .ui-btn {
+  @apply min-w-9 px-2.5;
+}
+.eg-at {
+  @apply text-center text-caption text-fg-subtle;
+}
+.eg-at b {
+  @apply font-bold text-accent;
+}
+
+/* Play vs Stockfish */
+.eg-play {
+  @apply flex flex-col gap-2 rounded-xl border border-success/30 bg-success/6 p-3;
+}
+.eg-play-head {
+  @apply flex flex-wrap items-center justify-between gap-2 text-small font-extrabold text-fg;
+}
+.eg-thinking {
+  @apply animate-pulse text-caption font-medium text-fg-subtle;
+}
+.eg-levels {
+  @apply grid grid-cols-3 gap-1.5;
+}
+.eg-level {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-raised/60 py-1.5 font-sans text-caption font-bold text-fg-muted
+         transition-colors hover:text-fg disabled:cursor-default disabled:opacity-60;
+}
+.eg-level[aria-pressed="true"] {
+  @apply border-success/55 bg-success/15 text-success;
+}
+.eg-play-result {
+  @apply rounded-lg bg-raised px-3 py-2 text-small font-bold text-fg;
+}
+.eg-play-moves {
+  @apply flex max-h-[180px] flex-wrap content-start gap-1 overflow-y-auto text-small text-fg;
+}
+/* A play-out move: click to see the position after it. */
+.eg-pmv {
+  @apply inline-flex cursor-pointer items-baseline gap-1 rounded-md border border-transparent bg-transparent px-1.5 py-0.5
+         font-sans text-small font-bold text-fg transition-colors hover:bg-raised;
+}
+.eg-pmv.is-bot {
+  @apply font-medium text-fg-muted;
+}
+.eg-pmv[aria-current="true"] {
+  @apply border-accent/60 bg-accent/20 text-fg;
+}
+.eg-play-empty {
+  @apply text-caption text-fg-subtle;
+}
+.eg-note {
+  @apply rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-caption text-warning;
+}
+
+/* Engine lines (the browser's own panel) */
+.eg-engine {
+  @apply rounded-xl border border-accent/25 bg-raised/40 p-3;
+}
+.eg-engine-head {
+  @apply mb-2 flex items-center justify-between gap-2;
+}
+.eg-engine-name {
+  @apply text-small font-extrabold text-fg;
+}
+.eg-engine-depth {
+  @apply rounded-full border border-accent/40 px-2.5 py-0.5 text-caption text-accent;
+}
+.eg-engine-empty {
+  @apply text-caption text-fg-subtle;
+}
+.eg-engine-line {
+  @apply flex gap-2 border-t border-edge py-1.5 font-mono text-caption first-of-type:border-t-0;
+}
+.eg-engine-ev {
+  @apply w-14 shrink-0 font-extrabold text-success;
+}
+.eg-engine-ev.is-neg {
+  @apply text-danger;
+}
+.eg-engine-pv {
+  @apply min-w-0 leading-relaxed break-words text-fg-muted;
+}
+
+/* Admin: game details + Add to Trainer */
+.eg-meta {
+  @apply m-0 grid grid-cols-[auto_1fr] gap-x-3 text-small;
+}
+.eg-meta dt {
+  @apply border-b border-edge py-1.5 text-fg-subtle;
+}
+.eg-meta dd {
+  @apply m-0 border-b border-edge py-1.5 text-right font-bold break-words text-fg;
+}
+.eg-fen-label {
+  @apply mt-1 text-caption text-fg-subtle;
+}
+.eg-fen {
+  @apply block rounded-lg bg-raised p-2 font-mono text-[11px] break-all text-fg-muted;
+}
+.eg-src {
+  @apply text-caption text-fg-subtle;
+}
+.eg-tf {
+  @apply flex flex-col gap-2 rounded-xl border border-warning/40 bg-warning/6 p-3;
+}
+.eg-tf-title {
+  @apply m-0 text-small font-extrabold text-warning;
+}
+.eg-tf-fen {
+  @apply m-0 text-caption break-all text-fg-muted;
+}
+.eg-tf-fen b {
+  @apply text-success;
+}
+.eg-tf-fen b.is-bad {
+  @apply text-danger;
+}
+.eg-tf-row {
+  @apply flex flex-wrap items-center gap-2 [&>.ui-input]:min-w-[150px] [&>.ui-input]:flex-1;
+}
+.ui-input.eg-tf-xp {
+  @apply w-28 flex-none;
+}
+.eg-tf-msg {
+  @apply m-0 text-small font-semibold text-danger;
+}
+.eg-tf-msg.is-ok {
+  @apply text-success;
+}
+
+
+/* ── Endgame Challenges (egt-) ─────────────────────────────────────────── */
+.eg-page .ui-card.egt-band {
+  @apply relative overflow-hidden rounded-3xl border-warning/35 p-4 tablet:p-5
+         bg-[linear-gradient(135deg,rgb(var(--warning-rgb)/0.12),transparent_60%)];
+}
+.egt-band-head {
+  @apply flex flex-wrap items-center gap-2;
+}
+.egt-ribbon {
+  @apply rounded-full bg-warning px-2 py-0.5 text-[11px] font-extrabold tracking-[0.04em] text-canvas;
+}
+.egt-band-title {
+  @apply m-0 text-subheading font-black text-fg;
+}
+.egt-band-sub {
+  @apply m-0 mt-1.5 mb-4 text-small text-fg-muted;
+}
+.egt-trial {
+  @apply mb-3 rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-small leading-relaxed text-fg;
+}
+.egt-trial a {
+  @apply font-bold text-warning;
+}
+.egt-grid {
+  @apply m-0 grid list-none grid-cols-2 gap-3 p-0 tablet:grid-cols-3 desktop:grid-cols-4;
+}
+.egt-card {
+  @apply relative flex h-full w-full cursor-pointer flex-col items-start overflow-hidden rounded-2xl border border-warning/30
+         bg-[linear-gradient(160deg,rgb(var(--warning-rgb)/0.12),transparent_65%)] p-4 text-left font-sans
+         transition-[border-color,box-shadow,transform] duration-200
+         hover:-translate-y-1 hover:border-warning/65 hover:shadow-[0_14px_34px_-12px_rgb(var(--warning-rgb)/0.45)];
+}
+.egt-card-glyph {
+  @apply pointer-events-none absolute -right-1.5 -bottom-4 text-[90px] leading-none text-warning/12;
+}
+.egt-card-icon {
+  @apply mb-3 grid size-12 place-items-center rounded-2xl border border-warning/35 bg-warning/12 text-[26px] leading-none text-warning;
+}
+.egt-card-label {
+  @apply relative text-body font-extrabold text-fg;
+}
+.egt-card-count {
+  @apply relative text-heading font-black tabular-nums text-warning;
+}
+.egt-card-count span {
+  @apply ml-1.5 text-caption font-semibold text-fg-subtle;
+}
+.egt-card-hint {
+  @apply relative mt-auto pt-2 text-caption font-extrabold text-warning;
+}
+
+/* One type: the positions */
+.egt-list {
+  @apply m-0 flex list-none flex-col gap-2 p-0;
+}
+.egt-row {
+  @apply flex flex-wrap items-center gap-3 rounded-2xl border border-edge bg-raised/40 px-3.5 py-3;
+}
+.egt-row-icon {
+  @apply text-[20px] leading-none;
+}
+.egt-row-body {
+  @apply min-w-0 flex-1;
+}
+.egt-row-title {
+  @apply m-0 font-extrabold text-fg;
+}
+.egt-row-sub {
+  @apply m-0 mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-fg-muted;
+}
+.egt-goal {
+  @apply rounded-full bg-[rgb(var(--tone)/0.14)] px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-[rgb(var(--tone))];
+}
+.egt-err {
+  @apply mb-3 text-small font-semibold text-danger;
+}
+
+/* Study / play pop-up */
+.egt-info {
+  @apply flex flex-wrap items-center gap-2 text-small text-fg-muted;
+}
+.egt-text {
+  @apply m-0 text-small leading-relaxed text-fg-muted;
+}
+.egt-text strong {
+  @apply text-fg;
+}
+.egt-label {
+  @apply text-caption font-bold text-fg-subtle;
+}
+.egt-moves {
+  @apply flex min-h-[90px] flex-wrap content-start items-center gap-x-1.5 gap-y-0.5 rounded-xl border border-edge bg-raised/40 p-2.5
+         leading-[1.7] desktop:min-h-0 desktop:flex-1 desktop:overflow-y-auto;
+}
+.egt-no {
+  @apply ml-1 text-caption font-bold text-fg-subtle;
+}
+.egt-mv {
+  @apply m-0 cursor-pointer rounded-md border-0 bg-transparent px-1 py-0 font-sans text-small font-bold text-fg hover:bg-raised;
+}
+.egt-mv[aria-current="true"] {
+  @apply bg-warning text-canvas hover:bg-warning;
+}
+.egt-mv.is-static {
+  @apply cursor-default hover:bg-transparent;
+}
+.egt-mv.is-bot {
+  @apply opacity-80;
+}
+.egt-var {
+  @apply text-fg-subtle;
+}
+.egt-start {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-raised/60 px-2.5 py-0.5 font-sans text-caption font-extrabold text-fg-muted;
+}
+.egt-start[aria-current="true"] {
+  @apply border-warning bg-warning text-canvas;
+}
+.egt-wait {
+  @apply ml-1 text-caption text-fg-subtle;
+}
+.egt-ply {
+  @apply min-w-11 text-center text-caption font-bold text-fg-subtle;
+}
+.egt-eval {
+  @apply rounded-xl bg-raised/60 px-3 py-2;
+}
+.egt-eval-v {
+  @apply text-heading font-black text-[rgb(var(--tone))];
+}
+.egt-slip {
+  @apply m-0 text-caption text-warning;
+}
+.egt-verdict {
+  @apply rounded-xl bg-[rgb(var(--tone)/0.14)] px-3.5 py-2.5 text-small font-extrabold text-[rgb(var(--tone))];
+}
+
+/* Empty (no challenges yet) */
+.eg-page .ui-card.egt-empty {
+  @apply mx-auto mt-6 flex max-w-[460px] flex-col items-center gap-2 rounded-3xl px-7 py-8 text-center;
+}
+.egt-empty-text {
+  @apply m-0 text-small leading-relaxed text-fg-muted;
+}

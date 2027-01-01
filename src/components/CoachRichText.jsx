@@ -50,7 +50,7 @@ export default function CoachRichText({ value, onChange, placeholder }) {
     <div className="crt">
       {/* The fallback matches the editor's own height so the form does not jump
           while the chunk loads. */}
-      <Suspense fallback={<div className="crt-loading" style={{ minHeight: 140 }} />}>
+      <Suspense fallback={<div className="crt-loading" />}>
         <ReactQuill
           theme="snow"
           value={value || ''}

@@ -1,0 +1,154 @@
+/* css/arcade-choose.css — Arcade board-size / matchmaking / room screen
+ * (pages/arcade/ArcadeChoose.jsx, used by /arcade/ttt and /arcade/bingo) and
+ * the arcade lobby (pages/arcade/ArcadeLobby.jsx, /arcade/lobby?game=…) in
+ * the theme system. Built on the shared .ui-card / .ui-btn components, so all
+ * 5 themes style it. One colour: the theme accent marks the chosen size and
+ * the main actions; everything else stays grey.
+ *
+ * These routes have no UserLayout: the page renders <Sidebar /> itself, so it
+ * also sets its own left margin (170px sidebar on desktop, 60px rail on
+ * landscape tablets, none in portrait where the sidebar is the ☰).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Shell ─────────────────────────────────────────────────────────────── */
+.ac-shell { @apply relative flex min-h-dvh; }
+.ui-page.ac-page {
+  @apply relative min-w-0 flex-1 overflow-x-clip pt-6 pb-16 text-fg desktop:ml-[170px] desktop:pt-8 max-desktop:pt-14
+         bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--accent-rgb)/0.10),transparent_60%)];
+}
+@media (max-width: 1024px) and (orientation: landscape) {
+  .ui-page.ac-page { @apply ml-[60px] pt-6; }
+}
+.ac-wrap { @apply mx-auto flex w-full max-w-[720px] flex-col gap-5 px-3 tablet:px-5; }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.ac-page .ui-card { @apply relative; }
+.ac-page .ui-card.ac-head { @apply px-6 py-6 text-center tablet:py-7; }
+.ac-title {
+  @apply m-0 mb-1.5 flex items-center justify-center gap-3 text-heading font-extrabold leading-tight text-fg tablet:text-title;
+}
+.ac-title-icon { @apply text-[1.1em] leading-none; }
+.ac-sub { @apply m-0 mx-auto max-w-[420px] text-body text-fg-muted; }
+
+/* ── Error ─────────────────────────────────────────────────────────────── */
+.ac-error { @apply flex items-center justify-between gap-3 rounded-lg border border-danger/40 bg-danger/10 px-3.5 py-2.5 text-small text-danger; }
+.ac-error-close { @apply cursor-pointer border-0 bg-transparent px-1 text-heading leading-none text-danger; }
+
+/* ── Pick size ─────────────────────────────────────────────────────────── */
+.ac-page .ui-card.ac-pick { @apply p-5 tablet:p-7; }
+.ac-section-title { @apply m-0 mb-5 pr-8 text-subheading font-bold text-fg; }
+.ac-sizes { @apply grid grid-cols-3 gap-2 tablet:gap-4; }
+.ac-size {
+  @apply flex flex-col items-center rounded-xl border border-edge bg-raised/40 px-1 py-3 text-center
+         transition-[transform,border-color,background-color,box-shadow] duration-200 hover:-translate-y-1 tablet:px-4 tablet:py-6;
+}
+.ac-size.on { @apply border-accent/50 bg-accent/10 shadow-[0_10px_24px_-12px_rgb(var(--accent-rgb)/0.7)]; }
+.ac-size-label { @apply mb-1 text-subheading font-bold tabular-nums text-fg-muted tablet:mb-2 tablet:text-[26px]; }
+.ac-size.on .ac-size-label { @apply text-accent; }
+.ac-size-tag {
+  @apply inline-block rounded-full border border-edge bg-raised/60 px-1.5 py-0.5 text-[9px] font-semibold uppercase text-fg-subtle tablet:px-3 tablet:py-1 tablet:text-[10px] tablet:tracking-wider;
+}
+.ac-size.on .ac-size-tag { @apply border-accent/30 bg-accent/10 text-accent; }
+
+/* Mini board preview: 3, 4 or 5 columns from data-size. */
+.ac-preview { @apply mt-2.5 grid w-full gap-0.5 tablet:mt-5 tablet:gap-1 tablet:px-2; }
+.ac-preview[data-size="3"] { @apply grid-cols-3; }
+.ac-preview[data-size="4"] { @apply grid-cols-4; }
+.ac-preview[data-size="5"] { @apply grid-cols-5; }
+.ac-cell { @apply grid aspect-square place-items-center rounded-sm bg-white/10 text-[8px] font-semibold leading-none transition-colors; }
+.ac-size.on .ac-cell { @apply bg-accent/45; }
+.ac-cell.free { @apply text-fg; }
+
+.ac-page .ui-btn.ac-size-btn { @apply mt-2.5 px-1 tablet:mt-5; }
+.ac-btn-full { @apply max-tablet:sr-only; }
+.ac-btn-short { @apply text-[14px] tablet:hidden; }
+
+.ac-actions { @apply flex flex-col gap-3; }
+.ac-page .ui-btn.ac-start { @apply gap-2; }
+
+/* ── Matchmaking ───────────────────────────────────────────────────────── */
+@keyframes ac-ripple {
+  0%   { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+.ac-page .ui-card.ac-search { @apply flex flex-col items-center px-6 py-10 text-center tablet:py-12; }
+.ac-radar { @apply relative mb-6 grid size-[100px] place-items-center; }
+.ac-ring { @apply absolute inset-0 rounded-full border-2 border-accent/30 animate-[ac-ripple_1.5s_ease-out_infinite]; }
+.ac-ring--2 { @apply inset-[10%] border-accent/20 [animation-delay:0.5s]; }
+.ac-radar-icon { @apply relative text-[48px] leading-none; }
+.ac-search-title { @apply m-0 mb-2 text-heading font-bold text-fg; }
+.ac-search-line { @apply m-0 mb-1 text-body text-fg-muted; }
+.ac-search-hint { @apply m-0 mb-8 text-small text-fg-subtle; }
+
+/* ── Waiting room ──────────────────────────────────────────────────────── */
+.ac-page .ui-card.ac-room { @apply p-5 tablet:p-10; }
+.ac-room-head { @apply mb-7 text-center tablet:mb-8; }
+.ac-room-icon { @apply mb-3 text-[44px] leading-none; }
+.ac-room-title { @apply m-0 mb-2 text-heading font-bold text-fg tablet:text-title; }
+.ac-room-line { @apply m-0 text-body text-fg-muted; }
+
+.ac-share { @apply mb-7 rounded-xl border border-accent/25 bg-accent/5 p-5 text-center tablet:mb-8; }
+.ac-share-label { @apply m-0 mb-3 text-caption font-bold uppercase tracking-widest text-fg-subtle; }
+.ac-code { @apply mb-4 font-mono text-[34px] font-extrabold tracking-[0.25em] text-accent tablet:text-[42px]; }
+.ac-page .ui-btn.ac-copy { @apply gap-2; }
+.ac-page .ui-btn.ac-copy.copied { @apply border-success/40 bg-success/10 text-success; }
+
+.ac-players { @apply mb-7 grid grid-cols-2 gap-3 tablet:mb-8 tablet:gap-5; }
+.ac-player { @apply relative rounded-xl border border-edge bg-raised/30 px-3 py-5 text-center tablet:px-4 tablet:py-6; }
+.ac-player.filled { @apply border-edge-strong bg-raised/60; }
+.ac-player.ready { @apply border-success/40; }
+.ac-player-icon { @apply mb-3 text-[36px] leading-none text-fg opacity-30 tablet:text-[40px]; }
+.ac-player.filled .ac-player-icon { @apply opacity-100; }
+.ac-player-name { @apply mb-1 truncate text-body font-semibold text-fg-subtle; }
+.ac-player.filled .ac-player-name { @apply text-fg; }
+.ac-player-tag { @apply text-caption text-fg-muted; }
+.ac-ready-badge { @apply absolute top-2.5 right-2.5 rounded-full bg-success px-2 py-0.5 text-[10px] font-bold text-on-accent; }
+
+.ac-spinner { @apply mx-auto mt-2.5 size-[30px] animate-spin rounded-full border-2 border-edge-strong border-t-accent; }
+.ac-spinner--lg { @apply mt-4 size-10; }
+
+.ac-ready { @apply flex flex-col items-center text-center; }
+.ac-page .ui-btn.ac-ready-btn { @apply mb-3 max-w-[300px] gap-2; }
+.ac-ready-done { @apply mb-3 w-full max-w-[300px]; }
+.ac-ready-text { @apply mb-2 text-body font-semibold text-success; }
+.ac-progress {
+  @apply block h-1 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised;
+}
+.ac-progress::-webkit-progress-bar { @apply bg-raised; }
+.ac-progress::-webkit-progress-value { @apply rounded-full bg-success transition-[width] duration-300; }
+.ac-progress::-moz-progress-bar { @apply rounded-full bg-success; }
+.ac-ready-count { @apply m-0 text-small text-fg-subtle; }
+
+.ac-wait { @apply text-center text-body text-fg-muted; }
+.ac-leave { @apply mt-6 text-center; }
+
+/* ── Lobby: how to play ────────────────────────────────────────────────── */
+.ac-options { @apply flex flex-col gap-4; }
+.ac-page .ui-card.ac-option {
+  @apply flex items-center gap-5 px-5 py-5 transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5
+         hover:shadow-[0_12px_28px_-14px_rgb(var(--accent-rgb)/0.6)] tablet:px-7 tablet:py-6
+         max-tablet:flex-wrap max-tablet:gap-3;
+}
+.ac-option-icon { @apply shrink-0 text-[40px] leading-none tablet:text-[52px]; }
+.ac-option-text { @apply min-w-0 flex-1; }
+.ac-option-title { @apply m-0 mb-1 text-subheading font-bold text-fg; }
+.ac-option-desc { @apply m-0 text-small text-fg-muted; }
+.ac-page .ui-btn.ac-option-btn { @apply shrink-0 gap-2 px-6 max-tablet:w-full; }
+
+/* ── Lobby: join by code ───────────────────────────────────────────────── */
+.ac-page .ui-card.ac-join { @apply flex flex-col items-center px-5 py-9 text-center tablet:px-10; }
+.ac-join-icon { @apply mb-4 text-[56px] leading-none; }
+.ac-code-input {
+  @apply mb-6 box-border w-full max-w-[420px] rounded-xl border border-edge-strong bg-canvas/60 px-4 py-4 text-center font-mono
+         text-[28px] font-bold tracking-[0.35em] text-fg outline-none transition-[border-color,box-shadow]
+         placeholder:text-fg-subtle/60 focus:border-accent/60 focus:shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.15)] tablet:text-[32px];
+}
+.ac-code-input.full { @apply border-accent; }
+.ac-join-actions { @apply grid w-full max-w-[420px] grid-cols-2 gap-3; }
+
+/* ── Phones ────────────────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .ac-page .ui-btn.ac-size-btn { @apply h-8 overflow-hidden whitespace-nowrap px-0.5 text-[10px] tracking-normal!; }
+}

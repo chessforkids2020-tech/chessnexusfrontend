@@ -13,6 +13,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api from '../api';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/protection-fee.css';
 
 function loadRazorpayScript() {
   return new Promise((resolve) => {
@@ -29,7 +30,8 @@ const formatFee = (p) => p ? `${SYM[p.currency] || p.currency + ' '}${(p.amount 
 
 // hideText: just title + pay button — used where the surrounding screen already
 // explains why (CoachVerificationGate's lock screen).
-export default function ProtectionFeeCard({ showPaid = false, onPaid, style, hideText = false }) {
+// className: extra classes from the caller (e.g. pfc-flush drops the bottom margin).
+export default function ProtectionFeeCard({ showPaid = false, onPaid, className = '', hideText = false }) {
   const [st, setSt] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -85,12 +87,14 @@ export default function ProtectionFeeCard({ showPaid = false, onPaid, style, hid
     }
   };
 
+  const cls = (extra) => ['pfc', extra, className].filter(Boolean).join(' ');
+
   if (!st) return null;
   if (st.paid) {
-    if (!showPaid || st.scope === 'admin') return msg ? <div style={{ ...box, ...okBox, ...style }}>{msg}</div> : null;
+    if (!showPaid || st.scope === 'admin') return msg ? <div className={cls('pfc-ok')}>{msg}</div> : null;
     return (
-      <div style={{ ...box, ...okBox, ...style }}>
-        🛡️ <strong>{tr('Verification fee paid')}</strong>
+      <div className={cls('pfc-ok')}>
+        🛡️ <strong className="pfc-ok-title">{tr('Verification fee paid')}</strong>
         {st.paidAt ? <> · {new Date(st.paidAt).toLocaleDateString()}</> : null}
         {st.scope === 'academy' && <> · {tr('covers every coach in your academy')}</>}
       </div>
@@ -99,11 +103,11 @@ export default function ProtectionFeeCard({ showPaid = false, onPaid, style, hid
 
   const academyCoach = st.scope === 'academy' && !st.academy?.isHead;
   return (
-    <div style={{ ...box, ...style }}>
-      <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 6 }}>
+    <div className={cls()}>
+      <div className="pfc-title">
         🛡️ {tr('One-time coach verification fee')}{st.canPay && <> — {formatFee(st.price)}</>}
       </div>
-      {!hideText && <div style={{ fontSize: 13.5, lineHeight: 1.55, color: 'var(--color-text-muted, #9aa4ad)' }}>
+      {!hideText && <div className="pfc-text">
         {academyCoach
           ? tr('Every coach on Chess Nexus is verified with a small one-time fee before teaching live, so only real coaches can teach live — no bots or fake accounts. For your academy, the academy head pays it once and it covers every coach — you don\'t pay anything. Ask your academy head to pay it from Academy billing.')
           : st.scope === 'academy'
@@ -111,25 +115,12 @@ export default function ProtectionFeeCard({ showPaid = false, onPaid, style, hid
             : tr('Every coach on Chess Nexus is verified with a small one-time fee before teaching live, so only real coaches can teach live — no bots or fake accounts, and the live classrooms stay safe for kids. You pay once, never again.')}
       </div>}
       {st.canPay && (
-        <button type="button" onClick={pay} disabled={busy} style={btn}>
+        <button type="button" onClick={pay} disabled={busy} className="pfc-btn">
           {busy ? tr('Opening payment…') : tr('Pay {fee} — one time', { fee: formatFee(st.price) })}
         </button>
       )}
-      {msg && <div style={{ marginTop: 8, color: 'var(--color-success, #22c55e)', fontSize: 13 }}>{msg}</div>}
-      {err && <div style={{ marginTop: 8, color: 'var(--color-danger, #ef4444)', fontSize: 13 }}>⚠️ {err}</div>}
+      {msg && <div className="pfc-msg" data-tone="success">{msg}</div>}
+      {err && <div className="pfc-msg" data-tone="danger">⚠️ {err}</div>}
     </div>
   );
 }
-
-const box = {
-  padding: '16px 18px', borderRadius: 'var(--radius-lg, 14px)', marginBottom: 16,
-  border: '1px solid rgba(6,182,212,0.45)',
-  background: 'linear-gradient(135deg, rgba(6,182,212,0.14), rgba(16,185,129,0.06))',
-  color: 'var(--color-text)',
-};
-const okBox = { padding: '10px 14px', fontSize: 13.5, borderColor: 'rgba(34,197,94,0.4)', background: 'rgba(34,197,94,0.08)' };
-const btn = {
-  marginTop: 12, padding: '10px 18px', borderRadius: 10, border: 'none', cursor: 'pointer',
-  fontWeight: 700, fontSize: 14, color: '#04121a',
-  background: 'linear-gradient(135deg, #22d3ee, #10b981)',
-};

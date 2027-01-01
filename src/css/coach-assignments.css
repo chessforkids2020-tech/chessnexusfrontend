@@ -1,0 +1,264 @@
+/* css/coach-assignments.css — Coach assignments (pages/coach/CoachAssignments.jsx)
+ *
+ * Modern theme: css/ui.css primitives (.ui-page, .ui-field, .ui-input,
+ * .ui-select, .ui-btn …) plus the `cas-` classes below. The old
+ * pages/coach/CoachAssignments.css is no longer used by this page.
+ * The board review modal is css/assignment-review.css; the FEN board editor
+ * is css/inline-board-editor.css.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes cas-rise  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes cas-fade  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes cas-pop   { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes cas-sweep { 0%, 60% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(400%) skewX(-20deg); } }
+
+/* Same top treatment as the dashboard: the layout pads 32px on desktop, pull
+   up to 16px. Portrait phones/tablets keep room for the floating ☰. */
+.cas.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.cas-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.cas-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+.cas-rise { @apply motion-safe:animate-[cas-rise_0.45s_ease-out_both]; }
+.cas-rise[data-i="1"] { animation-delay: 0.05s; }
+.cas-rise[data-i="2"] { animation-delay: 0.1s; }
+.cas-rise[data-i="3"] { animation-delay: 0.15s; }
+.cas-rise[data-i="4"] { animation-delay: 0.2s; }
+.cas-rise[data-i="5"] { animation-delay: 0.25s; }
+
+/* ── top ── */
+.cas-top { @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between; }
+.cas-top-text { @apply flex min-w-0 flex-col gap-1; }
+.cas-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.cas-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.cas-sub { @apply m-0 text-small text-fg-muted; }
+
+/* main action: same gradient + sweep as the dashboard's Add student */
+.cas-btn-main {
+  @apply relative m-0 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 self-start overflow-hidden rounded-xl border-0 px-5
+         font-sans text-sm font-extrabold whitespace-nowrap text-on-accent shadow-pop sm:self-auto
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)))]
+         transition-[transform,box-shadow,opacity] duration-200
+         hover:-translate-y-0.5 hover:shadow-[0_10px_26px_rgb(var(--accent-rgb)/0.4)]
+         disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
+}
+.cas-btn-main::after {
+  @apply pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[150%] skew-x-[-20deg] content-['']
+         bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.4),transparent)]
+         motion-safe:animate-[cas-sweep_3.4s_ease-in-out_1.5s_infinite];
+}
+.cas-btn-main:disabled::after { @apply hidden; }
+
+/* ── cards ── */
+.cas-card { @apply flex flex-col gap-4 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5; }
+.cas-card.ui-empty { @apply items-center py-12 text-center; }
+.cas-hint { @apply m-0 text-small text-fg-muted; }
+.cas-strong { @apply font-semibold text-fg; }
+.cas-muted { @apply text-fg-subtle; }
+.cas-list { @apply flex flex-col gap-4; }
+
+/* one assignment */
+.cas-item { @apply gap-3.5; }
+.cas-item-head { @apply flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between; }
+.cas-item-text { @apply flex min-w-0 flex-col gap-1.5; }
+.cas-title { @apply m-0 break-words text-subheading font-bold text-fg; }
+.cas-meta { @apply flex flex-wrap items-center gap-x-1.5 gap-y-1 text-small text-fg-muted; }
+.cas-type-pill {
+  @apply inline-flex items-center rounded-full bg-accent/12 px-2.5 py-0.5 text-caption font-bold tracking-normal text-accent capitalize;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.3);
+}
+.cas-preset-chip {
+  @apply inline-flex items-center rounded-full border border-warning/35 bg-warning/10 px-2.5 py-0.5 text-caption font-semibold tracking-normal text-warning;
+}
+.cas-item-actions { @apply flex shrink-0 flex-wrap gap-2; }
+.ui-btn.cas-delete { @apply text-danger hover:border-danger/40 hover:bg-danger/10 hover:text-danger; }
+
+.cas-desc { @apply m-0 whitespace-pre-wrap text-small text-fg-muted; }
+
+/* progress: a native <progress>, so the width needs no inline style */
+.cas-progress { @apply flex flex-col gap-1.5; }
+.cas-progress-label { @apply flex justify-between gap-3 text-caption font-semibold text-fg-subtle; }
+.cas-progress-pct { @apply text-fg tabular-nums; }
+.cas-bar {
+  @apply block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised;
+}
+.cas-bar::-webkit-progress-bar { @apply rounded-full bg-raised; }
+.cas-bar::-webkit-progress-value {
+  @apply rounded-full bg-[linear-gradient(90deg,rgb(var(--accent-rgb)),rgb(var(--success-rgb)))] transition-[width] duration-500;
+}
+.cas-bar::-moz-progress-bar {
+  @apply rounded-full bg-[linear-gradient(90deg,rgb(var(--accent-rgb)),rgb(var(--success-rgb)))];
+}
+
+/* roster */
+.cas-assigned { @apply flex flex-wrap items-center gap-1.5; }
+.cas-assigned-label { @apply mr-1 text-caption font-semibold uppercase tracking-[0.06em] text-fg-subtle; }
+
+/* status pill (roster + tables) */
+.cas-status {
+  @apply inline-flex items-center whitespace-nowrap rounded-full border border-edge bg-raised px-2.5 py-0.5 text-caption font-semibold tracking-normal text-fg-muted;
+}
+.cas-status[data-status="completed"]   { @apply border-success/35 bg-success/10 text-success; }
+.cas-status[data-status="in_progress"] { @apply border-warning/35 bg-warning/10 text-warning; }
+
+.cas-item-foot { @apply flex flex-wrap items-center gap-2; }
+.cas-toggle {
+  @apply m-0 inline-flex h-8 cursor-pointer items-center rounded-lg border border-edge bg-transparent px-3 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:border-accent/50 hover:bg-accent/10 hover:text-accent;
+}
+.cas-toggle[aria-expanded="true"] { @apply border-accent/50 text-accent; }
+
+/* edit recipients */
+.cas-edit { @apply flex flex-col gap-3 rounded-xl border border-accent/25 bg-accent/5 p-3.5; }
+.cas-edit-head { @apply flex flex-col gap-0.5; }
+.cas-edit-foot { @apply flex flex-wrap items-center justify-end gap-2; }
+.cas-count { @apply mr-auto text-caption font-semibold text-fg-subtle; }
+
+/* selectable student pills (edit + create) */
+.cas-pills { @apply flex flex-wrap gap-2; }
+.cas-pills-scroll { @apply max-h-48 overflow-y-auto rounded-xl border border-edge bg-canvas/40 p-2.5; }
+.cas-pill {
+  @apply inline-flex h-8 cursor-pointer select-none items-center rounded-full border border-edge bg-panel px-3.5 text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.cas-pill[data-on] { @apply border-accent/60 bg-accent/15 text-accent hover:text-accent; }
+.cas-pill:has(:focus-visible) { @apply outline-2 outline-offset-2 outline-accent; }
+.cas-pill-input { @apply sr-only; }
+
+/* ── results ── */
+.cas-results { @apply flex flex-col; }
+.cas-results-empty { @apply rounded-xl border border-dashed border-edge px-4 py-5 text-center text-small text-fg-subtle; }
+.cas-table-wrap { @apply overflow-x-auto rounded-xl border border-edge; }
+.cas-table { @apply w-full min-w-[560px] border-collapse text-small; }
+.cas-table th {
+  @apply whitespace-nowrap bg-raised/40 px-3 py-2.5 text-left text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle;
+}
+.cas-table td { @apply border-t border-edge px-3 py-2.5 align-middle text-fg tabular-nums; }
+.cas-table tbody tr { @apply transition-colors duration-150 hover:bg-accent/5; }
+.cas-td-name { @apply font-semibold whitespace-nowrap; }
+
+.cas-cell[data-tone="ok"]   { @apply font-semibold text-success; }
+.cas-cell[data-tone="no"]   { @apply font-semibold text-danger; }
+.cas-cell[data-tone="warn"] { @apply text-warning; }
+
+.cas-move {
+  @apply mr-1 mb-1 inline-flex items-center rounded-md bg-raised px-1.5 py-0.5 font-mono text-caption tracking-normal text-fg;
+}
+.cas-move[data-tone="ok"] { @apply bg-success/15 text-success; }
+.cas-move[data-tone="no"] { @apply bg-danger/12 text-danger; }
+
+.cas-mini-btn {
+  @apply ml-2 inline-flex h-6 cursor-pointer items-center rounded-md border border-edge bg-transparent px-2 font-sans text-caption font-semibold text-fg-muted
+         hover:border-accent/50 hover:text-accent;
+}
+.cas-hist-row td { @apply bg-canvas/40; }
+.cas-hist { @apply m-0 flex list-none flex-col gap-1.5 p-0; }
+.cas-hist-item { @apply flex flex-wrap items-center gap-2 text-small; }
+.cas-hist-item[data-passed] .cas-hist-idx { @apply text-success; }
+.cas-hist-idx { @apply min-w-12 text-caption font-bold text-fg-subtle; }
+.cas-hist-moves { @apply flex flex-wrap; }
+.cas-hist-result { @apply text-caption text-fg-muted; }
+
+/* ── create modal ── */
+.cas-overlay {
+  @apply fixed inset-0 z-[5000] flex items-start justify-center overflow-y-auto bg-black/70 p-3 backdrop-blur-sm max-desktop:portrait:pt-14 tablet:items-center tablet:p-6
+         motion-safe:animate-[cas-fade_0.2s_ease-out];
+}
+.cas-modal {
+  @apply relative my-auto flex max-h-[94vh] max-desktop:portrait:max-h-[calc(100dvh-4.5rem)] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-edge-strong bg-panel font-sans text-fg shadow-pop
+         motion-safe:animate-[cas-pop_0.25s_ease-out];
+}
+.cas-modal-head {
+  @apply flex items-center justify-between gap-3 border-b border-edge px-4 py-3.5 tablet:px-6;
+}
+.cas-modal-title { @apply m-0 text-heading font-extrabold text-fg; }
+.cas-x {
+  @apply grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-edge bg-transparent text-[15px] text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.cas-form { @apply flex flex-col gap-4 overflow-y-auto px-4 py-4 tablet:px-6 tablet:py-5; }
+.cas-modal-actions {
+  @apply sticky -bottom-4 -mx-4 -mb-4 flex flex-col-reverse gap-2 border-t border-edge bg-panel px-4 py-3
+         sm:flex-row sm:justify-end tablet:-bottom-5 tablet:-mx-6 tablet:-mb-5 tablet:px-6;
+}
+
+/* type picker */
+.cas-types { @apply grid grid-cols-1 gap-2 sm:grid-cols-2; }
+.cas-type {
+  @apply relative flex cursor-pointer flex-col gap-0.5 rounded-xl border border-edge bg-canvas/40 px-3.5 py-3
+         transition-[border-color,background-color,transform] duration-150 hover:-translate-y-px hover:border-edge-strong;
+}
+.cas-type[data-active] {
+  @apply border-accent/60 bg-accent/10;
+  box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.12);
+}
+.cas-type:has(:focus-visible) { @apply outline-2 outline-offset-2 outline-accent; }
+.cas-type-input { @apply sr-only; }
+.cas-type-label { @apply text-body font-bold text-fg; }
+.cas-type[data-active] .cas-type-label { @apply text-accent; }
+.cas-type-hint { @apply text-caption tracking-normal text-fg-muted; }
+
+/* field rows */
+.cas-row { @apply flex flex-col gap-3 sm:flex-row sm:items-start; }
+.cas-grow { @apply min-w-0 sm:flex-1; }
+.cas-fen-row > .cas-grow { @apply flex-1; }
+.cas-grow-2 { @apply min-w-0 sm:flex-[2]; }
+.cas-narrow { @apply sm:w-44 sm:shrink-0; }
+.cas-medium { @apply sm:max-w-sm; }
+.cas-goals { @apply grid grid-cols-2 gap-3 sm:grid-cols-3; }
+.cas-mono { @apply font-mono text-small; }
+
+.cas-box { @apply flex flex-col gap-3.5 rounded-xl border border-edge bg-canvas/40 p-3.5 tablet:p-4; }
+.cas-sublabel { @apply text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle; }
+.cas-note { @apply rounded-lg border border-accent/25 bg-accent/5 px-3 py-2.5 text-small text-fg-muted; }
+
+.cas-sub-card { @apply flex flex-col gap-3 rounded-xl border border-edge bg-panel p-3.5; }
+.cas-sub-head { @apply flex items-center justify-between gap-2; }
+
+.cas-blunder { @apply grid grid-cols-1 items-center gap-2 sm:grid-cols-[1fr_1fr_1.4fr_auto]; }
+.cas-icon-x {
+  @apply grid size-9 cursor-pointer place-items-center justify-self-end rounded-lg border border-edge bg-transparent text-fg-subtle
+         hover:border-danger/40 hover:bg-danger/10 hover:text-danger;
+}
+
+.cas-link-add,
+.cas-link-danger,
+.cas-link-btn {
+  @apply m-0 inline-flex cursor-pointer items-center self-start border-0 bg-transparent p-0 font-sans text-small font-semibold underline-offset-2 hover:underline;
+}
+.cas-link-add { @apply text-accent; }
+.cas-link-danger { @apply text-danger; }
+.cas-link-btn { @apply inline text-accent underline; }
+
+.cas-fen-row { @apply flex items-stretch gap-2; }
+.cas-editor-btn {
+  @apply inline-flex shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg border border-accent/40 bg-accent/10 px-3.5 font-sans text-small font-semibold text-accent
+         transition-colors duration-150 hover:bg-accent/20;
+}
+.cas-editor-btn[data-open] { @apply border-danger/40 bg-danger/10 text-danger hover:bg-danger/20; }
+
+.cas-reuse-row { @apply flex flex-col gap-3 sm:flex-row sm:items-end; }
+.ui-btn.cas-reuse-save { @apply shrink-0; }
+.cas-chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel py-1 pr-1 pl-3 text-small text-fg;
+}
+.cas-chip-x {
+  @apply grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-caption text-fg-subtle hover:bg-danger/15 hover:text-danger;
+}
+
+.cas-premium { @apply flex flex-col gap-2 border-t border-edge pt-3; }
+.cas-premium-list { @apply flex max-h-52 flex-col overflow-y-auto rounded-lg border border-edge; }
+.cas-premium-item {
+  @apply flex items-center justify-between gap-3 border-t border-edge px-3 py-2 text-small text-fg first:border-t-0;
+}
+
+.cas-release-hint { @apply -mt-2; }
+
+.cas-student-controls { @apply flex flex-wrap items-center gap-2; }
+.ui-select.cas-batch { @apply h-9 w-auto min-w-0 py-0 text-small; }

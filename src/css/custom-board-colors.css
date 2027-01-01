@@ -1,0 +1,113 @@
+/* css/custom-board-colors.css — "Your own board colours"
+ * (components/CustomBoardColors.jsx), at the top of Settings → Board Theme.
+ *
+ * Shared pieces (button, input, badge, alert) come from css/ui.css. ui.css
+ * loads AFTER this file, so rules that change a ui- class double the class.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Sits ABOVE the preset grid, so the spacing goes below it. Kept on the
+   component (not the parent) because it renders nothing while loading — a
+   parent margin would leave a gap there. */
+.cbc {
+  @apply mb-6 flex flex-col gap-4 rounded-lg border border-edge bg-canvas/50 p-4 tablet:mb-7 tablet:p-5;
+}
+.cbc[data-locked] {
+  @apply border-dashed border-warning/35;
+}
+.cbc[data-active] {
+  @apply border-accent/50;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.08), transparent 70%);
+}
+
+/* Header: mini board · text · button. Phones: the button drops to its own line. */
+.cbc-head {
+  @apply grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 sm:grid-cols-[auto_1fr_auto];
+}
+.cbc-head-text {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.cbc-title {
+  @apply m-0 flex flex-wrap items-center gap-2 text-subheading font-semibold text-fg;
+}
+.ui-badge.cbc-lock {
+  @apply font-semibold;
+}
+.cbc-wallet {
+  @apply m-0 text-caption font-semibold text-success tabular-nums;
+}
+.cbc-wallet[data-short] {
+  @apply text-danger;
+}
+.ui-btn.cbc-head-btn {
+  @apply col-span-2 w-full sm:col-span-1 sm:w-auto;
+}
+
+.cbc-board {
+  @apply grid size-14 shrink-0 grid-cols-4 overflow-hidden rounded-md border border-edge-strong
+         shadow-[0_4px_14px_rgb(0_0_0/0.35)] tablet:size-16;
+}
+.cbc-board > span {
+  @apply block;
+}
+
+/* Light / dark slots */
+.cbc-slots {
+  @apply grid grid-cols-1 gap-2.5 sm:grid-cols-2;
+}
+.cbc-slot {
+  @apply m-0 flex cursor-pointer items-center gap-3 rounded-md border-2 border-edge bg-panel px-3 py-2.5
+         text-left text-fg transition-colors duration-150
+         hover:border-accent/40 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.cbc-slot[aria-pressed="true"] {
+  @apply border-accent bg-accent/10 hover:border-accent;
+}
+.cbc-chip {
+  @apply size-9 shrink-0 rounded-md border border-white/20 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.25)];
+}
+.cbc-slot-text {
+  @apply flex min-w-0 flex-1 flex-col;
+}
+.cbc-slot-label {
+  @apply text-small font-semibold text-fg;
+}
+.cbc-hex {
+  @apply font-mono text-caption text-fg-muted;
+}
+.cbc-slot-edit {
+  @apply text-small text-fg-subtle;
+}
+.cbc-slot[aria-pressed="true"] .cbc-slot-edit {
+  @apply text-accent;
+}
+
+/* Picker + hex field. Phones: stacked. sm+: side by side. */
+.cbc-editor {
+  @apply flex flex-col gap-4 rounded-md border border-edge bg-panel p-4 sm:flex-row sm:items-start;
+}
+/* react-colorful sizes itself in px; let it fill the space on phones */
+.cbc-picker.react-colorful {
+  @apply h-[200px] w-full sm:w-[240px];
+}
+.cbc-editor-side {
+  @apply flex min-w-0 flex-1 flex-col gap-2;
+}
+.ui-input.cbc-hex-input {
+  @apply max-w-[180px] font-mono uppercase tracking-[0.08em];
+}
+
+.cbc-actions {
+  @apply flex flex-wrap items-center gap-3;
+}
+.cbc-actions > .ui-btn {
+  @apply w-full sm:w-auto;
+}
+.cbc-saved {
+  @apply text-small font-semibold text-success;
+}
+.ui-alert.cbc-msg {
+  @apply mt-0;
+}

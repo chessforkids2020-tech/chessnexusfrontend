@@ -13,6 +13,14 @@ import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import socket from '../../socket';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/coach-ui.css';
+import './CoachNotificationBell.css';
+
+const BellIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+  </svg>
+);
 
 export default function CoachNotificationBell() {
   const navigate = useNavigate();
@@ -101,84 +109,50 @@ export default function CoachNotificationBell() {
   const cur = (c) => (c === 'USD' ? '$' : c === 'EUR' ? '€' : '₹');
 
   return (
-    <div ref={boxRef} style={{ position: 'relative' }}>
+    <div ref={boxRef} className="cnb">
       <button
-        className="btn-ghost"
+        type="button"
+        className="cui-icon-btn"
+        data-on={open ? 'true' : undefined}
         onClick={toggle}
-        title={totalCount > 0 ? tr("{totalCount} item{v1} need your attention", { totalCount: totalCount, v1: totalCount === 1 ? '' : 's' }) : 'No new requests'}
-        style={{ position: 'relative' }}
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={tr("Notifications")}
+        title={totalCount > 0 ? tr("{totalCount} item{v1} need your attention", { totalCount: totalCount, v1: totalCount === 1 ? '' : 's' }) : tr('No new requests')}
       >
-        🔔
-        {totalCount > 0 && (
-          <span style={{
-            position: 'absolute', top: -6, right: -6,
-            minWidth: 18, height: 18, padding: '0 5px',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: 11, fontWeight: 800, lineHeight: 1,
-            color: '#fff', background: '#ef4444', borderRadius: 'var(--radius-pill)',
-            boxShadow: '0 0 0 2px rgba(15,23,42,0.9)',
-          }}>
-            {totalCount > 99 ? '99+' : totalCount}
-          </span>
-        )}
+        {BellIcon}
+        {totalCount > 0 && <span className="cnb-badge">{totalCount > 99 ? '99+' : totalCount}</span>}
       </button>
 
       {open && (
-        <div style={{
-          position: 'absolute', top: 'calc(100% + 8px)', right: 0, zIndex: 50,
-          width: 320, maxWidth: '90vw',
-          background: 'rgba(20,20,30,0.98)', border: '1px solid rgba(6,182,212,0.3)',
-          borderRadius: 'var(--radius-lg)', padding: 12, backdropFilter: 'blur(10px)',
-          boxShadow: '0 18px 40px rgba(0,0,0,0.5)',
-        }}>
+        <div className="cnb-pop">
           {studentReqs.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <div style={{ color: '#6ee7b7', fontWeight: 700, fontSize: 14, marginBottom: 8 }}>
-                {tr("🙋 Student requests")}
-              </div>
+            <div className="cnb-section">
+              <p className="cnb-title" data-tone="success">{tr("🙋 Student requests")}</p>
               {studentReqs.slice(0, 5).map(r => (
-                <div key={r._id} style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  gap: 8, padding: '7px 0', borderBottom: '1px solid rgba(255,255,255,0.06)',
-                }}>
-                  <span style={{ color: '#e2e8f0', fontSize: 13, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                <div key={r._id} className="cnb-row">
+                  <span className="cnb-row-name">
                     {r.studentId?.displayName || r.studentId?.username || r.studentName || tr('Student')}
                   </span>
-                  <span style={{ display: 'flex', gap: 6, flex: 'none' }}>
-                    <button onClick={() => answer(r._id, 'approve')} style={{
-                      background: 'rgba(16,185,129,0.18)', border: '1px solid rgba(16,185,129,0.45)',
-                      color: '#6ee7b7', borderRadius: 'var(--radius-md)', padding: '3px 10px', fontSize: 12,
-                      fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit',
-                    }}>{tr("Accept")}</button>
-                    <button onClick={() => answer(r._id, 'decline')} style={{
-                      background: 'transparent', border: '1px solid rgba(255,255,255,0.18)',
-                      color: '#94a3b8', borderRadius: 'var(--radius-md)', padding: '3px 10px', fontSize: 12,
-                      fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit',
-                    }}>{tr("Decline")}</button>
+                  <span className="cnb-row-btns">
+                    <button type="button" className="cnb-yes" onClick={() => answer(r._id, 'approve')}>{tr("Accept")}</button>
+                    <button type="button" className="cnb-no" onClick={() => answer(r._id, 'decline')}>{tr("Decline")}</button>
                   </span>
                 </div>
               ))}
             </div>
           )}
 
-          <div style={{ color: '#e2e8f0', fontWeight: 700, fontSize: 14, marginBottom: 8 }}>
-            {tr("💰 Payment requests")}
-          </div>
+          <p className="cnb-title">{tr("💰 Payment requests")}</p>
 
           {latest.length === 0 ? (
-            <div style={{ color: '#64748b', fontSize: 13, padding: '10px 2px' }}>
-              {tr("No pending requests.")}
-            </div>
+            <p className="cnb-empty">{tr("No pending requests.")}</p>
           ) : (
-            <div style={{ display: 'grid', gap: 8 }}>
+            <div className="cnb-list">
               {latest.map(r => (
-                <div key={r._id} style={{
-                  background: 'rgba(255,255,255,0.04)', borderRadius: 'var(--radius-md)', padding: '9px 11px',
-                }}>
-                  <div style={{ color: '#fff', fontSize: 13.5, fontWeight: 600 }}>
-                    {r.studentName || tr('Student')}
-                  </div>
-                  <div style={{ color: '#9ca3af', fontSize: 12.5, marginTop: 2 }}>
+                <div key={r._id} className="cnb-pay">
+                  <div className="cnb-pay-name">{r.studentName || tr('Student')}</div>
+                  <div className="cnb-pay-sub">
                     {cur(r.currency)}{r.amount}
                     {r.forMonth ? ` · ${r.forMonth}` : ''}
                   </div>
@@ -187,23 +161,9 @@ export default function CoachNotificationBell() {
             </div>
           )}
 
-          {/* Right-aligned and sized to its text: this is a "go to the full
-              page" link, not the panel's main action, so a full-width primary
-              button overstated it. */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
-            <button onClick={goToRequests} style={{
-              padding: '6px 12px',
-              borderRadius: 'var(--radius-md)',
-              fontSize: 12.5,
-              fontWeight: 700,
-              fontFamily: 'inherit',
-              cursor: 'pointer',
-              color: '#67e8f9',
-              background: 'rgba(6,182,212,0.10)',
-              border: '1px solid rgba(6,182,212,0.35)',
-            }}>
-              {tr("Review requests →")}
-            </button>
+          {/* A "go to the full page" link, sized to its text, right-aligned. */}
+          <div className="cnb-foot">
+            <button type="button" className="cnb-more" onClick={goToRequests}>{tr("Review requests →")}</button>
           </div>
         </div>
       )}

@@ -2,10 +2,8 @@
 import React, { useEffect, useState } from "react";
 import api from '../../api';
 import { Link, useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { useAuth } from '../../contexts/AuthContext';
-import './MonthlyFocusList.css';
-import './MonthlyFocusDashboard.css';
+import '../../css/monthly-focus-list.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function MonthlyFocusList() {
@@ -33,7 +31,7 @@ export default function MonthlyFocusList() {
           return 0;
         });
         setFocuses(sorted);
-      } catch (err) {
+      } catch {
         setError(tr('Failed to load challenges'));
       } finally {
         setLoading(false);
@@ -54,10 +52,12 @@ export default function MonthlyFocusList() {
 
   if (loading) {
     return (
-      <div className="mfl-page">
-        <div className="mfl-spinner-wrap">
-          <div className="mfl-spinner" />
-          <p>{tr("Loading challenges…")}</p>
+      <div className="ui-page mfx-page">
+        <div className="mfx-wrap">
+          <div className="ui-card mfx-state">
+            <div className="mfx-spinner" aria-hidden="true" />
+            <p>{tr("Loading challenges…")}</p>
+          </div>
         </div>
       </div>
     );
@@ -65,44 +65,45 @@ export default function MonthlyFocusList() {
 
   if (error) {
     return (
-      <div className="mfl-page">
-        <p className="mfl-error">{error}</p>
+      <div className="ui-page mfx-page">
+        <div className="mfx-wrap">
+          <p className="ui-card mfx-state mfx-state--error">{error}</p>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="mfl-page">
+    <div className="ui-page mfx-page">
+     <div className="mfx-wrap">
       {/* Header */}
-      <motion.div
-        className="mfl-hero"
-        initial={{ opacity: 0, y: -24 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.55 }}
-      >
-        <h1 className="mfl-title">{tr("🎯 Monthly Focus")}</h1>
-        <p className="mfl-subtitle">
+      <header className="mfx-head">
+       <div className="mfx-head-text">
+        <h1 className="mfx-title">{tr("🎯 Monthly Focus")}</h1>
+        <p className="mfx-sub">
           {tr("Sharpen your chess skills with daily tasks. Pick a challenge and start earning XP.")}
         </p>
 
         {/* Challenge count badge */}
         {focuses.length > 0 ? (
-          <div className="mfl-count-badge">
-            <span className="mfl-count-dot" />
+          <div className="mfx-count">
+            <span className="mfx-count-dot" aria-hidden="true" />
             {focuses.length} {tr("active challenge")}{focuses.length > 1 ? 's' : ''} {tr("running right now")}
           </div>
         ) : (
-          <div className="mfl-count-badge mfl-count-none">
+          <div className="mfx-count mfx-count--none">
             {tr("⏳ No active challenges right now — check back soon")}
           </div>
         )}
 
+       </div>
         {/* Elite / Admin — Create / Manage Challenge button */}
         {isEliteOrAdmin && (
-          <div className="mfl-elite-create">
+          <div className="mfx-elite">
             {canCreate ? (
               <button
-                className="mfl-elite-btn"
+                type="button"
+                className="ui-btn ui-btn-primary"
                 onClick={() => navigate('/elite-monthly-focus')}
               >
                 {tr("✨ Create Challenge")}
@@ -110,136 +111,128 @@ export default function MonthlyFocusList() {
             ) : (
               <>
                 <button
-                  className="mfl-elite-btn"
+                  type="button"
+                  className="ui-btn ui-btn-primary"
                   onClick={() => navigate('/elite-monthly-focus')}
                 >
                   {tr("⚙️ Manage My Challenge")}
                 </button>
-                <p className="mfl-elite-note">
+                <p className="mfx-elite-note">
                   Next new challenge: {nextAllowedDate ? nextAllowedDate.toLocaleDateString() : tr('1st of next month')}
                 </p>
               </>
             )}
-            {canCreate && <p className="mfl-elite-note">{tr("Elite members can create 1 challenge per month.")}</p>}
+            {canCreate && <p className="mfx-elite-note">{tr("Elite members can create 1 challenge per month.")}</p>}
           </div>
         )}
-      </motion.div>
+      </header>
 
       {/* Challenge cards */}
       {focuses.length === 0 ? (
-        <motion.div
-          className="mfl-empty"
-          initial={{ opacity: 0, y: 30 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
-          <div className="mfl-empty-icon">🏆</div>
-          <h2>{tr("Nothing active yet")}</h2>
-          <p>{tr("The next Monthly Focus challenge is on its way. Stay tuned!")}</p>
-          <Link to="/dashboard" className="mfl-back-btn">{tr("← Back to Dashboard")}</Link>
-        </motion.div>
+        <div className="ui-card mfx-empty">
+          <div className="mfx-empty-icon" aria-hidden="true">🏆</div>
+          <h2 className="mfx-empty-title">{tr("Nothing active yet")}</h2>
+          <p className="mfx-empty-text">{tr("The next Monthly Focus challenge is on its way. Stay tuned!")}</p>
+          <Link to="/dashboard" className="ui-btn ui-btn-secondary">{tr("← Back to Dashboard")}</Link>
+        </div>
       ) : (
-        <div className="mfl-grid">
-          {focuses.map((focus, i) => {
+        <div className="mfx-grid">
+          {focuses.map((focus) => {
             const isAdmin = focus.createdBy?.role === 'admin' || !focus.createdBy;
-            return <FocusCard key={focus._id} focus={focus} index={i} isAdmin={isAdmin} />;
+            return <FocusCard key={focus._id} focus={focus} isAdmin={isAdmin} />;
           })}
         </div>
       )}
 
       {/* Monthly Focus Awards */}
       <MonthlyFocusAwards />
+     </div>
     </div>
   );
 }
 
 // ── Monthly Focus Awards ─────────────────────────────────────────────────────
-function MonthlyFocusAwards() {
+export function MonthlyFocusAwards() {
   return (
-    <motion.div
-      className="mfa-section"
-      initial={{ opacity: 0, y: 40 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.7, delay: 0.3 }}
-    >
-      <div className="mfa-title-row">
-        <span className="mfa-trophy-icon">🏆</span>
+    <section className="ui-card mfx-awards">
+      <div className="mfxa-title-row">
+        <span className="mfxa-trophy-icon" aria-hidden="true">🏆</span>
         <div>
-          <h2 className="mfa-main-title">{tr("Monthly Focus Awards")}</h2>
-          <p className="mfa-subtitle">Complete daily tasks, earn XP, unlock badges &amp; climb the ranks</p>
+          <h2 className="mfxa-main-title">{tr("Monthly Focus Awards")}</h2>
+          <p className="mfxa-subtitle">Complete daily tasks, earn XP, unlock badges &amp; climb the ranks</p>
         </div>
       </div>
 
-      <div className="mfa-block">
-        <h3 className="mfa-block-title">{tr("🎖️ Achievement Badges — Your Journey")}</h3>
-        <p className="mfa-block-sub">{tr("Badges are awarded based on how many days you complete and how many perfect scores you achieve")}</p>
-        <div className="mfa-badges-list">
-          <div className="mfa-badge-row">
-            <div className="mfa-badge-icon mfa-badge-beginner">🌱</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Beginner")}</span><span className="mfa-badge-req">{tr("Complete 1–2 days")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-green">{tr("You've started!")}</div>
+      <div className="mfxa-block">
+        <h3 className="mfxa-block-title">{tr("🎖️ Achievement Badges — Your Journey")}</h3>
+        <p className="mfxa-block-sub">{tr("Badges are awarded based on how many days you complete and how many perfect scores you achieve")}</p>
+        <div className="mfxa-badges-list">
+          <div className="mfxa-badge-row">
+            <div className="mfxa-badge-icon mfxa-badge-beginner">🌱</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Beginner")}</span><span className="mfxa-badge-req">{tr("Complete 1–2 days")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-green">{tr("You've started!")}</div>
           </div>
-          <div className="mfa-badge-row">
-            <div className="mfa-badge-icon mfa-badge-active">⭐</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Active")}</span><span className="mfa-badge-req">{tr("Complete 3 or more days")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-blue">{tr("Showing up daily")}</div>
+          <div className="mfxa-badge-row">
+            <div className="mfxa-badge-icon mfxa-badge-active">⭐</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Active")}</span><span className="mfxa-badge-req">{tr("Complete 3 or more days")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-blue">{tr("Showing up daily")}</div>
           </div>
-          <div className="mfa-badge-row">
-            <div className="mfa-badge-icon mfa-badge-dedicated">🔥</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Dedicated")}</span><span className="mfa-badge-req">{tr("Complete 5 or more days")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-orange">{tr("+75 XP Milestone Bonus")}</div>
+          <div className="mfxa-badge-row">
+            <div className="mfxa-badge-icon mfxa-badge-dedicated">🔥</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Dedicated")}</span><span className="mfxa-badge-req">{tr("Complete 5 or more days")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-orange">{tr("+75 XP Milestone Bonus")}</div>
           </div>
-          <div className="mfa-badge-row">
-            <div className="mfa-badge-icon mfa-badge-achiever">🎯</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Achiever")}</span><span className="mfa-badge-req">{tr("Complete all 7 days")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-cyan">{tr("Full week warrior!")}</div>
+          <div className="mfxa-badge-row">
+            <div className="mfxa-badge-icon mfxa-badge-achiever">🎯</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Achiever")}</span><span className="mfxa-badge-req">{tr("Complete all 7 days")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-cyan">{tr("Full week warrior!")}</div>
           </div>
-          <div className="mfa-badge-row">
-            <div className="mfa-badge-icon mfa-badge-perfect">👑</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Perfect")}</span><span className="mfa-badge-req">{tr("Get perfect score on 5+ days")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-gold">{tr("Elite accuracy")}</div>
+          <div className="mfxa-badge-row">
+            <div className="mfxa-badge-icon mfxa-badge-perfect">👑</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Perfect")}</span><span className="mfxa-badge-req">{tr("Get perfect score on 5+ days")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-gold">{tr("Elite accuracy")}</div>
           </div>
-          <div className="mfa-badge-row mfa-badge-row-champion">
-            <div className="mfa-badge-icon mfa-badge-champion">🏆</div>
-            <div className="mfa-badge-info"><span className="mfa-badge-name">{tr("Champion")}</span><span className="mfa-badge-req">{tr("Perfect score on 5+ days AND complete all 7")}</span></div>
-            <div className="mfa-badge-tag mfa-tag-trophy">{tr("🔝 Highest Honor")}</div>
-          </div>
-        </div>
-      </div>
-
-      <div className="mfa-block">
-        <h3 className="mfa-block-title">{tr("🎁 What You Earn")}</h3>
-        <div className="mfa-rewards-grid">
-          <div className="mfa-reward-card">
-            <div className="mfa-reward-top">🧠</div>
-            <div className="mfa-reward-name">{tr("Skill Score")}</div>
-            <div className="mfa-reward-desc">{tr("Your score only goes up — never resets. It reflects your chess growth across every monthly challenge you participate in.")}</div>
-          </div>
-          <div className="mfa-reward-card">
-            <div className="mfa-reward-top">⚡</div>
-            <div className="mfa-reward-name">{tr("Platform XP")}</div>
-            <div className="mfa-reward-desc">{tr("XP earned in Monthly Focus counts toward your global platform level and leaderboard rank.")}</div>
-          </div>
-          <div className="mfa-reward-card">
-            <div className="mfa-reward-top">📊</div>
-            <div className="mfa-reward-name">{tr("Leaderboard Rank")}</div>
-            <div className="mfa-reward-desc">{tr("Top performers are showcased on the Monthly Focus leaderboard. Compete with everyone in your batch every week.")}</div>
-          </div>
-          <div className="mfa-reward-card">
-            <div className="mfa-reward-top">🎖️</div>
-            <div className="mfa-reward-name">{tr("Achievement Badges")}</div>
-            <div className="mfa-reward-desc">{tr("Unlock badges shown on your profile — from Beginner to Champion. They show your dedication at a glance.")}</div>
+          <div className="mfxa-badge-row mfxa-badge-row-champion">
+            <div className="mfxa-badge-icon mfxa-badge-champion">🏆</div>
+            <div className="mfxa-badge-info"><span className="mfxa-badge-name">{tr("Champion")}</span><span className="mfxa-badge-req">{tr("Perfect score on 5+ days AND complete all 7")}</span></div>
+            <div className="mfxa-badge-tag mfxa-tag-trophy">{tr("🔝 Highest Honor")}</div>
           </div>
         </div>
       </div>
 
-      <div className="mfa-block mfa-tips-block">
-        <h3 className="mfa-block-title">{tr("💡 Tips to Maximize Your Score")}</h3>
-        <div className="mfa-tips-table-wrap">
-          <table className="mfa-tips-table">
+      <div className="mfxa-block">
+        <h3 className="mfxa-block-title">{tr("🎁 What You Earn")}</h3>
+        <div className="mfxa-rewards-grid">
+          <div className="mfxa-reward-card">
+            <div className="mfxa-reward-top">🧠</div>
+            <div className="mfxa-reward-name">{tr("Skill Score")}</div>
+            <div className="mfxa-reward-desc">{tr("Your score only goes up — never resets. It reflects your chess growth across every monthly challenge you participate in.")}</div>
+          </div>
+          <div className="mfxa-reward-card">
+            <div className="mfxa-reward-top">⚡</div>
+            <div className="mfxa-reward-name">{tr("Platform XP")}</div>
+            <div className="mfxa-reward-desc">{tr("XP earned in Monthly Focus counts toward your global platform level and leaderboard rank.")}</div>
+          </div>
+          <div className="mfxa-reward-card">
+            <div className="mfxa-reward-top">📊</div>
+            <div className="mfxa-reward-name">{tr("Leaderboard Rank")}</div>
+            <div className="mfxa-reward-desc">{tr("Top performers are showcased on the Monthly Focus leaderboard. Compete with everyone in your batch every week.")}</div>
+          </div>
+          <div className="mfxa-reward-card">
+            <div className="mfxa-reward-top">🎖️</div>
+            <div className="mfxa-reward-name">{tr("Achievement Badges")}</div>
+            <div className="mfxa-reward-desc">{tr("Unlock badges shown on your profile — from Beginner to Champion. They show your dedication at a glance.")}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mfxa-block mfxa-tips-block">
+        <h3 className="mfxa-block-title">{tr("💡 Tips to Maximize Your Score")}</h3>
+        <div className="mfxa-tips-table-wrap">
+          <table className="mfxa-tips-table">
             <thead>
               <tr>
-                <th className="mfa-th-icon"></th>
+                <th className="mfxa-th-icon"></th>
                 <th>{tr("Tip")}</th>
                 <th>{tr("What to do")}</th>
                 <th>{tr("Reward / Effect")}</th>
@@ -247,50 +240,50 @@ function MonthlyFocusAwards() {
             </thead>
             <tbody>
               <tr>
-                <td className="mfa-td-icon">⏰</td>
-                <td className="mfa-td-tip"><strong>{tr("Complete On Time")}</strong></td>
+                <td className="mfxa-td-icon">⏰</td>
+                <td className="mfxa-td-tip"><strong>{tr("Complete On Time")}</strong></td>
                 <td>{tr("Finish the task before the window closes")}</td>
-                <td className="mfa-td-reward mfa-reward-blue">{tr("Full XP earned")}</td>
+                <td className="mfxa-td-reward mfxa-reward-blue">{tr("Full XP earned")}</td>
               </tr>
               <tr>
-                <td className="mfa-td-icon">⏱️</td>
-                <td className="mfa-td-tip"><strong>{tr("Late Submission")}</strong></td>
+                <td className="mfxa-td-icon">⏱️</td>
+                <td className="mfxa-td-tip"><strong>{tr("Late Submission")}</strong></td>
                 <td>{tr("Submit after the window has ended")}</td>
-                <td className="mfa-td-reward mfa-reward-gray">{tr("Only 5 XP")}</td>
+                <td className="mfxa-td-reward mfxa-reward-gray">{tr("Only 5 XP")}</td>
               </tr>
               <tr>
-                <td className="mfa-td-icon">🎯</td>
-                <td className="mfa-td-tip"><strong>{tr("Perfect Accuracy")}</strong></td>
+                <td className="mfxa-td-icon">🎯</td>
+                <td className="mfxa-td-tip"><strong>{tr("Perfect Accuracy")}</strong></td>
                 <td>{tr("Get every puzzle / task 100% correct")}</td>
-                <td className="mfa-td-reward mfa-reward-gold">{tr("Bonus XP")}</td>
+                <td className="mfxa-td-reward mfxa-reward-gold">{tr("Bonus XP")}</td>
               </tr>
               <tr>
-                <td className="mfa-td-icon">🔥</td>
-                <td className="mfa-td-tip"><strong>{tr("Daily Streak")}</strong></td>
+                <td className="mfxa-td-icon">🔥</td>
+                <td className="mfxa-td-tip"><strong>{tr("Daily Streak")}</strong></td>
                 <td>{tr("Complete tasks on consecutive days")}</td>
-                <td className="mfa-td-reward mfa-reward-orange">{tr("×1.2 XP multiplier")}</td>
+                <td className="mfxa-td-reward mfxa-reward-orange">{tr("×1.2 XP multiplier")}</td>
               </tr>
               <tr>
-                <td className="mfa-td-icon">📅</td>
-                <td className="mfa-td-tip"><strong>{tr("5-Day Milestone")}</strong></td>
+                <td className="mfxa-td-icon">📅</td>
+                <td className="mfxa-td-tip"><strong>{tr("5-Day Milestone")}</strong></td>
                 <td>{tr("Complete any 5 days in the challenge")}</td>
-                <td className="mfa-td-reward mfa-reward-green">{tr("+75 XP + Dedicated badge")}</td>
+                <td className="mfxa-td-reward mfxa-reward-green">{tr("+75 XP + Dedicated badge")}</td>
               </tr>
               <tr>
-                <td className="mfa-td-icon">🏆</td>
-                <td className="mfa-td-tip"><strong>{tr("Champion Path")}</strong></td>
+                <td className="mfxa-td-icon">🏆</td>
+                <td className="mfxa-td-tip"><strong>{tr("Champion Path")}</strong></td>
                 <td>{tr("All 7 days completed + 5 perfect scores")}</td>
-                <td className="mfa-td-reward mfa-reward-trophy">{tr("🏆 Champion — highest honor")}</td>
+                <td className="mfxa-td-reward mfxa-reward-trophy">{tr("🏆 Champion — highest honor")}</td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-    </motion.div>
+    </section>
   );
 }
 
-function FocusCard({ focus, index, isAdmin = false }) {
+function FocusCard({ focus, isAdmin = false }) {
   const now = new Date();
   const end = new Date(focus.endDate);
   const daysLeft = Math.max(0, Math.ceil((end - now) / (1000 * 60 * 60 * 24)));
@@ -318,66 +311,53 @@ function FocusCard({ focus, index, isAdmin = false }) {
   };
 
   return (
-    <motion.div
-      className={`mfl-card${isAdmin ? ' mfl-card--official' : ''}`}
-      initial={{ opacity: 0, y: 40 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.45, delay: index * 0.08 }}
-      whileHover={{ y: -4, transition: { duration: 0.18 } }}
-    >
-      {/* Top accent bar */}
-      <div className="mfl-card-accent" />
+    <article className={`ui-card mfx-card${isAdmin ? ' mfx-card--official' : ''}`}>
       {isAdmin && (
-        <div className="mfl-official-badge">{tr("🏛️ ChessNexus Official")}</div>
+        <div className="mfx-official-badge">{tr("🏛️ ChessNexus Official")}</div>
       )}
 
-      <div className="mfl-card-body">
+      <div className="mfx-card-body">
         {/* Status pill */}
-        <div className="mfl-card-status">
-          <span className="mfl-status-dot" />
-          <span className="mfl-status-text">{tr("Live")}</span>
-          {daysLeft > 0 && <span className="mfl-days-left">{daysLeft}d left</span>}
+        <div className="mfx-card-status">
+          <span className="mfx-status-dot" />
+          <span className="mfx-status-text">{tr("Live")}</span>
+          {daysLeft > 0 && <span className="mfx-days-left">{daysLeft}d left</span>}
         </div>
 
         {/* Title & theme */}
-        <h2 className="mfl-card-title">{focus.title}</h2>
-        {focus.theme && <p className="mfl-card-theme">{focus.theme}</p>}
+        <h2 className="mfx-card-title">{focus.title}</h2>
+        {focus.theme && <p className="mfx-card-theme">{focus.theme}</p>}
 
         {/* A private challenge stays VISIBLE, as a locked card naming the
             academy running it. The restriction doubles as a showcase: visitors
             see that real academies run programmes here, and the coach gets
             their name in front of the whole platform. */}
         {focus.locked && (
-          <div className="mfl-locked-note">
+          <div className="mfx-locked-note">
             {tr("🔒 Closed activity — for")} <strong>{focus.runBy}</strong> {tr("students")}
           </div>
         )}
 
         {/* Day progress bar */}
-        <div className="mfl-card-progress">
-          <div className="mfl-progress-row">
-            <span className="mfl-prog-label">
+        <div className="mfx-card-progress">
+          <div className="mfx-progress-row">
+            <span className="mfx-prog-label">
               {totalDays} {tr("day")}{totalDays !== 1 ? 's' : ''}
             </span>
             {runningDays > 0 && (
-              <span className="mfl-prog-running">
+              <span className="mfx-prog-running">
                 🟢 {runningDays} {tr("running")}
               </span>
             )}
           </div>
-          <div className="mfl-prog-bar-bg">
-            <div
-              className="mfl-prog-bar-fill"
-              style={{ width: totalDays ? `${(completedDaysArr.length / totalDays) * 100}%` : '0%' }}
-            />
-          </div>
+          <progress className="mfx-progress" value={completedDaysArr.length} max={totalDays || 1} aria-label={tr("day")} />
         </div>
 
         {/* Task types */}
         {Object.keys(typeMap).length > 0 && (
-          <div className="mfl-card-types">
+          <div className="mfx-card-types">
             {Object.entries(typeMap).map(([type, count]) => (
-              <span key={type} className={`mfl-type-pill mfl-type-${type}`}>
+              <span key={type} className={`mfx-type-pill mfx-type-${type}`}>
                 {typeLabels[type] || type} ×{count}
               </span>
             ))}
@@ -385,7 +365,7 @@ function FocusCard({ focus, index, isAdmin = false }) {
         )}
 
         {/* Created by */}
-        <div className="mfl-card-xp">
+        <div className="mfx-card-xp">
           {(() => {
             const name = focus.createdBy?.displayName || focus.createdBy?.username || '';
             const display = (!name || name.toLowerCase() === 'admin') ? 'ChessNexus' : name;
@@ -394,19 +374,19 @@ function FocusCard({ focus, index, isAdmin = false }) {
         </div>
       </div>
 
-      <div className="mfl-card-footer">
+      <div className="mfx-card-footer">
         {focus.locked ? (
           // No link: the by-id routes reject this user anyway, so offering a way
           // in would only lead to a 403.
-          <span className="mfl-enter-btn mfl-enter-btn-locked">
+          <span className="mfx-enter-btn-locked">
             🔒 {focus.runBy} {tr("students only")}
           </span>
         ) : (
-          <Link to={`/monthly-focus/${focus._id}`} className="mfl-enter-btn">
+          <Link to={`/monthly-focus/${focus._id}`} className="ui-btn ui-btn-primary ui-btn-block mfx-enter-btn">
             {tr("View Challenge →")}
           </Link>
         )}
       </div>
-    </motion.div>
+    </article>
   );
 }

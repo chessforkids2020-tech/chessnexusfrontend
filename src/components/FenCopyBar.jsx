@@ -8,10 +8,15 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { copyText } from '../utils/clipboard';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/fen-copy-bar.css';
 
 // asButton: just a "📋 Copy FEN" button (no FEN strip), styled by buttonStyle —
 // for a compact control row under the board.
-export default function FenCopyBar({ fen, style, asButton = false, buttonStyle }) {
+// themed: styled by css/fen-copy-bar.css (with asButton: a themed button only) on the shared theme components
+// (.ui-input, .ui-btn) instead of inline styles — follows every theme and
+// skin. `className` is added to its wrapper.
+
+export default function FenCopyBar({ fen, style, asButton = false, buttonStyle, themed = false, className = '' }) {
   const [state, setState] = useState('idle'); // 'idle' | 'copied' | 'failed'
   const timer = useRef(null);
 
@@ -29,6 +34,35 @@ export default function FenCopyBar({ fen, style, asButton = false, buttonStyle }
   };
 
   const label = state === 'copied' ? '✓ Copied' : state === 'failed' ? 'Press Ctrl+C' : '📋 Copy';
+
+  // themed + asButton: just a themed "📋 Copy FEN" button (.ui-btn).
+  if (themed && asButton) {
+    return (
+      <button type="button" onClick={onCopy} title={tr("Copy FEN to clipboard")}
+              className={`ui-btn ui-btn-ghost ui-btn-sm fcb-only${state === 'copied' ? ' is-copied' : ''} ${className}`.trim()}>
+        {state === 'idle' ? tr("📋 Copy FEN") : label}
+      </button>
+    );
+  }
+
+  if (themed) {
+    return (
+      <div className={`fcb ${className}`.trim()}>
+        <input
+          value={fen}
+          readOnly
+          spellCheck={false}
+          className="ui-input fcb-input"
+          aria-label={tr("FEN of the current position")}
+          onFocus={(e) => e.target.select()}
+        />
+        <button type="button" onClick={onCopy} title={tr("Copy FEN to clipboard")}
+                className={`ui-btn ui-btn-secondary ui-btn-sm fcb-btn${state === 'copied' ? ' is-copied' : ''}`}>
+          {label}
+        </button>
+      </div>
+    );
+  }
 
   if (asButton) {
     return (

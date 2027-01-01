@@ -4,9 +4,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import api from '../../api';
-import './CoachDashboard.css';
+import '../../css/coach-activities.css';
 import AcademyActivities from '../academy/AcademyActivities';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 // Activity types a coach can create. Arena race + arena tournament are open to
 // all coaches; team race is elite-only. Monthly Focus is a special case: any
@@ -20,6 +21,7 @@ const ACTIVITY_OPTIONS = [
 ];
 
 export default function CoachActivities() {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   const [races, setRaces] = useState([]);
   const [tournaments, setTournaments] = useState([]);
@@ -78,40 +80,50 @@ export default function CoachActivities() {
       .catch(() => setMf({ canCreate: false, reason: 'error' }));
   }, []);
 
-  const statusChip = (s) => {
-    const map = { waiting: ['⏳ Waiting', '#fcd34d'], active: ['🔴 Live', '#f87171'], completed: ['✅ Done', '#6ee7b7'], cancelled: ['✖ Cancelled', 'rgba(226,232,240,0.5)'] };
-    const [label, color] = map[s] || [s, '#e2e8f0'];
-    return <span style={{ color, fontWeight: 700, fontSize: 13 }}>{label}</span>;
+  // status → [label, tone]; the tone picks the pill colour in coach-activities.css
+  const RACE_STATUS = { waiting: ['⏳ Waiting', 'warning'], active: ['🔴 Live', 'danger'], completed: ['✅ Done', 'success'], cancelled: ['✖ Cancelled', 'muted'] };
+  const TOURNEY_STATUS = { scheduled: ['⏳ Scheduled', 'warning'], lobby: ['⏳ Lobby', 'warning'], active: ['🔴 Live', 'danger'], pairing_stopped: ['🔴 Live', 'danger'], finished: ['✅ Done', 'success'] };
+  const statusPill = (map, s) => {
+    const [label, tone] = map[s] || [s, 'muted'];
+    return <span className="cac-pill" data-tone={tone}>{label}</span>;
   };
 
-  if (loading) return <div className="coach-loading">{tr("Loading activities…")}</div>;
-
-  const tChipMap = { scheduled: ['⏳ Scheduled', '#fcd34d'], lobby: ['⏳ Lobby', '#fcd34d'], active: ['🔴 Live', '#f87171'], pairing_stopped: ['🔴 Live', '#f87171'], finished: ['✅ Done', '#6ee7b7'] };
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page cac">
+        <div className="cac-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading activities…")}</div>
+      </section>
+    );
+  }
 
   const TABS = [
-    { id: 'races', label: `🏁 Arena Races${races.length ? ` (${races.length})` : ''}` },
-    { id: 'tournaments', label: `🏆 Arena Tournaments${tournaments.length ? ` (${tournaments.length})` : ''}` },
+    { id: 'races', label: tr('🏁 Arena Races'), count: races.length },
+    { id: 'tournaments', label: tr('🏆 Arena Tournaments'), count: tournaments.length },
     { id: 'monthlyFocus', label: tr('🎯 Monthly Focus') },
     ...(academyMember ? [{ id: 'academy', label: tr('🏛️ Academy') }] : []),
   ];
 
   return (
-    <div className="coach-dash coach-dash--compact">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("🎯 Class Activities")}</h1>
-          <p className="coach-dash-sub">Private activities for your students. Only they can join; you watch results live.</p>
-        </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+    <section className="ui-theme ui-page cac">
+      <div className="ui-container cac-wrap">
+        <header className="cac-top">
+          <div className="cac-top-text">
+            <h1 className="cac-h1">
+              <span className="cac-h1-icon" aria-hidden="true">🎯</span>
+              {tr("🎯 Class Activities").replace(/^🎯\s*/u, '')}
+            </h1>
+            <p className="cac-sub">Private activities for your students. Only they can join; you watch results live.</p>
+          </div>
+
           {/* Create activity launcher */}
-          <div className="coach-activity-menu">
-            <button className="btn-primary" onClick={() => setShowMenu(v => !v)}>
+          <div className="cac-menu">
+            <button type="button" className="cac-btn-main" onClick={() => setShowMenu(v => !v)} aria-expanded={showMenu} aria-haspopup="menu">
               {tr("➕ Create Activity ▾")}
             </button>
             {showMenu && (
               <>
-                <div className="coach-activity-backdrop" onClick={() => setShowMenu(false)} />
-                <div className="coach-activity-dropdown">
+                <div className="cac-backdrop" onClick={() => setShowMenu(false)} />
+                <div className="cac-dropdown" role="menu">
                   {ACTIVITY_OPTIONS.map(opt => {
                     let locked = opt.elite && !isEliteCoach;
                     let tag = locked ? tr('💎 Elite') : null;
@@ -129,13 +141,15 @@ export default function CoachActivities() {
                     return (
                       <button
                         key={opt.id}
-                        className={`coach-activity-item ${locked ? 'locked' : ''}`}
+                        type="button"
+                        role="menuitem"
+                        className="cac-item"
                         disabled={locked}
                         title={tooltip}
                         onClick={() => { if (!locked) { setShowMenu(false); navigate(opt.to); } }}
                       >
-                        <span>{opt.label}</span>
-                        {tag && <span className="coach-activity-lock">{tag}</span>}
+                        <span className="cac-item-label">{opt.label}</span>
+                        {tag && <span className="cac-item-tag">{tag}</span>}
                       </button>
                     );
                   })}
@@ -143,96 +157,114 @@ export default function CoachActivities() {
               </>
             )}
           </div>
+        </header>
+
+        {error && <div className="ui-alert ui-alert-error">⚠️ {error}</div>}
+
+        {/* ── Activity tabs ── */}
+        <div className="ui-tablist cac-tabs" role="tablist" aria-label={tr("Class Activities")} data-count={TABS.length}>
+          {TABS.map(t => (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              className="ui-tabitem"
+              aria-selected={tab === t.id}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+              {t.count > 0 && <span className="cac-tab-count">{t.count}</span>}
+            </button>
+          ))}
         </div>
-      </div>
 
-      {error && <div className="coach-error">⚠️ {error}</div>}
-
-      {/* ── Activity tabs ── */}
-      <div className="coach-act-tabs">
-        {TABS.map(t => (
-          <button
-            key={t.id}
-            className={`coach-act-tab ${tab === t.id ? 'active' : ''}`}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {/* ── Arena Races ── */}
-      {tab === 'races' && (
-        races.length === 0 ? (
-          <div className="coach-empty">
-            {tr("No class races yet. Click")} <strong>{tr("Create Activity")}</strong> {tr("to set one up for your students.")}
-          </div>
-        ) : (
-          <div className="coach-students-grid">
-            {races.map(r => (
-              <div key={r._id} className="coach-student-card">
-                <div className="coach-student-name">{r.name || 'Race'}</div>
-                <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>
-                  {r.topic} · {r.timeLimit} {tr("min ·")} {statusChip(r.status)}
+        {/* ── Arena Races ── */}
+        {tab === 'races' && (
+          races.length === 0 ? (
+            <div className="cac-card">
+              <div className="ui-empty cac-empty">
+                <div className="ui-empty-icon" aria-hidden="true">🏁</div>
+                <div className="ui-empty-title">
+                  {tr("No class races yet. Click")} <strong className="cac-strong">{tr("Create Activity")}</strong> {tr("to set one up for your students.")}
                 </div>
-                <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', marginBottom: 10 }}>
-                  {r.joined}/{r.invited} {tr("students joined")}
-                </div>
-                <Link to={`/coach/arena/${r.roomId}`} className="btn-primary" style={{ display: 'inline-block' }}>
-                  {r.status === 'completed' ? 'View results' : 'Watch live'}
-                </Link>
               </div>
-            ))}
-          </div>
-        )
-      )}
-
-      {/* ── Arena Tournaments ── */}
-      {tab === 'tournaments' && (
-        tournaments.length === 0 ? (
-          <div className="coach-empty">
-            {tr("No class tournaments yet. Click")} <strong>{tr("Create Activity")}</strong> {tr("→ Arena Tournament.")}
-          </div>
-        ) : (
-          <div className="coach-students-grid">
-            {tournaments.map(t => {
-              const tChip = tChipMap[t.status] || [t.status, '#e2e8f0'];
-              return (
-                <div key={t._id} className="coach-student-card">
-                  <div className="coach-student-name">{t.name || 'Tournament'}</div>
-                  <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>
-                    <span style={{ color: tChip[1], fontWeight: 700 }}>{tChip[0]}</span>
-                    {' · '}{t.participantCount || 0} {tr("joined")}
+            </div>
+          ) : (
+            <div className="cac-grid">
+              {races.map(r => (
+                <div key={r._id} className="cac-item-card">
+                  <div className="cac-card-head">
+                    <span className="cac-name">{r.name || 'Race'}</span>
+                    {statusPill(RACE_STATUS, r.status)}
                   </div>
-                  <Link to={`/coach/arena-tournament/${t._id}`} className="btn-primary" style={{ display: 'inline-block' }}>
+                  <div className="cac-meta">{getTopicTitle(r.topic)} · {r.timeLimit} {tr("min")}</div>
+                  <div className="cac-joined">
+                    <span className="cac-joined-text"><strong className="cac-strong">{r.joined}/{r.invited}</strong> {tr("students joined")}</span>
+                    <progress className="cac-bar" value={r.joined || 0} max={r.invited || 1} />
+                  </div>
+                  <Link to={`/coach/arena/${r.roomId}`} className="ui-btn ui-btn-secondary ui-btn-sm cac-open" data-live={r.status === 'active' ? '1' : undefined}>
+                    {r.status === 'completed' || r.status === 'cancelled' ? 'View results' : 'Watch live'}
+                  </Link>
+                </div>
+              ))}
+            </div>
+          )
+        )}
+
+        {/* ── Arena Tournaments ── */}
+        {tab === 'tournaments' && (
+          tournaments.length === 0 ? (
+            <div className="cac-card">
+              <div className="ui-empty cac-empty">
+                <div className="ui-empty-icon" aria-hidden="true">🏆</div>
+                <div className="ui-empty-title">
+                  {tr("No class tournaments yet. Click")} <strong className="cac-strong">{tr("Create Activity")}</strong> {tr("→ Arena Tournament.")}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="cac-grid">
+              {tournaments.map(t => (
+                <div key={t._id} className="cac-item-card">
+                  <div className="cac-card-head">
+                    <span className="cac-name">{t.name || 'Tournament'}</span>
+                    {statusPill(TOURNEY_STATUS, t.status)}
+                  </div>
+                  <div className="cac-meta"><strong className="cac-strong">{t.participantCount || 0}</strong> {tr("joined")}</div>
+                  <Link to={`/coach/arena-tournament/${t._id}`} className="ui-btn ui-btn-secondary ui-btn-sm cac-open" data-live={t.status === 'active' || t.status === 'pairing_stopped' ? '1' : undefined}>
                     {t.status === 'finished' ? 'View results' : 'Watch'}
                   </Link>
                 </div>
-              );
-            })}
+              ))}
+            </div>
+          )
+        )}
+
+        {/* ── Academy-wide activities (any academy coach, head included) ── */}
+        {tab === 'academy' && academyMember && (
+          <div className="cac-card cac-academy"><AcademyActivities embedded /></div>
+        )}
+
+        {/* ── Monthly Focus ── */}
+        {tab === 'monthlyFocus' && (
+          <div className="cac-card cac-mf">
+            <div className="cac-mf-icon" aria-hidden="true">🎯</div>
+            <div className="cac-mf-body">
+              <p className="cac-mf-text">
+                <strong className="cac-strong">{tr("Monthly Focus")}</strong> {tr("— a multi-day challenge for your students.")}
+                {mf?.canCreate
+                  ? mf?.isTrial ? ' You have your one free Monthly Focus available.' : ' You can create one this month.'
+                  : mf?.reason === 'coach_trial_used' ? ' You’ve used your free Monthly Focus — creating more is an Elite feature.'
+                  : mf?.reason === 'month_used' ? ' You already created one this month.'
+                  : ' Available for Elite coaches.'}
+              </p>
+              <Link to="/elite-monthly-focus" className="cac-btn-main cac-mf-btn">
+                {tr("Open Monthly Focus →")}
+              </Link>
+            </div>
           </div>
-        )
-      )}
-
-      {/* ── Academy-wide activities (any academy coach, head included) ── */}
-      {tab === 'academy' && academyMember && <AcademyActivities embedded />}
-
-      {/* ── Monthly Focus ── */}
-      {tab === 'monthlyFocus' && (
-        <div className="coach-empty" style={{ textAlign: 'left' }}>
-          <p style={{ margin: '0 0 12px' }}>
-            🎯 <strong>{tr("Monthly Focus")}</strong> {tr("— a multi-day challenge for your students.")}
-            {mf?.canCreate
-              ? mf?.isTrial ? ' You have your one free Monthly Focus available.' : ' You can create one this month.'
-              : mf?.reason === 'coach_trial_used' ? ' You’ve used your free Monthly Focus — creating more is an Elite feature.'
-              : mf?.reason === 'month_used' ? ' You already created one this month.'
-              : ' Available for Elite coaches.'}
-          </p>
-          <Link to="/elite-monthly-focus" className="btn-primary" style={{ display: 'inline-block' }}>
-            {tr("Open Monthly Focus →")}
-          </Link>
-        </div>
-      )}
-    </div>
+        )}
+      </div>
+    </section>
   );
 }

@@ -8,13 +8,15 @@ import { t as tr } from '../../i18n/LanguageContext';
  *
  * `slug`    -> the public marketing URL (keyword-rich, login-free)
  * `appPath` -> the real in-app route the page's CTA deep-links into
+ * `title` / `blurb` are English keys, translated when the grid renders (not
+ * here at module load, which fixed them in whatever language loaded first).
  */
 export const FEATURES = [
   {
     slug: "/chess-puzzles",
     appPath: "/puzzles-hub",
     icon: "🧩",
-    title: tr("Chess Puzzles"),
+    title: "Chess Puzzles",
     blurb:
       "Daily puzzles from super-grandmaster games, the Monthly Focus challenge, TTT and Bingo. A free, fun way to train tactics.",
   },
@@ -22,7 +24,7 @@ export const FEATURES = [
     slug: "/chess-tactics-race",
     appPath: "/arena-race",
     icon: "🏁",
-    title: tr("Puzzle Race"),
+    title: "Puzzle Race",
     blurb:
       "Solve as many tactics as you can against the clock. Timed puzzle races by theme, with live leaderboards.",
   },
@@ -30,7 +32,7 @@ export const FEATURES = [
     slug: "/play-chess-online",
     appPath: "/games",
     icon: "♟️",
-    title: tr("Play Chess Online"),
+    title: "Play Chess Online",
     blurb:
       "Play live games against other members or challenge the Stockfish engine — all free, no ads.",
   },
@@ -38,7 +40,7 @@ export const FEATURES = [
     slug: "/play-chess-with-friends",
     appPath: "/friend/new",
     icon: "🤝",
-    title: tr("Play With Friends"),
+    title: "Play With Friends",
     blurb:
       "Create a private room, share a link and play 2-player chess with a friend in real time — free, no ads.",
   },
@@ -46,7 +48,7 @@ export const FEATURES = [
     slug: "/masters-chess-games",
     appPath: "/master-games",
     icon: "👑",
-    title: tr("Masters Games"),
+    title: "Masters Games",
     blurb:
       "Play through famous grandmaster and World Champion games move by move, and guess the master's move — free.",
   },
@@ -54,7 +56,7 @@ export const FEATURES = [
     slug: "/analyse-my-chess-game",
     appPath: "/game-analysis",
     icon: "🔬",
-    title: tr("Analyse My Game"),
+    title: "Analyse My Game",
     blurb:
       "Get a move-by-move review with a CAPS accuracy score, blunder detection, piece heatmaps and session badges.",
   },
@@ -62,7 +64,7 @@ export const FEATURES = [
     slug: "/improve-at-chess",
     appPath: "/dashboard",
     icon: "🧭",
-    title: tr("Improve at Chess"),
+    title: "Improve at Chess",
     blurb:
       "Your Nexus Guide studies your own games, finds your weaknesses, replays your mistakes and drills the tactics you keep missing — free.",
   },
@@ -70,7 +72,7 @@ export const FEATURES = [
     slug: "/chess-practice-streak",
     appPath: "/dashboard",
     icon: "🔥",
-    title: tr("Practice Streak & Weekly Report"),
+    title: "Practice Streak & Weekly Report",
     blurb:
       "Practise five days running and unlock a report on every game you played — accuracy by phase, how you defend, the endgames you reached, and a study plan from your own mistakes.",
   },
@@ -78,7 +80,7 @@ export const FEATURES = [
     slug: "/chess-coaching",
     appPath: "/coach/onboarding",
     icon: "🎓",
-    title: tr("Chess Coaching Platform"),
+    title: "Chess Coaching Platform",
     blurb:
       "A free toolkit for chess coaches and academies — student roster & batches, assignments, course builder, private class races and parent reports.",
   },
@@ -86,7 +88,7 @@ export const FEATURES = [
     slug: "/free-chess-coaching-software",
     appPath: "/coach/onboarding",
     icon: "🆓",
-    title: tr("Free Coach Plan"),
+    title: "Free Coach Plan",
     blurb:
       "Every coaching tool, free — no card needed. Exactly what is included.",
   },
@@ -97,7 +99,7 @@ export const FEATURES = [
     slug: "/chess-coach-software-features",
     appPath: "/coach/onboarding",
     icon: "🧰",
-    title: tr("Chess Coach Software"),
+    title: "Chess Coach Software",
     blurb:
       "Every feature an individual coach gets, free — up to 150 students and an unlimited live classroom.",
   },
@@ -105,7 +107,7 @@ export const FEATURES = [
     slug: "/free-chess-academy-software",
     appPath: "/coach/onboarding",
     icon: "🏛️",
-    title: tr("Free Chess Academy Software"),
+    title: "Free Chess Academy Software",
     blurb:
       "All about academies — free for up to 10 coaches, 100 students each, one dashboard over everything.",
   },
@@ -113,7 +115,7 @@ export const FEATURES = [
     slug: "/chess-academy-software",
     appPath: "/coach/onboarding",
     icon: "🏫",
-    title: tr("Chess Academy Software"),
+    title: "Chess Academy Software",
     blurb:
       "Run a multi-coach academy from one place — free for up to 10 coaches. Invite your coaches and oversee every coach, student and class while still coaching your own.",
   },
@@ -121,7 +123,7 @@ export const FEATURES = [
     slug: "/live-chess-classroom",
     appPath: "/coach/onboarding",
     icon: "🎥",
-    title: tr("Live Chess Classroom"),
+    title: "Live Chess Classroom",
     blurb:
       "Teach chess live without Zoom — HD video, screen share and one shared board every student sees, with attendance marked automatically.",
   },
@@ -129,7 +131,7 @@ export const FEATURES = [
     slug: "/chess-endgame-training",
     appPath: "/study/endgames",
     icon: "♔",
-    title: tr("Endgame Training"),
+    title: "Endgame Training",
     blurb:
       "Endgames pulled from real master games, grouped by type — then play them out against Stockfish until you can actually convert them.",
   },
@@ -137,7 +139,7 @@ export const FEATURES = [
     slug: "/chess-opening-repertoire",
     appPath: "/masters-chess-games",
     icon: "📖",
-    title: tr("Opening Repertoire"),
+    title: "Opening Repertoire",
     blurb:
       "Build your repertoire on the board, drill it with spaced repetition, and find the exact move where you left your prep in real games.",
   },
@@ -145,7 +147,7 @@ export const FEATURES = [
     slug: "/chess-courses",
     appPath: "/coach/onboarding",
     icon: "📚",
-    title: tr("Chess Course Builder"),
+    title: "Chess Course Builder",
     blurb:
       "Build an ordered syllabus from your studies, built-in studies, videos, master games and endgames — enrolled to a whole batch.",
   },
@@ -153,7 +155,7 @@ export const FEATURES = [
     slug: "/chess-progress-reports",
     appPath: "/coach/onboarding",
     icon: "📊",
-    title: tr("Progress Reports"),
+    title: "Progress Reports",
     blurb:
       "One shareable link per student — rating, puzzles, assignments, attendance and recent games. Parents need no account.",
   },
@@ -161,7 +163,7 @@ export const FEATURES = [
     slug: "/chess-coach-guide",
     appPath: "/coach/onboarding",
     icon: "📖",
-    title: tr("Complete Coach Guide"),
+    title: "Complete Coach Guide",
     blurb:
       "How everything works, step by step — onboarding, students, batches, assignments, courses, schedule, attendance, parent reports and the built-in live classroom.",
   },
@@ -171,23 +173,25 @@ export const FEATURES = [
     slug: "/chess-coaching-questions",
     appPath: "/coach/onboarding",
     icon: "❓",
-    title: tr("Coaching Questions Answered"),
+    title: "Coaching Questions Answered",
     blurb:
       "Straight answers for coaches — managing students, running online classes, organizing batches, homework, tracking progress and starting an academy.",
   },
-  {
-    slug: "/3d-chess-arena-tournament",
-    appPath: "/3d-chess-arena-tournament",
-    icon: "🏟️",
-    title: tr("3D Chess Arena"),
-    blurb:
-      "Enter an immersive 3D world as an avatar — play real-time tournaments at the table and solve tactics in a 5-stage Puzzle Hall with live leaderboards and chat.",
-  },
+  // 3D ARENA HIDDEN (2026-12-30): taken off the Features page for now; to bring
+  // it back, restore this card:
+  // {
+  //   slug: "/3d-chess-arena-tournament",
+  //   appPath: "/3d-chess-arena-tournament",
+  //   icon: "🏟️",
+  //   title: "3D Chess Arena",
+  //   blurb:
+  //     "Enter an immersive 3D world as an avatar — play real-time tournaments at the table and solve tactics in a 5-stage Puzzle Hall with live leaderboards and chat.",
+  // },
   {
     slug: "/chess-study",
     appPath: "/study",
     icon: "📚",
-    title: tr("Chess Study"),
+    title: "Chess Study",
     blurb:
       "Structured lessons and tests — basic tactics, openings, endgames and positional play — chapter by chapter.",
   },
@@ -195,7 +199,7 @@ export const FEATURES = [
     slug: "/chess-community",
     appPath: "/social",
     icon: "🤝",
-    title: tr("Chess Community"),
+    title: "Chess Community",
     blurb:
       "Follow friends, join clubs, see live activity feeds and weekly leaderboards in the Chess Nexus social hub.",
   },
@@ -218,9 +222,9 @@ export default function FeatureLinkGrid({ exclude, linkTo = "slug" }) {
           to={linkTo === "app" ? f.appPath : f.slug}
           className="mkt-card"
         >
-          <div className="mkt-card-icon">{f.icon}</div>
-          <h3>{f.title}</h3>
-          <p>{f.blurb}</p>
+          <span className="mkt-card-icon" aria-hidden="true">{f.icon}</span>
+          <h3>{tr(f.title)}</h3>
+          <p>{tr(f.blurb)}</p>
           <span className="mkt-card-cta">{tr("Learn more →")}</span>
         </Link>
       ))}

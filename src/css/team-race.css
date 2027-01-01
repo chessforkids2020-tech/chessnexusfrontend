@@ -1,0 +1,296 @@
+/* css/team-race.css — the Team Race pages (pages/TeamRace/*) in the theme
+ * system. One file for all of them; they share cards, chips, team colours,
+ * timers and tables.
+ *
+ *   TeamRaceSelection   /team-race                   pick a race
+ *   TeamSelection       /team-race/:id/teams         pick a team
+ *   TeamLobby           /team-race/:id/lobby         wait for the start
+ *   TeamRacePuzzle      /team-race/:id/race          the race
+ *   TeamRaceResults     /team-race/:id/results       (also admin / elite)
+ *   AdminTeamRace       /admin/team-race             create + list
+ *   AdminTeamRaceManage /admin/team-race/:id         manage one race
+ *   EliteTeamRace(+Manage) /elite/team-race(/:id)    the same for elite
+ *
+ * Built on .ui-card / .ui-btn, so all 5 themes style it. Prefix tmr-.
+ * Grey by default: only key values (scores, timers, Live) and the main
+ * buttons stand out. Team colours come from data-team (1–4) — the only
+ * per-item colour, because it is what tells the teams apart.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes tmr-rise  { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes tmr-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.5; transform: scale(1.3); } }
+@keyframes tmr-spin  { to { transform: rotate(360deg); } }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.tmr-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%)];
+}
+/* Routes without the sidebar layout (no ☰): normal top padding */
+.ui-page.tmr-page.tmr-page--bare { @apply pt-5 max-desktop:pt-5; }
+.tmr-wrap { @apply mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-3 tablet:px-5 desktop:px-6; }
+.tmr-wrap--narrow { @apply max-w-[760px]; }
+.tmr-wrap > * { @apply min-w-0 motion-safe:animate-[tmr-rise_0.45s_ease-out_both]; }
+
+.tmr-head { @apply flex flex-col gap-1.5; }
+.tmr-head--center { @apply items-center text-center; }
+.tmr-head-row { @apply flex flex-wrap items-start justify-between gap-3; }
+.tmr-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.tmr-sub { @apply m-0 text-body text-fg-muted; }
+.tmr-back { @apply w-fit self-start; }
+.tmr-btn-row { @apply flex flex-wrap items-center gap-2; }
+.tmr-btn-row--center { @apply justify-center; }
+
+.tmr-section { @apply flex flex-col gap-3; }
+.tmr-section-head { @apply flex flex-wrap items-center justify-between gap-3; }
+.tmr-h2 { @apply m-0 pr-8 text-subheading font-bold text-fg; }
+.tmr-label { @apply text-[11px] font-semibold uppercase tracking-wider text-fg-subtle; }
+.tmr-hint { @apply m-0 text-caption text-fg-subtle; }
+.tmr-muted { @apply text-fg-muted; }
+.tmr-strong { @apply font-semibold text-fg; }
+.tmr-text { @apply m-0; }
+.tmr-min { @apply min-w-0; }
+.tmr-nowrap { @apply whitespace-nowrap; }
+
+/* Grey neutral chip (plain .ui-badge is coloured by quest / ronin). */
+.tmr-chip {
+  @apply inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2.5 py-0.5
+         text-caption font-semibold text-fg-muted;
+}
+/* Status chip: grey (scheduled / done), amber (join now), green (live). */
+.tmr-status {
+  @apply inline-flex w-fit shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2.5 py-0.5
+         text-[11px] font-bold uppercase tracking-wider text-fg-muted;
+}
+.tmr-status[data-state="soon"] { @apply border-warning/40 bg-warning/10 text-warning; }
+.tmr-status[data-state="live"] { @apply border-success/40 bg-success/10 text-success; }
+.tmr-status[data-state="danger"] { @apply border-danger/40 bg-danger/10 text-danger; }
+.tmr-live-dot { @apply size-1.5 rounded-full bg-current motion-safe:animate-[tmr-pulse_1.4s_ease-in-out_infinite]; }
+
+.tmr-page .ui-card.tmr-state { @apply m-0 flex flex-col items-center gap-3 px-6 py-12 text-center text-body text-fg-muted; }
+.tmr-page .ui-card.tmr-state--error { @apply text-danger; }
+.tmr-state-icon { @apply text-[48px] leading-none; }
+.tmr-state-title { @apply m-0 text-subheading font-bold text-fg; }
+.tmr-state > p { @apply m-0; }
+.tmr-spinner { @apply size-10 rounded-full border-[3px] border-edge border-t-accent motion-safe:animate-[tmr-spin_0.9s_linear_infinite]; }
+
+/* Team colours: data-team="1..4" sets --team (r g b). */
+[data-team] { --team: var(--accent-rgb); }
+[data-team="1"] { --team: 239 68 68; }
+[data-team="2"] { --team: 59 130 246; }
+[data-team="3"] { --team: 34 197 94; }
+[data-team="4"] { --team: 234 179 8; }
+
+/* ── TeamRaceSelection ─────────────────────────────────────────────────── */
+.tmr-grid { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3; }
+.tmr-page .ui-card.tmr-race {
+  @apply m-0 flex min-w-0 cursor-pointer flex-col gap-4 p-5 pr-8 text-left transition-[transform,border-color] duration-150
+         hover:-translate-y-0.5 hover:border-accent/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.tmr-page .ui-card.tmr-race[data-state="live"] { @apply border-success/40; }
+.tmr-race-name { @apply m-0 text-subheading font-bold leading-snug text-fg [overflow-wrap:anywhere]; }
+.tmr-facts { @apply m-0 grid gap-2 p-0; }
+.tmr-fact { @apply flex min-w-0 items-baseline gap-2 text-small; }
+.tmr-fact dt { @apply w-[6.5rem] shrink-0 text-fg-subtle; }
+.tmr-fact dd { @apply m-0 min-w-0 font-semibold text-fg [overflow-wrap:anywhere]; }
+.tmr-fact-sub { @apply block text-caption font-normal text-fg-muted; }
+.tmr-fact dd.tmr-fact-countdown { @apply font-mono tabular-nums text-accent; }
+.tmr-race .ui-btn { @apply mt-auto; }
+
+.tmr-recent-grid { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-3; }
+.tmr-recent { @apply flex min-w-0 flex-col gap-2 rounded-2xl border border-edge bg-panel/60 px-4 py-3.5; }
+.tmr-recent-name { @apply m-0 truncate text-body font-semibold text-fg; }
+.tmr-recent-facts { @apply flex flex-wrap gap-x-4 gap-y-1 text-caption text-fg-muted; }
+.tmr-recent-facts b { @apply font-semibold text-fg; }
+.tmr-recent-ago { @apply text-[11px] text-fg-subtle; }
+
+/* ── TeamSelection ─────────────────────────────────────────────────────── */
+.tmr-facts-row { @apply flex flex-wrap gap-2; }
+.tmr-team-grid { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3; }
+.tmr-page .ui-card.tmr-team {
+  @apply m-0 flex min-w-0 flex-col gap-3 border-t-[3px] border-t-[rgb(var(--team))] p-5 pr-8;
+}
+.tmr-page .ui-card.tmr-team[data-mine="true"] { @apply border-accent/60 shadow-[0_0_0_1px_rgb(var(--accent-rgb)/0.35)]; }
+.tmr-page .ui-card.tmr-team[data-dim="true"] { @apply opacity-70; }
+.tmr-team-head { @apply flex min-w-0 items-center justify-between gap-3; }
+.tmr-team-name { @apply m-0 flex min-w-0 items-center gap-2 truncate text-subheading font-bold text-fg; }
+.tmr-team-dot { @apply size-2.5 shrink-0 rounded-full bg-[rgb(var(--team))]; }
+.tmr-count { @apply shrink-0 whitespace-nowrap text-small font-semibold tabular-nums text-fg-muted; }
+.tmr-count b { @apply text-body font-bold text-fg; }
+.tmr-warn {
+  @apply rounded-lg border border-warning/35 bg-warning/10 px-3 py-1.5 text-center text-caption font-semibold text-warning;
+}
+.tmr-members { @apply m-0 flex list-none flex-col gap-1 p-0; }
+.tmr-member { @apply flex min-w-0 items-center gap-2 rounded-lg bg-raised/40 px-2.5 py-1.5 text-small; }
+.tmr-member-pos { @apply w-7 shrink-0 text-caption font-semibold tabular-nums text-fg-subtle; }
+.tmr-member-name { @apply min-w-0 flex-1 truncate font-semibold text-fg; }
+.tmr-member-name > .player-name { @apply block! max-w-full truncate; }
+.tmr-member-more { @apply px-2.5 text-caption text-fg-subtle; }
+.tmr-no-members { @apply rounded-lg border border-dashed border-edge px-3 py-4 text-center text-small text-fg-subtle; }
+.tmr-team .ui-btn { @apply mt-auto; }
+
+/* ── TeamLobby ─────────────────────────────────────────────────────────── */
+.tmr-banner {
+  @apply rounded-2xl border border-edge bg-panel px-5 py-4 text-center text-body font-semibold text-fg-muted;
+}
+.tmr-banner[data-tone="accent"] { @apply border-accent/40 bg-accent/10 text-fg; }
+.tmr-banner[data-tone="success"] { @apply border-success/40 bg-success/10 text-success; }
+.tmr-countdown { @apply ml-1 font-mono text-heading font-bold tabular-nums text-accent; }
+
+.tmr-lobby { @apply grid grid-cols-1 gap-5 desktop:grid-cols-[minmax(0,360px)_minmax(0,1fr)]; }
+.tmr-team-list { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-1; }
+.tmr-team-sum {
+  @apply flex min-w-0 flex-col gap-2 rounded-2xl border border-edge border-l-[3px] border-l-[rgb(var(--team))] bg-panel/70 px-4 py-3;
+}
+.tmr-team-sum[data-mine="true"] { @apply border-accent/50 border-l-[rgb(var(--team))] bg-accent/5; }
+.tmr-you {
+  @apply shrink-0 rounded-full bg-accent px-2 py-0.5 text-[11px] font-bold text-on-accent;
+}
+.tmr-mini-players { @apply flex flex-wrap gap-1.5; }
+.tmr-mini-player { @apply min-w-0 max-w-full truncate rounded-full bg-raised/50 px-2.5 py-0.5 text-caption text-fg-muted; }
+.tmr-mini-player > .player-name { @apply block! max-w-full truncate; }
+
+.tmr-card-head { @apply flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pr-8; }
+.tmr-card-title { @apply m-0 text-body font-bold text-fg; }
+.tmr-table-card > .tmr-card-title { @apply px-4 pt-4 pr-8; }
+.tmr-page .ui-card.tmr-table-card { @apply m-0 flex min-w-0 flex-col gap-3 overflow-hidden p-0 pb-3; }
+.tmr-table-scroll { @apply w-full overflow-x-auto; }
+.tmr-table { @apply w-full border-collapse text-left text-small; }
+.tmr-table th {
+  @apply whitespace-nowrap border-b border-edge bg-raised/50 px-3 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle tablet:px-4;
+}
+.tmr-table td { @apply border-b border-edge/60 px-3 py-2.5 align-middle text-fg-muted tablet:px-4; }
+.tmr-table tbody tr:last-child td { @apply border-b-0; }
+.tmr-table tr[data-me="true"] td { @apply bg-accent/10; }
+.tmr-table tr[data-me="true"] td:first-child { @apply shadow-[inset_3px_0_0_rgb(var(--accent-rgb))]; }
+.tmr-table tr.tmr-pinned td { @apply border-t-2 border-dashed border-t-edge; }
+.tmr-num { @apply text-right tabular-nums; }
+.tmr-rank { @apply w-12 whitespace-nowrap font-semibold tabular-nums text-fg-subtle; }
+.tmr-score { @apply font-bold text-fg; }
+.tmr-cell-name { @apply max-w-[14rem] truncate font-semibold text-fg; }
+.tmr-cell-name > .player-name { @apply max-w-full truncate; }
+.tmr-empty-cell { @apply py-6! text-center text-fg-subtle!; }
+.tmr-team-tag {
+  @apply inline-block max-w-[12rem] truncate align-middle rounded-full border border-[rgb(var(--team)/0.4)] bg-[rgb(var(--team)/0.12)]
+         px-2.5 py-0.5 text-caption font-semibold text-fg;
+}
+.tmr-lb-two { @apply grid grid-cols-1 gap-5 desktop:grid-cols-2; }
+.tmr-pager { @apply flex flex-wrap items-center justify-center gap-2 px-3; }
+.tmr-pager-info { @apply text-caption tabular-nums text-fg-subtle; }
+.tmr-dots { @apply flex flex-wrap items-center justify-center gap-1.5; }
+.tmr-dot { @apply m-0 size-2.5 cursor-pointer rounded-full border-0 bg-edge-strong p-0 transition-colors hover:bg-fg-subtle; }
+.tmr-dot[aria-current="page"] { @apply w-5 bg-accent; }
+
+.tmr-info-two { @apply grid grid-cols-1 gap-5 tablet:grid-cols-2; }
+.tmr-page .ui-card.tmr-info-card { @apply m-0 flex min-w-0 flex-col gap-3 p-5 pr-8; }
+.tmr-info-card .tmr-fact dt { @apply w-[9rem]; }
+.tmr-rules { @apply m-0 flex flex-col gap-1.5 pl-5 text-small text-fg-muted; }
+.tmr-rules strong { @apply text-fg; }
+
+/* ── TeamRacePuzzle ────────────────────────────────────────────────────── */
+.ui-page.tmr-page.tmr-page--race { @apply pt-3 pb-10 max-desktop:pt-3; }
+.tmr-race-grid {
+  @apply mx-auto grid w-full max-w-[1800px] grid-cols-[minmax(220px,300px)_minmax(0,1fr)_minmax(220px,280px)] items-start gap-4 px-4;
+}
+.tmr-board-room { @apply flex min-w-0 justify-center; }
+.tmr-race-grid > .tmr-race-lbs,
+.tmr-race-grid > .tmr-race-info { @apply sticky top-3; }
+.tmr-race-stack { @apply mx-auto flex w-full max-w-[760px] flex-col gap-3 px-3; }
+.tmr-board-full { @apply flex justify-center; }
+.tmr-race-lbs { @apply flex min-w-0 flex-col gap-4; }
+.tmr-table--compact th, .tmr-table--compact td { @apply px-2.5! py-2; }
+.tmr-table--compact .tmr-cell-name { @apply max-w-[9rem]; }
+.tmr-page--race[data-layout="stacked"] .tmr-table--compact .tmr-cell-name { @apply max-w-[16rem] tablet:max-w-[9rem]; }
+
+.tmr-page .ui-card.tmr-race-info { @apply m-0 flex min-w-0 flex-col gap-4 p-4; }
+.tmr-timer { @apply flex flex-col items-center gap-1 rounded-xl border border-edge bg-raised/40 px-3 py-3 text-center; }
+.tmr-timer-val { @apply font-mono text-[34px] font-bold leading-tight tabular-nums text-fg; }
+.tmr-timer[data-urgency="warn"] { @apply border-warning/40; }
+.tmr-timer[data-urgency="warn"] .tmr-timer-val { @apply text-warning; }
+.tmr-timer[data-urgency="low"] { @apply border-danger/40 bg-danger/10; }
+.tmr-timer[data-urgency="low"] .tmr-timer-val { @apply text-danger motion-safe:animate-pulse; }
+.tmr-race-stats { @apply m-0 flex flex-col gap-2; }
+.tmr-race-stats > div { @apply flex items-baseline justify-between gap-3 text-small; }
+.tmr-race-stats dt { @apply text-fg-subtle; }
+.tmr-race-stats dd { @apply m-0 font-semibold tabular-nums text-fg; }
+.tmr-race-points { @apply text-subheading! font-extrabold text-accent!; }
+.tmr-race-team { @apply max-w-full truncate; }
+[data-theme="ronin"] .tmr-page .ui-card.tmr-race-info::after { display: none; }
+
+/* Phones / iPads: timer, stats and skip in one compact card above the board */
+.tmr-page--race[data-layout="stacked"] .ui-card.tmr-race-info {
+  @apply grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2.5 p-3;
+}
+.tmr-page--race[data-layout="stacked"] .tmr-timer { @apply row-span-2 px-3 py-2; }
+.tmr-page--race[data-layout="stacked"] .tmr-timer-val { @apply text-[28px]; }
+.tmr-page--race[data-layout="stacked"] .tmr-race-stats { @apply gap-1; }
+.tmr-page--race[data-layout="stacked"] .tmr-race-team { @apply hidden; }
+.tmr-page--race[data-layout="stacked"] .tmr-race-info > .ui-btn { @apply col-span-2; }
+.tmr-page--race[data-layout="stacked"] .tmr-race-lbs { @apply tablet:grid tablet:grid-cols-2; }
+
+/* ── TeamRaceResults ───────────────────────────────────────────────────── */
+.tmr-podium { @apply grid grid-cols-3 items-end gap-2 pt-4 tablet:gap-4; }
+.tmr-podium-item {
+  @apply relative flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border border-edge bg-panel/80 px-2 pt-4 pb-4 text-center shadow-card
+         tablet:px-4;
+  --place: var(--accent-rgb);
+}
+.tmr-podium-item[data-place="1"] {
+  --place: var(--warning-rgb);
+  @apply border-warning/50 pb-8 shadow-[0_0_24px_rgb(var(--warning-rgb)/0.35)] tablet:pb-10;
+}
+.tmr-podium-item[data-place="2"] { --place: 170 178 190; }
+.tmr-podium-item[data-place="3"] { --place: 205 127 50; }
+.tmr-podium-rank {
+  @apply whitespace-nowrap rounded-full border border-[rgb(var(--place)/0.45)] bg-[rgb(var(--place)/0.12)] px-2 py-0.5
+         text-[10px] font-bold uppercase tracking-wider text-[rgb(var(--place))] tablet:text-[11px];
+}
+.tmr-cup { @apply h-14 w-14 text-[rgb(var(--place))] tablet:h-20 tablet:w-20; }
+.tmr-podium-item[data-place="1"] .tmr-cup { @apply h-[72px] w-[72px] tablet:h-24 tablet:w-24; }
+.tmr-podium-name { @apply m-0 max-w-full truncate text-small font-bold text-fg tablet:text-body; }
+.tmr-podium-meta { @apply text-caption text-fg-subtle; }
+.tmr-podium-score { @apply text-subheading font-extrabold tabular-nums text-fg; }
+.tmr-podium-score small { @apply text-caption font-semibold text-fg-muted; }
+.tmr-podium-item[data-place="1"] .tmr-podium-score { @apply text-warning; }
+
+/* ── Admin / Elite: race list + modals ─────────────────────────────────── */
+.tmr-admin-list { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2 desktop:grid-cols-3; }
+.tmr-page .ui-card.tmr-admin-race { @apply m-0 flex min-w-0 flex-col gap-3 p-5 pr-8; }
+.tmr-admin-race-head { @apply flex min-w-0 flex-wrap items-start justify-between gap-2; }
+.tmr-admin-race .tmr-fact dt { @apply w-[7.5rem]; }
+.tmr-admin-actions { @apply mt-auto border-t border-edge pt-3; }
+
+.tmr-modal-back {
+  @apply fixed inset-0 z-[1002] flex items-start justify-center overflow-y-auto bg-black/60 px-3 pt-[6vh] pb-6 backdrop-blur-sm;
+}
+.tmr-modal-back > .ui-card.tmr-modal {
+  @apply m-0 flex max-h-[88dvh] w-full max-w-[560px] flex-col gap-4 overflow-y-auto p-5 tablet:p-6;
+}
+.tmr-modal-back > .ui-card.tmr-modal--wide { @apply max-w-[760px]; }
+.tmr-modal-head { @apply flex items-start justify-between gap-3; }
+.tmr-modal-head .tmr-h2 { @apply pr-0; }
+.tmr-page .ui-btn.tmr-modal-x { @apply shrink-0 px-2.5; }
+.tmr-form { @apply flex flex-col gap-4; }
+.tmr-form .ui-field { @apply m-0 min-w-0; }
+.tmr-form-row { @apply grid grid-cols-1 gap-4 tablet:grid-cols-2; }
+.tmr-modal-actions { @apply justify-end border-t border-edge pt-4; }
+.tmr-hint-danger { @apply text-danger!; }
+[data-theme="ronin"] .tmr-modal-back > .ui-card.tmr-modal::after { display: none; }
+
+/* ── Admin / Elite: manage one race ────────────────────────────────────── */
+.tmr-page .ui-card.tmr-manage-head {
+  @apply m-0 grid grid-cols-1 items-center gap-4 p-5 pr-8 desktop:grid-cols-[minmax(0,1fr)_auto];
+}
+.tmr-manage-actions { @apply desktop:col-span-2; }
+.tmr-timer--inline { @apply min-w-[11rem] py-2.5; }
+.tmr-timer--inline .tmr-timer-val { @apply text-[26px]; }
+.tmr-x {
+  @apply m-0 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg border border-transparent bg-transparent p-0 text-caption text-fg-subtle
+         transition-colors hover:border-danger/40 hover:bg-danger/10 hover:text-danger disabled:cursor-not-allowed disabled:opacity-40;
+}
+.tmr-x--row { @apply mb-1 self-end; }
+.tmr-bulk-rows { @apply flex flex-col gap-3; }
+.tmr-bulk-row { @apply grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-end gap-2.5; }
+.tmr-bulk-row .ui-field { @apply m-0 min-w-0; }

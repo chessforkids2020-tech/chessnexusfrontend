@@ -20,6 +20,7 @@ import './Newsletter.css';
 
 // Body <img> paths are server-relative; see utils/newsletterMedia.js.
 import { withNewsletterMediaHosts as withMediaHosts } from '../utils/newsletterMedia';
+import { newsletterBookLayout } from '../utils/newsletterBookLayout';
 import { t as tr } from '../i18n/LanguageContext';
 
 function fmtDate(d) {
@@ -150,7 +151,7 @@ export default function NewsletterPostPage() {
           // so they need the same API-host prefix as the cover. Rewritten here
           // rather than at save time: the stored path stays host-agnostic, so
           // the same post renders correctly in dev and in production.
-          dangerouslySetInnerHTML={{ __html: withMediaHosts(post.body) }}
+          dangerouslySetInnerHTML={{ __html: newsletterBookLayout(withMediaHosts(post.body)) }}
         />
       )}
 

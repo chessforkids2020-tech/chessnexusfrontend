@@ -6,14 +6,14 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api';
-import './CoachDashboard.css';
-import './CourseBuilder.css';
+import '../../css/coach-ui.css';
+import '../../css/coach-courses.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function CourseBuilder() {
   const [courses, setCourses] = useState([]);
   const [limits, setLimits] = useState({ subscribed: true, maxCourses: null, maxLessons: null });
-  const [students, setStudents] = useState([]);
+  const [, setStudents] = useState([]); // loaded with the rest; not shown on this page
   const [myStudies, setMyStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -381,460 +381,454 @@ export default function CourseBuilder() {
     }
   };
 
-  // ── Group management (multi-group: a student can be in many groups) ──
-  if (loading) return <div className="coach-dash"><p>{tr("Loading…")}</p></div>;
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page crs">
+        <div className="crs-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>
+      </section>
+    );
+  }
 
   const sortedLessons = (selected?.lessons || []).slice().sort((a, b) => a.lessonIndex - b.lessonIndex);
   // Nexus (official) studies must be added one chapter at a time — no "whole study".
   const isNexus = studySource === 'nexus';
+  const lessonIcon = (kind) => (kind === 'video' ? '🎥' : kind === 'masterGame' ? '👑' : kind === 'endgame' ? '🏁' : '📖');
+  // Segmented-button helper: the pressed one is the current choice.
+  const seg = (on) => ({ className: 'crs-seg-btn', 'aria-pressed': on });
 
   return (
-    <div className="coach-dash coach-dash--courses">
-      <div className="coach-dash-header">
-        <div>
-          <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {tr("📚 Courses")}
-            <button type="button" className="cb-help-btn"
-              aria-label={tr("How courses work")}
-              title={tr("How courses work")}
-              onClick={() => setShowHelp(h => !h)}>?</button>
-          </h1>
-          <p className="coach-dash-sub">{tr("Build a syllabus from your studies. Students work through them in order.")}</p>
-        </div>
-        {/* No "← Dashboard" button: the coach sidebar already has Dashboard. */}
-      </div>
-
-      {error && <div className="cb-error">{error}</div>}
-
-      {/* How groups + enrollment work — toggled by the ? next to the header */}
-      {showHelp && (
-        <div className="cb-help">
-          <div className="cb-help-head">
-            <span>{tr("💡 How students join a course")}</span>
-            <button type="button" className="cb-help-toggle" onClick={() => setShowHelp(false)}>{tr("Close ✕")}</button>
+    <section className="ui-theme ui-page crs">
+      <div className="ui-container crs-wrap">
+        <header className="crs-top">
+          <div className="crs-top-text">
+            <h1 className="crs-h1">
+              <span className="crs-h1-icon" aria-hidden="true">📚</span>
+              {tr("Courses")}
+              <button type="button" className="cui-icon-btn crs-help-btn"
+                aria-label={tr("How courses work")}
+                title={tr("How courses work")}
+                aria-expanded={showHelp}
+                onClick={() => setShowHelp(h => !h)}>?</button>
+            </h1>
+            <p className="crs-sub">{tr("Build a syllabus from your studies. Students work through them in order.")}</p>
           </div>
-          <ol className="cb-help-steps">
-            <li>
-              <strong>{tr("Make a batch.")}</strong> {tr("On the")} <Link to="/coach/batches"><strong>{tr("Batches")}</strong></Link> {tr("page,")}
-              {tr("create a batch (e.g.")} <em>{tr("Batch A")}</em>{tr(") and tick the students who belong to it. A student can be in")}
-              <strong> {tr("several batches")}</strong> {tr("at once.")}
-            </li>
-            <li>
-              <strong>{tr("Build the course")}</strong> {tr("— add your studies and YouTube videos as lessons, in order.")}
-            </li>
-            <li>
-              <strong>{tr("Enroll batches.")}</strong> {tr("Open the course → tick")} <strong>{tr("one or more batches")}</strong> →
-              <strong> {tr("Enroll selected batches")}</strong>{tr(". You can add more batches to the same course any time.")}
-              This is what actually gives those students access.
-            </li>
-            <li>
-              {tr("Students then see it under")} <strong>{tr("My Coach → 📚 My Syllabus")}</strong> {tr("and work through the")}
-              {tr("lessons one by one. Private studies are visible")} <strong>{tr("only")}</strong> {tr("to enrolled students.")}
-            </li>
-          </ol>
-        </div>
-      )}
+          {/* No "← Dashboard" button: the coach sidebar already has Dashboard. */}
+        </header>
 
-      <div className="cb-layout">
-        {/* LEFT: create + course list */}
-        <div className="cb-col-left">
-          {(() => {
-            const atCourseCap = limits.maxCourses != null && courses.length >= limits.maxCourses;
-            return (
-              <form onSubmit={createCourse} className="cb-card">
-                <h3>{tr("➕ New course")}
-                  {limits.maxCourses != null && (
-                    <span className="cb-muted" style={{ fontSize: 12, fontWeight: 400, marginLeft: 8 }}>
-                      {courses.length}/{limits.maxCourses}
-                    </span>
-                  )}
-                </h3>
-                {atCourseCap ? (
-                  <p className="cb-muted" style={{ margin: 0 }}>
-                    {tr("You've reached the free limit of")} {limits.maxCourses} {tr("courses.")}{' '}
-                    <Link to="/coach/subscription">{tr("Subscribe")}</Link> {tr("for unlimited courses.")}
-                  </p>
-                ) : (
-                  <>
-                    <input className="cb-input" placeholder={tr("Course title (e.g. Beginner → 1200)")}
-                      value={newCourse.title} onChange={e => setNewCourse({ ...newCourse, title: e.target.value })} />
-                    <textarea className="cb-textarea" placeholder={tr("Description (optional)")} rows={2}
-                      value={newCourse.description} onChange={e => setNewCourse({ ...newCourse, description: e.target.value })} />
-                    <button className="btn-primary" disabled={creating || !newCourse.title.trim()}>
-                      {creating ? tr('Creating…') : tr('Create course')}
-                    </button>
-                  </>
-                )}
-              </form>
-            );
-          })()}
+        {error && <div className="ui-alert ui-alert-error">⚠️ {error}</div>}
 
-          <div className="cb-card">
-            <h3>{tr("Your courses")}</h3>
-            {courses.length === 0 && <p className="cb-muted">{tr("No courses yet.")}</p>}
-            {courses.map(c => (
-              <div key={c._id}
-                className={`cb-course-row ${selected?._id === c._id ? 'active' : ''}`}
-                onClick={() => openCourse(c._id)}>
-                <div className="cb-course-title">{c.title}</div>
-                <div className="cb-course-meta">
-                  {c.lessonCount} {tr("lesson")}{c.lessonCount === 1 ? '' : 's'} · {c.enrollmentCount} {tr("student")}{c.enrollmentCount === 1 ? '' : 's'}
-                </div>
-              </div>
-            ))}
+        {/* How batches + enrollment work — toggled by the ? next to the header */}
+        {showHelp && (
+          <div className="crs-help">
+            <div className="crs-help-head">
+              <strong className="crs-strong">{tr("💡 How students join a course")}</strong>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setShowHelp(false)}>{tr("Close ✕")}</button>
+            </div>
+            <ol className="crs-steps">
+              <li className="crs-step">
+                <strong className="crs-strong">{tr("Make a batch.")}</strong> {tr("On the")} <Link className="ui-link" to="/coach/batches">{tr("Batches")}</Link> {tr("page,")}
+                {' '}{tr("create a batch (e.g.")} <em>{tr("Batch A")}</em>{tr(") and tick the students who belong to it. A student can be in")}
+                <strong className="crs-strong"> {tr("several batches")}</strong> {tr("at once.")}
+              </li>
+              <li className="crs-step">
+                <strong className="crs-strong">{tr("Build the course")}</strong> {tr("— add your studies and YouTube videos as lessons, in order.")}
+              </li>
+              <li className="crs-step">
+                <strong className="crs-strong">{tr("Enroll batches.")}</strong> {tr("Open the course → tick")} <strong className="crs-strong">{tr("one or more batches")}</strong> →
+                <strong className="crs-strong"> {tr("Enroll selected batches")}</strong>{tr(". You can add more batches to the same course any time.")}
+                {' '}This is what actually gives those students access.
+              </li>
+              <li className="crs-step">
+                {tr("Students then see it under")} <strong className="crs-strong">{tr("My Coach → 📚 My Syllabus")}</strong> {tr("and work through the")}
+                {' '}{tr("lessons one by one. Private studies are visible")} <strong className="crs-strong">{tr("only")}</strong> {tr("to enrolled students.")}
+              </li>
+            </ol>
           </div>
+        )}
 
-        </div>
-
-        {/* RIGHT: selected course */}
-        <div className="cb-col-right">
-          {!selected && <div className="cb-card"><p className="cb-muted">{tr("Select or create a course to add lessons.")}</p></div>}
-          {selected && (
-            <>
-              <div className="cb-card">
-                {editingCourse ? (
-                  <div style={{ display: 'grid', gap: 10 }}>
-                    <input
-                      className="cb-input"
-                      value={courseForm.title}
-                      onChange={e => setCourseForm(f => ({ ...f, title: e.target.value }))}
-                      placeholder={tr("Course title")}
-                      maxLength={200}
-                    />
-                    <textarea
-                      className="cb-input"
-                      rows={3}
-                      value={courseForm.description}
-                      onChange={e => setCourseForm(f => ({ ...f, description: e.target.value }))}
-                      placeholder={tr("Description (optional)")}
-                      maxLength={2000}
-                      style={{ resize: 'vertical' }}
-                    />
-                    <div style={{ display: 'flex', gap: 8 }}>
-                      <button className="btn-primary" onClick={saveCourse}
-                        disabled={savingCourse || !courseForm.title.trim()}>
-                        {savingCourse ? tr('Saving…') : tr('Save')}
+        <div className="crs-layout">
+          {/* LEFT: create + course list */}
+          <div className="crs-col">
+            {(() => {
+              const atCourseCap = limits.maxCourses != null && courses.length >= limits.maxCourses;
+              return (
+                <form onSubmit={createCourse} className="crs-card">
+                  <h2 className="crs-h2">
+                    <span className="crs-h-icon" aria-hidden="true">➕</span>
+                    {tr("New course")}
+                    {limits.maxCourses != null && <span className="crs-count">{courses.length}/{limits.maxCourses}</span>}
+                  </h2>
+                  {atCourseCap ? (
+                    <p className="crs-hint">
+                      {tr("You've reached the free limit of")} {limits.maxCourses} {tr("courses.")}{' '}
+                      <Link className="ui-link" to="/coach/subscription">{tr("Subscribe")}</Link> {tr("for unlimited courses.")}
+                    </p>
+                  ) : (
+                    <>
+                      <input className="ui-input" aria-label={tr("Course title")} placeholder={tr("Course title (e.g. Beginner → 1200)")}
+                        value={newCourse.title} onChange={e => setNewCourse({ ...newCourse, title: e.target.value })} />
+                      <textarea className="ui-textarea" aria-label={tr("Description (optional)")} placeholder={tr("Description (optional)")} rows={2}
+                        value={newCourse.description} onChange={e => setNewCourse({ ...newCourse, description: e.target.value })} />
+                      <button type="submit" className="ui-btn ui-btn-primary" disabled={creating || !newCourse.title.trim()}>
+                        {creating ? tr('Creating…') : tr('Create course')}
                       </button>
-                      <button className="btn-ghost" onClick={() => setEditingCourse(false)} disabled={savingCourse}>
-                        {tr("Cancel")}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                      <h2 style={{ margin: 0 }}>{selected.title}</h2>
-                      <div style={{ display: 'flex', gap: 8 }}>
-                        <Link className="btn-ghost" to={`/coach/courses/${selected._id}/progress`}>{tr("📊 Progress")}</Link>
-                        <button className="btn-ghost" onClick={startEditCourse}>{tr("✏️ Edit")}</button>
-                        <button className="btn-ghost" onClick={deleteCourse}
-                          style={{ color: '#f87171', borderColor: 'rgba(248,113,113,0.4)' }}>{tr("🗑 Delete")}</button>
-                      </div>
-                    </div>
-                    {selected.description && <p className="cb-muted">{selected.description}</p>}
-                  </>
-                )}
-                {groups.length > 0 && (
-                  <div style={{ marginTop: 10 }}>
-                    <div className="cb-muted" style={{ fontSize: 12, marginBottom: 6 }}>{tr("Enroll one or more batches into this course:")}</div>
-                    <div className="cb-batch-picker">
-                      {groups.map(g => (
-                        <label key={g._id} className={`cb-batch-chip ${enrollGroupIds.includes(g._id) ? 'on' : ''}`}>
-                          <input
-                            type="checkbox"
-                            checked={enrollGroupIds.includes(g._id)}
-                            onChange={() => toggleEnrollGroup(g._id)}
-                          />
-                          <span>{g.name} ({g.memberCount})</span>
-                        </label>
-                      ))}
-                    </div>
-                    <button
-                      className="btn-primary"
-                      onClick={enroll}
-                      disabled={enrollGroupIds.length === 0 || enrolling}
-                      style={{ marginTop: 8 }}
-                    >
-                      {enrolling
-                        ? 'Enrolling…'
-                        : enrollGroupIds.length <= 1
-                          ? 'Enroll selected batch'
-                          : tr("Enroll {length} selected batches", { length: enrollGroupIds.length })}
-                    </button>
-                  </div>
-                )}
-                {groups.length === 0 && (
-                  <p className="cb-muted" style={{ marginTop: 6, fontSize: 12 }}>
-                    {tr("No batches yet — create one on the")} <Link to="/coach/batches"><strong>{tr("Batches")}</strong></Link> {tr("page, then enroll it here.")}
-                  </p>
-                )}
-                {enrollMsg && <p className="cb-muted" style={{ marginTop: 6 }}>{enrollMsg}</p>}
-              </div>
-
-              <div className="cb-card">
-                <h3>{tr("Lessons (your studies, in order)")}
-                  {limits.maxLessons != null && (
-                    <span className="cb-muted" style={{ fontSize: 12, fontWeight: 400, marginLeft: 8 }}>
-                      {sortedLessons.length}/{limits.maxLessons}
-                    </span>
+                    </>
                   )}
-                </h3>
-                {sortedLessons.length === 0 && <p className="cb-muted">{tr("No lessons yet — add a study below.")}</p>}
-                {sortedLessons.map((l, i) => (
-                  <div key={l.lessonIndex} className="cb-lesson-row">
-                    <span className="cb-lesson-idx">{l.lessonIndex}</span>
-                    <div className="cb-lesson-main">
-                      <div className="t">{l.kind === 'video' ? '🎥' : l.kind === 'masterGame' ? '♟' : l.kind === 'endgame' ? '🏁' : '📖'} {l.title}</div>
-                    </div>
-                    <button className="cb-icon-btn" disabled={i === 0} onClick={() => moveLesson(l.lessonIndex, -1)}>↑</button>
-                    <button className="cb-icon-btn" disabled={i === sortedLessons.length - 1} onClick={() => moveLesson(l.lessonIndex, 1)}>↓</button>
-                    <button className="cb-icon-btn" onClick={() => deleteLesson(l.lessonIndex)}>✕</button>
-                  </div>
+                </form>
+              );
+            })()}
+
+            <div className="crs-card">
+              <h2 className="crs-h2">
+                <span className="crs-h-icon" aria-hidden="true">🗂</span>
+                {tr("Your courses")}
+              </h2>
+              {courses.length === 0 && <p className="crs-hint">{tr("No courses yet.")}</p>}
+              <div className="crs-course-list">
+                {courses.map(c => (
+                  <button
+                    type="button"
+                    key={c._id}
+                    className="crs-course"
+                    aria-current={selected?._id === c._id ? 'true' : undefined}
+                    onClick={() => openCourse(c._id)}
+                  >
+                    <span className="crs-course-title">{c.title}</span>
+                    <span className="crs-course-meta">
+                      {c.lessonCount} {tr("lesson")}{c.lessonCount === 1 ? '' : 's'} · {c.enrollmentCount} {tr("student")}{c.enrollmentCount === 1 ? '' : 's'}
+                    </span>
+                  </button>
                 ))}
               </div>
+            </div>
+          </div>
 
-              {limits.maxLessons != null && sortedLessons.length >= limits.maxLessons ? (
-                <div className="cb-card">
-                  <h3>{tr("➕ Add a lesson")}</h3>
-                  <p className="cb-muted" style={{ margin: 0 }}>
-                    {tr("This course has reached the free limit of")} {limits.maxLessons} {tr("lessons.")}{' '}
-                    <Link to="/coach/subscription">{tr("Subscribe")}</Link> {tr("for unlimited lessons per course.")}
-                  </p>
-                </div>
-              ) : (
-              <div className="cb-card">
-                <h3>{tr("➕ Add a lesson")}</h3>
-                {lessonErr && <div className="cb-error">{lessonErr}</div>}
-
-                {/* Lesson type toggle */}
-                <div className="cb-row" style={{ marginBottom: 10, flexWrap: 'wrap' }}>
-                  <button type="button"
-                    className={lessonMode === 'study' ? 'btn-primary' : 'btn-ghost'}
-                    onClick={() => { setLessonMode('study'); setLessonErr(''); }}>{tr("📖 Study")}</button>
-                  <button type="button"
-                    className={lessonMode === 'video' ? 'btn-primary' : 'btn-ghost'}
-                    onClick={() => { setLessonMode('video'); setLessonErr(''); }}>{tr("🎥 Video")}</button>
-                  <button type="button"
-                    className={lessonMode === 'masterGame' ? 'btn-primary' : 'btn-ghost'}
-                    onClick={() => { setLessonMode('masterGame'); setLessonErr(''); }}>{tr("♟ Master Game")}</button>
-                  <button type="button"
-                    className={lessonMode === 'endgame' ? 'btn-primary' : 'btn-ghost'}
-                    onClick={() => { setLessonMode('endgame'); setLessonErr(''); loadEndgameFamilies(); }}>{tr("🏁 Endgame")}</button>
-                </div>
-
-                {lessonMode === 'study' && (
-                  <>
-                    {/* Source: my studies · any public study · the official Nexus studies */}
-                    <div className="cb-row" style={{ marginBottom: 8 }}>
-                      <button type="button"
-                        className={studySource === 'mine' ? 'btn-primary' : 'btn-ghost'}
-                        onClick={() => { setStudySource('mine'); loadStudies('mine', studySearch); }}>{tr("My studies")}</button>
-                      <button type="button"
-                        className={studySource === 'public' ? 'btn-primary' : 'btn-ghost'}
-                        onClick={() => { setStudySource('public'); loadStudies('public', studySearch); }}>{tr("🌐 Public studies")}</button>
-                      <button type="button"
-                        className={studySource === 'nexus' ? 'btn-primary' : 'btn-ghost'}
-                        onClick={() => { setStudySource('nexus'); loadStudies('nexus', studySearch); }}>{tr("✦ Nexus studies")}</button>
+          {/* RIGHT: selected course */}
+          <div className="crs-col">
+            {!selected && (
+              <div className="crs-card ui-empty">
+                <div className="ui-empty-icon" aria-hidden="true">📚</div>
+                <div className="ui-empty-title">{tr("Select or create a course to add lessons.")}</div>
+              </div>
+            )}
+            {selected && (
+              <>
+                <div className="crs-card">
+                  {editingCourse ? (
+                    <div className="crs-form">
+                      <div className="ui-field">
+                        <label className="ui-label" htmlFor="crs-edit-title">{tr("Course title")}</label>
+                        <input id="crs-edit-title" className="ui-input" value={courseForm.title}
+                          onChange={e => setCourseForm(f => ({ ...f, title: e.target.value }))}
+                          placeholder={tr("Course title")} maxLength={200} />
+                      </div>
+                      <div className="ui-field">
+                        <label className="ui-label" htmlFor="crs-edit-desc">{tr("Description (optional)")}</label>
+                        <textarea id="crs-edit-desc" className="ui-textarea" rows={3} value={courseForm.description}
+                          onChange={e => setCourseForm(f => ({ ...f, description: e.target.value }))}
+                          placeholder={tr("Description (optional)")} maxLength={2000} />
+                      </div>
+                      <div className="crs-actions">
+                        <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setEditingCourse(false)} disabled={savingCourse}>
+                          {tr("Cancel")}
+                        </button>
+                        <button type="button" className="ui-btn ui-btn-primary" onClick={saveCourse}
+                          disabled={savingCourse || !courseForm.title.trim()}>
+                          {savingCourse ? tr('Saving…') : tr('Save')}
+                        </button>
+                      </div>
                     </div>
-                    <input className="cb-input" placeholder={tr("Search studies by name…")}
-                      value={studySearch}
-                      onChange={e => setStudySearch(e.target.value)}
-                      onKeyDown={e => { if (e.key === 'Enter') loadStudies(studySource, studySearch); }} />
+                  ) : (
+                    <div className="crs-course-head">
+                      <div className="crs-course-head-text">
+                        <h2 className="crs-course-name">{selected.title}</h2>
+                        {selected.description && <p className="crs-hint crs-desc">{selected.description}</p>}
+                      </div>
+                      <div className="crs-course-tools">
+                        <Link className="ui-btn ui-btn-secondary ui-btn-sm" to={`/coach/courses/${selected._id}/progress`}>{tr("📊 Progress")}</Link>
+                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={startEditCourse}>{tr("✏️ Edit")}</button>
+                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm crs-danger" onClick={deleteCourse}>{tr("🗑 Delete")}</button>
+                      </div>
+                    </div>
+                  )}
 
-                    {myStudies.length === 0 ? (
-                      <p className="cb-muted">
-                        {studySource === 'nexus' ? 'No Nexus studies found.'
-                          : studySource === 'public' ? 'No public studies found.'
-                          : <>{tr("You have no studies yet.")} <Link to="/my-studies">{tr("Create a study")}</Link> first.</>}
-                      </p>
-                    ) : (
-                      <>
-                        <select className="cb-select" value={pickStudyId}
-                          onChange={e => { setPickStudyId(e.target.value); setPickChapterId(''); }}>
-                          <option value="">{tr("Pick a study…")}</option>
-                          {myStudies.map(s => (
-                            <option key={s._id} value={s._id}>
-                              {s.name}{s.isPublic ? '' : ' (private)'}
-                              {studySource === 'public' && s.username ? tr(" · by {username}", { username: s.username }) : ''}
-                              {' · '}{s.chapters?.length || 0} {tr("ch.")}
-                            </option>
-                          ))}
-                        </select>
-
-                        {/* Whole study OR a single chapter. Nexus studies are always
-                            one chapter — their puzzles live on the Chapter doc. */}
-                        {pickStudyId && (() => {
-                          const st = myStudies.find(s => s._id === pickStudyId);
-                          const chs = st?.chapters || [];
+                  {groups.length > 0 ? (
+                    <div className="crs-enroll">
+                      <div className="crs-label">{tr("Enroll one or more batches into this course:")}</div>
+                      <div className="crs-pills">
+                        {groups.map(g => {
+                          const on = enrollGroupIds.includes(g._id);
                           return (
-                            <select className="cb-select" value={pickChapterId} onChange={e => setPickChapterId(e.target.value)}>
-                              <option value="">
-                                {isNexus ? tr('— Pick a chapter —') : tr("📚 Whole study ({length} chapters)", { length: chs.length })}
-                              </option>
-                              {chs.map(c => (
-                                <option key={c._id} value={c._id}>
-                                  — {c.name}{c.puzzleCount != null ? ` (${c.puzzleCount} positions)` : ''}
+                            <label key={g._id} className="crs-pill" data-on={on ? '1' : undefined}>
+                              <input type="checkbox" className="crs-pill-input" checked={on} onChange={() => toggleEnrollGroup(g._id)} />
+                              <span>{on ? '✓ ' : ''}{g.name} ({g.memberCount})</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <button
+                        type="button"
+                        className="ui-btn ui-btn-primary ui-btn-sm crs-enroll-btn"
+                        onClick={enroll}
+                        disabled={enrollGroupIds.length === 0 || enrolling}
+                      >
+                        {enrolling
+                          ? 'Enrolling…'
+                          : enrollGroupIds.length <= 1
+                            ? 'Enroll selected batch'
+                            : tr("Enroll {length} selected batches", { length: enrollGroupIds.length })}
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="crs-hint">
+                      {tr("No batches yet — create one on the")} <Link className="ui-link" to="/coach/batches">{tr("Batches")}</Link> {tr("page, then enroll it here.")}
+                    </p>
+                  )}
+                  {enrollMsg && <div className="ui-alert ui-alert-info">{enrollMsg}</div>}
+                </div>
+
+                <div className="crs-card">
+                  <h2 className="crs-h2">
+                    <span className="crs-h-icon" aria-hidden="true">🧭</span>
+                    {tr("Lessons (your studies, in order)")}
+                    {limits.maxLessons != null && <span className="crs-count">{sortedLessons.length}/{limits.maxLessons}</span>}
+                  </h2>
+                  {sortedLessons.length === 0 && <p className="crs-hint">{tr("No lessons yet — add a study below.")}</p>}
+                  <ol className="crs-lessons">
+                    {sortedLessons.map((l, i) => (
+                      <li key={l.lessonIndex} className="crs-lesson">
+                        <span className="crs-lesson-idx">{l.lessonIndex}</span>
+                        <span className="crs-lesson-title">
+                          <span aria-hidden="true">{lessonIcon(l.kind)}</span> {l.title}
+                        </span>
+                        <span className="crs-lesson-tools">
+                          <button type="button" className="crs-icon-btn" disabled={i === 0} onClick={() => moveLesson(l.lessonIndex, -1)} aria-label={tr("Move up")}>↑</button>
+                          <button type="button" className="crs-icon-btn" disabled={i === sortedLessons.length - 1} onClick={() => moveLesson(l.lessonIndex, 1)} aria-label={tr("Move down")}>↓</button>
+                          <button type="button" className="crs-icon-btn" data-tone="danger" onClick={() => deleteLesson(l.lessonIndex)} aria-label={tr("Remove lesson")}>✕</button>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+
+                {limits.maxLessons != null && sortedLessons.length >= limits.maxLessons ? (
+                  <div className="crs-card">
+                    <h2 className="crs-h2"><span className="crs-h-icon" aria-hidden="true">➕</span>{tr("Add a lesson")}</h2>
+                    <p className="crs-hint">
+                      {tr("This course has reached the free limit of")} {limits.maxLessons} {tr("lessons.")}{' '}
+                      <Link className="ui-link" to="/coach/subscription">{tr("Subscribe")}</Link> {tr("for unlimited lessons per course.")}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="crs-card">
+                    <h2 className="crs-h2"><span className="crs-h-icon" aria-hidden="true">➕</span>{tr("Add a lesson")}</h2>
+                    {lessonErr && <div className="ui-alert ui-alert-error">⚠️ {lessonErr}</div>}
+
+                    {/* Lesson type */}
+                    <div className="crs-types" role="group" aria-label={tr("Lesson type")}>
+                      <button type="button" className="crs-type" aria-pressed={lessonMode === 'study'}
+                        onClick={() => { setLessonMode('study'); setLessonErr(''); }}>{tr("📖 Study")}</button>
+                      <button type="button" className="crs-type" aria-pressed={lessonMode === 'video'}
+                        onClick={() => { setLessonMode('video'); setLessonErr(''); }}>{tr("🎥 Video")}</button>
+                      <button type="button" className="crs-type" aria-pressed={lessonMode === 'masterGame'}
+                        onClick={() => { setLessonMode('masterGame'); setLessonErr(''); }}>{tr("👑 Master Game")}</button>
+                      <button type="button" className="crs-type" aria-pressed={lessonMode === 'endgame'}
+                        onClick={() => { setLessonMode('endgame'); setLessonErr(''); loadEndgameFamilies(); }}>{tr("🏁 Endgame")}</button>
+                    </div>
+
+                    {lessonMode === 'study' && (
+                      <div className="crs-pane">
+                        {/* Source: my studies · any public study · the official Nexus studies */}
+                        <div className="crs-seg" role="group" aria-label={tr("Study source")}>
+                          <button type="button" {...seg(studySource === 'mine')}
+                            onClick={() => { setStudySource('mine'); loadStudies('mine', studySearch); }}>{tr("My studies")}</button>
+                          <button type="button" {...seg(studySource === 'public')}
+                            onClick={() => { setStudySource('public'); loadStudies('public', studySearch); }}>{tr("🌐 Public studies")}</button>
+                          <button type="button" {...seg(studySource === 'nexus')}
+                            onClick={() => { setStudySource('nexus'); loadStudies('nexus', studySearch); }}>{tr("✦ Nexus studies")}</button>
+                        </div>
+                        <input className="ui-input" aria-label={tr("Search studies by name…")} placeholder={tr("Search studies by name…")}
+                          value={studySearch}
+                          onChange={e => setStudySearch(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') loadStudies(studySource, studySearch); }} />
+
+                        {myStudies.length === 0 ? (
+                          <p className="crs-hint">
+                            {studySource === 'nexus' ? 'No Nexus studies found.'
+                              : studySource === 'public' ? 'No public studies found.'
+                              : <>{tr("You have no studies yet.")} <Link className="ui-link" to="/my-studies">{tr("Create a study")}</Link> first.</>}
+                          </p>
+                        ) : (
+                          <>
+                            <select className="ui-select" aria-label={tr("Pick a study…")} value={pickStudyId}
+                              onChange={e => { setPickStudyId(e.target.value); setPickChapterId(''); }}>
+                              <option value="">{tr("Pick a study…")}</option>
+                              {myStudies.map(s => (
+                                <option key={s._id} value={s._id}>
+                                  {s.name}{s.isPublic ? '' : ' (private)'}
+                                  {studySource === 'public' && s.username ? tr(" · by {username}", { username: s.username }) : ''}
+                                  {' · '}{s.chapters?.length || 0} {tr("ch.")}
                                 </option>
                               ))}
                             </select>
-                          );
-                        })()}
 
-                        {isNexus && pickStudyId && !pickChapterId && (
-                          <p className="cb-muted">{tr("Pick a chapter to add it as a lesson.")}</p>
+                            {/* Whole study OR a single chapter. Nexus studies are always one chapter. */}
+                            {pickStudyId && (() => {
+                              const st = myStudies.find(s => s._id === pickStudyId);
+                              const chs = st?.chapters || [];
+                              return (
+                                <select className="ui-select" aria-label={tr("Chapter")} value={pickChapterId} onChange={e => setPickChapterId(e.target.value)}>
+                                  <option value="">
+                                    {isNexus ? tr('— Pick a chapter —') : tr("📚 Whole study ({length} chapters)", { length: chs.length })}
+                                  </option>
+                                  {chs.map(c => (
+                                    <option key={c._id} value={c._id}>
+                                      — {c.name}{c.puzzleCount != null ? ` (${c.puzzleCount} positions)` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              );
+                            })()}
+
+                            {isNexus && pickStudyId && !pickChapterId && (
+                              <p className="crs-hint">{tr("Pick a chapter to add it as a lesson.")}</p>
+                            )}
+
+                            <button type="button" className="ui-btn ui-btn-primary crs-self-start"
+                              onClick={addLesson}
+                              disabled={!pickStudyId || (isNexus && !pickChapterId) || addingLesson}>
+                              {addingLesson ? tr('Adding…') : pickChapterId ? tr('Add chapter') : tr('Add study')}
+                            </button>
+                          </>
                         )}
-
-                        <button className="btn-primary"
-                          onClick={addLesson}
-                          disabled={!pickStudyId || (isNexus && !pickChapterId) || addingLesson}>
-                          {addingLesson ? tr('Adding…') : pickChapterId ? tr('Add chapter') : tr('Add study')}
-                        </button>
-                      </>
-                    )}
-                    <p className="cb-muted" style={{ marginTop: 8, fontSize: 12 }}>
-                      {tr("Add a whole study or a single chapter. Your private studies become visible to enrolled students automatically.")}
-                    </p>
-                  </>
-                )}
-
-                {lessonMode === 'video' && (
-                  <>
-                    <input className="cb-input" placeholder={tr("Video title (e.g. How pins work)")}
-                      value={videoTitle} onChange={e => setVideoTitle(e.target.value)} />
-                    <div className="cb-row" style={{ alignItems: 'center' }}>
-                      <input className="cb-input" style={{ marginBottom: 0 }}
-                        placeholder={tr("YouTube link (https://youtu.be/… )")}
-                        value={videoUrl} onChange={e => setVideoUrl(e.target.value)} />
-                      <button className="btn-primary" onClick={addVideoLesson} disabled={!videoUrl.trim() || addingLesson} style={{ flex: '0 0 auto' }}>
-                        {addingLesson ? tr('Adding…') : tr('Add video')}
-                      </button>
-                    </div>
-                    <p className="cb-muted" style={{ marginTop: 8, fontSize: 12 }}>
-                      {tr("Paste a YouTube link — the video plays embedded inside the student's syllabus.")}
-                    </p>
-                  </>
-                )}
-
-                {lessonMode === 'masterGame' && (
-                  <>
-                    {/* Opening filters. Two levels, same as the Master Games
-                        page: pick a major opening, then narrow to a variation.
-                        Either can be used on its own, with or without a player. */}
-                    <div className="cb-row" style={{ marginBottom: 8, gap: 8 }}>
-                      <select
-                        className="cb-input"
-                        style={{ marginBottom: 0 }}
-                        value={mgFamily}
-                        onChange={e => setMgFamily(e.target.value)}
-                      >
-                        <option value="">{tr("All openings")}</option>
-                        {mgFamilies.map(f => <option key={f} value={f}>{f}</option>)}
-                      </select>
-                      <select
-                        className="cb-input"
-                        style={{ marginBottom: 0 }}
-                        value={mgOpening}
-                        onChange={e => setMgOpening(e.target.value)}
-                        disabled={!mgFamily || mgVariations.length === 0}
-                        title={mgFamily ? tr('Narrow to one variation') : tr('Choose an opening first')}
-                      >
-                        <option value="">
-                          {mgFamily ? tr("All {mgFamily} variations", { mgFamily: mgFamily }) : tr('All variations')}
-                        </option>
-                        {mgVariations.map(v => <option key={v} value={v}>{v}</option>)}
-                      </select>
-                    </div>
-
-                    <div className="cb-row" style={{ alignItems: 'center' }}>
-                      <input className="cb-input" style={{ marginBottom: 0 }}
-                        placeholder={tr("Player name (optional, e.g. Kasparov)")}
-                        value={mgQuery}
-                        onChange={e => setMgQuery(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter') searchMasterGames(); }} />
-                      <button
-                        className="btn-primary"
-                        onClick={searchMasterGames}
-                        disabled={(!mgQuery.trim() && !mgFamily && !mgOpening) || mgSearching}
-                        style={{ flex: '0 0 auto' }}
-                      >
-                        {mgSearching ? tr('Searching…') : tr('Search')}
-                      </button>
-                    </div>
-                    {mgResults.length > 0 && (
-                      <div className="cb-mg-results" style={{ marginTop: 8, maxHeight: 260, overflowY: 'auto' }}>
-                        {mgResults.map(g => (
-                          <div key={g._id} className="cb-row" style={{ alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                            <span style={{ fontSize: 13 }}>
-                              {g.white} vs {g.black}{g.year ? ` · ${g.year}` : ''}{g.result ? ` · ${g.result}` : ''}
-                            </span>
-                            <button className="btn-ghost" disabled={addingLesson} onClick={() => addMasterGameLesson(g._id)} style={{ flex: '0 0 auto' }}>{tr("Add")}</button>
-                          </div>
-                        ))}
+                        <p className="crs-note">
+                          {tr("Add a whole study or a single chapter. Your private studies become visible to enrolled students automatically.")}
+                        </p>
                       </div>
                     )}
-                    {mgSearched && !mgSearching && mgResults.length === 0 && (
-                      <p className="cb-muted" style={{ marginTop: 8, fontSize: 12 }}>
-                        {tr("No games matched. Try a broader opening, or clear the player name.")}
-                      </p>
-                    )}
-                    <p className="cb-muted" style={{ marginTop: 8, fontSize: 12 }}>
-                      Master games are free professional games — students replay them move by move.
-                      Filter by opening to build a themed course, or search a player for their classics.
-                    </p>
-                  </>
-                )}
 
-                {lessonMode === 'endgame' && (
-                  <>
-                    {/* Source: free public collection vs premium admin trainer (paid coaches) */}
-                    <div className="cb-row" style={{ marginBottom: 8 }}>
-                      <button type="button"
-                        className={egSource === 'free' ? 'btn-primary' : 'btn-ghost'}
-                        onClick={() => switchEgSource('free')}>{tr("Free collection")}</button>
-                      {limits.subscribed ? (
-                        <button type="button"
-                          className={egSource === 'premium' ? 'btn-primary' : 'btn-ghost'}
-                          onClick={() => switchEgSource('premium')}>{tr("⭐ Premium endgames")}</button>
-                      ) : (
-                        <button type="button" className="btn-ghost" disabled
-                          title={tr("Subscribe to add premium endgames")}
-                          style={{ opacity: 0.55 }}>{tr("🔒 Premium endgames")}</button>
-                      )}
-                    </div>
-                    <select className="cb-select" value={egFamily} onChange={e => loadEndgamePositions(e.target.value)}>
-                      <option value="">{tr("Pick an endgame type…")}</option>
-                      {egFamilies.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
-                    </select>
-                    {egLoading ? (
-                      <p className="cb-muted">{tr("Loading positions…")}</p>
-                    ) : egPositions.length > 0 ? (
-                      <div className="cb-eg-results" style={{ maxHeight: 260, overflowY: 'auto' }}>
-                        {egPositions.map((p, i) => (
-                          <div key={i} className="cb-row" style={{ alignItems: 'center', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(255,255,255,0.06)' }}>
-                            <span style={{ fontSize: 13 }}>
-                              {p.white || p.black ? tr("{v0} vs {v1}", { v0: p.white || tr('White'), v1: p.black || tr('Black') }) : (p.title || tr('Position'))}
-                              {p.year ? ` · ${p.year}` : ''}{p.result ? ` · ${p.result}` : ''}
-                            </span>
-                            <button className="btn-ghost" disabled={addingLesson} onClick={() => addEndgameLesson(p)} style={{ flex: '0 0 auto' }}>{tr("Add")}</button>
-                          </div>
-                        ))}
+                    {lessonMode === 'video' && (
+                      <div className="crs-pane">
+                        <input className="ui-input" aria-label={tr("Video title")} placeholder={tr("Video title (e.g. How pins work)")}
+                          value={videoTitle} onChange={e => setVideoTitle(e.target.value)} />
+                        <div className="crs-inline">
+                          <input className="ui-input crs-grow" aria-label={tr("YouTube link")}
+                            placeholder={tr("YouTube link (https://youtu.be/… )")}
+                            value={videoUrl} onChange={e => setVideoUrl(e.target.value)} />
+                          <button type="button" className="ui-btn ui-btn-primary" onClick={addVideoLesson} disabled={!videoUrl.trim() || addingLesson}>
+                            {addingLesson ? tr('Adding…') : tr('Add video')}
+                          </button>
+                        </div>
+                        <p className="crs-note">
+                          {tr("Paste a YouTube link — the video plays embedded inside the student's syllabus.")}
+                        </p>
                       </div>
-                    ) : egFamily ? (
-                      <p className="cb-muted">{tr("No positions in this type.")}</p>
-                    ) : null}
-                    <p className="cb-muted" style={{ marginTop: 8, fontSize: 12 }}>
-                      {egSource === 'premium'
-                        ? 'Premium endgames from the trainer — free for your enrolled students inside this course (no XP needed).'
-                        : 'Free endgame positions from the collection — students study & replay them (no XP needed).'}
-                    </p>
-                  </>
+                    )}
+
+                    {lessonMode === 'masterGame' && (
+                      <div className="crs-pane">
+                        {/* Opening filters: a major opening, then a variation.
+                            Either can be used on its own, with or without a player. */}
+                        <div className="crs-two">
+                          <select className="ui-select" aria-label={tr("Opening")} value={mgFamily} onChange={e => setMgFamily(e.target.value)}>
+                            <option value="">{tr("All openings")}</option>
+                            {mgFamilies.map(f => <option key={f} value={f}>{f}</option>)}
+                          </select>
+                          <select
+                            className="ui-select"
+                            aria-label={tr("Variation")}
+                            value={mgOpening}
+                            onChange={e => setMgOpening(e.target.value)}
+                            disabled={!mgFamily || mgVariations.length === 0}
+                            title={mgFamily ? tr('Narrow to one variation') : tr('Choose an opening first')}
+                          >
+                            <option value="">
+                              {mgFamily ? tr("All {mgFamily} variations", { mgFamily: mgFamily }) : tr('All variations')}
+                            </option>
+                            {mgVariations.map(v => <option key={v} value={v}>{v}</option>)}
+                          </select>
+                        </div>
+
+                        <div className="crs-inline">
+                          <input className="ui-input crs-grow" aria-label={tr("Player name")}
+                            placeholder={tr("Player name (optional, e.g. Kasparov)")}
+                            value={mgQuery}
+                            onChange={e => setMgQuery(e.target.value)}
+                            onKeyDown={e => { if (e.key === 'Enter') searchMasterGames(); }} />
+                          <button type="button" className="ui-btn ui-btn-primary"
+                            onClick={searchMasterGames}
+                            disabled={(!mgQuery.trim() && !mgFamily && !mgOpening) || mgSearching}>
+                            {mgSearching ? tr('Searching…') : tr('Search')}
+                          </button>
+                        </div>
+                        {mgResults.length > 0 && (
+                          <div className="crs-results">
+                            {mgResults.map(g => (
+                              <div key={g._id} className="crs-result">
+                                <span className="crs-result-text">
+                                  {g.white} vs {g.black}{g.year ? ` · ${g.year}` : ''}{g.result ? ` · ${g.result}` : ''}
+                                </span>
+                                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={addingLesson} onClick={() => addMasterGameLesson(g._id)}>{tr("Add")}</button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        {mgSearched && !mgSearching && mgResults.length === 0 && (
+                          <p className="crs-hint">{tr("No games matched. Try a broader opening, or clear the player name.")}</p>
+                        )}
+                        <p className="crs-note">
+                          Master games are free professional games — students replay them move by move.
+                          Filter by opening to build a themed course, or search a player for their classics.
+                        </p>
+                      </div>
+                    )}
+
+                    {lessonMode === 'endgame' && (
+                      <div className="crs-pane">
+                        {/* Source: free public collection vs premium admin trainer (paid coaches) */}
+                        <div className="crs-seg" role="group" aria-label={tr("Endgame source")}>
+                          <button type="button" {...seg(egSource === 'free')} onClick={() => switchEgSource('free')}>{tr("Free collection")}</button>
+                          {limits.subscribed ? (
+                            <button type="button" {...seg(egSource === 'premium')} onClick={() => switchEgSource('premium')}>{tr("⭐ Premium endgames")}</button>
+                          ) : (
+                            <button type="button" className="crs-seg-btn" disabled title={tr("Subscribe to add premium endgames")}>{tr("🔒 Premium endgames")}</button>
+                          )}
+                        </div>
+                        <select className="ui-select" aria-label={tr("Pick an endgame type…")} value={egFamily} onChange={e => loadEndgamePositions(e.target.value)}>
+                          <option value="">{tr("Pick an endgame type…")}</option>
+                          {egFamilies.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+                        </select>
+                        {egLoading ? (
+                          <p className="crs-hint">{tr("Loading positions…")}</p>
+                        ) : egPositions.length > 0 ? (
+                          <div className="crs-results">
+                            {egPositions.map((p, i) => (
+                              <div key={i} className="crs-result">
+                                <span className="crs-result-text">
+                                  {p.white || p.black ? tr("{v0} vs {v1}", { v0: p.white || tr('White'), v1: p.black || tr('Black') }) : (p.title || tr('Position'))}
+                                  {p.year ? ` · ${p.year}` : ''}{p.result ? ` · ${p.result}` : ''}
+                                </span>
+                                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={addingLesson} onClick={() => addEndgameLesson(p)}>{tr("Add")}</button>
+                              </div>
+                            ))}
+                          </div>
+                        ) : egFamily ? (
+                          <p className="crs-hint">{tr("No positions in this type.")}</p>
+                        ) : null}
+                        <p className="crs-note">
+                          {egSource === 'premium'
+                            ? 'Premium endgames from the trainer — free for your enrolled students inside this course (no XP needed).'
+                            : 'Free endgame positions from the collection — students study & replay them (no XP needed).'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
-              )}
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

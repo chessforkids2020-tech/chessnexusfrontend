@@ -1,0 +1,389 @@
+/* css/arena-live.css — the live arena room (pages/arenatournament/ArenaTournamentLive.jsx)
+ * in the theme system. Shared bits (tones, crowns, toasts, modal backdrop,
+ * notes) come from css/arena.css; the page root carries .ar-page for those.
+ *
+ * Layout (kept from the old ArenaTournamentLive.css):
+ *   desktop ≥1025  [ clock · stats · leaderboard ] [ board ] [ opponent · moves · you ]
+ *                  The board column is exactly --at-board wide (set from the
+ *                  measured board size) and both side panels are that tall.
+ *                  useArenaBoardSize.js uses the same minimums (240 / 300 / 16).
+ *   769–1024       3 columns, narrower
+ *   ≤768           one column: clock, board, game panel, leaderboard
+ *   ≤480           tighter; chat button becomes a small circle
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.at-live-page {
+  @apply relative min-h-dvh overflow-hidden p-5 text-fg max-desktop:pt-14
+         bg-[radial-gradient(ellipse_at_15%_20%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_85%_90%,rgb(var(--warning-rgb)/0.06),transparent_60%)];
+}
+.at-live-page .ar-state { @apply min-h-dvh; }
+
+/* Cards: the panels are .ui-card (the themes style that); the clocks are tinted. */
+.at-live-right-timer,
+.at-live-mobile-timer {
+  @apply rounded-xl border;
+}
+
+/* Buttons with a tone (success / warning / danger …) */
+.at-live-page .ui-btn.ar-tone-btn {
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.4);
+  background: rgb(var(--tone) / 0.12);
+}
+.at-live-page .ui-btn.ar-tone-btn:hover:not(:disabled) {
+  background: rgb(var(--tone) / 0.22);
+  box-shadow: 0 6px 20px rgb(var(--tone) / 0.25);
+}
+
+/* ── Grid ──────────────────────────────────────────────────────────────── */
+.at-live-grid {
+  @apply relative z-[1] mx-auto grid max-w-[2000px] items-start gap-x-6 gap-y-2.5;
+  grid-template-columns: minmax(220px, 0.62fr) 1.35fr minmax(240px, 0.68fr);
+  grid-template-areas: "chat chess right";
+  min-height: calc(100dvh - 40px);
+}
+.at-live-chess { grid-area: chess; @apply relative z-[5] flex min-w-0 flex-col items-center justify-start; }
+.at-live-right {
+  grid-area: right;
+  height: calc(100dvh - 40px);
+  @apply relative z-[5] flex min-w-0 flex-col gap-2.5 overflow-hidden;
+}
+.at-live-chat {
+  grid-area: chat;
+  height: calc(100dvh - 40px);
+  @apply flex min-h-0 flex-col overflow-hidden;
+}
+.at-live-mobile-timer { @apply hidden; }
+
+/* ── Tournament clock ──────────────────────────────────────────────────── */
+.at-live-right-timer {
+  @apply flex items-center justify-between gap-2.5 border-warning/30 bg-warning/10 px-3 py-1.5;
+}
+.at-live-timer-label,
+.at-live-mobile-timer-label {
+  @apply whitespace-nowrap text-caption font-bold uppercase tracking-wider text-warning;
+}
+.at-live-timer-value,
+.at-live-mobile-timer-value {
+  @apply font-mono text-subheading font-extrabold tabular-nums text-warning;
+  text-shadow: 0 0 12px rgb(var(--warning-rgb) / 0.45);
+}
+
+/* ── Your stats ────────────────────────────────────────────────────────── */
+.at-live-page .ui-card.at-live-stats { @apply flex flex-col items-center p-3 text-center; }
+.at-live-stats-title {
+  @apply m-0 mb-2 text-caption font-bold uppercase tracking-wider text-fg-muted;
+}
+.at-live-stats-grid { @apply grid w-full grid-cols-2 gap-2 desktop:grid-cols-4 desktop:gap-1.5; }
+.at-live-stats-grid[data-team] { @apply desktop:grid-cols-2; }
+.at-live-stat {
+  @apply rounded-lg border px-1 py-2 desktop:py-1.5;
+  border-color: rgb(var(--tone) / 0.25);
+  background: rgb(var(--tone) / 0.08);
+}
+.at-live-stat-label { @apply mb-1 text-[10px] font-bold uppercase tracking-wider text-fg-muted; }
+.at-live-stat-value {
+  @apply text-heading font-extrabold leading-none tabular-nums desktop:text-subheading;
+  color: rgb(var(--tone));
+}
+
+/* ── Card headers + list rows (teams, leaderboard) ─────────────────────── */
+.at-live-page .ui-card.at-live-card { @apply overflow-hidden; }
+.at-live-card-head {
+  @apply flex items-center justify-between gap-2 border-b border-edge px-3.5 py-2.5;
+}
+.at-live-card-title { @apply m-0 text-body font-bold text-fg; }
+.at-live-row-head {
+  @apply border-b-2 border-edge-strong text-[11px] font-bold uppercase tracking-wide text-fg-muted;
+}
+.at-live-row-head.at-live-lrow { @apply mx-3 mt-1 rounded-none border-x-0 border-t-0 bg-transparent px-2.5 py-1.5; }
+
+/* Teams */
+.at-live-trow {
+  @apply grid grid-cols-[44px_1fr_56px] items-center gap-2 border-b border-edge px-3 py-2;
+  border-left: 3px solid transparent;
+}
+.at-live-trow.at-live-row-head { @apply py-1.5; }
+.at-live-trow[data-mine="true"] {
+  border-left-color: var(--team);
+  background: color-mix(in srgb, var(--team) 8%, transparent);
+}
+.at-live-trow[data-mine="true"] .at-live-tname { color: var(--team); }
+.at-live-trank { @apply text-center text-small; }
+.at-live-tname { @apply text-small font-bold text-fg; }
+.at-live-tscore { @apply text-right text-body font-extrabold tabular-nums text-success; }
+
+/* Leaderboard */
+.at-live-page .ui-card.at-live-chat-inner { @apply flex h-full min-h-0 flex-1 flex-col overflow-hidden; }
+.at-live-lb-scroll {
+  @apply min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-3;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--accent-rgb) / 0.4) transparent;
+}
+.at-live-lrow {
+  @apply mt-px grid grid-cols-[22px_1fr_30px] items-center gap-1.5 rounded-md border border-transparent px-2 py-1.5 tablet:grid-cols-[28px_1fr_44px] tablet:gap-2 tablet:px-2.5;
+}
+.at-live-lb-scroll .at-live-lrow:nth-child(odd) { @apply bg-raised/50; }
+.at-live-lb-scroll .at-live-lrow[data-tier] {
+  background: rgb(var(--tier) / 0.08);
+  border-color: rgb(var(--tier) / 0.4);
+  box-shadow: 0 0 8px rgb(var(--tier) / 0.25);
+}
+.at-live-lb-scroll .at-live-lrow[data-me="true"] {
+  @apply border-accent bg-accent/15 shadow-none;
+}
+.at-live-lrank {
+  @apply grid size-5 place-items-center rounded-full bg-raised text-[10px] font-extrabold text-fg-muted;
+}
+.at-live-lrank[data-top="true"] { @apply bg-warning text-on-accent; }
+.at-live-lname { @apply min-w-0 gap-1 text-small font-semibold text-fg; }
+/* Desktop's left column is narrow: your row is already lit, so the YOU pill goes. */
+@media (width >= 64.0625rem) { .at-live-lrow .ar-you { @apply hidden; } }
+.at-live-lname > span:not(.ar-name) { @apply shrink-0 text-[11px]; }
+.at-live-lrating {
+  @apply text-[10px] font-bold tabular-nums text-fg-muted;
+}
+.at-live-lrating[data-dir="up"] { @apply text-success; }
+.at-live-lrating[data-dir="down"] { @apply text-danger; }
+.at-live-lscore { @apply text-right text-small font-extrabold tabular-nums text-accent; }
+.at-live-lrow[data-tier] .at-live-lscore { color: rgb(var(--tier)); }
+
+/* ── Marathon phase banner ─────────────────────────────────────────────── */
+.at-live-phase {
+  grid-column: 1 / -1;
+  @apply mb-1 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-5 py-2.5;
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.1);
+}
+.at-live-phase-main { @apply flex items-center gap-2.5; }
+.at-live-phase-ico { @apply text-subheading; }
+.at-live-phase-title { @apply text-small font-bold; color: rgb(var(--tone)); }
+.at-live-phase-steps { @apply flex gap-4 whitespace-nowrap text-[11px] text-fg-subtle; }
+.at-live-phase-steps [data-on="true"] { @apply font-bold; color: rgb(var(--tone)); }
+
+/* ── Chat: floating button + panel ─────────────────────────────────────── */
+.at-live-chat-fab {
+  @apply fixed right-7 bottom-7 z-[1200] flex cursor-pointer items-center gap-2 rounded-full border border-accent/50
+         bg-accent px-5 py-3 text-xl leading-none text-on-accent
+         shadow-[0_8px_28px_rgb(var(--accent-rgb)/0.45)] transition-transform duration-150 hover:-translate-y-0.5;
+}
+.at-live-chat-fab-label { @apply text-small font-bold; }
+.at-live-chat-fab-badge {
+  @apply absolute -top-1.5 -right-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none text-white;
+  box-shadow: 0 0 0 2px #0b1220;
+}
+.at-live-page .ui-card.at-live-chat-overlay {
+  @apply fixed right-7 bottom-[88px] z-[1100] flex h-[480px] w-[340px] flex-col overflow-hidden
+         shadow-[0_20px_60px_rgb(0_0_0/0.55)];
+  animation: ar-rise .22s ease-out;
+}
+.at-live-chat-overlay-head {
+  @apply flex shrink-0 items-center justify-between border-b border-edge py-1 pr-1.5 pl-3 text-small font-bold text-accent;
+}
+.at-live-chat-overlay-body { @apply min-h-0 flex-auto; }
+.at-live-chat-overlay-body .tc { @apply rounded-none border-0; }
+
+/* ── Board + phone/tablet rows ─────────────────────────────────────────── */
+.at-live-play { @apply flex h-full w-full flex-col items-center; }
+.at-live-play > * { @apply w-full; max-width: calc(var(--at-board, 600px) - 2px); }
+.at-live-board {
+  @apply relative mb-2 flex items-center justify-center overflow-hidden rounded-xl border border-edge bg-canvas/30
+         shadow-[0_8px_32px_rgb(0_0_0/0.45)] desktop:mb-0;
+}
+.at-live-alert {
+  @apply mb-2 flex items-center justify-between gap-2 rounded-lg border px-4 py-2.5 text-small font-semibold;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.1);
+}
+.at-live-alert[data-center] { @apply justify-center text-center; }
+.at-live-alert strong { @apply min-w-8 text-right font-mono text-body font-extrabold text-fg; }
+.at-live-alert strong[data-low="true"] { @apply text-danger; }
+.at-live-alert-btns { @apply flex gap-1.5; }
+
+.at-live-prow { @apply mb-2 flex items-center justify-between gap-2 px-1; }
+.at-live-pname { @apply flex min-w-0 items-center gap-2; }
+.at-live-pname-text { @apply truncate text-small font-semibold text-fg; }
+.at-live-prow[data-me="true"] .at-live-pname-text { @apply text-accent; }
+.at-live-pcolor {
+  @apply inline-flex shrink-0 items-center gap-1 rounded-md border border-edge bg-raised px-2 py-0.5 text-[11px] font-semibold text-fg;
+}
+.at-live-pcolor i { @apply size-2.5 rounded-full border; }
+.at-live-pcolor[data-color="white"] i { @apply border-zinc-400 bg-zinc-100; }
+.at-live-pcolor[data-color="black"] i { @apply border-zinc-400 bg-zinc-900; }
+.at-live-pclock {
+  @apply shrink-0 rounded-lg border border-edge bg-canvas px-3 py-1 font-mono text-small font-semibold tabular-nums text-fg;
+}
+.at-live-prow[data-me="true"] .at-live-pclock { @apply border-accent/40 bg-accent/15 text-accent; }
+
+/* ── Waiting for a pairing ─────────────────────────────────────────────── */
+.at-live-wait { @apply flex w-full flex-col items-center px-5 py-14 text-center text-fg-muted; }
+.at-live-wait-logo { @apply mb-5 size-20 object-contain; animation: ar-float 3s ease-in-out infinite; }
+.at-live-wait-title { @apply m-0 mb-3 text-heading font-bold text-fg tablet:text-title; }
+.at-live-wait-title[data-paused="true"] { @apply text-warning; }
+.at-live-wait-text { @apply m-0 mb-7 max-w-[400px] text-body; }
+.at-live-wait-actions { @apply flex flex-wrap justify-center gap-3; }
+
+/* ── Desktop game panel ────────────────────────────────────────────────── */
+.at-live-page .ui-card.at-live-side-player {
+  @apply flex shrink-0 flex-row-reverse items-center justify-between gap-2.5 py-2 pr-2.5 pl-3.5;
+}
+.at-live-page .ui-card.at-live-side-player.me { @apply mt-auto; }
+.at-live-side-name { @apply flex min-w-0 items-center gap-2; }
+.at-live-side-name-text { @apply truncate text-body font-bold text-fg; }
+.at-live-side-player.me .at-live-side-name-text { @apply text-accent; }
+.at-live-side-rating { @apply flex-none text-small font-semibold tabular-nums text-fg-muted; }
+.at-live-side-dot { @apply size-3 shrink-0 rounded-full border; }
+.at-live-side-dot.white { @apply border-zinc-400 bg-zinc-100; }
+.at-live-side-dot.black { @apply border-zinc-500 bg-zinc-900; }
+.at-live-side-clock {
+  @apply shrink-0 rounded-lg border border-edge bg-raised px-3 py-1.5 font-mono text-[28px] font-extrabold leading-none tabular-nums text-fg-muted;
+}
+.at-live-side-clock.running { @apply border-accent/50 bg-accent/20 text-fg; }
+.at-live-side-clock.running.low { @apply border-danger/50 bg-danger/20 text-danger; }
+
+.at-live-side-alert {
+  @apply flex shrink-0 items-center justify-between gap-2 rounded-lg border px-3 py-2 text-[12.5px] font-semibold;
+}
+.at-live-side-alert.danger  { @apply border-danger/35 bg-danger/10 text-danger; }
+.at-live-side-alert.warning { @apply border-warning/35 bg-warning/10 text-warning; }
+.at-live-side-alert.success { @apply border-success/35 bg-success/10 text-success; }
+.at-live-side-alert strong { @apply font-mono text-body; }
+.at-live-side-alert-btn { @apply cursor-pointer rounded-md border px-2.5 py-1 text-caption font-bold; }
+.at-live-side-alert-btn.ok { @apply border-success/40 bg-success/20 text-success hover:bg-success/30; }
+.at-live-side-alert-btn.no { @apply border-danger/40 bg-danger/10 text-danger hover:bg-danger/20; }
+.at-live-side-waiting { @apply m-auto p-5 text-center text-small text-fg-subtle; }
+
+/* Action buttons: Back · Pause · Draw · Resign · Chat */
+.at-live-actions { @apply flex shrink-0 justify-center gap-2; }
+.at-live-act {
+  --tone: 161 161 170;
+  @apply relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg border text-lg leading-none transition-colors;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.12);
+}
+.at-live-act:hover, .at-live-act[data-on="true"] { background: rgb(var(--tone) / 0.25); }
+.at-live-act[data-word] { @apply w-auto min-w-10 px-3 text-small font-bold text-fg-muted hover:text-accent; }
+.at-live-act .at-live-chat-fab-badge { @apply h-4 min-w-4 text-[10px]; box-shadow: none; }
+
+/* Moves */
+.at-live-page .ui-card.at-live-moves-card { @apply p-2.5; }
+.at-live-moves-head { @apply mb-2 flex items-center justify-between; }
+.at-live-moves-head .at-live-stat-label { @apply mb-0; }
+.at-live-moves-state { @apply text-caption font-bold text-success; }
+.at-live-moves-state[data-review="true"] { @apply text-warning; }
+.at-live-moves { @apply max-h-[132px] overflow-y-auto text-small leading-normal; }
+.at-live-move-row { @apply grid grid-cols-[28px_1fr_1fr] items-center gap-1; }
+.at-live-move-no { @apply text-caption text-fg-subtle; }
+.at-live-move-gap { @apply text-fg-subtle; }
+.at-live-move { @apply cursor-pointer rounded-sm px-1.5 py-px font-semibold text-fg hover:bg-raised; }
+.at-live-move[data-active-move] { @apply bg-accent text-on-accent hover:bg-accent; }
+.at-live-review { @apply mt-2 flex items-center justify-center gap-1; }
+.at-live-review .ui-btn:disabled { @apply cursor-default opacity-35; }
+
+.at-live-paused { @apply mt-2; }
+
+/* ── Game end popup ────────────────────────────────────────────────────── */
+.at-live-page .ui-card.at-live-end {
+  @apply w-[90%] max-w-[500px] p-6 text-center tablet:p-10;
+  animation: ar-rise .35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.at-live-end-title { @apply m-0 mb-6 text-heading font-extrabold text-fg tablet:text-title; }
+.at-live-end-vs { @apply mb-7 flex items-center justify-center gap-5; }
+.at-live-end-side { @apply min-w-0 flex-1; }
+.at-live-end-name { @apply mb-2 truncate text-subheading font-bold text-fg; }
+.at-live-end-side[data-win="true"] .at-live-end-name {
+  @apply text-warning;
+  text-shadow: 0 0 10px rgb(var(--warning-rgb) / 0.35);
+}
+.at-live-end-mid { @apply text-heading font-black text-fg-subtle; }
+.at-live-end-result { @apply mb-6 rounded-lg border border-edge bg-raised/60 p-4; }
+.at-live-end-winner { @apply mb-1 text-subheading font-semibold text-accent; }
+.at-live-end-reason { @apply text-small text-fg-subtle first-letter:uppercase; }
+.at-live-end-streak { @apply mx-auto mb-4 w-fit; }
+.at-live-end-surge { @apply font-extrabold text-orange-500; }
+.at-live-end-pairing { @apply mb-4 flex flex-col items-center gap-2.5 text-small; }
+.at-live-end-paused { @apply font-semibold text-warning; }
+.at-live-end-btns { @apply flex flex-wrap justify-center gap-3; }
+
+/* ═══ DESKTOP (≥1025) — lichess layout ═══════════════════════════════════ */
+@media (width >= 64.0625rem) {
+  .at-live-grid {
+    @apply max-w-none justify-center gap-x-4 gap-y-2.5;
+    grid-template-columns: minmax(240px, 360px) var(--at-board, 600px) minmax(300px, 440px);
+    grid-template-rows: auto;
+    min-height: 0;
+  }
+  .at-live-chess { width: var(--at-board, 600px); }
+  .at-live-chat,
+  .at-live-right {
+    height: var(--at-board, calc(100dvh - 40px));
+    max-height: var(--at-board, calc(100dvh - 40px));
+  }
+  .at-live-chat { @apply gap-2; }
+  .at-live-page .ui-card.at-live-chat-inner { @apply h-auto min-h-[120px] flex-auto; }
+  .at-live-left-info { @apply flex shrink-0 flex-col gap-2; }
+  .at-live-left-info .ui-card.at-live-stats { @apply px-2.5 py-2; }
+  .at-live-left-info .at-live-stats-title { @apply mb-1.5; }
+
+  .at-live-page .ui-card.at-live-moves-card { @apply flex min-h-0 flex-auto flex-col; }
+  .at-live-moves-card .at-live-moves { @apply max-h-none min-h-0 flex-auto; }
+  .at-live-moves { @apply content-start rounded-md border border-edge; }
+  .at-live-move-row { @apply grid-cols-[40px_1fr_1fr] gap-0 border-b border-edge; }
+  .at-live-move-row:nth-child(even) { @apply bg-raised/50; }
+  .at-live-move-no { @apply flex items-center justify-center self-stretch border-r border-edge bg-raised/60; }
+  .at-live-move-cell > span { @apply block rounded-none px-2.5 py-1 text-body; }
+
+  /* Chat panel starts below the game panel's action row so its 💬 stays clickable. */
+  .at-live-page .ui-card.at-live-chat-overlay { @apply bottom-5; height: min(480px, calc(100dvh - 220px)); }
+}
+
+/* ═══ LAPTOP (769–1024) ══════════════════════════════════════════════════ */
+@media (769px <= width < 64.0625rem) {
+  .at-live-grid { @apply gap-4; grid-template-columns: 0.55fr 1fr 0.65fr; }
+}
+
+/* ═══ TABLET + PHONE (≤768) — one column ═════════════════════════════════ */
+@media (width < 769px) {
+  .at-live-page { @apply px-3 pt-14 pb-24; }
+  .at-live-grid { @apply mx-auto flex max-w-[600px] flex-col items-stretch gap-3.5; }
+  .at-live-grid > * { @apply w-full min-w-0; }
+
+  .at-live-mobile-timer { @apply order-1 flex items-center justify-between gap-3 border-warning/30 bg-warning/10 px-5 py-3; }
+  .at-live-chess { @apply order-2 w-full; }
+  .at-live-right { @apply order-3 h-auto; }
+  .at-live-chat  { @apply order-4 h-[340px] max-h-[340px] min-h-[340px]; }
+  .at-live-right-timer { @apply hidden; }
+
+  /* Moves: one sideways-scrolling line */
+  .at-live-moves {
+    @apply flex max-h-none flex-nowrap items-baseline gap-x-2 overflow-x-auto overflow-y-hidden pb-0.5;
+    scrollbar-width: none;
+  }
+  .at-live-moves::-webkit-scrollbar { display: none; }
+  .at-live-move-row { @apply inline-flex flex-none items-baseline gap-[3px] whitespace-nowrap; }
+  .at-live-move-no { font-size: 11.5px; }
+  .at-live-move-gap { @apply hidden; }
+
+  /* Action buttons fill the row */
+  .at-live-actions { @apply justify-stretch; }
+  .at-live-actions > .at-live-act { @apply w-auto min-w-0 flex-1; }
+}
+
+/* ═══ PHONE (≤480) ═══════════════════════════════════════════════════════ */
+@media (width < 30.0625rem) {
+  .at-live-page { @apply px-2; }
+  .at-live-grid { @apply max-w-full gap-2.5; }
+  .at-live-mobile-timer { @apply rounded-lg px-3.5 py-2.5; }
+  .at-live-mobile-timer-value { @apply text-body; }
+  .at-live-chat { @apply h-[300px] max-h-[300px] min-h-[300px]; }
+
+  /* Chat button: a 48px circle, icon only (the badge stays) */
+  .at-live-chat-fab { @apply right-4 bottom-4 size-12 justify-center gap-0 p-0 text-[22px]; }
+  .at-live-chat-fab-label { @apply hidden; }
+  .at-live-page .ui-card.at-live-chat-overlay { @apply right-3 bottom-[76px] left-3 w-auto; height: min(60dvh, 420px); }
+}

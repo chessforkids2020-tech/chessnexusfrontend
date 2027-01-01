@@ -13,7 +13,7 @@ import { Link } from 'react-router-dom';
 import api, { resolveApiAssetUrl } from '../api';
 import SEO from '../components/SEO';
 import { htmlToText } from '../utils/htmlToText';
-import './CoachesDirectoryPage.css';
+import '../css/coaches.css';
 import { t as tr } from '../i18n/LanguageContext';
 import { formatRate } from '../utils/currencies';
 
@@ -66,6 +66,9 @@ function shortBioOf(bio, max = 170) {
   return cut.slice(0, cut.lastIndexOf(' ')).trim() + '…';
 }
 
+// The card is built on the shared theme card (.ui-card) so every theme skins
+// it, with ONE inner wrapper because some skins (Tactical) paint every direct
+// child of a .ui-card. Styles: css/coaches.css.
 export function CoachCard({ c }) {
   // A coach may quote hourly, monthly, or both. Show whichever they gave —
   // reading only hourlyRate left monthly-only coaches with no price at all.
@@ -104,8 +107,8 @@ export function CoachCard({ c }) {
     c.profileViews ? { k: 'views', n: compactCount(c.profileViews), l: c.profileViews === 1 ? 'profile view' : 'profile views' } : null,
   ].filter(Boolean);
 
-  return (
-    <Link to={`/coaches/${c.code}`} className="cd-card">
+  const body = (
+    <>
       <div className="cd-card-top">
         {/* Photo carries the verified tick, so the badge reads as being about
             the PERSON rather than floating among the tags below. */}
@@ -179,6 +182,12 @@ export function CoachCard({ c }) {
 
       {/* A card that is a link should say where it goes. */}
       <span className="cd-view">{tr("View profile →")}</span>
+    </>
+  );
+
+  return (
+    <Link to={`/coaches/${c.code}`} className="ui-card ui-card-interactive cd-card cd-card--themed">
+      <div className="cd-card-in">{body}</div>
     </Link>
   );
 }
@@ -228,85 +237,98 @@ export default function CoachesDirectoryPage() {
     return list;
   }, [all, q, openOnly, level, language]);
 
+  const clearFilters = () => { setQ(''); setOpenOnly(false); setLevel(''); setLanguage(''); };
+
   return (
-    <div className="cd-page">
+    <div className="ui-theme ui-page cd-page">
       <SEO
         title={tr("Chess coaches — find a coach on Chess Nexus")}
         description={tr("Browse verified chess coaches on Chess Nexus. Filter by language, level and rate, then ask to join their students.")}
         canonical="/coaches"
       />
 
-      <header className="cd-head">
-        <h1>{tr("Find a chess coach")}</h1>
-        <p>
-          Every coach here is verified by the Chess Nexus team. Browse their
-          pages, then ask to join — the coach decides who joins their students.
-        </p>
-      </header>
-
-      <div className="cd-filters">
-        <input
-          className="cd-search"
-          value={q}
-          onChange={e => setQ(e.target.value)}
-          placeholder={tr("Search by name, country or what they teach")}
-          aria-label={tr("Search coaches")}
-        />
-        <div className="cd-filter-row">
-          <button type="button"
-                  className={`cd-chip ${openOnly ? 'on' : ''}`}
-                  onClick={() => setOpenOnly(v => !v)}>
-            {openOnly ? '✓ ' : ''}{tr("Taking students")}
-          </button>
-          <select className="cd-select" value={level} onChange={e => setLevel(e.target.value)} aria-label={tr("Level")}>
-            <option value="">{tr("Any level")}</option>
-            {Object.entries(LEVEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select>
-          {languages.length > 0 && (
-            <select className="cd-select" value={language} onChange={e => setLanguage(e.target.value)} aria-label={tr("Language")}>
-              <option value="">{tr("Any language")}</option>
-              {languages.map(l => <option key={l} value={l}>{l}</option>)}
-            </select>
-          )}
-        </div>
-      </div>
-
-      {all === null ? (
-        <div className="cd-muted">{tr("Loading coaches…")}</div>
-      ) : err ? (
-        <div className="cd-muted">{err}</div>
-      ) : all.length === 0 ? (
-        // No coaches listed yet — say so plainly rather than showing an empty
-        // grid that reads as a broken page.
-        <div className="cd-empty">
-          <div className="cd-empty-ic" aria-hidden="true">🎓</div>
-          <h2>{tr("No coaches listed yet")}</h2>
-          <p>
-            Coaches appear here once they are verified and choose to be listed.
-            Are you a coach? Your first year is free.
+      <div className="ui-container">
+        <header className="ui-page-header cd-head">
+          <p className="ui-eyebrow">{tr("🎓 Coaches")}</p>
+          <h1 className="ui-page-title">{tr("Find a chess coach")}</h1>
+          <p className="ui-page-subtitle">
+            Every coach here is verified by the Chess Nexus team. Browse their
+            pages, then ask to join — the coach decides who joins their students.
           </p>
-          <Link to="/coach-hub" className="cd-btn">{tr("Start coaching on Chess Nexus")}</Link>
-        </div>
-      ) : shown.length === 0 ? (
-        <div className="cd-empty">
-          <h2>{tr("No coaches match that")}</h2>
-          <p>{tr("Try clearing a filter or searching for something else.")}</p>
-          <button type="button" className="cd-btn"
-                  onClick={() => { setQ(''); setOpenOnly(false); setLevel(''); setLanguage(''); }}>
-            {tr("Clear filters")}
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="cd-count">
-            {shown.length} {tr("coach")}{shown.length === 1 ? '' : 'es'}
-            {shown.length !== all.length && tr(" of {length}", { length: all.length })}
+        </header>
+
+        {/* One inner child: Tactical paints every direct child of a .ui-card. */}
+        <section className="ui-card cd-filters" aria-label={tr("Search coaches")}>
+          <div className="cd-filters-in">
+            <div className="cd-search-wrap">
+              <span className="cd-search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                className="ui-input cd-search"
+                value={q}
+                onChange={e => setQ(e.target.value)}
+                placeholder={tr("Search by name, country or what they teach")}
+                aria-label={tr("Search coaches")}
+              />
+            </div>
+            <div className="cd-filter-row">
+              <button type="button"
+                      className="ui-btn ui-btn-secondary cd-toggle"
+                      aria-pressed={openOnly}
+                      onClick={() => setOpenOnly(v => !v)}>
+                {openOnly ? '✓ ' : ''}{tr("Taking students")}
+              </button>
+              <select className="ui-select cd-select" value={level} onChange={e => setLevel(e.target.value)} aria-label={tr("Level")}>
+                <option value="">{tr("Any level")}</option>
+                {Object.entries(LEVEL_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              {languages.length > 0 && (
+                <select className="ui-select cd-select" value={language} onChange={e => setLanguage(e.target.value)} aria-label={tr("Language")}>
+                  <option value="">{tr("Any language")}</option>
+                  {languages.map(l => <option key={l} value={l}>{l}</option>)}
+                </select>
+              )}
+            </div>
           </div>
-          <div className="cd-grid">
-            {shown.map(c => <CoachCard key={c.code} c={c} />)}
+        </section>
+
+        {all === null ? (
+          <div className="cd-loading" role="status" aria-label={tr("Loading coaches…")}><span className="ui-spinner" /></div>
+        ) : err ? (
+          <div className="ui-alert ui-alert-error cd-state">{err}</div>
+        ) : all.length === 0 ? (
+          // No coaches listed yet — say so plainly rather than showing an empty
+          // grid that reads as a broken page.
+          <div className="ui-empty cd-state">
+            <div className="ui-empty-icon" aria-hidden="true">🎓</div>
+            <h2 className="ui-empty-title">{tr("No coaches listed yet")}</h2>
+            <p className="ui-text-small">
+              Coaches appear here once they are verified and choose to be listed.
+              Are you a coach? Your first year is free.
+            </p>
+            <Link to="/coach-hub" className="ui-btn ui-btn-primary">{tr("Start coaching on Chess Nexus")}</Link>
           </div>
-        </>
-      )}
+        ) : shown.length === 0 ? (
+          <div className="ui-empty cd-state">
+            <div className="ui-empty-icon" aria-hidden="true">🔍</div>
+            <h2 className="ui-empty-title">{tr("No coaches match that")}</h2>
+            <p className="ui-text-small">{tr("Try clearing a filter or searching for something else.")}</p>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={clearFilters}>
+              {tr("Clear filters")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="cd-count">
+              <strong>{shown.length}</strong> {tr("coach")}{shown.length === 1 ? '' : 'es'}
+              {shown.length !== all.length && tr(" of {length}", { length: all.length })}
+            </p>
+            <div className="cd-grid">
+              {shown.map(c => <CoachCard key={c.code} c={c} />)}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

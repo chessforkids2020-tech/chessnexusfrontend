@@ -54,7 +54,7 @@ export default function ChessTacticsRacePage() {
         icon: "🏁",
         h1: "Chess Puzzle Race — Beat the Clock",
         sub: tr("Test your tactical speed in timed chess puzzle races. Solve as many positions as you can before time runs out, race by theme, team up with friends and climb live leaderboards — all free, no ads."),
-        primary: { label: tr("Start a Puzzle Race"), to: "/arena-race" },
+        primary: { label: tr("Start a Puzzle Race"), to: "/arena" },
         secondary: { label: tr("Browse all features"), to: "/features" },
       }}
     >
@@ -99,7 +99,7 @@ export default function ChessTacticsRacePage() {
                 </span>
               </li>
             </ul>
-            <Link to="/arena-race" className="mkt-card-cta">
+            <Link to="/arena" className="mkt-card-cta">
               {tr("Start a race →")}
             </Link>
           </div>
@@ -126,8 +126,8 @@ export default function ChessTacticsRacePage() {
           rapid and tournament play. With live scores, accuracy tracking and
           leaderboards, every race shows you measurable progress, free and ad-free.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
-          <Link to="/arena-race" className="mkt-btn mkt-btn-primary">
+        <div className="mkt-cta-row mkt-cta-row-start">
+          <Link to="/arena" className="mkt-btn mkt-btn-primary">
             {tr("Race now")}
           </Link>
           <Link to="/best-racers" className="mkt-btn mkt-btn-ghost">

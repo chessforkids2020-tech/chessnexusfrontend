@@ -12,129 +12,90 @@ import MemberPanel from '../components/MemberPanel';
 import ChessboardDevicePanel from '../components/ChessboardDevicePanel';
 import { useT, useLanguage, LANGUAGES } from '../i18n/LanguageContext';
 import api from '../api';
-import './SettingsPage.css';
+// Modern theme: shared .ui-* components (css/ui.css, loaded globally) plus the
+// page-only rules in css/settings.css.
+import '../css/settings.css';
 
-// Mini 4-square swatch to preview each board theme
+// Mini 2×2 swatch previewing a board theme. Colours are data, so they stay
+// inline; everything else is in settings.css.
 function BoardSwatch({ light, dark, size = 44 }) {
-  const half = size / 2;
   return (
-    <div style={{
-      width: size, height: size,
-      borderRadius: 'var(--radius-sm)',
-      overflow: 'hidden',
-      display: 'grid',
-      gridTemplateColumns: '1fr 1fr',
-      gridTemplateRows: '1fr 1fr',
-      boxShadow: '0 2px 8px var(--color-black-a35)',
-      flexShrink: 0,
-    }}>
-      <div style={{ background: light, width: half, height: half }} />
-      <div style={{ background: dark,  width: half, height: half }} />
-      <div style={{ background: dark,  width: half, height: half }} />
-      <div style={{ background: light, width: half, height: half }} />
-    </div>
+    <span className="settings-swatch" style={{ width: size, height: size }} aria-hidden="true">
+      <span style={{ background: light }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: light }} />
+    </span>
   );
 }
 
-// Mini piece preview — shows a knight SVG on a 2x2 square board background
+// Mini piece preview — a knight on a 2×2 board in the user's board colours.
 function PieceSwatch({ pathFn, light, dark, size = 56 }) {
-  const half = size / 2;
   return (
-    <div style={{
-      width: size, height: size,
-      borderRadius: 'var(--radius-sm)',
-      overflow: 'hidden',
-      position: 'relative',
-      boxShadow: '0 2px 8px var(--color-black-a35)',
-      flexShrink: 0,
-      display: 'grid',
-      gridTemplateColumns: '1fr 1fr',
-      gridTemplateRows: '1fr 1fr',
-    }}>
-      {/* 2×2 board squares */}
-      <div style={{ background: light }} />
-      <div style={{ background: dark }} />
-      <div style={{ background: dark }} />
-      <div style={{ background: light }} />
-      {/* Knight overlaid in centre */}
-      <img
-        src={pathFn('wN')}
-        alt="piece preview"
-        style={{
-          position: 'absolute',
-          top: '50%', left: '50%',
-          transform: 'translate(-50%, -50%)',
-          width: '80%', height: '80%',
-          objectFit: 'contain',
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-        draggable={false}
-      />
-    </div>
+    <span className="settings-swatch" style={{ width: size, height: size }} aria-hidden="true">
+      <span style={{ background: light }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: dark }} />
+      <span style={{ background: light }} />
+      <img src={pathFn('wN')} alt="" className="settings-swatch-piece" draggable={false} />
+    </span>
   );
 }
 
-// Shared card button
-function OptionCard({ isActive, onClick, defaultBadge, children }) {
+// One tile in the board / piece grids.
+function OptionCard({ isActive, onClick, defaultBadge, label, children }) {
   const t = useT();
   return (
-    <button
-      onClick={onClick}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: 10,
-        // 6px sides (was 10): at 3-per-row on a 360px phone the card is 77px, and
-        // 10px padding left 53px for the 56px board swatch.
-        padding: '14px 6px',
-        background: isActive ? 'var(--color-accent-a15)' : 'var(--color-white-a04)',
-        border: isActive ? '2px solid var(--color-accent)' : '2px solid var(--color-border)',
-        borderRadius: 'var(--radius-lg)',
-        cursor: 'pointer',
-        transition: 'all var(--dur-fast)',
-        position: 'relative',
-        outline: 'none',
-        width: '100%',
-      }}
-      onMouseEnter={(e) => {
-        if (!isActive) {
-          e.currentTarget.style.border = '2px solid var(--color-accent-a40)';
-          e.currentTarget.style.background = 'var(--color-accent-a08)';
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!isActive) {
-          e.currentTarget.style.border = '2px solid var(--color-border)';
-          e.currentTarget.style.background = 'var(--color-white-a04)';
-        }
-      }}
-    >
-      {defaultBadge && (
-        <span style={{
-          position: 'absolute', top: 6, right: 6,
-          background: 'var(--color-surface-2)', color: 'var(--color-text-muted)',
-          fontSize: 9, fontWeight: 600,
-          padding: '1px 5px', borderRadius: 'var(--radius-sm)',
-          letterSpacing: '0.5px', textTransform: 'uppercase',
-        }}>{t('DEFAULT')}</span>
-      )}
+    <button type="button" className="settings-option" aria-pressed={isActive} onClick={onClick}>
+      {defaultBadge && <span className="settings-option-default">{t('DEFAULT')}</span>}
       {children}
+      <span className="settings-option-name">{label}</span>
       {isActive && (
-        <span style={{
-          position: 'absolute', bottom: 7, right: 7,
-          width: 18, height: 18,
-          background: 'var(--color-accent)', borderRadius: 'var(--radius-circle)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-        }}>
-          {/* Tick drawn in the page background colour so it reads on any accent. */}
+        <span className="settings-option-tick" aria-hidden="true">
           <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-            <path d="M2 6l3 3 5-5" stroke="var(--color-bg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </span>
       )}
     </button>
+  );
+}
+
+function Choice({ active, onClick, title, sub }) {
+  return (
+    <button type="button" className="ui-choice" aria-pressed={active} onClick={onClick}>
+      <span className="ui-choice-title">{title}</span>
+      <span className="ui-choice-sub">{sub}</span>
+    </button>
+  );
+}
+
+// Card + header shared by every panel this page draws itself.
+function Panel({ title, intro, children, ...rest }) {
+  return (
+    <section className="ui-card" {...rest}>
+      <div className="ui-card-body">
+        <div className="ui-card-header settings-panel-head">
+          <h2 className="ui-card-title">{title}</h2>
+          {intro && <p className="ui-text-small">{intro}</p>}
+        </div>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+// "Active theme: [swatch] Name / detail" strip under the board and piece grids.
+function CurrentStrip({ label, swatch, name, detail }) {
+  return (
+    <div className="settings-current">
+      <span className="ui-text-small">{label}</span>
+      {swatch}
+      <div className="settings-current-text">
+        <p className="settings-current-name">{name}</p>
+        <p className="ui-caption">{detail}</p>
+      </div>
+    </div>
   );
 }
 
@@ -146,24 +107,6 @@ const PREVIEW_FENS = [
 // c3↔d5 hop stays big enough to follow.
 const PREVIEW_SQ = 50;
 const PREVIEW_WINDOW = PREVIEW_SQ * 4;
-
-function Choice({ active, onClick, title, sub }) {
-  return (
-    <button
-      onClick={onClick}
-      style={{
-        flex: '1 1 140px', textAlign: 'left', padding: '12px 14px', cursor: 'pointer',
-        borderRadius: 'var(--radius-md)',
-        border: active ? '2px solid var(--color-accent)' : '2px solid var(--color-border)',
-        background: active ? 'var(--color-accent-a15)' : 'var(--color-white-a04)',
-        color: 'var(--color-text)',
-      }}
-    >
-      <div style={{ fontWeight: 700, fontSize: 14, color: active ? 'var(--color-accent)' : 'var(--color-text)' }}>{title}</div>
-      <div style={{ fontSize: 12, color: 'var(--color-text-muted)', marginTop: 2 }}>{sub}</div>
-    </button>
-  );
-}
 
 function GamesPanel() {
   const t = useT();
@@ -191,24 +134,21 @@ function GamesPanel() {
     }));
   }, []);
 
-  const card = { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-xl)', padding: '24px', marginBottom: 20 };
-  const h2 = { fontSize: 18, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 };
-  const p = { color: 'var(--color-text-muted)', fontSize: 13, marginBottom: 16 };
-
   return (
-    <>
-      <section style={card}>
-        <h2 style={h2}>{t('🏃 Piece movement')}</h2>
-        <p style={p}>{t('How fast pieces glide to their square. Applies to games, puzzles and studies (races always stay fast).')}</p>
-        <div style={{ display: 'flex', gap: 20, flexWrap: 'wrap', alignItems: 'center' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10, flex: '1 1 300px' }}>
+    <div className="ui-stack">
+      <Panel
+        title={t('🏃 Piece movement')}
+        intro={t('How fast pieces glide to their square. Applies to games, puzzles and studies (races always stay fast).')}
+      >
+        <div className="settings-movement">
+          <div className="settings-speed-grid">
             <Choice active={moveSpeed === 'slow'} onClick={() => setGamePref('moveSpeed', 'slow')} title={t('Slow')} sub={t('Easy to follow · {ms}ms', { ms: MOVE_SPEEDS.slow })} />
             <Choice active={moveSpeed === 'normal'} onClick={() => setGamePref('moveSpeed', 'normal')} title={t('Normal (default)')} sub={t('Smooth · {ms}ms', { ms: MOVE_SPEEDS.normal })} />
             <Choice active={moveSpeed === 'fast'} onClick={() => setGamePref('moveSpeed', 'fast')} title={t('Fast')} sub={t('Snappy · {ms}ms', { ms: MOVE_SPEEDS.fast })} />
           </div>
-          <div style={{ flex: 'none' }}>
-            <div ref={winRef} style={{ width: win.size, height: win.size, overflow: 'hidden', position: 'relative', borderRadius: 'var(--radius-md)', pointerEvents: 'none' }}>
-              <div style={{ position: 'absolute', left: win.left, top: win.top }}>
+          <figure className="settings-preview">
+            <div ref={winRef} className="settings-preview-window" style={{ width: win.size, height: win.size }}>
+              <div className="settings-preview-board" style={{ left: win.left, top: win.top }}>
                 <Chessboard
                   position={PREVIEW_FENS[i]}
                   boardWidth={PREVIEW_SQ * 8}
@@ -221,20 +161,21 @@ function GamesPanel() {
                 />
               </div>
             </div>
-            <div style={{ fontSize: 11, color: 'var(--color-text-faint)', textAlign: 'center', marginTop: 6 }}>{t('Preview')}</div>
-          </div>
+            <figcaption className="ui-caption">{t('Preview')}</figcaption>
+          </figure>
         </div>
-      </section>
+      </Panel>
 
-      <section style={card}>
-        <h2 style={h2}>{t('♛ Pawn promotion')}</h2>
-        <p style={p}>{t('In games only (vs friends, vs computer, arena tournaments). Puzzles always ask, since the right piece is part of the answer.')}</p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+      <Panel
+        title={t('♛ Pawn promotion')}
+        intro={t('In games only (vs friends, vs computer, arena tournaments). Puzzles always ask, since the right piece is part of the answer.')}
+      >
+        <div className="ui-choice-group">
           <Choice active={!autoQueen} onClick={() => setGamePref('autoQueen', false)} title={t('Ask every time (default)')} sub={t('Pick queen, rook, bishop or knight')} />
           <Choice active={autoQueen} onClick={() => setGamePref('autoQueen', true)} title={t('Always queen')} sub={t('Promotes instantly, no popup')} />
         </div>
-      </section>
-    </>
+      </Panel>
+    </div>
   );
 }
 
@@ -269,64 +210,51 @@ function LanguageRequest() {
   }
 
   const done = (name) => sent.includes(name.toLowerCase());
+  const canSendOther = !busy && other.trim().length >= 2;
 
   return (
-    <div style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--color-border)' }} data-testid="language-request">
-      <h3 style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)', margin: '0 0 4px' }}>{t('Need another language?')}</h3>
-      <p style={{ color: 'var(--color-text-muted)', fontSize: 13, margin: '0 0 12px' }}>
+    <div className="settings-subsection" data-testid="language-request">
+      <h3 className="ui-section-title settings-subtitle">{t('Need another language?')}</h3>
+      <p className="ui-text-small">
         {t('Tell us which language you would like Chess Nexus in. We read every request and use them to decide what to add next.')}
       </p>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+      <div className="settings-chips">
         {REQUESTABLE_LANGUAGES.map(name => (
           <button
             key={name}
+            type="button"
+            className="settings-chip"
             onClick={() => request(name)}
             disabled={busy || done(name)}
-            style={{
-              padding: '7px 14px', borderRadius: 'var(--radius-pill)', fontSize: 13, fontWeight: 600,
-              cursor: done(name) ? 'default' : 'pointer',
-              border: done(name) ? '1px solid var(--color-success)' : '1px solid var(--color-border)',
-              background: done(name) ? 'var(--color-success-a20)' : 'var(--color-white-a04)',
-              color: done(name) ? 'var(--color-success)' : 'var(--color-text)',
-            }}
+            aria-pressed={done(name)}
           >
             {done(name) ? `✓ ${name}` : name}
           </button>
         ))}
       </div>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      {/* A real form, so Enter submits and the button is announced as its action. */}
+      <form
+        className="settings-request"
+        onSubmit={(e) => { e.preventDefault(); if (canSendOther) request(other); }}
+      >
         <input
+          className="ui-input"
           value={other}
           maxLength={40}
           onChange={(e) => setOther(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') request(other); }}
           placeholder={t('Another language…')}
           aria-label={t('Another language…')}
-          style={{
-            flex: '1 1 200px', minWidth: 0, padding: '9px 12px', fontSize: 14,
-            borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)',
-            background: 'var(--color-white-a04)', color: 'var(--color-text)',
-          }}
         />
-        <button
-          onClick={() => request(other)}
-          disabled={busy || other.trim().length < 2}
-          style={{
-            padding: '9px 18px', borderRadius: 'var(--radius-md)', border: 'none', fontWeight: 700, fontSize: 14,
-            cursor: busy || other.trim().length < 2 ? 'default' : 'pointer',
-            opacity: busy || other.trim().length < 2 ? 0.5 : 1,
-            background: 'var(--color-accent)', color: 'var(--color-bg)',
-          }}
-        >
+        <button type="submit" className="ui-btn ui-btn-primary" disabled={!canSendOther}>
           {t('Request')}
         </button>
-      </div>
+      </form>
       {sent.length > 0 && !error && (
-        <p style={{ color: 'var(--color-success)', fontSize: 13, margin: '10px 0 0' }}>
+        <p role="status" className="ui-alert ui-alert-success settings-request-msg">
           {t('Thanks! Your request has been sent to the Chess Nexus team.')}
         </p>
       )}
-      {error && <p style={{ color: 'var(--color-danger, #ef4444)', fontSize: 13, margin: '10px 0 0' }}>{error}</p>}
+      {error && <p role="alert" className="ui-alert ui-alert-error settings-request-msg">{error}</p>}
     </div>
   );
 }
@@ -335,14 +263,13 @@ function LanguageRequest() {
 function LanguagePanel() {
   const t = useT();
   const { lang, setLanguage } = useLanguage();
-  const card = { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-xl)', padding: '24px', marginBottom: 20 };
   return (
-    <section style={card} data-testid="language-panel">
-      <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>{t('🌐 Language')}</h2>
-      <p style={{ color: 'var(--color-text-muted)', fontSize: 13, marginBottom: 16 }}>
-        {t('Choose the language for menus, buttons and pages. Names, chat messages and text written by coaches stay as they were written.')}
-      </p>
-      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+    <Panel
+      title={t('🌐 Language')}
+      intro={t('Choose the language for menus, buttons and pages. Names, chat messages and text written by coaches stay as they were written.')}
+      data-testid="language-panel"
+    >
+      <div className="ui-choice-group">
         {LANGUAGES.map(l => (
           <Choice
             key={l.code}
@@ -354,246 +281,170 @@ function LanguagePanel() {
         ))}
       </div>
       <LanguageRequest />
-    </section>
+    </Panel>
   );
 }
+
+const TAB_IDS = ['app', 'board', 'pieces', 'games', 'avatar', 'profile', 'member', 'chessboard', 'language'];
+const DEFAULT_TAB = 'board';
 
 export default function SettingsPage() {
   const t = useT();
   const { theme: activeTheme, setThemeById } = useBoardTheme();
   const { pieceTheme: activePiece, setPieceThemeById } = usePieceTheme();
-  // Theme state now lives in <AppThemePanel>, which also owns unlock status.
-  // ?tab=profile opens the Profile tab directly, so anything that needs a user
-  // to fill in their Chess.com / Lichess usernames can link straight there
-  // instead of dropping them on Board themes to go hunting.
-  const [searchParams] = useSearchParams();
-  const [activeTab, setActiveTab] = useState(
-    searchParams.get('tab') || 'board'   // 'board' | 'pieces' | 'profile' | …
-  );
 
-  // App theme first: it changes the whole interface, where the board and piece
-  // settings each change one part of it.
-  const TABS = [
-    { id: 'app',        label: t('✨ App Theme') },
-    { id: 'board',      label: t('🎨 Board Theme') },
-    { id: 'pieces',     label: t('♞ Pieces') },
-    { id: 'games',      label: t('♟ Games') },
-    { id: 'avatar',     label: t('🖼️ Avatar') },
-    { id: 'profile',    label: t('👤 Profile') },
-    { id: 'member',     label: t('💬 Member') },
-    { id: 'chessboard', label: t('♟ Chessboard') },
-    { id: 'language',   label: t('🌐 Language') },
+  // The active tab IS the ?tab= query parameter. Other pages link straight to
+  // a tab (?tab=profile, ?tab=chessboard after the Lichess sign-in), and
+  // deriving it from the URL means such a link works even while Settings is
+  // already open, and a reload keeps the tab. Unknown values fall back.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const activeTab = TAB_IDS.includes(requested) ? requested : DEFAULT_TAB;
+  const selectTab = (id) => {
+    setSearchParams(prev => {
+      const next = new URLSearchParams(prev);   // keep any other params
+      next.set('tab', id);
+      return next;
+    }, { replace: true });
+  };
+
+  // Grouped by purpose. App theme first: it changes the whole interface, where
+  // the board and piece settings each change one part of it.
+  const GROUPS = [
+    { id: 'look', label: t('Appearance'), tabs: [
+      { id: 'app',        label: t('✨ App Theme') },
+      { id: 'board',      label: t('🎨 Board Theme') },
+      { id: 'pieces',     label: t('♞ Pieces') },
+    ] },
+    { id: 'play', label: t('Play'), tabs: [
+      { id: 'games',      label: t('♟ Games') },
+      { id: 'chessboard', label: t('♟ Chessboard') },
+    ] },
+    { id: 'account', label: t('Account'), tabs: [
+      { id: 'profile',    label: t('👤 Profile') },
+      { id: 'avatar',     label: t('🖼️ Avatar') },
+      { id: 'member',     label: t('💬 Member') },
+      { id: 'language',   label: t('🌐 Language') },
+    ] },
   ];
+  const activeLabel = GROUPS.flatMap(g => g.tabs).find(tab => tab.id === activeTab)?.label;
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      // Themed: this is the page that demonstrates the themes, so it has to
-      // respond to them or picking one appears to do nothing.
-      background: 'var(--color-bg)',
-      color: 'var(--color-text)',
-      fontFamily: "'Poppins', 'Segoe UI', sans-serif",
-      padding: '40px 24px',
-    }}>
-      <div style={{ maxWidth: 720, margin: '0 auto' }}>
-        {/* Header */}
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: 'var(--color-accent)', marginBottom: 6, letterSpacing: '-0.3px' }}>
-          {t('⚙️ Settings')}
-        </h1>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: 14, marginBottom: 28 }}>
-          {t('Your preferences are saved per account and apply everywhere across the app.')}
-        </p>
+    <div className="ui-theme ui-page settings-page">
+      <div className="ui-container settings-container">
+        <header className="ui-page-header">
+          <p className="ui-eyebrow">{t('Account')}</p>
+          <h1 className="ui-page-title">{t('Settings')}</h1>
+          <p className="ui-page-subtitle">
+            {t('Your preferences are saved per account and apply everywhere across the app.')}
+          </p>
+        </header>
 
-        {/* Tabs */}
-        <div className="settings-tabs" role="tablist">
-          {TABS.map(tab => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === tab.id}
-              className={`settings-tab${activeTab === tab.id ? ' settings-tab--active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
-              data-testid={`tab-${tab.id}`}
-            >
-              {tab.label}
-            </button>
-          ))}
+        {/* Desktop: a side menu, grouped. Phones and tablets: the same buttons
+            as an even 3-column tile grid (group labels hidden). A <nav> of
+            buttons rather than ARIA tabs, because the group labels are not
+            allowed inside a tablist. */}
+        <div className="settings-layout">
+          <nav className="settings-nav" aria-label={t('Settings sections')}>
+            {GROUPS.map(group => (
+              <div key={group.id} className="settings-nav-group">
+                <p className="settings-nav-label" id={`settings-group-${group.id}`}>{group.label}</p>
+                <ul className="settings-nav-list" aria-labelledby={`settings-group-${group.id}`}>
+                  {group.tabs.map(tab => (
+                    <li key={tab.id}>
+                      <button
+                        type="button"
+                        className="settings-nav-item"
+                        aria-current={activeTab === tab.id ? 'true' : undefined}
+                        onClick={() => selectTab(tab.id)}
+                        data-testid={`tab-${tab.id}`}
+                      >
+                        {tab.label}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+
+          <section className="settings-panel" aria-label={activeLabel}>
+            {activeTab === 'language' && <LanguagePanel />}
+
+            {/* ── Smart chessboard pairing (?tab=chessboard) ── */}
+            {activeTab === 'chessboard' && <ChessboardDevicePanel />}
+
+            {activeTab === 'member' && <MemberPanel />}
+            {activeTab === 'avatar' && <AvatarStudio />}
+            {activeTab === 'profile' && <ProfilePanel />}
+            {activeTab === 'games' && <GamesPanel />}
+            {activeTab === 'app' && <AppThemePanel />}
+
+            {/* ── Board Theme Tab ── */}
+            {activeTab === 'board' && (
+              <Panel
+                title={t('🎨 Chessboard Theme')}
+                intro={t('Choose how your board looks. The theme applies to every game, puzzle, and study.')}
+              >
+                {/* Your own colours first. It used to sit at the very bottom, below
+                    the preset grid and the live preview, so it read as a footnote and
+                    was easy to miss entirely. */}
+                <CustomBoardColors />
+
+                <div className="settings-option-grid settings-option-grid-board">
+                  {BOARD_THEMES.map((bt, i) => (
+                    <OptionCard
+                      key={bt.id}
+                      isActive={bt.id === activeTheme.id}
+                      onClick={() => setThemeById(bt.id)}
+                      defaultBadge={i === 0}
+                      label={bt.name}
+                    >
+                      <BoardSwatch light={bt.light} dark={bt.dark} size={56} />
+                    </OptionCard>
+                  ))}
+                </div>
+
+                <CurrentStrip
+                  label={t('Active theme:')}
+                  swatch={<BoardSwatch light={activeTheme.light} dark={activeTheme.dark} size={48} />}
+                  name={activeTheme.name}
+                  detail={<>{t('Light')} {activeTheme.light} · {t('Dark')} {activeTheme.dark}</>}
+                />
+              </Panel>
+            )}
+
+            {/* ── Pieces Tab ── */}
+            {activeTab === 'pieces' && (
+              <Panel
+                title={t('♞ Piece Style')}
+                intro={t('Choose your piece design. Applies to every board across the app — games, puzzles, and studies.')}
+              >
+                <div className="settings-option-grid">
+                  {PIECE_THEMES.map((pt, i) => (
+                    <OptionCard
+                      key={pt.id}
+                      isActive={pt.id === activePiece.id}
+                      onClick={() => setPieceThemeById(pt.id)}
+                      defaultBadge={i === 0}
+                      label={pt.name}
+                    >
+                      <PieceSwatch pathFn={pt.pathFn} light={activeTheme.light} dark={activeTheme.dark} size={64} />
+                    </OptionCard>
+                  ))}
+                </div>
+
+                <CurrentStrip
+                  label={t('Active pieces:')}
+                  swatch={<PieceSwatch pathFn={activePiece.pathFn} light={activeTheme.light} dark={activeTheme.dark} size={52} />}
+                  name={activePiece.name}
+                  detail={activePiece.isDefault ? t('Default MPChess pieces') : t('Piece set: {id}', { id: activePiece.id })}
+                />
+              </Panel>
+            )}
+          </section>
         </div>
-
-        {activeTab === 'language' && <LanguagePanel />}
-
-        {/* ── Smart chessboard pairing (?tab=chessboard) ── */}
-        {activeTab === 'chessboard' && <ChessboardDevicePanel />}
-
-        {/* ── Member Tab ── */}
-        {activeTab === 'member' && (
-          <MemberPanel />
-        )}
-
-        {/* ── Avatar Tab ── */}
-        {activeTab === 'avatar' && (
-          <AvatarStudio />
-        )}
-
-        {/* ── Profile Tab ── */}
-        {activeTab === 'profile' && (
-          <ProfilePanel />
-        )}
-
-        {activeTab === 'games' && <GamesPanel />}
-
-        {/* ── App Theme Tab ── */}
-        {activeTab === 'app' && <AppThemePanel />}
-
-        {/* ── Board Theme Tab ── */}
-        {activeTab === 'board' && (
-          <section style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
-            padding: '28px 24px',
-          }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>
-              {t('🎨 Chessboard Theme')}
-            </h2>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: 13, marginBottom: 24 }}>
-              {t('Choose how your board looks. The theme applies to every game, puzzle, and study.')}
-            </p>
-
-            {/* Your own colours first. It used to sit at the very bottom, below
-                the preset grid and the live preview, so it read as a footnote and
-                was easy to miss entirely. */}
-            <CustomBoardColors />
-
-            <div style={{
-              display: 'grid',
-              // A fixed 140px minimum fit only ONE card per row on a phone (~292px
-              // of room; two cards + gap need 296). Letting the minimum shrink to a
-              // third of the row gives 3 per row on phones; desktop still uses 140px.
-              gridTemplateColumns: 'repeat(auto-fill, minmax(min(140px, calc((100% - 32px) / 3)), 1fr))',
-              gap: 16,
-            }}>
-              {BOARD_THEMES.map((t, i) => (
-                <OptionCard
-                  key={t.id}
-                  isActive={t.id === activeTheme.id}
-                  onClick={() => setThemeById(t.id)}
-                  defaultBadge={i === 0}
-                >
-                  <BoardSwatch light={t.light} dark={t.dark} size={56} />
-                  <span style={{
-                    fontSize: 12,
-                    fontWeight: t.id === activeTheme.id ? 600 : 400,
-                    color: t.id === activeTheme.id ? 'var(--color-accent)' : 'var(--color-text-muted)',
-                    textAlign: 'center',
-                    lineHeight: 1.3,
-                  }}>
-                    {t.name}
-                  </span>
-                </OptionCard>
-              ))}
-            </div>
-
-            {/* Live preview */}
-            <div style={{
-              marginTop: 28,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              padding: '14px 18px',
-              background: 'var(--color-black-a20)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--color-white-a07)',
-            }}>
-              <span style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>{t('Active theme:')}</span>
-              <BoardSwatch light={activeTheme.light} dark={activeTheme.dark} size={48} />
-              <div>
-                <div style={{ fontWeight: 600, color: 'var(--color-text)', fontSize: 14 }}>{activeTheme.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-faint)', marginTop: 2 }}>
-                  {t('Light')} {activeTheme.light} · {t('Dark')} {activeTheme.dark}
-                </div>
-              </div>
-            </div>
-
-          </section>
-        )}
-
-        {/* ── Pieces Tab ── */}
-        {activeTab === 'pieces' && (
-          <section style={{
-            background: 'var(--color-surface)',
-            border: '1px solid var(--color-border)',
-            borderRadius: 'var(--radius-xl)',
-            padding: '28px 24px',
-          }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 }}>
-              {t('♞ Piece Style')}
-            </h2>
-            <p style={{ color: 'var(--color-text-muted)', fontSize: 13, marginBottom: 24 }}>
-              {t('Choose your piece design. Applies to every board across the app — games, puzzles, and studies.')}
-            </p>
-
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))',
-              gap: 16,
-            }}>
-              {PIECE_THEMES.map((pt, i) => (
-                <OptionCard
-                  key={pt.id}
-                  isActive={pt.id === activePiece.id}
-                  onClick={() => setPieceThemeById(pt.id)}
-                  defaultBadge={i === 0}
-                >
-                  <PieceSwatch
-                    pathFn={pt.pathFn}
-                    light={activeTheme.light}
-                    dark={activeTheme.dark}
-                    size={64}
-                  />
-                  <span style={{
-                    fontSize: 12,
-                    fontWeight: pt.id === activePiece.id ? 600 : 400,
-                    color: pt.id === activePiece.id ? 'var(--color-accent)' : 'var(--color-text-muted)',
-                    textAlign: 'center',
-                    lineHeight: 1.3,
-                  }}>
-                    {pt.name}
-                  </span>
-                </OptionCard>
-              ))}
-            </div>
-
-            {/* Live preview */}
-            <div style={{
-              marginTop: 28,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              padding: '14px 18px',
-              background: 'var(--color-black-a20)',
-              borderRadius: 'var(--radius-md)',
-              border: '1px solid var(--color-white-a07)',
-            }}>
-              <span style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>{t('Active pieces:')}</span>
-              <PieceSwatch
-                pathFn={activePiece.pathFn}
-                light={activeTheme.light}
-                dark={activeTheme.dark}
-                size={52}
-              />
-              <div>
-                <div style={{ fontWeight: 600, color: 'var(--color-text)', fontSize: 14 }}>{activePiece.name}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-faint)', marginTop: 2 }}>
-                  {activePiece.isDefault ? t('Default MPChess pieces') : t('Piece set: {id}', { id: activePiece.id })}
-                </div>
-              </div>
-            </div>
-          </section>
-        )}
       </div>
     </div>
   );
 }
-

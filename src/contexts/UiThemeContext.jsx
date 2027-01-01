@@ -1,6 +1,7 @@
 // contexts/UiThemeContext.jsx
 //
-// The APP's colour theme — the nine palettes in styles/tokens/themes.css.
+// The APP's colour theme — the palettes in styles/tokens/themes.css (nine
+// classic, six gaming; the gaming ones also switch on a skin in css/ui-styles.css).
 //
 // Deliberately separate from BoardThemeContext and PieceThemeContext. Those pick
 // the colours of the chessboard squares and the piece set: chess CONTENT, which a
@@ -16,14 +17,55 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import api from '../api';
-import { applyPairedBoard } from './BoardThemeContext';
+import { applyPairedBoard, THEME_BOARD_PAIRS } from './BoardThemeContext';
 import { t as tr } from '../i18n/LanguageContext';
 
-// The nine palettes. `id` MUST match a [data-theme="..."] block in
+// The palettes. `id` MUST match a [data-theme="..."] block in
 // styles/tokens/themes.css. `swatch` is only for the picker UI — it is a
 // duplicate of the CSS values, kept small on purpose: enough to render a
 // preview chip, never the source of truth for what the app actually looks like.
 export const UI_THEMES = [
+  // ── Gaming themes (listed first in the picker) ──
+  // Each is a palette in themes.css AND a full skin in src/css/ui-styles.css
+  // (fonts, card shapes, buttons, backgrounds), both keyed on this id.
+  {
+    id: 'quest',
+    name: 'Quest',
+    description: tr('Fantasy RPG: torch-lit stone, gold frames and parchment.'),
+    swatch: { bg: '#0c0a09', surface: '#1a1613', accent: '#d4a857', text: '#e9dcc0' },
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    description: tr('Cyberpunk: glowing cyan and fuchsia on midnight.'),
+    swatch: { bg: '#05040d', surface: '#0d0b1a', accent: '#00e5ff', text: '#eef2ff' },
+  },
+  {
+    id: 'arcade',
+    name: 'Arcade',
+    description: tr('Retro pixel art: 8-bit type and chunky buttons.'),
+    swatch: { bg: '#0d0826', surface: '#1b1446', accent: '#ffd60a', text: '#e6e2ff' },
+  },
+  {
+    id: 'ronin',
+    name: 'Ronin',
+    description: tr('Samurai ink: brush script, rice paper and vermilion.'),
+    swatch: { bg: '#0b0a09', surface: '#13110f', accent: '#d7372b', text: '#ece6da' },
+  },
+  {
+    id: 'prism',
+    name: 'Prism',
+    description: tr('Holographic foil and liquid chrome.'),
+    swatch: { bg: '#0a0a10', surface: '#101018', accent: '#c8a6ff', text: '#ececf4' },
+  },
+  {
+    id: 'tactical',
+    name: 'Tactical',
+    description: tr('Military HUD: cut corners, hazard stripes, signal orange.'),
+    swatch: { bg: '#09090b', surface: '#0e0e11', accent: '#ff8c1a', text: '#f4f4f5' },
+  },
+
+  // ── Classic colour themes ──
   {
     id: 'obsidianGlass',
     name: 'Obsidian Glass',
@@ -80,32 +122,13 @@ export const UI_THEMES = [
   },
 ];
 
-export const DEFAULT_UI_THEME_ID = 'obsidianGlass';
+// Quest replaced Obsidian Glass as the default. Anyone who already has a saved
+// theme keeps it; only users with no saved choice start in Quest.
+export const DEFAULT_UI_THEME_ID = 'quest';
 
-// The chessboard each theme suggests, by BOARD_THEMES id in BoardThemeContext.
-//
-// Picking a theme should dress the whole app, and a board left on Classic Green
-// under a gold or violet UI was the one piece that stayed behind. These are
-// SUGGESTIONS, not part of the theme: the board remains a separate setting the
-// user can change at any time, and once they do, themes never touch it again
-// (see applyPairedBoard below).
-//
-// Chosen by comparing each board's dark square to the theme accent in OKLCH
-// hue — perceptual, so a pale board still counts as matching a vivid accent if
-// the hue agrees. Every pairing here is within 24° except Obsidian Glass, which
-// deliberately keeps the app default: it is the default theme, and changing the
-// board out from under a user who never chose either would be a surprise.
-export const THEME_BOARD_PAIRS = Object.freeze({
-  obsidianGlass:   'green',        // Classic Green — the app default, unchanged
-  midnightCyan:    'ocean',        // Blue Ocean
-  slateBlueSteel:  'blue',         // Blue Board      (3° — near exact)
-  deepEmber:       'wood',         // Wood Tournament (24°)
-  purpleHaze:      'purple',       // Purple Royal    (17°)
-  obsidianRose:    'mahogany',     // Red Mahogany    (33°)
-  obsidianEmerald: 'emerald',      // Emerald Green   (13°)
-  royalViolet:     'violetroyale', // Violet Royale   — added for this theme
-  goldSovereign:   'wood1',        // Wood Board      (20°)
-});
+// The chessboard each theme suggests now lives in BoardThemeContext (the
+// board's default comes from it too); re-exported here for existing imports.
+export { THEME_BOARD_PAIRS };
 
 const VALID_IDS = new Set(UI_THEMES.map(t => t.id));
 
@@ -280,11 +303,13 @@ export function UiThemeProvider({ children, userId }) {
       localStorage.setItem(uiThemeStorageKey(userId), id);
     } catch { /* private mode — theme still applies for this session */ }
 
-    // Dress the board to match — but only for a user who has never picked one.
-    // applyPairedBoard enforces that rule; anyone who has chosen a board keeps
-    // it through every future theme change. The board stays a separate setting
-    // they can change whenever they like without touching their theme.
-    applyPairedBoard(userId, THEME_BOARD_PAIRS[id]);
+    // Dress the board to match. setThemeId is only called when the user picks
+    // a theme (the theme panel), so the theme's board always comes along, even
+    // over a board picked earlier. The board stays a separate setting they can
+    // change afterwards without touching their theme.
+    applyPairedBoard(userId, THEME_BOARD_PAIRS[id], { force: true });
+    // Users with no board of their own see the new theme's default board.
+    try { window.dispatchEvent(new CustomEvent('boardtheme:changed', { detail: { userId } })); } catch { /* no window */ }
 
     // Mirror the choice to the server so OTHER people see this profile in it.
     // localStorage stays the source of truth for this user's own session (it is

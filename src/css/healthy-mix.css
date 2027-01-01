@@ -1,0 +1,477 @@
+/* css/healthy-mix.css — the puzzle trainer (pages/HealthyMix.jsx):
+ * Healthy Mix, Themes, Pieces and Rating modes all use this page.
+ *
+ * Built on the shared theme tokens (styles/tailwind.css) and .ui-card, so every
+ * theme and gaming skin styles it. The LAYOUT is unchanged from the old
+ * pages/HealthyMix.css: the board-sizing code in HealthyMix.jsx mirrors the
+ * side-column widths and the 960px single-column breakpoint, so change both
+ * together.
+ *
+ * Board width: the page publishes --hm-bw (board px) and --hm-board-h on <html>
+ * from a layout effect; the board and the strips under it read --hm-bw here.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Page ─────────────────────────────────────────────────────────────── */
+.hm-page {
+  @apply box-border overflow-x-hidden pb-8 text-fg max-desktop:pt-12;
+}
+.hm-layout {
+  @apply mx-auto grid w-full max-w-[2400px] items-start justify-start pt-2;
+  grid-template-columns:
+    minmax(232px, var(--hm-left-col, 272px))
+    minmax(0, 1fr)
+    minmax(248px, var(--hm-right-col, 300px));
+  gap: 22px;
+}
+@media (min-width: 1600px) {
+  /* Card widths come from HealthyMix.jsx (--hm-left-col / --hm-right-col),
+     which grows them with the row. */
+  .hm-layout { gap: 24px; margin-left: 0; margin-right: auto; }
+}
+/* Full screen: the columns sit close together (colGap() in HealthyMix.jsx). */
+.hm-page--fs .hm-layout { gap: 10px; }
+
+/* ── Coach assignment banner + finished popup ─────────────────────────── */
+.hm-assign {
+  @apply mb-3 flex items-center justify-between gap-4 px-4 py-2.5 text-small font-semibold text-accent;
+}
+.hm-assign-bar {
+  @apply h-2 max-w-[240px] flex-1 appearance-none overflow-hidden rounded-full border-0 bg-raised;
+}
+.hm-assign-bar::-webkit-progress-bar { @apply bg-raised; }
+.hm-assign-bar::-webkit-progress-value { @apply rounded-full bg-accent; }
+.hm-assign-bar::-moz-progress-bar { @apply rounded-full bg-accent; }
+
+.hm-done-overlay {
+  @apply fixed inset-0 z-[1000] flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm;
+}
+.hm-done-card {
+  @apply w-[90%] max-w-[420px] px-9 py-8 text-center max-tablet:px-5 max-tablet:py-6;
+}
+.hm-done-icon { @apply mb-3 text-[52px] leading-none; }
+.hm-done-title { @apply m-0 mb-2 text-title font-extrabold text-fg; }
+.hm-done-text { @apply m-0 mb-5 text-body text-fg-muted; }
+.hm-done-stats { @apply mb-6 flex justify-center gap-3; }
+.hm-done-stat {
+  @apply flex-1 rounded-lg border px-2 py-3;
+  border-color: rgb(var(--tone) / 0.3);
+  background: rgb(var(--tone) / 0.1);
+}
+.hm-done-stat b { @apply block text-heading font-extrabold; color: rgb(var(--tone)); }
+.hm-done-stat span { @apply text-caption font-semibold uppercase tracking-wider text-fg-subtle; }
+
+.hm-page,
+.hm-page [data-tone="accent"],
+.hm-done-overlay [data-tone="accent"]   { --tone: var(--accent-rgb); }
+.hm-page [data-tone="success"],
+.hm-done-overlay [data-tone="success"]  { --tone: var(--success-rgb); }
+.hm-page [data-tone="warning"],
+.hm-done-overlay [data-tone="warning"]  { --tone: var(--warning-rgb); }
+.hm-page [data-tone="danger"],
+.hm-done-overlay [data-tone="danger"]   { --tone: var(--danger-rgb); }
+
+/* ── Left card ────────────────────────────────────────────────────────── */
+.hm-side {
+  @apply sticky top-6 flex flex-col self-start overflow-hidden;
+}
+.hm-brand {
+  @apply relative flex items-center gap-2.5 border-b border-edge px-3 py-3.5;
+}
+.hm-brand-icon { @apply text-[28px] leading-none; }
+.hm-brand-text { @apply min-w-0 flex-1; }
+.hm-brand-title { @apply truncate text-subheading font-extrabold leading-tight text-fg; }
+.hm-brand-sub { @apply mt-0.5 text-caption text-fg-muted; }
+
+.hm-back-btn {
+  @apply flex-none cursor-pointer whitespace-nowrap rounded-full border border-edge bg-raised/60 px-3 py-1.5
+         text-caption font-bold text-fg-muted transition-colors hover:border-accent/50 hover:text-accent;
+}
+
+.hm-band-badge {
+  @apply border-b border-accent/20 bg-accent/10 px-3 py-2.5 text-center text-caption font-bold uppercase tracking-wider text-accent;
+}
+
+.hm-rating-card {
+  @apply relative border-b border-edge px-3 pb-4 pt-5 text-center;
+}
+.hm-rating-label {
+  @apply mb-2 text-caption font-bold uppercase tracking-[0.15em] text-fg-subtle;
+}
+.hm-rating-value {
+  @apply my-1.5 inline-flex items-baseline gap-3 text-[clamp(44px,3.2vw,58px)] font-black leading-none tracking-tight tabular-nums text-fg
+         max-tablet:text-[40px];
+}
+.hm-rating-delta {
+  @apply text-heading font-extrabold;
+  animation: hm-pop 0.4s ease;
+}
+.hm-rating-delta.up { @apply text-success; }
+.hm-rating-delta.down { @apply text-danger; }
+@keyframes hm-pop {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.hm-rating-note { @apply text-caption text-fg-muted; }
+
+.hm-dash-btn {
+  @apply mt-3.5 inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md border border-accent/35
+         bg-accent/10 px-4 py-2 text-small font-bold text-accent transition-colors
+         hover:border-accent/60 hover:bg-accent/20;
+}
+
+.hm-stats {
+  @apply grid grid-cols-3 border-b border-edge bg-canvas/30;
+}
+.hm-stat {
+  @apply flex flex-col gap-1 border-r border-edge px-1.5 py-4 text-center last:border-r-0;
+}
+.hm-stat-num { @apply text-title font-extrabold leading-none tabular-nums; }
+.hm-stat-label { @apply text-caption font-bold uppercase tracking-wider text-fg-subtle; }
+.hm-green  { @apply text-success; }
+.hm-red    { @apply text-danger; }
+.hm-orange { @apply text-warning; }
+
+.hm-modes-wrap { @apply px-3 pb-4 pt-1; }
+.hm-modes-label {
+  @apply mb-3 mt-3.5 text-caption font-extrabold uppercase tracking-[0.12em] text-fg-subtle;
+}
+.hm-modes { @apply grid grid-cols-2 gap-2; }
+.hm-mode-btn {
+  @apply w-full cursor-pointer truncate rounded-lg border border-edge bg-raised/50 px-1.5 py-2.5 text-small font-bold text-fg-muted
+         transition-[border-color,color,background-color,transform] hover:-translate-y-px hover:border-edge-strong hover:text-fg
+         active:translate-y-0;
+}
+.hm-mode-btn.hm-mode-on {
+  @apply border-accent/55 bg-accent/15 text-accent shadow-[0_0_20px_rgb(var(--accent-rgb)/0.18)];
+}
+
+/* Full screen: Stockfish sits at the bottom of the left card. */
+.hm-side-engine { @apply border-t border-edge p-2; }
+.hm-side-engine .gr-engine { @apply border-0 bg-transparent px-1 py-1 shadow-none; }
+
+/* ── Board column ─────────────────────────────────────────────────────── */
+.hm-board-col {
+  @apply flex min-w-0 flex-col items-start gap-3.5 self-start justify-self-stretch;
+}
+.hm-board-outer {
+  @apply box-border max-w-full;
+  width: var(--hm-bw, 480px);
+}
+.hm-board-stack { @apply relative max-w-full; }
+.hm-board-wrap {
+  @apply relative inline-block max-w-full;
+  width: var(--hm-bw, 480px);
+}
+.hm-boardtools,
+.hm-history,
+.hm-mobilebar {
+  width: var(--hm-bw, 480px);
+  max-width: 100%;
+}
+
+/* Retry · Copy FEN · Square evals — one row, never wraps (the board's height
+   budget subtracts this row, so its height must not depend on its width). */
+.hm-boardtools { @apply mt-2.5 flex flex-none flex-nowrap gap-1.5; }
+.hm-boardtool {
+  @apply inline-flex min-w-0 flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden text-ellipsis whitespace-nowrap
+         rounded-lg border border-edge bg-raised/50 px-2.5 py-2 text-small font-bold text-fg-muted
+         transition-colors hover:border-accent/40 hover:text-fg;
+}
+.hm-boardtool--eval { flex: 1.35 1 0; }
+.hm-boardtool--eval.on { @apply border-accent/45 bg-accent/10 text-fg; }
+.hm-boardtool-state {
+  @apply rounded-full bg-raised px-2 py-0.5 text-caption font-extrabold text-fg-muted;
+}
+.hm-boardtool--eval.on .hm-boardtool-state { @apply bg-accent text-on-accent; }
+.hm-boardtool-shortlabel { @apply hidden; }
+
+/* Session strip */
+.hm-history { @apply mt-2.5 flex-none px-3 py-2.5; }
+.hm-history-head { @apply mb-3 flex items-center justify-between; }
+.hm-history-title { @apply text-caption font-extrabold uppercase tracking-[0.12em] text-fg-subtle; }
+.hm-history-count { @apply text-small font-extrabold tabular-nums text-fg; }
+.hm-history-marks { @apply flex flex-wrap gap-1.5; }
+.hm-mark {
+  @apply box-border inline-flex h-6 min-w-6 cursor-default items-center justify-center rounded-md border text-caption font-extrabold leading-none;
+  animation: hm-mark-pop 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.hm-mark-ok  { @apply border-success/35 bg-success/15 text-success; }
+.hm-mark-bad { @apply border-danger/35 bg-danger/15 text-danger; }
+.hm-mark-pts { @apply px-1.5 text-[11px] tabular-nums; }
+@keyframes hm-mark-pop {
+  from { opacity: 0; transform: scale(0.5); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+/* Overlays drawn over the board (pieces exhausted, redo complete) */
+.hm-exhausted-overlay {
+  @apply absolute inset-0 z-[5] flex items-center justify-center rounded-[inherit] bg-black/60 p-4 backdrop-blur-sm;
+}
+.hm-exhausted-card { @apply max-w-[340px] px-6 py-7 text-center; }
+.hm-exhausted-icon { @apply mb-3 text-[44px] leading-none; }
+.hm-exhausted-title { @apply m-0 mb-2 text-heading font-extrabold text-success; }
+.hm-exhausted-text { @apply m-0 mb-5 text-small leading-relaxed text-fg-muted; }
+.hm-exhausted-actions { @apply mt-3.5 flex flex-col gap-2; }
+
+/* ── Right column: engine + moves + controls ──────────────────────────── */
+.hm-right-col {
+  @apply flex min-w-0 flex-col gap-2;
+  height: min(calc(var(--hm-board-h) + 190px), calc(100vh - 60px));
+}
+.hm-right-col .gr-engine { @apply flex-none px-2.5 py-2; }
+.hm-right-col .gr-engine-head { @apply mb-1.5; }
+.hm-right-col .gr-engine-off .gr-engine-empty { @apply hidden; }
+.hm-right-col .gr-engine-off .gr-engine-head { @apply mb-0; }
+
+.hm-moves {
+  @apply flex min-h-0 w-full flex-auto flex-col overflow-hidden;
+}
+.hm-moves-head {
+  @apply flex flex-none items-center border-b border-edge bg-canvas/30 px-3 py-2;
+}
+.hm-moves-title { @apply text-caption font-extrabold uppercase tracking-[0.14em] text-fg-subtle; }
+.hm-moves-list {
+  @apply min-h-0 flex-auto overflow-y-auto px-2.5 pb-2.5 pt-1;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--accent-rgb) / 0.25) transparent;
+}
+.hm-moves-empty {
+  @apply block px-5 py-7 text-center text-small italic text-fg-subtle;
+}
+.hm-mrow {
+  @apply grid grid-cols-[38px_minmax(0,1fr)_minmax(0,1fr)] items-center text-small odd:bg-raised/40;
+}
+.hm-mno { @apply text-center font-mono text-caption font-bold text-fg-subtle; }
+.hm-mv {
+  @apply min-h-8 border-0 bg-transparent px-3 py-2 text-left font-mono text-small font-semibold text-fg transition-colors;
+}
+button.hm-mv { @apply cursor-pointer hover:bg-raised; }
+.hm-mv.on { @apply bg-accent/15 text-accent shadow-[inset_2px_0_0_rgb(var(--accent-rgb))]; }
+
+.hm-var {
+  @apply mb-1 ml-[22px] mt-0.5 flex flex-wrap items-baseline gap-x-1 gap-y-0.5 rounded-r-md border-l-2 border-accent/35 bg-accent/5 px-1.5 py-1;
+}
+.hm-var-no { @apply font-mono text-[11px] font-bold text-fg-subtle; }
+.hm-var-mv {
+  @apply cursor-pointer rounded-sm border-0 bg-transparent px-1 py-px font-mono text-caption font-semibold text-fg-muted
+         transition-colors hover:bg-accent/15 hover:text-fg;
+}
+.hm-var-mv.on { @apply bg-accent/30 text-fg; }
+
+.hm-moves-foot {
+  @apply flex justify-center border-t border-edge bg-canvas/30 px-3 py-2.5;
+}
+.hm-moves-nav { @apply inline-flex gap-1.5; }
+.hm-nav-btn {
+  @apply grid h-[34px] min-w-10 cursor-pointer place-items-center rounded-md border border-edge bg-raised/60 text-small text-fg
+         transition-colors enabled:hover:border-accent/45 enabled:hover:text-accent disabled:cursor-not-allowed disabled:opacity-35;
+}
+
+.hm-controls {
+  @apply flex flex-none flex-col gap-2.5 overflow-y-auto p-3.5;
+}
+.hm-message-row {
+  @apply flex flex-wrap items-center justify-center gap-2.5 rounded-lg border border-edge bg-canvas/30 px-3 py-2.5;
+}
+/* The prompt asks for at least 180px. When the card is too narrow for that
+   plus Hint and 🔊, those two wrap onto a second line and the prompt takes the
+   whole first line, instead of shrinking to one word per line. */
+.hm-message-inline {
+  @apply min-w-0 flex-[1_1_180px] text-center text-small font-semibold text-fg-muted;
+}
+.hm-bulb {
+  @apply inline-flex min-h-[38px] flex-none cursor-pointer items-center gap-2 rounded-full border border-warning/65 bg-warning/20 py-0 pl-3 pr-3.5
+         text-[19px] leading-none shadow-[0_2px_8px_rgb(0_0_0/0.3)] transition-[background-color,border-color,transform]
+         hover:-translate-y-px hover:border-warning hover:bg-warning/30 active:translate-y-0 active:scale-[0.97]
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.hm-bulb-label { @apply text-small font-extrabold leading-none text-warning; }
+.hm-sound {
+  @apply grid size-[38px] flex-none cursor-pointer place-items-center rounded-full border border-edge bg-raised/50 p-0 text-[17px] leading-none
+         transition-[border-color,opacity] hover:border-accent
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.hm-sound.is-off { @apply opacity-55; }
+
+.hm-help-note {
+  @apply flex flex-wrap items-baseline justify-center gap-2 rounded-lg border border-accent bg-canvas/30 px-3.5 py-2.5 text-center;
+}
+.hm-help-label { @apply text-caption font-bold uppercase tracking-wider text-accent; }
+.hm-help-sub { @apply text-small font-semibold text-fg-muted; }
+.hm-help-sub strong { @apply font-mono text-accent; }
+
+.hm-btn {
+  @apply w-full cursor-pointer rounded-lg border-0 px-4 py-3 text-body font-bold transition-[transform,filter,background-color,border-color]
+         hover:-translate-y-px active:translate-y-0;
+}
+.hm-btn-primary {
+  @apply bg-accent text-on-accent shadow-[0_8px_24px_-8px_rgb(var(--accent-rgb)/0.55)] hover:brightness-110;
+}
+.hm-btn-ghost {
+  @apply border border-edge bg-raised/50 text-fg hover:border-edge-strong hover:bg-raised;
+}
+.hm-exhausted-card .hm-btn:not(.hm-btn-primary) {
+  @apply border border-edge bg-raised/50 text-fg hover:border-edge-strong;
+}
+
+/* ── Rating band picker ───────────────────────────────────────────────── */
+.hm-modal-overlay {
+  @apply fixed inset-0 z-[9500] grid place-items-center bg-black/70 p-4 backdrop-blur-md;
+  animation: hm-fade 0.2s ease;
+}
+@keyframes hm-fade { from { opacity: 0; } to { opacity: 1; } }
+.hm-modal {
+  @apply flex max-h-[90vh] w-full max-w-[560px] flex-col p-6 max-tablet:p-4;
+  animation: hm-modal-in 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes hm-modal-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+.hm-modal-head { @apply mb-4 flex flex-none items-start justify-between gap-3; }
+.hm-modal-title { @apply m-0 text-heading font-extrabold text-fg; }
+.hm-modal-sub { @apply m-0 mt-1 text-caption text-fg-muted; }
+.hm-modal-close {
+  @apply size-8 flex-none cursor-pointer rounded-md border border-edge bg-raised/50 text-heading leading-none text-fg-muted
+         transition-colors hover:border-edge-strong hover:text-fg;
+}
+.hm-modal-loading { @apply py-6 text-center text-fg-muted; }
+/* Ronin hangs a red ribbon 28px in from the card's right edge — keep the ×
+   clear of it. */
+[data-theme="ronin"] .hm-modal .hm-modal-close { @apply mr-7; }
+.hm-band-grid {
+  @apply grid min-h-0 grid-cols-3 gap-2.5 overflow-y-auto pr-1 max-tablet:grid-cols-2;
+}
+.hm-band {
+  @apply flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-edge bg-raised/50 px-2 py-3.5 text-fg
+         transition-[border-color,background-color,transform] hover:-translate-y-0.5 hover:border-accent/45;
+}
+.hm-band.hm-band-on { @apply border-accent/60 bg-accent/15 shadow-[0_0_20px_rgb(var(--accent-rgb)/0.18)]; }
+.hm-band-range { @apply whitespace-nowrap text-body font-extrabold tabular-nums; }
+.hm-band-count { @apply whitespace-nowrap text-caption font-normal text-fg-muted; }
+
+/* ── Mobile toolbar + burger sheet (hidden on desktop) ────────────────── */
+.hm-mobilebar { @apply hidden; }
+.hm-sheet-overlay { @apply hidden; }
+
+/* ══ Phones, tablets, iPad (≤ 960px): one column ══════════════════════ */
+@media (max-width: 960px) {
+  .hm-page { @apply pb-10; }
+  .hm-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  /* The left card and right column dissolve so their parts can be ordered
+     one by one in the single column. */
+  .hm-side { display: contents; }
+  /* A contents box still draws its ::before/::after (Ronin's ribbon, Tactical's
+     top bar) as a stray grid item, so drop them while the card is dissolved. */
+  .hm-side::before,
+  .hm-side::after { display: none; }
+  .hm-side > .hm-brand,
+  .hm-side > .hm-stats {
+    @apply rounded-xl border border-edge bg-panel shadow-card;
+  }
+  .hm-brand { @apply gap-2 px-2.5 py-2.5; }
+  .hm-side .hm-band-badge,
+  .hm-side .hm-rating-card,
+  .hm-side .hm-modes-wrap { display: none; }
+
+  .hm-right-col { display: contents; }
+  .hm-board-col { display: contents; }
+
+  /* Reading order: title → board (+ toolbar) → Stockfish lines → controls
+     → board tools → Solved/Failed/Streak → moves. */
+  .hm-side .hm-brand            { order: 1; }
+  .hm-board-col .hm-board-outer { order: 3; }
+  .hm-board-col .hm-mobilebar   { order: 3; }
+  .hm-right-col .gr-engine      { order: 4; }
+  .hm-right-col .hm-controls    { order: 5; overflow-y: visible; }
+  .hm-board-col .hm-boardtools  { order: 6; }
+  .hm-side .hm-stats            { order: 7; }
+  .hm-moves                     { order: 8; height: auto; max-height: 60vh; }
+  .hm-board-col .hm-history     { display: none; }
+
+  /* Board goes edge to edge, centred on the viewport. */
+  .hm-board-outer {
+    width: 100vw;
+    max-width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-right: calc(50% - 50vw);
+    @apply flex flex-col items-center;
+  }
+  @supports (width: 100dvw) {
+    .hm-board-outer {
+      width: 100dvw;
+      max-width: 100dvw;
+      margin-left: calc(50% - 50dvw);
+      margin-right: calc(50% - 50dvw);
+    }
+  }
+  .hm-board-stack,
+  .hm-board-wrap { @apply mx-0 w-full max-w-full; }
+  .hm-board-stack { @apply flex flex-col items-center; }
+  .hm-board-wrap { @apply flex justify-center; }
+
+  .hm-boardtools,
+  .hm-history {
+    @apply mx-auto box-border max-w-[calc(100%-16px)];
+  }
+
+  .hm-mobilebar {
+    @apply mx-auto mt-2 flex max-w-[calc(100%-16px)] items-center gap-2;
+  }
+  .hm-mobilebar-nav { @apply flex min-w-0 flex-1 gap-1.5; }
+  .hm-mobilebar-nav .hm-nav-btn { @apply min-w-0 flex-1 py-2 text-small; }
+  .hm-mobilebar-engine,
+  .hm-mobilebar-burger {
+    @apply inline-flex flex-shrink-0 cursor-pointer items-center gap-1 rounded-md border border-edge bg-raised/60 px-2.5 py-2
+           text-caption font-bold text-fg;
+  }
+  .hm-mobilebar-engine.on { @apply border-accent/40 bg-accent/15 text-accent; }
+  .hm-mobilebar-burger { @apply px-3 py-1.5 text-subheading; }
+
+  .hm-boardtool-longlabel { @apply hidden; }
+  .hm-boardtool-shortlabel { @apply inline; }
+
+  .hm-sheet-overlay {
+    @apply fixed inset-0 z-[1200] flex items-end bg-black/60 backdrop-blur-sm;
+  }
+  .hm-sheet {
+    @apply max-h-[85vh] w-full overflow-y-auto rounded-b-none px-4 pt-3.5;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+  }
+  .hm-sheet-head { @apply mb-3 flex items-center justify-between; }
+  .hm-sheet-title { @apply text-subheading font-extrabold text-fg; }
+  .hm-sheet-close {
+    @apply cursor-pointer border-0 bg-transparent px-1 text-[26px] leading-none text-fg-muted hover:text-fg;
+  }
+  .hm-sheet-rating {
+    @apply mb-3.5 rounded-lg border border-edge bg-raised/40 p-3 text-center;
+  }
+  .hm-sheet-rating-label { @apply text-caption uppercase tracking-wider text-fg-muted; }
+  .hm-sheet-rating-value { @apply mb-2 mt-0.5 text-[32px] font-black leading-tight tabular-nums text-fg; }
+  .hm-sheet-section { @apply mb-3.5; }
+
+  /* Engine panel shows lines only — the toolbar's 🐟 button is the switch. */
+  .hm-right-col .gr-engine-head { display: none; }
+  .hm-right-col .gr-engine-off { display: none; }
+  .hm-right-col .gr-engine { @apply rounded-lg bg-raised/40 px-2 py-1.5; }
+}
+
+@media (max-width: 480px) {
+  .hm-page { @apply pb-8; }
+  .hm-layout { gap: 5px; padding-top: 5px; }
+  .hm-brand { @apply pb-2 pt-2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-rating-delta,
+  .hm-mark,
+  .hm-modal,
+  .hm-modal-overlay { animation: none; }
+}

@@ -1,0 +1,649 @@
+/* css/user-dashboard.css — the player dashboard (pages/UserDashboard.jsx) at
+ * /dashboard, and the public profile at /player/:displayName, which uses the
+ * same page in its owner's theme (ThemeScope).
+ *
+ * Also styles the dashboard-only pieces it renders:
+ *   components/ActivityTracker          Practice Activity card    ud-at-*
+ *   components/dashboard/ActivityTab    day-by-day activity table ud-feed-*
+ *   components/dashboard/AllGamesTab    every game, filterable    ud-g-*
+ *   components/DetailedRaceStatsModal   best score per topic      ud-modal
+ *   components/StreakMilestoneModal     "5 days in a row" reward  ud-modal
+ *   components/StreakReminderModal      the daily streak nudge    ud-modal
+ *
+ * Built on .ui-card / .ui-btn, so all 5 themes style it. Prefix ud-.
+ * Grey by default: labels are fg-subtle, secondary text fg-muted; only the key
+ * numbers (ratings, XP, scores) and the active state stand out.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes ud-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes ud-pop  { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes ud-spin { to { transform: rotate(360deg); } }
+@keyframes ud-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes ud-flicker { 0%, 100% { transform: scale(1) rotate(0); } 25% { transform: scale(1.12) rotate(-6deg); } 50% { transform: scale(0.95) rotate(4deg); } 75% { transform: scale(1.08) rotate(-2deg); } }
+@keyframes ud-wobble { 0%, 86%, 100% { transform: rotate(0); } 89% { transform: rotate(-12deg); } 92% { transform: rotate(10deg); } 95% { transform: rotate(-6deg); } }
+@keyframes ud-shine { from { transform: translateX(-120%) skewX(-20deg); } to { transform: translateX(260%) skewX(-20deg); } }
+@keyframes ud-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ud-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ud-badge-in { 0% { opacity: 0; transform: scale(0.6) rotate(-8deg); } 70% { opacity: 1; transform: scale(1.08) rotate(2deg); } 100% { opacity: 1; transform: none; } }
+@keyframes ud-bounce { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-5px); } 70% { transform: translateY(1px); } }
+@keyframes ud-glow { 0%, 100% { box-shadow: 0 0 0 0 rgb(var(--warning-rgb) / 0); } 50% { box-shadow: 0 0 0 3px rgb(var(--warning-rgb) / 0.35); } }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.ud-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-28 text-fg desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%)];
+}
+.ud-wrap { @apply mx-auto flex w-full max-w-[1180px] flex-col gap-3 px-3 tablet:gap-3.5 tablet:px-5 desktop:px-6; }
+.ud-wrap > *, .ud-home > *, .ud-view > * { @apply min-w-0 motion-safe:animate-[ud-rise_0.4s_ease-out_both]; }
+/* Home keeps its children in the page flow; the other views are columns. */
+.ud-home { @apply contents; }
+.ud-view { @apply flex flex-col gap-3 tablet:gap-3.5; }
+.ud-home[hidden], .ud-view[hidden] { @apply hidden!; }
+
+.ud-state { @apply flex flex-col items-center gap-3 px-5 py-12 text-center text-fg-muted; }
+.ud-state-icon { @apply text-[40px] leading-none; }
+.ud-state-sub { @apply m-0 text-small text-fg-subtle; }
+.ud-state-msg { @apply m-0 text-body text-fg; }
+.ud-spinner { @apply size-8 rounded-full border-[3px] border-edge border-t-accent motion-safe:animate-[ud-spin_0.8s_linear_infinite]; }
+.ud-empty-text { @apply m-0 text-small text-fg-subtle; }
+
+/* Card heads shared by several cards */
+.ud-card-head { @apply flex flex-wrap items-start justify-between gap-3; }
+.ud-card-title-row { @apply flex min-w-0 items-center gap-3; }
+.ud-card-icon { @apply shrink-0 text-[26px] leading-none; }
+.ud-card-title { @apply m-0 text-subheading font-bold text-fg tablet:text-heading; }
+.ud-card-sub { @apply m-0 text-caption text-fg-subtle; }
+.ud-eyebrow { @apply m-0 text-caption font-semibold uppercase tracking-[0.08em] text-fg-subtle; }
+.ud-scroll { @apply w-full overflow-x-auto; }
+
+/* ── Header (name, avatar, trophies) ───────────────────────────────────── */
+.ui-card.ud-hero {
+  @apply relative grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 overflow-hidden p-3.5
+         tablet:gap-x-5 tablet:p-5 desktop:grid-cols-[auto_minmax(0,1fr)_auto]
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)/0.08),transparent_55%)];
+}
+/* Ronin's corner ribbon sits top-right — keep it clear of the trophies */
+[data-theme="ronin"] .ui-card.ud-hero { @apply desktop:pr-10; }
+
+.ud-avatar {
+  @apply relative isolate size-[76px] shrink-0 rounded-full p-1 tablet:size-[112px] desktop:size-[128px];
+}
+.ud-avatar::before {
+  @apply absolute inset-0 -z-10 rounded-full content-['']
+         bg-[conic-gradient(from_200deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)),transparent_70%,rgb(var(--accent-rgb)))]
+         motion-safe:animate-[ud-spin_6s_linear_infinite];
+}
+/* UserAvatar sizes itself in px; let the ring decide instead */
+.ud-avatar > * { @apply size-full! rounded-full! bg-panel! text-[30px]! tablet:text-[44px]! desktop:text-[52px]!; }
+.ud-avatar-lego { @apply flex items-center justify-center; }
+
+.ud-id { @apply flex min-w-0 flex-col gap-2; }
+.ud-name {
+  @apply m-0 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-extrabold leading-tight tracking-[-0.02em] text-fg
+         [overflow-wrap:anywhere];
+}
+/* CSS can't measure text, so the name's length picks the size (data-len) */
+.ud-name[data-len="short"] { @apply text-[26px] tablet:text-[34px] desktop:text-[40px]; }
+.ud-name[data-len="mid"]   { @apply text-[23px] tablet:text-[30px] desktop:text-[34px]; }
+.ud-name[data-len="long"]  { @apply text-[20px] tablet:text-[26px] desktop:text-[30px]; }
+.ud-name[data-len="xlong"] { @apply text-[18px] tablet:text-[22px] desktop:text-[26px]; }
+.ud-name-text { @apply min-w-0; }
+.ud-ntitle { @apply font-bold tracking-[0.02em] text-[#d4a72c]; }
+.ud-elite {
+  @apply inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5
+         text-caption font-bold tracking-normal text-accent;
+}
+.ud-elite-text { @apply max-tablet:hidden; }
+.ud-name-flag { @apply inline-flex tablet:hidden; }
+.ud-flag { @apply inline-block h-[1em] w-auto rounded-sm align-middle shadow-[0_0_1px_rgb(0_0_0/0.4)]; }
+.ud-name-flag .ud-flag { @apply h-[18px]; }
+
+.ud-meta { @apply m-0 flex flex-wrap items-center gap-2 text-small text-fg-muted; }
+.ud-pill {
+  @apply inline-flex min-h-8 items-center gap-1.5 rounded-full border border-edge bg-raised/60 px-3 py-1
+         text-caption font-semibold text-fg-muted;
+}
+button.ud-pill { @apply m-0 cursor-pointer transition-colors hover:border-edge-strong hover:text-fg; }
+.ud-pill--share { @apply min-w-8 justify-center px-2; }
+.ud-pill--share[data-copied="true"] { @apply border-success/40 text-success; }
+.ud-pill .ud-flag { @apply h-[14px]; }
+.ud-meta-flag { @apply hidden tablet:inline-flex; }
+.ud-meta-flag .ud-flag { @apply h-[18px]; }
+.ud-coach {
+  @apply inline-flex min-h-8 items-center gap-1.5 rounded-full border border-edge bg-raised/60 px-3 py-1
+         text-caption font-bold uppercase tracking-[0.04em] text-fg;
+}
+.ud-coach-tick { @apply inline-flex size-4 items-center justify-center rounded-full bg-success text-[10px] font-black leading-none text-on-accent; }
+
+.ud-bio {
+  @apply m-0 max-w-[640px] border-l-2 border-accent/50 py-1 pl-3 text-small italic text-fg-muted tablet:text-body;
+}
+
+.ud-trophies {
+  @apply col-span-2 flex flex-wrap items-center justify-center gap-3 rounded-xl border border-edge bg-raised/40 px-3 py-2
+         desktop:col-span-1 desktop:max-w-[300px] desktop:justify-end desktop:self-stretch;
+}
+.ud-trophy-group { @apply flex items-center gap-2; }
+.ud-trophy { @apply relative inline-flex items-center; }
+.ud-trophy-img { @apply block h-12 w-auto object-contain tablet:h-16; }
+.ud-trophy-count {
+  @apply absolute -right-1 bottom-0 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border border-edge-strong
+         bg-canvas/80 px-1 text-[11px] font-extrabold leading-none text-warning;
+}
+.ud-trophy-sep { @apply h-10 w-px bg-edge; }
+.ud-tip-wrap { @apply relative inline-flex; }
+.ud-tip {
+  @apply invisible absolute top-full right-0 z-30 mt-2 flex w-64 flex-col gap-1 rounded-lg border border-edge-strong bg-panel p-3
+         text-left text-caption text-fg-muted opacity-0 shadow-pop transition-opacity;
+}
+.ud-tip-wrap:hover .ud-tip, .ud-tip-wrap:focus-within .ud-tip { @apply visible opacity-100; }
+.ud-tip-title { @apply font-bold text-fg; }
+.ud-crown { @apply flex flex-col items-center gap-0.5; }
+.ud-crown-icon { @apply text-[30px] leading-none tablet:text-[36px]; }
+.ud-crown-label { @apply text-[11px] font-bold uppercase tracking-[0.04em] text-fg-muted; }
+.ud-crown[data-tier="gold"] .ud-crown-label { @apply text-warning; }
+.ud-crown[data-tier="gem"] .ud-crown-label { @apply text-accent-2; }
+.ud-crown[data-tier="bronze"] .ud-crown-label { @apply text-[#c08457]; }
+
+/* ── Ratings strip ─────────────────────────────────────────────────────── */
+.ud-ratings { @apply grid grid-cols-5 overflow-hidden p-0!; }
+.ud-rating {
+  @apply m-0 flex min-w-0 flex-col items-center justify-center gap-1 border-0 border-l border-edge bg-transparent px-1 py-3
+         text-center text-fg tablet:px-3 tablet:py-4 first:border-l-0;
+}
+a.ud-rating { @apply cursor-pointer no-underline transition-colors hover:bg-raised/50; }
+.ud-rating-icon { @apply text-[18px] leading-none tablet:text-[20px]; }
+.ud-rating-val { @apply flex flex-col items-center gap-0.5 tablet:flex-row tablet:items-baseline tablet:gap-1.5; }
+.ud-rating-num { @apply text-[16px] font-extrabold leading-none tabular-nums tablet:text-[22px]; }
+.ud-delta { @apply text-[10px] font-bold leading-none tabular-nums tablet:text-caption; }
+.ud-delta[data-dir="up"] { @apply text-success; }
+.ud-delta[data-dir="down"] { @apply text-danger; }
+.ud-rating-label { @apply truncate text-[10px] font-semibold uppercase tracking-[0.04em] text-fg-subtle tablet:text-caption; }
+
+/* ── Today strip (streak, weekly report, help, coach links) ────────────── */
+.ud-today { @apply flex flex-wrap gap-1.5; }
+.ud-chip {
+  @apply m-0 inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-full border border-edge bg-panel px-2.5 py-0.5
+         text-caption font-semibold text-fg-muted no-underline transition-colors hover:border-edge-strong hover:text-fg
+         disabled:cursor-wait disabled:opacity-60;
+}
+span.ud-chip { @apply cursor-default; }
+.ud-chip[data-tone="done"] { @apply border-success/30 bg-success/10 text-success; }
+.ud-chip[data-tone="warn"] { @apply border-warning/30 bg-warning/10 text-warning; }
+.ud-chip strong { @apply font-extrabold text-fg; }
+.ud-chip[data-tone="done"] strong { @apply text-success; }
+.ud-chip-text { @apply min-w-0; }
+.ud-chip-sep { @apply text-fg-subtle; }
+.ud-chip-go { @apply text-fg-subtle; }
+
+.ud-howto { @apply flex flex-col gap-3 p-4 tablet:p-5; }
+.ud-howto-head { @apply flex items-start justify-between gap-3 text-body font-bold text-fg; }
+.ud-howto-sub { @apply m-0 text-small text-fg-muted; }
+.ud-howto-list { @apply m-0 flex list-none flex-col gap-2 p-0; }
+.ud-howto-item { @apply flex items-center gap-3 rounded-lg border border-edge bg-raised/40 px-3 py-2.5 text-small; }
+.ud-howto-item[data-done="true"] { @apply border-success/30 bg-success/10; }
+.ud-howto-ic { @apply w-6 shrink-0 text-center text-body; }
+.ud-howto-item[data-done="true"] .ud-howto-ic { @apply font-black text-success; }
+.ud-howto-link { @apply min-w-0 flex-1 text-fg no-underline hover:text-accent; }
+.ud-howto-note { @apply text-fg-subtle; }
+.ud-howto-count { @apply shrink-0 font-bold tabular-nums text-fg-muted; }
+.ud-howto-foot { @apply m-0 text-caption text-fg-subtle; }
+.ud-howto-foot a, .ud-link { @apply font-semibold text-accent no-underline hover:underline; }
+
+/* ── Practice activity + side panel ────────────────────────────────────── */
+.ud-two { @apply grid grid-cols-1 gap-3 tablet:gap-3.5 desktop:grid-cols-[minmax(0,1.85fr)_minmax(300px,1fr)]; }
+.ud-side { @apply flex flex-col gap-2.5 p-3.5 tablet:p-4; }
+.ud-side-title { @apply m-0 mt-1 text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle; }
+
+.ud-xp { @apply flex items-center gap-3.5 rounded-xl border border-accent/25 bg-accent/[0.06] p-3.5 tablet:p-4; }
+.ud-xp-icon { @apply shrink-0 text-[38px] leading-none; }
+.ud-xp-body { @apply flex min-w-0 flex-1 flex-col gap-1.5; }
+.ud-xp-head { @apply flex items-center gap-2; }
+.ud-xp-label { @apply text-caption font-bold uppercase tracking-[0.06em] text-fg-muted; }
+.ud-xp-help {
+  @apply m-0 inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border border-accent/40 bg-accent/10 p-0
+         text-[11px] font-extrabold leading-none text-accent transition-colors hover:bg-accent hover:text-on-accent;
+}
+.ud-xp-help[aria-expanded="true"] { @apply bg-accent text-on-accent; }
+.ud-xp-val { @apply flex items-baseline gap-1.5; }
+.ud-xp-num { @apply text-[34px] font-extrabold leading-none tabular-nums text-fg tablet:text-[38px]; }
+.ud-xp-unit { @apply text-small font-bold text-fg-muted; }
+
+.ud-race-row {
+  @apply m-0 flex w-full cursor-pointer items-center gap-3 rounded-lg border border-edge bg-raised/40 px-3.5 py-2.5 text-left text-fg
+         transition-[border-color,transform] duration-150 hover:-translate-y-0.5 hover:border-accent/40;
+}
+.ud-race-icon { @apply shrink-0 text-[26px] leading-none; }
+.ud-race-body { @apply flex min-w-0 flex-1 flex-col gap-1; }
+.ud-race-label { @apply truncate text-caption font-semibold uppercase tracking-[0.05em] text-fg-subtle; }
+.ud-race-val { @apply text-[24px] font-extrabold leading-none tabular-nums text-fg; }
+.ud-race-go { @apply shrink-0 text-small text-fg-subtle; }
+
+/* Practice Activity (components/ActivityTracker) */
+.ui-card.ud-at { @apply flex flex-col gap-3 p-3.5 tablet:p-4; }
+.ud-at-head { @apply flex flex-wrap items-center justify-between gap-3; }
+.ud-at-title-row { @apply flex items-center gap-2.5; }
+.ud-at-title-icon { @apply flex size-8 items-center justify-center rounded-lg bg-accent/10 text-accent; }
+.ud-at-title-icon svg { @apply size-[18px]; }
+.ud-at-title { @apply m-0 text-subheading font-bold text-fg tablet:text-heading; }
+.ud-range { @apply inline-flex gap-1 rounded-lg border border-edge bg-raised/50 p-1; }
+.ud-range-btn {
+  @apply m-0 min-h-8 min-w-11 cursor-pointer rounded-md border-0 bg-transparent px-3 text-caption font-bold text-fg-muted
+         transition-colors hover:text-fg;
+}
+.ud-range-btn[aria-pressed="true"] { @apply bg-accent text-on-accent; }
+.ud-at-chart { @apply flex flex-col gap-2 rounded-xl border border-edge bg-raised/30 p-3; }
+.ud-at-chart-head { @apply flex flex-wrap items-start justify-between gap-2; }
+.ud-at-caption { @apply m-0 mt-1 text-small text-fg-muted; }
+.ud-at-badge { @apply rounded-full border border-edge bg-panel px-3 py-1 text-caption font-semibold text-fg-muted; }
+.ud-at-svg { @apply block w-full overflow-visible; }
+.ud-at-metrics { @apply grid grid-cols-3 gap-2 tablet:gap-3; }
+.ud-at-metric {
+  @apply flex min-w-0 flex-col items-start gap-1 rounded-lg border border-edge bg-panel px-3 py-2.5
+         tablet:flex-row tablet:items-center tablet:gap-3;
+}
+.ud-at-metric-icon { @apply flex size-7 shrink-0 items-center justify-center rounded-md bg-raised text-fg-muted max-tablet:hidden; }
+.ud-at-metric-icon svg { @apply size-4; }
+.ud-at-metric-label { @apply min-w-0 flex-1 truncate text-caption text-fg-subtle tablet:text-small; }
+.ud-at-metric-val { @apply text-body font-extrabold tabular-nums text-fg tablet:text-subheading; }
+
+/* SVG chart parts (Practice Activity + trend cards) */
+.ud-svg-grid { @apply stroke-edge [stroke-dasharray:3_4]; }
+.ud-svg-tick { @apply fill-fg-subtle text-[11px]; }
+.ud-svg-line { @apply fill-none stroke-accent [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]; }
+.ud-svg-area-top { stop-color: rgb(var(--accent-rgb)); stop-opacity: 0.3; }
+.ud-svg-area-bot { stop-color: rgb(var(--accent-rgb)); stop-opacity: 0; }
+.ud-svg-halo { @apply fill-accent/15; }
+.ud-svg-dot { @apply fill-fg stroke-accent [stroke-width:2]; }
+.ud-svg-end { @apply fill-accent; }
+.ud-line { @apply fill-none [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2.5]; }
+.ud-line[data-cat="bullet"] { @apply stroke-warning; }
+.ud-line[data-cat="blitz"] { @apply stroke-accent; }
+.ud-line[data-cat="rapid"] { @apply stroke-success; }
+.ud-line[data-cat="classical"] { @apply stroke-accent-2; }
+.ud-pt[data-cat="bullet"] { @apply fill-warning; }
+.ud-pt[data-cat="blitz"] { @apply fill-accent; }
+.ud-pt[data-cat="rapid"] { @apply fill-success; }
+.ud-pt[data-cat="classical"] { @apply fill-accent-2; }
+
+/* ── Monthly Focus ─────────────────────────────────────────────────────── */
+.ui-card.ud-mf { @apply flex flex-col gap-3 p-3.5 tablet:p-5; }
+.ud-mf-official { @apply flex flex-col gap-2; }
+.ud-mf-tag {
+  @apply inline-flex w-fit items-center gap-1 rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5
+         text-caption font-bold text-warning;
+}
+.ud-mf-name { @apply m-0 text-body font-bold text-fg; }
+.ud-mf-stats { @apply grid grid-cols-2 gap-2 tablet:grid-cols-3 desktop:grid-cols-5 tablet:gap-3; }
+.ud-mf-stat { @apply flex min-w-0 flex-col items-center gap-1 rounded-lg border border-edge bg-raised/40 px-2 py-3 text-center; }
+.ud-mf-stat:last-child:nth-child(odd) { @apply max-tablet:col-span-2; }
+.ud-mf-stat-icon { @apply text-[20px] leading-none; }
+.ud-mf-stat-val { @apply max-w-full truncate text-subheading font-extrabold tabular-nums text-fg; }
+.ud-mf-stat-label { @apply text-[11px] font-semibold uppercase tracking-[0.05em] text-fg-subtle; }
+
+.ud-table { @apply w-full min-w-[520px] border-collapse text-left text-small; }
+.ud-table th {
+  @apply border-b border-edge bg-raised/50 px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.05em] whitespace-nowrap text-fg-subtle;
+}
+.ud-table td { @apply border-b border-edge/60 px-3 py-2.5 align-middle text-fg-muted; }
+.ud-table tbody tr:last-child td { @apply border-b-0; }
+.ud-table .ud-num { @apply text-right tabular-nums whitespace-nowrap; }
+.ud-table .ud-strong { @apply font-bold text-fg; }
+.ud-table-card { @apply overflow-hidden rounded-xl border border-edge; }
+.ud-mf-link { @apply inline-flex min-w-0 flex-wrap items-baseline gap-x-1.5 font-semibold text-fg no-underline hover:text-accent max-tablet:min-w-44; }
+.ud-mf-creator { @apply text-caption font-normal text-fg-subtle; }
+
+/* ── Achievements ──────────────────────────────────────────────────────── */
+.ui-card.ud-badges { @apply flex flex-col gap-3 p-3.5 tablet:p-5; }
+.ud-badges-tools { @apply flex items-center gap-2; }
+.ud-count { @apply rounded-full border border-edge bg-raised/60 px-2.5 py-1 text-caption font-bold tabular-nums text-fg-muted; }
+.ud-badge-grid { @apply grid grid-cols-3 gap-2 tablet:grid-cols-6 tablet:gap-3; }
+.ud-badge { @apply flex min-w-0 flex-col items-center gap-1 rounded-xl border border-edge bg-raised/40 px-2 py-3 text-center; }
+.ud-badge[data-earned="false"] { @apply opacity-45 grayscale; }
+.ud-badge-emoji { @apply text-[28px] leading-none; }
+.ud-badge-name { @apply max-w-full truncate text-caption font-bold text-fg; }
+.ud-badge-status { @apply text-caption font-bold text-success; }
+.ud-badge[data-earned="false"] .ud-badge-status { @apply text-fg-subtle; }
+
+.ud-tracks { @apply flex flex-col gap-3; }
+.ud-track { @apply flex flex-col gap-2 tablet:flex-row tablet:items-center tablet:gap-4; }
+.ud-track-label { @apply flex w-40 shrink-0 items-center gap-2 text-small font-bold text-fg; }
+.ud-track-steps { @apply grid min-w-0 flex-1 grid-cols-[1fr_auto_1fr_auto_1fr] items-center gap-1.5 tablet:gap-2; }
+.ud-step {
+  @apply flex min-w-0 flex-col items-center gap-0.5 rounded-lg border border-edge bg-raised/30 px-1.5 py-2 text-center opacity-50;
+}
+.ud-step[data-state="earned"] { @apply opacity-100; }
+.ud-step[data-state="next"] { @apply border-dashed border-accent/50 opacity-90; }
+.ud-step[data-state="earned"][data-tier="starter"] { @apply border-success/40 bg-success/10; }
+.ud-step[data-state="earned"][data-tier="gold"] { @apply border-warning/40 bg-warning/10; }
+.ud-step[data-state="earned"][data-tier="plat"] { @apply border-accent-2/40 bg-accent-2/10; }
+.ud-step-emoji { @apply text-[22px] leading-none; }
+.ud-step-name { @apply max-w-full truncate text-caption font-bold text-fg; }
+.ud-step-status { @apply line-clamp-2 text-[11px] leading-tight text-fg-subtle; }
+.ud-step[data-state="earned"] .ud-step-status { @apply font-bold text-fg-muted; }
+.ud-step-link { @apply h-0.5 w-3 rounded-full bg-edge tablet:w-5; }
+.ud-step-link[data-filled="true"] { @apply bg-success; }
+
+/* ── Popups ────────────────────────────────────────────────────────────── */
+.ud-modal-back {
+  @apply fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-canvas/70 p-4 backdrop-blur-sm;
+}
+.ui-card.ud-modal {
+  @apply relative m-auto flex max-h-[calc(100dvh-32px)] w-full max-w-[400px] flex-col overflow-hidden p-0 shadow-pop
+         motion-safe:animate-[ud-pop_0.18s_ease-out];
+}
+.ui-card.ud-modal--wide { @apply max-w-[720px]; }
+.ui-card.ud-modal--center { @apply items-stretch text-center; }
+[data-theme="ronin"] .ui-card.ud-modal::after { @apply hidden; }
+.ud-modal-head { @apply flex items-center justify-between gap-3 border-b border-edge px-5 py-4; }
+.ud-modal-title { @apply m-0 text-subheading font-bold text-fg; }
+.ud-modal-x {
+  @apply m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-edge bg-transparent p-0
+         text-[18px] leading-none text-fg-muted transition-colors hover:border-edge-strong hover:text-fg;
+}
+.ud-modal-x--corner { @apply absolute top-3 right-3 z-10; }
+.ud-modal-body { @apply flex flex-col gap-3 overflow-y-auto p-5; }
+.ud-modal-actions { @apply flex flex-col gap-2; }
+.ud-modal-note { @apply m-0 border-t border-edge pt-3 text-caption text-fg-subtle; }
+.ud-modal-loading { @apply flex flex-col items-center gap-3 py-10 text-small text-fg-muted; }
+
+/* XP help rows */
+.ud-xp-rows { @apply m-0 flex list-none flex-col gap-2.5 p-0; }
+.ud-xp-row { @apply flex items-center gap-3 text-small; }
+.ud-xp-row-ic { @apply w-6 shrink-0 text-center text-body; }
+.ud-xp-row-text { @apply min-w-0 flex-1 text-fg-muted; }
+.ud-xp-row-xp { @apply shrink-0 font-extrabold text-accent; }
+
+/* Badge unlocked */
+.ud-unlock { @apply flex flex-col items-center gap-2 px-6 py-7 text-center; }
+.ud-unlock-sparkle { @apply text-[28px] leading-none; }
+.ud-unlock-congrats { @apply text-caption font-bold uppercase tracking-[0.1em] text-accent; }
+.ud-unlock-head { @apply m-0 text-heading font-extrabold text-fg; }
+.ud-unlock-emoji { @apply my-2 text-[64px] leading-none; }
+.ud-unlock-name { @apply text-subheading font-bold text-fg; }
+.ud-tier { @apply rounded-full border px-3 py-0.5 text-caption font-bold; }
+.ud-tier[data-tier="starter"] { @apply border-success/40 bg-success/10 text-success; }
+.ud-tier[data-tier="gold"] { @apply border-warning/40 bg-warning/10 text-warning; }
+.ud-tier[data-tier="plat"] { @apply border-accent-2/40 bg-accent-2/10 text-accent-2; }
+.ud-unlock-threshold { @apply text-small text-fg-muted; }
+.ud-unlock-more { @apply text-caption font-semibold text-fg-subtle; }
+.ud-unlock .ui-btn { @apply mt-3; }
+
+/* Race stats by topic */
+.ud-topic { @apply flex items-center gap-2.5 font-semibold text-fg; }
+.ud-topic-ic { @apply w-5 shrink-0 text-center; }
+.ud-score { @apply font-extrabold tabular-nums text-fg; }
+
+/* Streak reward + reminder */
+.ud-streak { @apply flex flex-col items-stretch gap-3 px-5 pt-7 pb-5 text-center tablet:px-6; }
+.ud-streak-flame { @apply text-[44px] leading-none; }
+.ud-streak-title { @apply m-0 text-heading font-extrabold text-fg; }
+.ud-streak-title--sm { @apply text-subheading leading-snug; }
+.ud-streak-body { @apply m-0 text-small leading-relaxed text-fg-muted; }
+.ud-streak-body[data-tone="danger"] { @apply text-danger; }
+.ud-streak-quiet { @apply m-0 text-caption leading-relaxed text-fg-subtle; }
+.ud-cost {
+  @apply flex items-baseline justify-between gap-3 rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-small text-fg;
+}
+.ud-cost[data-short="true"] { @apply border-warning/30 bg-warning/10 text-warning; }
+.ud-cost-bal { @apply text-caption text-fg-muted; }
+.ud-streak .ui-alert { @apply text-left; }
+.ud-streak-row { @apply flex items-center justify-center gap-2; }
+.ud-streak-row .ud-streak-flame { @apply text-[24px]; }
+.ud-streak-day { @apply text-[30px] font-extrabold leading-none tabular-nums text-accent; }
+.ud-dots { @apply ml-1 flex gap-1.5; }
+.ud-dot { @apply size-2 rounded-full bg-edge-strong; }
+.ud-dot[data-on="true"] { @apply bg-accent; }
+.ud-today-head { @apply text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle; }
+.ud-today-grid { @apply grid grid-cols-3 gap-2; }
+.ud-today-item {
+  @apply flex flex-col items-center gap-0.5 rounded-lg border border-edge bg-raised/40 px-1 py-2.5 text-fg no-underline
+         transition-colors hover:border-edge-strong;
+}
+.ud-today-item[data-done="true"] { @apply border-success/50 text-success; }
+.ud-today-ic { @apply text-[18px] leading-tight; }
+.ud-today-count { @apply text-body font-extrabold tabular-nums; }
+.ud-today-label { @apply text-caption text-fg-muted; }
+.ud-streak-foot { @apply m-0 text-caption text-warning; }
+
+/* ── Dock (portalled to <body>) ────────────────────────────────────────── */
+.ud-dock {
+  @apply fixed bottom-4 left-1/2 z-[900] flex -translate-x-1/2 items-center gap-1 rounded-2xl border border-edge-strong bg-panel/90 p-1.5
+         shadow-pop backdrop-blur-md
+         max-tablet:right-2.5 max-tablet:bottom-2.5 max-tablet:left-2.5 max-tablet:translate-x-0 max-tablet:justify-between max-tablet:gap-0.5;
+}
+.ud-dock-btn {
+  @apply relative m-0 flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-0 bg-transparent px-3.5 py-2
+         text-small font-semibold text-fg-muted transition-colors hover:bg-raised hover:text-fg
+         max-tablet:min-w-0 max-tablet:flex-1 max-tablet:flex-col max-tablet:gap-0.5 max-tablet:px-1 max-tablet:py-1.5 max-tablet:text-[10.5px];
+}
+.ud-dock-btn[aria-current="page"] { @apply bg-accent text-on-accent hover:bg-accent hover:text-on-accent; }
+.ud-dock-btn:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+.ud-dock-ic { @apply text-[17px] leading-none; }
+.ud-dock-lb { @apply max-w-full truncate; }
+.ud-dock-btn[data-new="true"] { @apply motion-safe:animate-[ud-glow_2.2s_ease-in-out_infinite]; }
+.ud-dock-new {
+  @apply absolute -top-2 left-1/2 -translate-x-1/2 rounded-full bg-warning px-1.5 py-px text-[8.5px] font-extrabold tracking-[0.06em] text-on-accent;
+}
+/* The app-wide Schedule button sits bottom-right: lift it above a full-width dock */
+@media (max-width: 760px) {
+  body.has-dash-dock .schedule-fab { bottom: 92px !important; right: 12px !important; }
+}
+
+/* ── Trend cards (Stats view) ──────────────────────────────────────────── */
+.ui-card.ud-chart { @apply flex flex-col gap-3 p-3.5 tablet:p-5; }
+.ud-chart-title { @apply m-0 mt-1 text-subheading font-bold text-fg tablet:text-heading; }
+.ud-chart-tools { @apply flex flex-wrap items-center gap-2; }
+.ud-facts { @apply grid grid-cols-2 gap-2 tablet:grid-cols-4 tablet:gap-3; }
+.ud-facts--3 { @apply grid-cols-3 tablet:grid-cols-3; }
+.ud-fact { @apply flex min-w-0 flex-col gap-1 rounded-lg border border-edge bg-raised/40 px-3 py-2.5; }
+.ud-fact-label { @apply truncate text-caption font-semibold uppercase tracking-[0.05em] text-fg-subtle; }
+.ud-fact-val { @apply text-subheading font-extrabold tabular-nums text-fg tablet:text-heading; }
+.ud-fact-extra { @apply ml-1 text-caption font-bold; }
+.ud-fact-extra[data-dir="up"] { @apply text-success; }
+.ud-fact-extra[data-dir="down"] { @apply text-danger; }
+.ud-legend { @apply flex flex-wrap gap-x-4 gap-y-1.5 text-small text-fg-muted; }
+.ud-legend-item { @apply inline-flex items-center gap-1.5; }
+.ud-legend-item b { @apply font-bold text-fg; }
+.ud-legend-dot { @apply inline-block size-2.5 rounded-sm; }
+.ud-legend-dot[data-cat="bullet"] { @apply bg-warning; }
+.ud-legend-dot[data-cat="blitz"] { @apply bg-accent; }
+.ud-legend-dot[data-cat="rapid"] { @apply bg-success; }
+.ud-legend-dot[data-cat="classical"] { @apply bg-accent-2; }
+.ud-chart-svg { @apply block w-full; }
+.ud-chart-empty { @apply rounded-lg border border-dashed border-edge px-4 py-8 text-center text-small text-fg-subtle; }
+
+/* Public profile: puzzle stats | tournament stats */
+.ui-card.ud-pstats { @apply grid grid-cols-1 overflow-hidden p-0 desktop:grid-cols-2; }
+.ud-pstats-sec { @apply flex min-w-0 flex-col gap-3 p-3.5 tablet:p-5; }
+.ud-pstats-sec + .ud-pstats-sec { @apply border-t border-edge desktop:border-t-0 desktop:border-l; }
+.ud-pstats-head { @apply flex flex-wrap items-center justify-between gap-2; }
+.ud-ring-row { @apply flex flex-col items-center gap-4 tablet:flex-row; }
+.ud-ring { @apply relative size-[150px] shrink-0; }
+.ud-ring svg { @apply size-full -rotate-90; }
+.ud-ring-track { @apply fill-none stroke-edge [stroke-width:11]; }
+.ud-ring-bar { @apply fill-none stroke-success [stroke-linecap:round] [stroke-width:11] transition-[stroke-dashoffset] duration-500; }
+.ud-ring-center { @apply absolute inset-0 flex flex-col items-center justify-center gap-0.5; }
+.ud-ring-val { @apply text-[32px] font-black leading-none tabular-nums text-fg; }
+.ud-ring-label { @apply text-[10px] font-semibold uppercase tracking-[0.05em] text-fg-subtle; }
+.ud-ring-pct { @apply text-caption font-bold text-success; }
+.ud-prows { @apply flex w-full min-w-0 flex-1 flex-col gap-2; }
+.ud-prow { @apply grid grid-cols-[minmax(0,7.5rem)_auto_minmax(0,1fr)] items-center gap-x-3; }
+.ud-prow-label { @apply truncate text-caption font-semibold uppercase tracking-[0.04em] text-fg-subtle; }
+.ud-prow-val { @apply text-body font-extrabold tabular-nums text-fg; }
+.ud-spark { @apply block h-[22px] w-full; }
+.ud-spark path { @apply fill-none stroke-accent [stroke-linecap:round] [stroke-linejoin:round] [stroke-width:2]; }
+.ud-arena-rows { @apply flex flex-col gap-2; }
+.ud-arena-row { @apply flex items-center gap-3 rounded-lg border border-edge bg-raised/40 px-3 py-2.5; }
+.ud-arena-ic { @apply text-[18px] leading-none; }
+.ud-arena-label { @apply min-w-0 flex-1 text-caption font-semibold uppercase tracking-[0.04em] text-fg-subtle; }
+.ud-arena-val { @apply text-subheading font-extrabold tabular-nums text-fg; }
+
+/* ── Activity view: day-by-day table (components/dashboard/ActivityTab) ── */
+.ud-feed { @apply flex flex-col gap-3; }
+.ud-feed-ratings { @apply grid grid-cols-2 gap-2 tablet:grid-cols-5 tablet:gap-3; }
+.ud-feed-rating { @apply flex min-w-0 flex-col gap-1 rounded-xl border border-edge bg-panel px-3 py-2.5; }
+.ud-feed-rating:first-child { @apply max-tablet:col-span-2; }
+.ud-feed-rating-label { @apply truncate text-caption font-semibold uppercase tracking-[0.05em] text-fg-subtle; }
+.ud-feed-rating-val { @apply text-subheading font-extrabold tabular-nums text-fg tablet:text-heading; }
+.ud-feed-table { @apply w-full border-collapse text-left text-caption tablet:min-w-[640px] tablet:text-small; }
+.ud-feed-table th {
+  @apply border-b border-edge bg-raised/50 px-3 py-2.5 text-caption font-semibold uppercase tracking-[0.05em] whitespace-nowrap text-fg-subtle;
+}
+.ud-feed-table td { @apply border-b border-edge/50 px-2 py-2.5 align-top text-fg-muted tablet:px-3; }
+.ud-feed-table th { @apply max-tablet:px-2; }
+.ud-feed-table tbody:last-child tr:last-child td { @apply border-b-0; }
+.ud-feed-table tbody + tbody tr:first-child td { @apply border-t border-t-edge; }
+.ud-feed-table .ud-num { @apply text-right tabular-nums whitespace-nowrap; }
+.ud-feed-date { @apply w-14 font-bold text-fg tablet:w-auto tablet:whitespace-nowrap; }
+.ud-feed-what { @apply flex items-start gap-2 text-fg; }
+.ud-feed-ic { @apply w-5 shrink-0 text-center; }
+.ud-n { @apply font-bold text-fg-muted; }
+.ud-n[data-kind="good"] { @apply text-success; }
+.ud-n[data-kind="bad"] { @apply text-danger; }
+.ud-n[data-kind="draw"] { @apply text-fg; }
+.ud-n-word { @apply font-normal text-fg-subtle max-tablet:hidden; }
+.ud-none { @apply text-fg-subtle; }
+.ud-rc { @apply inline-flex flex-col items-end gap-0.5; }
+.ud-rc-net { @apply font-extrabold; }
+.ud-rc-net[data-dir="up"] { @apply text-success; }
+.ud-rc-net[data-dir="down"] { @apply text-danger; }
+.ud-rc-split { @apply flex gap-2 text-caption max-tablet:hidden; }
+.ud-up { @apply text-success; }
+.ud-down { @apply text-danger; }
+.ud-h-short { @apply tablet:hidden; }
+.ud-h-long { @apply max-tablet:hidden; }
+.ud-more { @apply self-center; }
+
+/* ── Activity view: every game (components/dashboard/AllGamesTab) ──────── */
+.ud-g { @apply flex flex-col gap-3; }
+.ud-g-summary { @apply grid grid-cols-1 gap-2 tablet:grid-cols-2 desktop:grid-cols-4 tablet:gap-3; }
+.ud-g-sum { @apply flex flex-col gap-2 rounded-xl border border-edge bg-panel px-3 py-3; }
+.ud-g-sum-head { @apply flex items-baseline justify-between gap-2; }
+.ud-g-sum-label { @apply truncate text-small font-semibold text-fg-muted; }
+.ud-g-sum-n { @apply text-subheading font-extrabold tabular-nums text-fg; }
+.ud-g-sum-unit { @apply text-caption font-normal text-fg-subtle; }
+.ud-g-bar { @apply flex h-1.5 overflow-hidden rounded-full bg-raised; }
+.ud-g-bar > span { @apply h-full w-(--w,0%); }
+.ud-g-bar > [data-r="w"] { @apply bg-success; }
+.ud-g-bar > [data-r="d"] { @apply bg-fg-subtle; }
+.ud-g-bar > [data-r="l"] { @apply bg-danger; }
+.ud-g-wdl { @apply flex gap-3 text-caption font-bold; }
+.ud-g-wdl [data-r="w"] { @apply text-success; }
+.ud-g-wdl [data-r="d"] { @apply text-fg-muted; }
+.ud-g-wdl [data-r="l"] { @apply text-danger; }
+
+.ud-g-filters { @apply flex flex-col gap-3; }
+.ud-g-chips { @apply flex flex-wrap gap-2; }
+.ud-g-chip {
+  @apply m-0 inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border border-edge bg-panel px-3 py-1
+         text-small font-semibold text-fg-muted transition-colors hover:border-edge-strong hover:text-fg;
+}
+.ud-g-chip[aria-pressed="true"] { @apply border-accent bg-accent/15 text-accent; }
+.ud-g-chip-count { @apply rounded-full bg-raised px-1.5 text-caption tabular-nums text-fg-subtle; }
+.ud-g-chip[aria-pressed="true"] .ud-g-chip-count { @apply bg-accent/20 text-accent; }
+.ud-g-row-tools { @apply grid grid-cols-2 gap-2 tablet:flex tablet:flex-wrap tablet:items-center; }
+.ud-g-row-tools .ui-select { @apply tablet:w-auto; }
+.ud-g-search { @apply col-span-2 tablet:w-56 tablet:flex-1; }
+.ud-g-row-tools .ui-btn { @apply col-span-2 tablet:col-span-1; }
+.ud-g-total { @apply m-0 text-caption text-fg-subtle; }
+.ud-g-list { @apply flex flex-col gap-3; }
+.ud-g-game {
+  @apply flex gap-3 rounded-xl border border-edge border-l-4 bg-panel p-3 text-fg no-underline transition-colors
+         hover:border-edge-strong tablet:gap-4 tablet:p-4;
+}
+.ud-g-game[data-outcome="win"] { @apply border-l-success; }
+.ud-g-game[data-outcome="loss"] { @apply border-l-danger; }
+.ud-g-game[data-outcome="draw"] { @apply border-l-fg-subtle; }
+.ud-board { @apply shrink-0 overflow-hidden rounded-md; }
+.ud-g-info { @apply flex min-w-0 flex-1 flex-col gap-1.5; }
+.ud-g-top { @apply flex flex-wrap items-center gap-x-2 gap-y-0.5 text-caption text-fg-muted; }
+.ud-g-type { @apply font-bold text-fg; }
+.ud-g-when { @apply ml-auto text-fg-subtle; }
+.ud-g-players { @apply flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-small font-semibold text-fg tablet:text-body; }
+.ud-g-p { @apply inline-flex min-w-0 max-w-full items-center gap-1.5; }
+.ud-g-pname { @apply truncate; }
+.ud-g-prating { @apply font-normal text-fg-subtle; }
+.ud-g-dot { @apply size-2.5 shrink-0 rounded-full border border-edge-strong; }
+.ud-g-dot[data-color="white"] { @apply bg-white; }
+.ud-g-dot[data-color="black"] { @apply bg-black; }
+.ud-g-vs { @apply text-caption font-normal text-fg-subtle; }
+.ud-g-opening { @apply flex min-w-0 flex-wrap items-center gap-2 text-caption text-fg-muted tablet:text-small; }
+.ud-g-side { @apply rounded-full border border-edge px-2 py-0.5 text-caption font-semibold text-fg-muted; }
+.ud-g-open { @apply min-w-0 truncate; }
+.ud-g-eco { @apply mr-1.5 font-bold text-fg; }
+.ud-g-sub { @apply text-caption text-fg-subtle; }
+.ud-g-bottom { @apply mt-auto flex flex-wrap items-center gap-x-3 gap-y-0.5 text-caption tablet:text-small; }
+.ud-g-outcome { @apply font-extrabold; }
+.ud-g-outcome[data-outcome="win"] { @apply text-success; }
+.ud-g-outcome[data-outcome="loss"] { @apply text-danger; }
+.ud-g-outcome[data-outcome="draw"] { @apply text-fg; }
+.ud-g-score { @apply font-bold text-fg; }
+.ud-g-reason { @apply text-fg-muted; }
+.ud-g-rc[data-dir="up"] { @apply font-bold text-success; }
+.ud-g-rc[data-dir="down"] { @apply font-bold text-danger; }
+.ud-g-plies { @apply ml-auto text-fg-subtle; }
+
+/* ── Motion: makes the dashboard feel alive (all skipped for reduced motion) ── */
+/* Cards rise in one after another */
+.ud-wrap > :nth-child(2), .ud-home > :nth-child(1) { animation-delay: 60ms; }
+.ud-home > :nth-child(2) { animation-delay: 120ms; }
+.ud-home > :nth-child(3) { animation-delay: 180ms; }
+.ud-home > :nth-child(4) { animation-delay: 240ms; }
+.ud-home > :nth-child(5) { animation-delay: 300ms; }
+.ud-home > :nth-child(n+6) { animation-delay: 360ms; }
+
+/* Trophies bob gently, each a beat apart; the crown sways */
+.ud-trophy-img { @apply transition-transform duration-200 motion-safe:animate-[ud-float_3.2s_ease-in-out_infinite] hover:scale-110; }
+.ud-trophy:nth-child(2) .ud-trophy-img { animation-delay: -0.8s; }
+.ud-trophy:nth-child(3) .ud-trophy-img { animation-delay: -1.6s; }
+.ud-trophy-group:nth-child(n+2) .ud-trophy-img { animation-delay: -2.4s; }
+.ud-crown-icon { @apply inline-block motion-safe:animate-[ud-float_2.6s_ease-in-out_infinite]; }
+
+/* Ratings: icon hops on hover */
+.ud-rating { @apply transition-colors hover:bg-raised/40; }
+.ud-rating-icon { @apply inline-block; }
+.ud-rating:hover .ud-rating-icon { @apply motion-safe:animate-[ud-bounce_0.5s_ease-out]; }
+
+/* Streak flame flickers */
+.ud-flame { @apply inline-block origin-bottom motion-safe:animate-[ud-flicker_1.6s_ease-in-out_infinite]; }
+
+/* XP: the purse gives a little shake now and then; a shine sweeps the card on hover */
+.ud-xp { @apply relative overflow-hidden; }
+.ud-xp-icon { @apply inline-block origin-bottom motion-safe:animate-[ud-wobble_5s_ease-in-out_infinite]; }
+.ud-xp::after, .ud-race-row::after {
+  @apply pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[120%] content-['']
+         bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.10),transparent)];
+}
+.ud-xp:hover::after, .ud-race-row:hover::after { @apply motion-safe:animate-[ud-shine_0.9s_ease-out]; }
+.ud-race-row { @apply relative overflow-hidden; }
+.ud-race-icon { @apply inline-block transition-transform duration-200; }
+.ud-race-row:hover .ud-race-icon { @apply scale-115 -rotate-6; }
+.ud-race-go { @apply transition-transform duration-200; }
+.ud-race-row:hover .ud-race-go { @apply translate-x-1 text-accent; }
+
+/* Practice chart: the line draws itself, the fill fades in, dots pop after */
+.ud-svg-line[pathLength] { stroke-dasharray: 1; @apply motion-safe:animate-[ud-draw_1.1s_ease-out_0.25s_both]; }
+.ud-svg-area { @apply motion-safe:animate-[ud-fade_0.9s_ease-out_0.6s_both]; }
+.ud-svg-dot, .ud-svg-halo { @apply motion-safe:animate-[ud-fade_0.4s_ease-out_1.1s_both]; }
+
+/* Achievements: earned badges pop in one by one, lift on hover */
+.ud-badge { @apply transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-accent/40; }
+.ud-badge[data-earned="true"] { @apply motion-safe:animate-[ud-badge-in_0.5s_ease-out_both]; }
+.ud-badge:nth-child(2) { animation-delay: 80ms; }
+.ud-badge:nth-child(3) { animation-delay: 160ms; }
+.ud-badge:nth-child(4) { animation-delay: 240ms; }
+.ud-badge:nth-child(5) { animation-delay: 320ms; }
+.ud-badge:nth-child(n+6) { animation-delay: 400ms; }
+.ud-badge-emoji { @apply inline-block transition-transform duration-200; }
+.ud-badge[data-earned="true"]:hover .ud-badge-emoji { @apply scale-125 rotate-6; }
+
+/* Monthly Focus stat tiles lift on hover */
+.ud-mf-stats > * { @apply transition-transform duration-200 hover:-translate-y-0.5; }
+
+/* Dock: icons hop on hover */
+.ud-dock-ic { @apply inline-block; }
+.ud-dock-btn:hover .ud-dock-ic { @apply motion-safe:animate-[ud-bounce_0.5s_ease-out]; }
+

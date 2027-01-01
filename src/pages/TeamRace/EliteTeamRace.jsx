@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
-import './EliteTeamRace.css';
+import '../../css/team-race.css';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 const EliteTeamRace = () => {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   const [races, setRaces] = useState([]);
   const [topics, setTopics] = useState([]);
@@ -83,147 +85,123 @@ const EliteTeamRace = () => {
     }
   };
 
-  const statusClass = (s) => ({ created: 'created', waiting: 'waiting', running: 'running', finished: 'finished' }[s] || 'created');
+  const STATE = { waiting: 'soon', running: 'live' };
+  const setNum = (key, fallback) => (e) => setNewRace({ ...newRace, [key]: parseInt(e.target.value) || fallback });
 
-  if (loading) return <div className="elite-tr-root" style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'60vh' }}><span style={{ color:'var(--color-text-muted)' }}>{tr("Loading…")}</span></div>;
+  if (loading) {
+    return (
+      <div className="ui-page tmr-page tmr-page--bare">
+        <div className="tmr-wrap"><div className="ui-card tmr-state"><div className="tmr-spinner" aria-hidden="true" /><p>{tr("Loading…")}</p></div></div>
+      </div>
+    );
+  }
 
   return (
-    <div className="elite-tr-root">
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap">
+        <button type="button" onClick={() => navigate('/team-race')} className="ui-btn ui-btn-ghost ui-btn-sm tmr-back">{tr("← Back")}</button>
 
-      {/* ── Header ── */}
-      <div className="elite-tr-header">
-        <div>
-          <h1>{tr("💎 Elite Team Races")}</h1>
-          <p className="elite-tr-header-sub">{tr("Create and manage team race events for your community")}</p>
-        </div>
-        <div className="elite-tr-header-actions">
-          <button onClick={() => setShowCreateModal(true)} className="btn-elite-primary">
-            {tr("➕ Create Race")}
-          </button>
-          <button onClick={() => navigate('/team-race')} className="btn-elite-back">
-            {tr("← Back")}
-          </button>
-        </div>
-      </div>
-
-      {/* ── Race list ── */}
-      <div className="elite-tr-list">
-        {races.length === 0 ? (
-          <div className="elite-tr-empty">{tr("No races yet. Click")} <strong>{tr("Create Race")}</strong> {tr("to get started.")}</div>
-        ) : races.map(race => (
-          <div key={race._id} className="elite-race-card">
-            <div className="elite-race-card-top">
-              <h3>{race.raceName}</h3>
-              <span className={`elite-status-badge ${statusClass(race.status)}`}>
-                {race.status}
-              </span>
-            </div>
-
-            <div className="elite-race-meta">
-              <div className="elite-race-meta-item"><strong>{tr("Topic:")}</strong> {race.topic}</div>
-              <div className="elite-race-meta-item"><strong>{tr("Duration:")}</strong> {Math.floor(race.duration / 60)} {tr("min")}</div>
-              <div className="elite-race-meta-item"><strong>{tr("Points:")}</strong> {race.pointsPerPuzzle}{tr("/puzzle")}</div>
-              <div className="elite-race-meta-item">
-                <strong>{tr("Puzzles:")}</strong>{' '}
-                {race.positionPuzzleCounts && Object.keys(race.positionPuzzleCounts).length > 0
-                  ? Object.entries(race.positionPuzzleCounts).map(([p, c]) => tr("Pos {p}: {c}", { p: p, c: c })).join(', ')
-                  : tr("{puzzlesPerPosition} per position", { puzzlesPerPosition: race.puzzlesPerPosition })}
-              </div>
-              <div className="elite-race-meta-item"><strong>{tr("Created:")}</strong> {new Date(race.createdAt).toLocaleDateString()}</div>
-              {race.scheduledStartTime && (
-                <div className="elite-race-meta-item">
-                  <strong>{tr("Scheduled:")}</strong>{' '}
-                  {new Date(race.scheduledStartTime).toLocaleString()}
-                </div>
-              )}
-            </div>
-
-            <div className="elite-race-card-actions">
-              <button onClick={() => navigate(`/elite/team-race/${race._id}`)} className="btn-elite-secondary">
-                {tr("⚙️ Manage Teams")}
-              </button>
-              <button
-                onClick={() => handleDeleteRace(race._id)}
-                className="btn-elite-danger"
-                disabled={race.status === 'running'}
-              >
-                {tr("🗑️ Delete")}
-              </button>
-            </div>
+        <header className="tmr-head-row">
+          <div className="tmr-head">
+            <h1 className="tmr-title">{tr("💎 Elite Team Races")}</h1>
+            <p className="tmr-sub">{tr("Create and manage team race events for your community")}</p>
           </div>
-        ))}
+          <button type="button" onClick={() => setShowCreateModal(true)} className="ui-btn ui-btn-primary">{tr("➕ Create Race")}</button>
+        </header>
+
+        {races.length === 0 ? (
+          <div className="ui-card tmr-state">
+            <div className="tmr-state-icon" aria-hidden="true">🏁</div>
+            <p>{tr("No races yet. Click")} <strong>{tr("Create Race")}</strong> {tr("to get started.")}</p>
+          </div>
+        ) : (
+          <div className="tmr-admin-list">
+            {races.map(race => (
+              <div key={race._id} className="ui-card tmr-admin-race">
+                <div className="tmr-admin-race-head">
+                  <h3 className="tmr-race-name">{race.raceName}</h3>
+                  <span className="tmr-status" data-state={STATE[race.status]}>
+                    {race.status === 'running' && <span className="tmr-live-dot" aria-hidden="true" />}{race.status}
+                  </span>
+                </div>
+                <dl className="tmr-facts">
+                  <div className="tmr-fact"><dt>{tr("Topic:")}</dt><dd>{getTopicTitle(race.topic)}</dd></div>
+                  <div className="tmr-fact"><dt>{tr("Duration:")}</dt><dd>{Math.floor(race.duration / 60)} {tr("min")}</dd></div>
+                  <div className="tmr-fact"><dt>{tr("Points:")}</dt><dd>{race.pointsPerPuzzle}{tr("/puzzle")}</dd></div>
+                  <div className="tmr-fact"><dt>{tr("Puzzles:")}</dt><dd>
+                    {race.positionPuzzleCounts && Object.keys(race.positionPuzzleCounts).length > 0
+                      ? Object.entries(race.positionPuzzleCounts).map(([p, c]) => tr("Pos {p}: {c}", { p: p, c: c })).join(', ')
+                      : tr("{puzzlesPerPosition} per position", { puzzlesPerPosition: race.puzzlesPerPosition })}
+                  </dd></div>
+                  <div className="tmr-fact"><dt>{tr("Created:")}</dt><dd>{new Date(race.createdAt).toLocaleDateString()}</dd></div>
+                  {race.scheduledStartTime && (
+                    <div className="tmr-fact"><dt>{tr("Scheduled:")}</dt><dd>{new Date(race.scheduledStartTime).toLocaleString()}</dd></div>
+                  )}
+                </dl>
+                <div className="tmr-btn-row tmr-admin-actions">
+                  <button type="button" onClick={() => navigate(`/elite/team-race/${race._id}`)} className="ui-btn ui-btn-primary ui-btn-sm">{tr("⚙️ Manage Teams")}</button>
+                  <button type="button" onClick={() => handleDeleteRace(race._id)} className="ui-btn ui-btn-danger ui-btn-sm" disabled={race.status === 'running'}>{tr("🗑️ Delete")}</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
-      {/* ── Create Race Modal ── */}
+
       {showCreateModal && (
-        <div className="elite-modal-overlay" onClick={() => setShowCreateModal(false)}>
-          <div className="elite-modal" onClick={e => e.stopPropagation()}>
-            <h2>{tr("✨ Create Team Race")}</h2>
-            <form onSubmit={handleCreateRace}>
-              <div className="elite-form-group">
-                <label>{tr("Race Name *")}</label>
-                <input
-                  type="text" required placeholder={tr("e.g., Friday Night Blitz")}
-                  value={newRace.raceName}
-                  onChange={e => setNewRace({ ...newRace, raceName: e.target.value })}
-                />
+        <div className="tmr-modal-back" role="presentation" onClick={() => setShowCreateModal(false)}>
+          <div className="ui-card tmr-modal" role="dialog" aria-modal="true" aria-labelledby="tmr-ecreate-title" onClick={e => e.stopPropagation()}>
+            <div className="tmr-modal-head">
+              <h2 id="tmr-ecreate-title" className="tmr-h2">{tr("✨ Create Team Race")}</h2>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm tmr-modal-x" aria-label={tr("Cancel")} onClick={() => setShowCreateModal(false)}>✕</button>
+            </div>
+            <form className="tmr-form" onSubmit={handleCreateRace}>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-ename">{tr("Race Name *")}</label>
+                <input id="tmr-ename" type="text" className="ui-input" required placeholder={tr("e.g., Friday Night Blitz")}
+                  value={newRace.raceName} onChange={e => setNewRace({ ...newRace, raceName: e.target.value })} />
               </div>
-              <div className="elite-form-group">
-                <label>{tr("Duration (seconds) *")}</label>
-                <input
-                  type="number" required min="60" placeholder="600"
-                  value={newRace.duration}
-                  onChange={e => setNewRace({ ...newRace, duration: parseInt(e.target.value) })}
-                />
-                <small>{Math.floor(newRace.duration / 60)} {tr("minutes")}</small>
+              <div className="tmr-form-row">
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="tmr-edur">{tr("Duration (seconds) *")}</label>
+                  <input id="tmr-edur" type="number" className="ui-input" required min="60" placeholder="600" value={newRace.duration} onChange={setNum('duration', 600)} />
+                  <p className="ui-hint">{Math.floor(newRace.duration / 60)} {tr("minutes")}</p>
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor="tmr-epts">{tr("Points Per Puzzle *")}</label>
+                  <input id="tmr-epts" type="number" className="ui-input" required min="1" placeholder="10" value={newRace.pointsPerPuzzle} onChange={setNum('pointsPerPuzzle', 10)} />
+                </div>
               </div>
-              <div className="elite-form-group">
-                <label>{tr("Topic *")}</label>
-                <select
-                  required disabled={topics.length === 0}
-                  value={newRace.topic}
-                  onChange={e => setNewRace({ ...newRace, topic: e.target.value })}
-                >
-                  <option value="">{topics.length === 0 ? 'No topics found' : 'Select Topic'}</option>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-etopic">{tr("Topic *")}</label>
+                <select id="tmr-etopic" className="ui-select" required disabled={topics.length === 0}
+                  value={newRace.topic} onChange={e => setNewRace({ ...newRace, topic: e.target.value })}>
+                  <option value="">{topics.length === 0 ? tr('No topics found') : tr('Select Topic')}</option>
                   {topics.map(t => (
                     <option key={t.id} value={t.id}>{t.icon} {t.title} ({t.puzzleCount} {tr("puzzles)")}</option>
                   ))}
                 </select>
               </div>
-              <div className="elite-form-group">
-                <label>{tr("Points Per Puzzle *")}</label>
-                <input
-                  type="number" required min="1" placeholder="10"
-                  value={newRace.pointsPerPuzzle}
-                  onChange={e => setNewRace({ ...newRace, pointsPerPuzzle: parseInt(e.target.value) })}
-                />
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-eppp">{tr("Puzzles per Position *")}</label>
+                <input id="tmr-eppp" type="number" className="ui-input" required min="1" max="10000" placeholder="500"
+                  value={newRace.puzzlesPerPosition} onChange={setNum('puzzlesPerPosition', 500)} />
+                <p className="ui-hint">{tr("Each position gets this many unique puzzles")}</p>
               </div>
-              <div className="elite-form-group">
-                <label>{tr("Puzzles per Position *")}</label>
-                <input
-                  type="number" required min="1" max="10000" placeholder="500"
-                  value={newRace.puzzlesPerPosition}
-                  onChange={e => setNewRace({ ...newRace, puzzlesPerPosition: parseInt(e.target.value) })}
-                />
-                <small>{tr("Each position gets this many unique puzzles")}</small>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="tmr-ewhen">{tr("Scheduled Start Time (Optional)")}</label>
+                <input id="tmr-ewhen" type="datetime-local" className="ui-input" value={newRace.scheduledStartTime}
+                  onChange={e => setNewRace({ ...newRace, scheduledStartTime: e.target.value })} />
+                <p className="ui-hint">{tr("Race auto-starts at this time (your local time)")}</p>
               </div>
-              <div className="elite-form-group">
-                <label>{tr("Scheduled Start Time (Optional)")}</label>
-                <input
-                  type="datetime-local"
-                  value={newRace.scheduledStartTime}
-                  onChange={e => setNewRace({ ...newRace, scheduledStartTime: e.target.value })}
-                />
-                <small>{tr("Race auto-starts at this time (your local time)")}</small>
-              </div>
-              <div className="elite-modal-actions">
-                <button type="submit" className="btn-elite-primary">{tr("Create Race")}</button>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn-elite-back">{tr("Cancel")}</button>
+              <div className="tmr-btn-row tmr-modal-actions">
+                <button type="button" onClick={() => setShowCreateModal(false)} className="ui-btn ui-btn-ghost">{tr("Cancel")}</button>
+                <button type="submit" className="ui-btn ui-btn-primary">{tr("Create Race")}</button>
               </div>
             </form>
           </div>
         </div>
       )}
-
     </div>
   );
 };

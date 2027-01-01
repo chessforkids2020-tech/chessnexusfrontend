@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/arena-race.css';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 export default function ArenaJoin() {
+  useTopicTitles(); // re-render once topic titles load
   const [roomCode, setRoomCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -52,7 +54,7 @@ export default function ArenaJoin() {
     try {
       const response = await api.get('/api/arena/recent');
       setRecentRaces(response.data.races || []);
-    } catch (err) {
+    } catch {
       // silently ignore
     }
   };
@@ -79,8 +81,7 @@ export default function ArenaJoin() {
         } else {
           setJoinedRooms([]);
         }
-      } catch (err) {
-      } finally {
+      } catch { /* none to show */ } finally {
         setLoadingRooms(false);
       }
     };
@@ -119,7 +120,7 @@ export default function ArenaJoin() {
 
       if (expiredRoomIds.size > 0) {
         expiredRoomIds.forEach((roomId) => {
-          api.post('/api/arena/leave', { roomId }).catch((e) => {});
+          api.post('/api/arena/leave', { roomId }).catch(() => {});
         });
 
         setJoinedRooms(prev => prev.filter(r => !expiredRoomIds.has(r.roomId)));
@@ -220,754 +221,227 @@ export default function ArenaJoin() {
     return `${minutes}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Styles here are inline objects with no media queries, so nothing responded
-  // to screen size: the room grid's `minmax(280px, 1fr)` fits ONE column on a
-  // phone, turning each stat into a full-width band.
-  const [vw, setVw] = useState(
-    typeof document !== 'undefined'
-      ? (document.documentElement.clientWidth || window.innerWidth)
-      : 1280
-  );
-  useEffect(() => {
-    const onResize = () => setVw(document.documentElement.clientWidth || window.innerWidth);
-    onResize();
-    window.addEventListener('resize', onResize);
-    window.addEventListener('orientationchange', onResize);
-    return () => {
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('orientationchange', onResize);
-    };
-  }, []);
-  const isNarrow = vw <= 1024;
+  // Display name without the trailing date (e.g. "– 23 Jun 2026").
+  const cleanName = (name, topic) =>
+    (name || tr("{topic} Race", { topic })).replace(/\s*[–-]\s*\d{1,2}\s+\w+\s+\d{4}\s*$/, '').trim();
 
-  const styles = {
-    container: {
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-      background: 'var(--color-bg)',
-      minHeight: '100vh',
-      padding: '20px',
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    background: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'radial-gradient(circle at 20% 50%, var(--color-accent-2-a12) 0%, transparent 50%), radial-gradient(circle at 80% 80%, var(--color-accent-2-a15) 0%, transparent 50%)',
-      pointerEvents: 'none',
-      zIndex: 0,
-    },
-    content: {
-      maxWidth: '1400px',
-      margin: '0 auto',
-      position: 'relative',
-      zIndex: 1,
-    },
-    header: {
-      textAlign: 'center',
-      marginBottom: '40px',
-      padding: '32px 24px',
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(10px)',
-      boxShadow: '0 8px 32px var(--color-black-a50)',
-    },
-    title: {
-      fontSize: '48px',
-      fontWeight: '700',
-      margin: '0 0 12px 0',
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      WebkitBackgroundClip: 'text',
-      WebkitTextFillColor: 'transparent',
-      backgroundClip: 'text',
-    },
-    subtitle: {
-      fontSize: '16px',
-      margin: '0',
-      color: 'var(--color-text-muted)',
-      fontWeight: '400',
-    },
-    card: {
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(10px)',
-      padding: '20px',
-      boxShadow: '0 8px 32px var(--color-black-a50)',
-      marginBottom: '16px',
-    },
-    sectionTitle: {
-      fontSize: isNarrow ? '17px' : '24px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-      marginBottom: '2px',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '12px',
-    },
-    roomCard: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-xl)',
-      padding: isNarrow ? '12px' : '24px',
-      marginBottom: '20px',
-      transition: 'all 0.3s ease',
-    },
-    roomHeader: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '16px',
-      marginBottom: '20px',
-      paddingBottom: '16px',
-      borderBottom: '1px solid var(--color-white-a04)',
-    },
-    roomCode: {
-      fontSize: isNarrow ? '19px' : '28px',
-      fontWeight: '700',
-      color: 'var(--color-accent)',
-      fontFamily: 'monospace',
-      letterSpacing: isNarrow ? '1.5px' : '3px',
-    },
-    roomGrid: {
-      display: 'grid',
-      // Two per row on a phone; auto-fit keeps the desktop behaviour.
-      gridTemplateColumns: isNarrow ? '1fr 1fr' : 'repeat(auto-fit, minmax(280px, 1fr))',
-      gap: isNarrow ? '8px' : '20px',
-      marginBottom: '24px',
-    },
-    statBox: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-lg)',
-      padding: isNarrow ? '9px 10px' : '16px',
-      minWidth: 0,
-    },
-    statLabel: {
-      fontSize: isNarrow ? '9.5px' : '11px',
-      color: 'var(--color-text-muted)',
-      fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: '0.5px',
-      marginBottom: '8px',
-    },
-    statValue: {
-      fontSize: isNarrow ? '14px' : '18px',
-      overflowWrap: 'anywhere',
-      color: 'var(--color-text)',
-      fontWeight: '600',
-    },
-    progressCard: {
-      background: 'linear-gradient(135deg, var(--color-accent-a12) 0%, var(--color-accent-2-a12) 100%)',
-      border: '1px solid var(--color-accent-a20)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      marginBottom: '20px',
-    },
-    progressTitle: {
-      fontSize: '14px',
-      color: 'var(--color-accent)',
-      fontWeight: '600',
-      marginBottom: '16px',
-      textTransform: 'uppercase',
-      letterSpacing: '1px',
-    },
-    progressRow: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: '8px 0',
-    },
-    progressLabel: {
-      fontSize: '14px',
-      color: 'var(--color-text-muted)',
-    },
-    progressValue: {
-      fontSize: '16px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-    },
-    timerBox: {
-      background: 'linear-gradient(135deg, var(--color-accent-a15) 0%, var(--color-accent-2-a15) 100%)',
-      border: '2px solid var(--color-accent-a30)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      textAlign: 'center',
-      marginBottom: '20px',
-    },
-    timerWarning: {
-      background: 'linear-gradient(135deg, var(--color-warning-a12) 0%, var(--color-warning-a12) 100%)',
-      border: '2px solid var(--color-warning-a30)',
-    },
-    timerDanger: {
-      background: 'linear-gradient(135deg, var(--color-danger-a12) 0%, rgba(220, 38, 38, 0.15) 100%)',
-      border: '2px solid var(--color-danger-a30)',
-    },
-    timerLabel: {
-      fontSize: '12px',
-      color: 'var(--color-text-muted)',
-      fontWeight: '600',
-      textTransform: 'uppercase',
-      letterSpacing: '1px',
-      marginBottom: '8px',
-    },
-    timerValue: {
-      fontSize: '36px',
-      fontWeight: '700',
-      fontFamily: 'monospace',
-      color: 'var(--color-accent)',
-    },
-    input: {
-      width: '100%',
-      maxWidth: '500px',
-      margin: '0 auto 24px',
-      display: 'block',
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a10)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      fontSize: '32px',
-      fontWeight: '700',
-      color: 'var(--color-accent)',
-      textAlign: 'center',
-      fontFamily: 'monospace',
-      letterSpacing: '8px',
-      textTransform: 'uppercase',
-      outline: 'none',
-      transition: 'all 0.3s ease',
-    },
-    button: {
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      color: 'var(--color-text)',
-      border: 'none',
-      padding: '16px 40px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '16px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 4px 16px var(--color-accent-a40)',
-    },
-    buttonSecondary: {
-      background: 'var(--color-black-a35)',
-      color: 'var(--color-text-muted)',
-      border: '1px solid var(--color-white-a10)',
-      padding: '16px 40px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '16px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-    },
-    buttonDisabled: {
-      opacity: 0.5,
-      cursor: 'not-allowed',
-    },
-    status: {
-      textAlign: 'center',
-      padding: '12px 20px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '14px',
-      fontWeight: '600',
-      marginBottom: '20px',
-      maxWidth: '500px',
-      margin: '0 auto 20px',
-    },
-    statusError: {
-      background: 'var(--color-danger-a12)',
-      color: 'var(--color-danger)',
-      border: '1px solid var(--color-danger-a20)',
-    },
-    statusSuccess: {
-      background: 'var(--color-success-a12)',
-      color: 'var(--color-success)',
-      border: '1px solid var(--color-success-a20)',
-    },
-    hint: {
-      textAlign: 'center',
-      color: 'var(--color-text-faint)',
-      fontSize: '13px',
-      marginTop: '16px',
-    },
-    loadingContainer: {
-      textAlign: 'center',
-      padding: '60px 20px',
-    },
-    loadingIcon: {
-      fontSize: '56px',
-      marginBottom: '20px',
-    },
-    loadingText: {
-      color: 'var(--color-text-muted)',
-      fontSize: '16px',
-    },
-    publicRaceCard: {
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-accent-a30)',
-      borderRadius: 'var(--radius-2xl)',
-      padding: '24px',
-      marginBottom: '16px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '16px',
-      backdropFilter: 'blur(10px)',
-      boxShadow: '0 8px 32px var(--color-accent-a12)',
-    },
-    publicJoinButton: {
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      color: 'var(--color-text)',
-      border: 'none',
-      padding: '12px 24px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '15px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '8px',
-    }
+  const fmtCountdown = (ms) => {
+    if (ms <= 0) return tr('Starting now');
+    const h = Math.floor(ms / 3600000);
+    const m = Math.floor((ms % 3600000) / 60000);
+    const s = Math.floor((ms % 60000) / 1000);
+    if (h > 0) return `${h}h ${m}m`;
+    if (m > 0) return `${m}m ${s}s`;
+    return `${s}s`;
   };
 
+  const finishedAgo = (finishedAt) => {
+    const diff = Date.now() - new Date(finishedAt).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 1) return tr('just now');
+    if (mins < 60) return tr("{mins}m ago", { mins: mins });
+    const h = Math.floor(mins / 60);
+    return h < 24 ? tr("{h}h ago", { h: h }) : tr("{v0}d ago", { v0: Math.floor(h / 24) });
+  };
+
+  const sortedPublic = [...publicRaces].sort((a, b) =>
+    (a.plannedStartTime ? new Date(a.plannedStartTime) : 0) -
+    (b.plannedStartTime ? new Date(b.plannedStartTime) : 0)
+  );
+
   return (
-    <div style={styles.container}>
-      <style>{`@keyframes schedPulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }`}</style>
-      <div style={styles.background}></div>
-      
-      <div style={styles.content}>
-        {/* Header */}
-        <motion.div 
-          style={styles.header}
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <h1 style={styles.title}>{tr("🏎️ Race Arena")}</h1>
-          <p style={styles.subtitle}>{tr("Join competitive puzzle racing and challenge your skills")}</p>
-        </motion.div>
+    <div className="ui-page arn-page">
+      <div className="arn-wrap">
+        <header className="arn-head">
+          <h1 className="arn-title">{tr("🏎️ Race Arena")}</h1>
+          <p className="arn-sub">{tr("Join competitive puzzle racing and challenge your skills")}</p>
+        </header>
 
-        {/* Active Rooms */}
+        {/* Your active room */}
+        {loadingRooms && (
+          <div className="ui-card arn-state">
+            <div className="arn-state-icon" aria-hidden="true">⏳</div>
+            <p className="arn-state-text">{tr("Loading your active rooms...")}</p>
+          </div>
+        )}
+
         {!loadingRooms && joinedRooms.length > 0 && (
-          <motion.div 
-            style={styles.card}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-          >
-            <h2 style={styles.sectionTitle}>
-              <span>🎯</span> {tr("Your Active Rooms")}
-            </h2>
-
+          <section className="arn-section">
+            <h2 className="arn-h2">🎯 {tr("Your Active Rooms")}</h2>
             {joinedRooms.map(room => {
               const timeRemaining = timers[room.roomId] !== undefined ? timers[room.roomId] : room.timeRemaining;
               const isCompleted = room.status === 'completed' || timeRemaining === 0 || (room.userProgress && room.userProgress.status === 'finished');
               const isActive = room.status === 'active';
+              const urgency = timeRemaining <= 60 ? 'danger' : timeRemaining <= 300 ? 'warning' : 'ok';
 
               return (
-                <motion.div
-                  key={room.roomId}
-                  style={{
-                    ...styles.roomCard,
-                    ...(isCompleted ? { opacity: 0.5 } : {})
-                  }}
-                  whileHover={!isCompleted ? { 
-                    y: -4,
-                    boxShadow: '0 12px 40px var(--color-accent-a20)',
-                    border: '1px solid var(--color-accent-a20)'
-                  } : {}}
-                  transition={{ duration: 0.3 }}
-                >
-                  <div style={styles.roomHeader}>
-                    <span style={{ fontSize: '32px' }}>🔥</span>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-faint)', marginBottom: '4px' }}>{tr("ROOM CODE")}</div>
-                      <div style={styles.roomCode}>{room.roomId}</div>
+                <article key={room.roomId} className="ui-card arn-room" data-done={isCompleted ? 'true' : 'false'}>
+                  <div className="arn-room-head">
+                    <span className="arn-room-icon" aria-hidden="true">🔥</span>
+                    <div className="arn-min">
+                      <div className="arn-label">{tr("ROOM CODE")}</div>
+                      <div className="arn-code">{room.roomId}</div>
                     </div>
                   </div>
 
-                  <div style={styles.roomGrid}>
-                    <div style={styles.statBox}>
-                      <div style={styles.statLabel}>{tr("Topic")}</div>
-                      <div style={styles.statValue}>📚 {room.topic || 'N/A'}</div>
-                    </div>
-                    <div style={styles.statBox}>
-                      <div style={styles.statLabel}>{tr("Players")}</div>
-                      <div style={styles.statValue}>👥 {room.playerCount}</div>
-                    </div>
-                    <div style={styles.statBox}>
-                      <div style={styles.statLabel}>{tr("Time Limit")}</div>
-                      <div style={styles.statValue}>⏱️ {room.timeLimit} {tr("min")}</div>
-                    </div>
+                  <div className="arn-stats">
+                    <div className="arn-stat"><span className="arn-label">{tr("Topic")}</span><span className="arn-stat-val">📚 {getTopicTitle(room.topic) || 'N/A'}</span></div>
+                    <div className="arn-stat"><span className="arn-label">{tr("Players")}</span><span className="arn-stat-val">👥 {room.playerCount}</span></div>
+                    <div className="arn-stat"><span className="arn-label">{tr("Time Limit")}</span><span className="arn-stat-val">⏱️ {room.timeLimit} {tr("min")}</span></div>
                   </div>
 
                   {room.userProgress && (
-                    <div style={styles.progressCard}>
-                      <div style={styles.progressTitle}>{tr("📊 Your Progress")}</div>
-                      <div style={styles.progressRow}>
-                        <span style={styles.progressLabel}>{tr("Current Puzzle")}</span>
-                        {/* Position only — the "/N" told the user the race length. */}
-                        <span style={styles.progressValue}>{room.userProgress.currentPuzzleIndex + 1}</span>
-                      </div>
-                      <div style={styles.progressRow}>
-                        <span style={styles.progressLabel}>{tr("Score")}</span>
-                        <span style={{ ...styles.progressValue, color: 'var(--color-warning)' }}>⭐ {room.userProgress.score}</span>
-                      </div>
-                      <div style={styles.progressRow}>
-                        <span style={styles.progressLabel}>{tr("Solved")}</span>
-                        <span style={{ ...styles.progressValue, color: 'var(--color-success)' }}>✅ {room.userProgress.puzzlesSolved}</span>
-                      </div>
+                    <div className="arn-progress">
+                      <div className="arn-label">{tr("📊 Your Progress")}</div>
+                      {/* Position only — the "/N" told the user the race length. */}
+                      <div className="arn-progress-row"><span>{tr("Current Puzzle")}</span><strong>{room.userProgress.currentPuzzleIndex + 1}</strong></div>
+                      <div className="arn-progress-row"><span>{tr("Score")}</span><strong>⭐ {room.userProgress.score}</strong></div>
+                      <div className="arn-progress-row"><span>{tr("Solved")}</span><strong>✅ {room.userProgress.puzzlesSolved}</strong></div>
                     </div>
                   )}
 
                   {isActive && (
-                    <div style={{
-                      ...styles.timerBox,
-                      ...(timeRemaining <= 60 ? styles.timerDanger : timeRemaining <= 300 ? styles.timerWarning : {})
-                    }}>
-                      <div style={styles.timerLabel}>{tr("⏳ Time Remaining")}</div>
-                      <div style={styles.timerValue}>{formatTimeRemaining(timeRemaining)}</div>
+                    <div className="arn-timer" data-urgency={urgency}>
+                      <div className="arn-label">{tr("⏳ Time Remaining")}</div>
+                      <div className="arn-timer-val">{formatTimeRemaining(timeRemaining)}</div>
                     </div>
                   )}
 
-                  <motion.button
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-primary ui-btn-block"
                     onClick={() => handleRejoinRoom(room.roomId)}
                     disabled={loading || isCompleted}
-                    style={{
-                      ...styles.button,
-                      width: '100%',
-                      ...(loading || isCompleted ? styles.buttonDisabled : {})
-                    }}
-                    whileHover={!loading && !isCompleted ? { 
-                      y: -2,
-                      boxShadow: '0 6px 24px var(--color-accent-a40)'
-                    } : {}}
-                    transition={{ duration: 0.2 }}
                   >
                     {isCompleted ? tr('🏁 Finished') : loading ? tr('⏳ Joining...') : tr('🚀 Rejoin Race')}
-                  </motion.button>
-                </motion.div>
+                  </button>
+                </article>
               );
             })}
-          </motion.div>
+          </section>
         )}
 
-        {loadingRooms && (
-          <div style={styles.card}>
-            <div style={styles.loadingContainer}>
-              <div style={styles.loadingIcon}>⏳</div>
-              <div style={styles.loadingText}>{tr("Loading your active rooms...")}</div>
+        {/* Today's arena races */}
+        {!loadingPublic && sortedPublic.length > 0 && (
+          <section className="arn-section">
+            <div className="arn-section-head">
+              <h2 className="arn-h2">🏁 {tr("Today's Arena Races")}</h2>
+              <span className="arn-chip">{sortedPublic.length} {tr("race")}{sortedPublic.length !== 1 ? 's' : ''} {tr("today")}</span>
             </div>
-          </div>
-        )}
+            <div className="arn-race-grid">
+              {sortedPublic.map(race => {
+                const startMs = race.plannedStartTime ? new Date(race.plannedStartTime).getTime() : null;
+                const diffMs = startMs ? startMs - nowTick : null;
+                const isLive = race.status === 'active' || (diffMs !== null && diffMs <= 0);
+                const isSoon = !isLive && diffMs !== null && diffMs > 0 && diffMs < 30 * 60 * 1000;
+                const state = isLive ? 'live' : isSoon ? 'soon' : 'scheduled';
 
-        {/* Today's Arena Races */}
-        {!loadingPublic && publicRaces.length > 0 && (() => {
-          const sorted = [...publicRaces].sort((a, b) =>
-            (a.plannedStartTime ? new Date(a.plannedStartTime) : 0) -
-            (b.plannedStartTime ? new Date(b.plannedStartTime) : 0)
-          );
-          return (
-            <motion.div
-              style={{ marginBottom: '32px' }}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.15 }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 20, flexWrap: 'wrap' }}>
-                <h2 style={{ ...styles.sectionTitle, justifyContent: 'flex-start', margin: 0 }}>
-                  <span>🏁</span> {tr("Today's Arena Races")}
-                </h2>
-                <span style={{ background: 'var(--color-accent-a15)', color: 'var(--color-accent)', borderRadius: 'var(--radius-2xl)', padding: '3px 12px', fontSize: 13, fontWeight: 700 }}>
-                  {sorted.length} {tr("race")}{sorted.length !== 1 ? 's' : ''} {tr("today")}
-                </span>
-              </div>
+                return (
+                  <article key={race.roomId} className="ui-card arn-race" data-state={state}>
+                    <div className="arn-race-head">
+                      <div className="arn-grow">
+                        <h3 className="arn-race-name">{cleanName(race.name, getTopicTitle(race.topic))}</h3>
+                        <div className="arn-race-code">{tr("ROOM:")} {race.roomId}</div>
+                      </div>
+                      {isLive && <span className="arn-status" data-state="live"><span className="arn-live-dot" aria-hidden="true" />{tr("LIVE")}</span>}
+                      {isSoon && <span className="arn-status" data-state="soon">{tr("SOON")}</span>}
+                      {!isLive && !isSoon && <span className="arn-status">{tr("SCHEDULED")}</span>}
+                    </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-                {sorted.map(race => {
-                  const startMs = race.plannedStartTime ? new Date(race.plannedStartTime).getTime() : null;
-                  const diffMs = startMs ? startMs - nowTick : null;
-                  const isLive = race.status === 'active' || (diffMs !== null && diffMs <= 0);
-                  const isSoon = !isLive && diffMs !== null && diffMs > 0 && diffMs < 30 * 60 * 1000;
+                    {startMs && (
+                      <div className="arn-countdown">
+                        <span className="arn-label">{isLive ? tr('In progress') : tr('Starts in')}</span>
+                        <span className="arn-countdown-val">{isLive ? tr('🚀 Now') : fmtCountdown(diffMs)}</span>
+                      </div>
+                    )}
 
-                  const fmtStartTime = startMs
-                    ? new Date(startMs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                    : null;
+                    <div className="arn-facts">
+                      <span>📚 <b>{race.topicTitle || getTopicTitle(race.topic)}</b></span>
+                      <span>⏱️ <b>{race.timeLimit} {tr("min")}</b></span>
+                      <span>👥 <b>{race.playerCount} {tr("joined")}</b></span>
+                    </div>
 
-                  // Display name without the trailing date (e.g. "– 23 Jun 2026").
-                  const rawName = race.name || tr("{topic} Race", { topic: race.topic });
-                  const displayName = rawName.replace(/\s*[–-]\s*\d{1,2}\s+\w+\s+\d{4}\s*$/, '').trim();
-
-                  const fmtCountdown = (ms) => {
-                    if (ms <= 0) return 'Starting now';
-                    const h = Math.floor(ms / 3600000);
-                    const m = Math.floor((ms % 3600000) / 60000);
-                    const s = Math.floor((ms % 60000) / 1000);
-                    if (h > 0) return `${h}h ${m}m`;
-                    if (m > 0) return `${m}m ${s}s`;
-                    return `${s}s`;
-                  };
-
-                  return (
-                    <motion.div
-                      key={race.roomId}
-                      style={{
-                        ...styles.publicRaceCard,
-                        border: isLive
-                          ? '1px solid rgba(34,197,94,0.5)'
-                          : isSoon
-                          ? '1px solid rgba(251,191,36,0.5)'
-                          : '1px solid var(--color-accent-a20)',
-                        boxShadow: isLive
-                          ? '0 0 20px rgba(34,197,94,0.15)'
-                          : '0 8px 32px var(--color-accent-a08)',
+                    <button
+                      type="button"
+                      className={`ui-btn ui-btn-block ${isLive || isSoon ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
+                      onClick={() => {
+                        if (isLive) {
+                          // Race is active — join and go directly to race room
+                          api.post('/api/arena/join', { roomId: race.roomId })
+                            .then(r => navigate(r.data.status === 'active' ? `/arena/race/${race.roomId}` : `/arena/waiting/${race.roomId}`))
+                            .catch(() => navigate(`/arena/race/${race.roomId}`));
+                        } else {
+                          handleRejoinRoom(race.roomId);
+                        }
                       }}
-                      whileHover={{ y: -4, boxShadow: '0 12px 40px var(--color-accent-a20)' }}
                     >
-                      {/* Header row */}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <h3 style={{ color: 'var(--color-text)', margin: '0 0 4px 0', fontSize: 15, fontWeight: 700, lineHeight: 1.3 }}>
-                            {displayName}
-                          </h3>
-                          <div style={{ color: 'var(--color-accent)', fontWeight: 700, fontFamily: 'monospace', fontSize: 12, letterSpacing: 1 }}>{tr("ROOM:")} {race.roomId}</div>
-                        </div>
-                        {isLive && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: 4, background: '#052e16', border: '1px solid var(--color-success)', borderRadius: 'var(--radius-2xl)', padding: '3px 10px', fontSize: 11, fontWeight: 700, color: 'var(--color-success)', whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            <span style={{ width: 6, height: 6, borderRadius: 'var(--radius-circle)', background: 'var(--color-success)', display: 'inline-block', animation: 'schedPulse 1.4s infinite' }} />
-                            {tr("LIVE")}
-                          </span>
-                        )}
-                        {!isLive && isSoon && (
-                          <span style={{ background: 'var(--color-warning-a12)', color: 'var(--color-warning)', borderRadius: 'var(--radius-2xl)', padding: '3px 10px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            {tr("SOON")}
-                          </span>
-                        )}
-                        {!isLive && !isSoon && (
-                          <span style={{ background: 'var(--color-accent-a12)', color: 'var(--color-accent)', borderRadius: 'var(--radius-2xl)', padding: '3px 10px', fontSize: 11, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
-                            {tr("SCHEDULED")}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Countdown only (no date / start time) */}
-                      {fmtStartTime && (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-black-a35)', borderRadius: 'var(--radius-md)', padding: '10px 14px' }}>
-                          <div style={{ fontSize: 10, color: 'var(--color-text-faint)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                            {isLive ? tr('In progress') : tr('Starts in')}
-                          </div>
-                          <div style={{ fontSize: 20, fontWeight: 800, color: isLive ? 'var(--color-success)' : isSoon ? 'var(--color-warning)' : 'var(--color-accent)' }}>
-                            {isLive ? tr('🚀 Now') : fmtCountdown(diffMs)}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Stats */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
-                        <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>📚 <span style={{ color: 'var(--color-text)' }}>{race.topicTitle || race.topic}</span></div>
-                        <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>⏱️ <span style={{ color: 'var(--color-text)' }}>{race.timeLimit} {tr("min")}</span></div>
-                        <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>👥 <span style={{ color: 'var(--color-text)' }}>{race.playerCount} {tr("joined")}</span></div>
-                      </div>
-
-                      <button
-                        onClick={() => {
-                          if (isLive) {
-                            // Race is active — join and go directly to race room
-                            api.post('/api/arena/join', { roomId: race.roomId })
-                              .then(r => navigate(r.data.status === 'active' ? `/arena/race/${race.roomId}` : `/arena/waiting/${race.roomId}`))
-                              .catch(() => navigate(`/arena/race/${race.roomId}`));
-                          } else {
-                            handleRejoinRoom(race.roomId);
-                          }
-                        }}
-                        style={{
-                          ...styles.publicJoinButton,
-                          background: isLive
-                            ? 'linear-gradient(135deg, var(--color-accent-2), var(--color-accent-2))'
-                            : isSoon
-                            ? 'linear-gradient(135deg, var(--color-warning), #d97706)'
-                            : 'linear-gradient(135deg, var(--color-accent), var(--color-accent-2))',
-                        }}
-                      >
-                        {isLive ? tr('🚀 Join Now — Live!') : isSoon ? tr('⚡ Join — Starting Soon') : tr('👀 Preview & Wait')}
-                      </button>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            </motion.div>
-          );
-        })()}
-
-        {/* Join and Create Race - Side by Side */}
-        <div style={{ 
-          display: 'flex', 
-          gap: '24px', 
-          flexWrap: 'wrap',
-          marginTop: '32px'
-        }}>
-          {/* Join New Race - Left Side */}
-          <motion.div 
-            style={{ 
-              ...styles.card,
-              flex: '1',
-              minWidth: '320px'
-            }}
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            <h2 style={styles.sectionTitle}>
-              <span>🎫</span> {tr("Join Arena")}
-            </h2>
-
-            <div style={{ maxWidth: '100%' }}>
-              <p style={{ textAlign: 'center', color: 'var(--color-text-muted)', marginBottom: '20px', fontSize: '15px' }}>
-                {tr("Enter the 6-character room code")}
-              </p>
-
-              <input
-                type="text"
-                placeholder={tr("ABC123")}
-                value={roomCode}
-                onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                onKeyPress={handleKeyPress}
-                style={styles.input}
-                maxLength={6}
-                disabled={loading}
-              />
-
-              {error && (
-                <motion.div 
-                  style={{ ...styles.status, ...styles.statusError }}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                >
-                  ❌ {error}
-                </motion.div>
-              )}
-              
-              {success && (
-                <motion.div 
-                  style={{ ...styles.status, ...styles.statusSuccess }}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                >
-                  ✅ {success}
-                </motion.div>
-              )}
-
-              <motion.button
-                onClick={handleJoin}
-                disabled={loading || !roomCode.trim()}
-                style={{
-                  ...styles.button,
-                  width: '100%',
-                  fontSize: '18px',
-                  padding: '18px',
-                  ...(loading || !roomCode.trim() ? styles.buttonDisabled : {})
-                }}
-                whileHover={!loading && roomCode.trim() ? { 
-                  y: -2,
-                  boxShadow: '0 6px 24px var(--color-accent-a40)'
-                } : {}}
-                transition={{ duration: 0.2 }}
-              >
-                {loading ? tr('⏳ Joining Race...') : tr('🏁 Join Race')}
-              </motion.button>
+                      {isLive ? tr('🚀 Join Now — Live!') : isSoon ? tr('⚡ Join — Starting Soon') : tr('👀 Preview & Wait')}
+                    </button>
+                  </article>
+                );
+              })}
             </div>
-          </motion.div>
+          </section>
+        )}
 
-          {/* Create Your Own Race - Right Side */}
-          <motion.div 
-            style={{ 
-              ...styles.card,
-              flex: '1',
-              minWidth: '320px'
-            }}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-          >
-            <h2 style={styles.sectionTitle}>
-              <span>🏁</span> {tr("Create Arena")}
-            </h2>
+        {/* Join | Create */}
+        <div className="arn-two">
+          <section className="ui-card arn-box">
+            <h2 className="arn-h2 arn-h2--center">🎫 {tr("Join Arena")}</h2>
+            <p className="arn-box-text">{tr("Enter the 6-character room code")}</p>
+            <input
+              type="text"
+              className="arn-code-input"
+              placeholder={tr("ABC123")}
+              aria-label={tr("Room code")}
+              value={roomCode}
+              onChange={(e) => setRoomCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+              onKeyDown={handleKeyPress}
+              maxLength={6}
+              disabled={loading}
+            />
+            {error && <div className="ui-alert ui-alert-error arn-alert" role="alert">❌ {error}</div>}
+            {success && <div className="ui-alert ui-alert-success arn-alert" role="status">✅ {success}</div>}
+            <button
+              type="button"
+              className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block"
+              onClick={handleJoin}
+              disabled={loading || !roomCode.trim()}
+            >
+              {loading ? tr('⏳ Joining Race...') : tr('🏁 Join Race')}
+            </button>
+          </section>
 
-            <div style={{ maxWidth: '100%', textAlign: 'center' }}>
-              <p style={{ color: 'var(--color-text-muted)', marginBottom: '24px', fontSize: '15px' }}>
-                {tr("Host your own puzzle race! Choose a topic, set the time limit, and invite your friends.")}
-              </p>
-
-              <motion.button
-                onClick={() => navigate('/arena/create')}
-                style={{
-                  ...styles.button,
-                  width: '100%',
-                  fontSize: '18px',
-                  padding: '18px',
-                  background: 'linear-gradient(135deg, var(--color-accent-2) 0%, #6366f1 100%)',
-                  boxShadow: '0 4px 16px rgba(168, 85, 247, 0.4)',
-                }}
-                whileHover={{ 
-                  y: -2,
-                  boxShadow: '0 6px 24px rgba(168, 85, 247, 0.5)'
-                }}
-                transition={{ duration: 0.2 }}
-              >
-                {tr("🚀 Create New Race")}
-              </motion.button>
-
-              <p style={{ ...styles.hint, marginTop: '16px' }}>
-                {tr("👑 You'll be the host and can start the race when everyone joins")}
-              </p>
-            </div>
-          </motion.div>
+          <section className="ui-card arn-box">
+            <h2 className="arn-h2 arn-h2--center">🏁 {tr("Create Arena")}</h2>
+            <p className="arn-box-text">
+              {tr("Host your own puzzle race! Choose a topic, set the time limit, and invite your friends.")}
+            </p>
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block arn-box-btn" onClick={() => navigate('/arena/create')}>
+              {tr("🚀 Create New Race")}
+            </button>
+            <p className="arn-hint">{tr("👑 You'll be the host and can start the race when everyone joins")}</p>
+          </section>
         </div>
 
-        {/* Recently Finished Arena Races */}
+        {/* Recently finished */}
         {recentRaces.length > 0 && (
-          <motion.div
-            style={{ marginTop: '40px' }}
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-          >
-            <h2 style={{ ...styles.sectionTitle, justifyContent: 'flex-start', marginBottom: '16px' }}>
-              <span>🏆</span> {tr("Recently Finished Arena Races")}
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '14px' }}>
+          <section className="arn-section">
+            <h2 className="arn-h2">🏆 {tr("Recently Finished Arena Races")}</h2>
+            <div className="arn-recent-grid">
               {recentRaces.map(race => (
-                <div key={race._id} style={{
-                  background: 'var(--color-white-a04)',
-                  border: '1px solid var(--color-white-a07)',
-                  borderRadius: 'var(--radius-lg)',
-                  padding: '16px 18px',
-                }}>
-                  <div style={{ color: 'var(--color-text)', fontWeight: 700, fontSize: 15, marginBottom: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {(race.name || tr("{topic} Race", { topic: race.topic })).replace(/\s*[–-]\s*\d{1,2}\s+\w+\s+\d{4}\s*$/, '').trim()}
+                <article key={race._id} className="arn-recent">
+                  <div className="arn-recent-name">{cleanName(race.name, getTopicTitle(race.topic))}</div>
+                  <div className="arn-facts">
+                    <span>📚 <b>{getTopicTitle(race.topic)}</b></span>
+                    <span>👥 <b>{race.playerCount} {tr("players")}</b></span>
+                    <span>⏱️ <b>{race.timeLimit} {tr("min")}</b></span>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: 8 }}>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>📚 <span style={{ color: 'var(--color-text)' }}>{race.topic}</span></div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>👥 <span style={{ color: 'var(--color-text)' }}>{race.playerCount} {tr("players")}</span></div>
-                    <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>⏱️ <span style={{ color: 'var(--color-text)' }}>{race.timeLimit} {tr("min")}</span></div>
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--color-text-faint)' }}>
-                    Finished {(() => {
-                      const diff = Date.now() - new Date(race.finishedAt).getTime();
-                      const mins = Math.floor(diff / 60000);
-                      if (mins < 1) return 'just now';
-                      if (mins < 60) return tr("{mins}m ago", { mins: mins });
-                      const h = Math.floor(mins / 60);
-                      return h < 24 ? tr("{h}h ago", { h: h }) : tr("{v0}d ago", { v0: Math.floor(h / 24) });
-                    })()}
-                  </div>
-                </div>
+                  <div className="arn-recent-when">{tr("Finished")} {finishedAgo(race.finishedAt)}</div>
+                </article>
               ))}
             </div>
-          </motion.div>
+          </section>
         )}
       </div>
     </div>

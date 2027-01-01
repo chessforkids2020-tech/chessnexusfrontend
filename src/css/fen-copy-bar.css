@@ -1,0 +1,23 @@
+/* css/fen-copy-bar.css — FenCopyBar's `themed` mode (components/FenCopyBar.jsx):
+ * a read-only FEN field and a Copy button on the shared theme components. */
+
+@reference "../styles/tailwind.css";
+
+.fcb {
+  @apply flex w-full min-w-0 items-center gap-2;
+}
+.ui-input.fcb-input {
+  @apply h-9 min-w-0 flex-1 truncate py-0 font-mono text-caption;
+}
+.fcb .ui-btn.fcb-btn {
+  @apply h-9 shrink-0 whitespace-nowrap;
+}
+.fcb .ui-btn.fcb-btn.is-copied {
+  @apply border-success/40 bg-success/15 text-success;
+}
+.ui-btn.fcb-only {
+  @apply whitespace-nowrap;
+}
+.ui-btn.fcb-only.is-copied {
+  @apply text-success;
+}

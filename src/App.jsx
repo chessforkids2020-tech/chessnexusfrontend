@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import api from "./api";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 // Homepage = HomePageV3 since 2026-11-28 (owner chose "preview 2"). The previous
@@ -10,6 +10,11 @@ import Footer from "./components/Footer";
 // The homepage gets its own larger marketing footer; every other route keeps
 // the compact <Footer /> above. See components/HomeFooter.jsx.
 import HomeFooter from "./components/HomeFooter";
+// Coach-first homepage previews (2026-12-31) — unlinked, for the owner to compare.
+import CoachHomeA from "./pages/coach-home/CoachHomeA";
+import CoachHomeB from "./pages/coach-home/CoachHomeB";
+import CoachHomeC from "./pages/coach-home/CoachHomeC";
+import CoachHomeD from "./pages/coach-home/CoachHomeD";
 import UserLayout from "./components/UserLayout";
 import MarketingLayout from "./components/MarketingLayout";
 import AnalyticsTracker from "./components/AnalyticsTracker";
@@ -94,6 +99,13 @@ import CareersPage from "./pages/CareersPage";
 
 // Reports / complaints
 import ReportPage from "./pages/ReportPage";
+// LEGACY, kept on purpose. This stylesheet belonged to the old Contact/Report
+// pages (both now on the modern theme) but its selectors are unscoped
+// (.form-group, .title-icon, .info-item, .info-icon, .btn-arrow), so it has
+// been styling parts of BookDemoModal, FeedbackModal, EventForm,
+// EventRegistration, SignupRequestForm, Training, GameAnalysis, TeamLobby,
+// GuideHub and FocusTaskPage. Delete it once those are migrated.
+import "./pages/ContactPage.css";
 import MyReportsPage from "./pages/MyReportsPage";
 import CoachRequests from "./pages/CoachRequests";
 import AdminReports from "./pages/AdminReports";
@@ -152,6 +164,9 @@ import ArenaTournamentGames from './pages/arenatournament/ArenaTournamentGames';
 import UserGamesPage from './pages/UserGamesPage';
 import ContestRules from './pages/ContestRules';
 import ContactPage from './pages/ContactPage';
+// Dev-only design-system preview. import.meta.env.DEV is false in production,
+// so Vite drops both this import and its route from the production build.
+const ThemePreview = import.meta.env.DEV ? lazy(() => import('./pages/dev/ThemePreview')) : null;
 import BuyMeACoffee from './pages/BuyMeACoffee';
 import EventForm from './pages/EventForm';
 import EventRegistration from './pages/EventRegistration';
@@ -197,7 +212,6 @@ import AdminAttendancePage from './pages/AdminAttendancePage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
 import ResendVerificationPage from './pages/ResendVerificationPage';
 import SocialHubPage from './pages/SocialHubPage';
-import ClubsPage from './pages/ClubsPage';
 import ClubDetailPage from './pages/ClubDetailPage';
 import Puzzles from './pages/Puzzles';
 import StreakReportPage from './pages/StreakReportPage';
@@ -246,7 +260,8 @@ import { LanguageProvider } from './i18n/LanguageContext';
 import { UiThemeProvider } from './contexts/UiThemeContext';
 import SettingsPage from './pages/SettingsPage';
 // Study Sparring + Position Creator
-import StudyDuelCreate from './pages/study-sparring/StudyDuelCreate';
+import StudyDuelLobby from './pages/study-duel/StudyDuelLobby';
+import StudyDuelRoom from './pages/study-duel/StudyDuelRoom';
 import StudyDuelWaiting from './pages/study-sparring/StudyDuelWaiting';
 import StudyDuelBoard from './pages/study-sparring/StudyDuelBoard';
 import CoachingRoomCreate from './pages/study-sparring/CoachingRoomCreate';
@@ -548,10 +563,13 @@ export default function App() {
         <AnalyticsTracker />
         <Routes>
         {/* Routes WITHOUT side navigator */}
+        {/* Homepage = the coach-first hybrid (CoachHomeD) since 2027-01-01, owner's
+            pick of previews A/B/C. The previous homepage, HomePageV3, is kept
+            (unrouted) — swap it back here to restore it. */}
         <Route path="/" element={
           <div style={styles.container}>
             <div style={styles.content}>
-              <HomePageV3 />
+              <CoachHomeD />
             </div>
             <HomeFooter />
           </div>
@@ -559,6 +577,30 @@ export default function App() {
         {/* Old preview links go to the real homepage now. */}
         <Route path="/home-preview" element={<Navigate to="/" replace />} />
         <Route path="/home-preview-2" element={<Navigate to="/" replace />} />
+        <Route path="/home-preview-a" element={
+          <div style={styles.container}>
+            <div style={styles.content}><CoachHomeA /></div>
+            <HomeFooter />
+          </div>
+        } />
+        <Route path="/home-preview-b" element={
+          <div style={styles.container}>
+            <div style={styles.content}><CoachHomeB /></div>
+            <HomeFooter />
+          </div>
+        } />
+        <Route path="/home-preview-c" element={
+          <div style={styles.container}>
+            <div style={styles.content}><CoachHomeC /></div>
+            <HomeFooter />
+          </div>
+        } />
+        <Route path="/home-preview-d" element={
+          <div style={styles.container}>
+            <div style={styles.content}><CoachHomeD /></div>
+            <HomeFooter />
+          </div>
+        } />
         <Route path="/schedule" element={<SchedulePage />} />
         {/* Public player profile — no login required; uses the SAME UserDashboard layout */}
         <Route path="/player/:displayName" element={
@@ -593,6 +635,13 @@ export default function App() {
             <ContactPage />
           </MarketingLayout>
         } />
+        {ThemePreview && (
+          <Route path="/theme-preview" element={
+            <UserLayout>
+              <Suspense fallback={null}><ThemePreview /></Suspense>
+            </UserLayout>
+          } />
+        )}
         {/* Reports / complaints */}
         <Route path="/report" element={
           <UserLayout>
@@ -1668,7 +1717,8 @@ export default function App() {
         <Route path="/clubs" element={
           <UserLayout>
             <ProtectedRoute>
-              <ClubsPage />
+              {/* Clubs is a Social Hub tab (the old standalone ClubsPage is no longer routed) */}
+              <SocialHubPage />
             </ProtectedRoute>
           </UserLayout>
         } />
@@ -2200,11 +2250,23 @@ export default function App() {
             <StudySparringJoin />
           </ProtectedRoute>
         } />
-        <Route path="/study/sparring/duel/create" element={
-          <ProtectedRoute>
-            <StudyDuelCreate />
-          </ProtectedRoute>
+        {/* Study Duel: lobby (create / join with a 6-character code) and a room (up to 4 players) */}
+        <Route path="/study/duel" element={
+          <UserLayout>
+            <ProtectedRoute>
+              <StudyDuelLobby />
+            </ProtectedRoute>
+          </UserLayout>
         } />
+        <Route path="/study/duel/:code" element={
+          <UserLayout>
+            <ProtectedRoute>
+              <StudyDuelRoom />
+            </ProtectedRoute>
+          </UserLayout>
+        } />
+        {/* Old "Coming Soon" address → the lobby */}
+        <Route path="/study/sparring/duel/create" element={<Navigate to="/study/duel" replace />} />
         <Route path="/study/sparring/duel/wait/:roomCode" element={
           <ProtectedRoute>
             <StudyDuelWaiting />

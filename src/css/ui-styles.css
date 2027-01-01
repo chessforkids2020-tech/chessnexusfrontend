@@ -1,0 +1,1814 @@
+/* css/ui-styles.css — THE SIX GAMING SKINS
+ *
+ *   <html data-theme="quest">      fantasy RPG          (Cinzel)    default
+ *   <html data-theme="neon">       neon cyber           (Orbitron)
+ *   <html data-theme="arcade">     retro 8-bit arcade   (Press Start 2P)
+ *   <html data-theme="ronin">      samurai ink brush    (Kaushan Script)
+ *   <html data-theme="prism">      holographic chrome   (Michroma)
+ *   <html data-theme="tactical">   esports / tactical   (Rajdhani)
+ *
+ * Each skin restyles the shared components in css/ui.css: same markup, same
+ * sizes and device steps; only shape, type, glow and background change.
+ *
+ * Keyed on the SAME data-theme attribute as the palettes in
+ * styles/tokens/themes.css, so choosing a gaming theme in Settings → App Theme
+ * sets its colours and its skin together. Under the nine classic themes no
+ * rule here matches and pages use plain ui.css with that theme's accent.
+ *
+ * To add a skin: a palette block in themes.css, an entry in UI_THEMES
+ * (contexts/UiThemeContext.jsx) and in the VALID list in index.html, its font
+ * in index.html, a section here, and its id in the :is() lists of the shared
+ * rules below and of the reduced-motion block.
+ *
+ * Rules of the file:
+ *   - A skin overrides only what differs. In particular it never restates an
+ *     input's resting border-color without also restating the aria-invalid
+ *     (error) colour — otherwise errors would stop showing red.
+ *   - Every animation is switched off under prefers-reduced-motion.
+ *   - Decorative backgrounds sit on .ui-page::before/::after at z-index -1
+ *     inside an isolated stacking context, so they can never cover content
+ *     or catch clicks.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Shared by all skins: give .ui-page its own stacking context so the
+   decorative ::before/::after layers stay behind its content. */
+:is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-page {
+  position: relative;
+  isolation: isolate;
+}
+:is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-page::before,
+:is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-page::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  /* Fade out on ALL sides. The page box is narrower than the screen inside
+     the app layouts, so an unmasked effect would stop at a hard rectangle. */
+  /* Two masks, intersected: the ellipse reaches zero just inside the left and
+     right edges, the linear one fades in over the first 72px from the top. */
+  -webkit-mask-image:
+    radial-gradient(ellipse 50% 80% at 50% 20%, #000 25%, transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 72px);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    radial-gradient(ellipse 50% 80% at 50% 20%, #000 25%, transparent 100%),
+    linear-gradient(to bottom, transparent 0, #000 72px);
+  mask-composite: intersect;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   1. TACTICAL — esports HUD. Dark, angular, accent-heavy: solid accent tags,
+      corner brackets, a HUD ruler, underline inputs with numbered fields,
+      slanted buttons. Calm background, loud details.
+   ════════════════════════════════════════════════════════════════════════ */
+
+[data-theme="tactical"] {
+  --skin-display: 'Rajdhani', 'Inter', system-ui, sans-serif;
+  --tac-panel: #0e0e11;
+}
+
+/* Background (::before): HUD ruler along the top — a tick every 24px, a
+   taller one every 120px — plus an accent haze and a fine grid. The shared
+   radial mask fades all of it out towards the edges. */
+[data-theme="tactical"] .ui-page::before {
+  background:
+    repeating-linear-gradient(90deg, rgb(var(--accent-rgb) / 0.55) 0 2px, transparent 2px 120px) 0 0 / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, rgb(var(--accent-rgb) / 0.3) 0 1px, transparent 1px 24px) 0 0 / 100% 7px no-repeat,
+    radial-gradient(ellipse 55% 40% at 15% 0%, rgb(var(--accent-rgb) / 0.08), transparent 70%),
+    linear-gradient(rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.025) 1px, transparent 1px) 0 0 / 40px 40px;
+}
+/* The ruler sits at the very top edge on purpose, so Tactical keeps only the
+   side fade, not the shared top fade (which would hide the ruler). */
+[data-theme="tactical"] .ui-page::before {
+  -webkit-mask-image: radial-gradient(ellipse 50% 80% at 50% 20%, #000 25%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 80% at 50% 20%, #000 25%, transparent 100%);
+}
+/* Hazard stripes (::after) in the top-right corner, on their own layer so
+   they can fade diagonally into the page instead of ending in a hard box. */
+[data-theme="tactical"] .ui-page::after {
+  inset: 0 0 auto auto;
+  width: 45%;
+  height: 280px;
+  background: repeating-linear-gradient(-45deg, rgb(var(--accent-rgb) / 0.08) 0 10px, transparent 10px 22px);
+  -webkit-mask-image: linear-gradient(to bottom left, #000 0%, transparent 70%);
+  mask-image: linear-gradient(to bottom left, #000 0%, transparent 70%);
+}
+
+/* Type — Rajdhani is condensed with a small x-height: display sizes are
+   scaled up so titles hit hard, like a match-start banner. */
+[data-theme="tactical"] :is(.ui-display, .ui-page-title, .ui-section-title, .ui-card-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  text-transform: uppercase;
+}
+[data-theme="tactical"] .ui-display {
+  font-size: calc(var(--ui-fs-display) * 1.3);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+[data-theme="tactical"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 1.4);
+  line-height: 0.95;
+  letter-spacing: 0.01em;
+}
+[data-theme="tactical"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 1.15);
+  letter-spacing: 0.05em;
+}
+/* Section titles get an accent block marker */
+[data-theme="tactical"] .ui-section-title::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 0.8em;
+  margin-right: 10px;
+  background: rgb(var(--accent-rgb));
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 0 100%);
+}
+[data-theme="tactical"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 1.15);
+  letter-spacing: 0.06em;
+}
+
+/* Eyebrow = a SOLID accent tag with angled ends */
+[data-theme="tactical"] .ui-eyebrow {
+  width: fit-content;
+  padding: 4px 14px 3px;
+  background: rgb(var(--accent-rgb));
+  color: #09090b;
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+
+/* Double bar under the page title: a long solid bar + a short faded one */
+[data-theme="tactical"] .ui-page-header::after {
+  content: '';
+  width: 96px;
+  height: 4px;
+  margin-top: 6px;
+  background: linear-gradient(90deg,
+    rgb(var(--accent-rgb)) 0 64px, transparent 64px 72px, rgb(var(--accent-rgb) / 0.4) 72px 96px);
+}
+
+/* Card — angled corners, a solid accent bar along the top, L-shaped corner
+   brackets, and a faint diagonal texture on a near-black panel. The outer box
+   paints the border; ::before paints the panel, clipped 1px inside. */
+[data-theme="tactical"] .ui-card {
+  --cut: 18px;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: linear-gradient(160deg, #3f3f46, #27272a 40%, #27272a 70%, rgb(var(--accent-rgb) / 0.5));
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)),
+                     calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+/* The panel is ONE layer behind the card's content (::before, 1px inside the
+   border), not painted on each child: most cards hold several children (icon,
+   text, button), and painting each one gave every child its own brackets,
+   cut corners and dark box — hiding button labels.
+   Doubled class + resets: a few pages hang their own glow/band on a card's
+   ::before (.ui-card.pp-identity etc.); under Tactical the panel must win
+   outright, not merge with their size, blur and radius. */
+[data-theme="tactical"] .ui-card.ui-card::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  z-index: -1;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  filter: none;
+  transform: none;
+  translate: none;
+  opacity: 1;
+  box-shadow: none;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb))) right 10px top 14px / 16px 2px no-repeat,
+    linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb))) right 10px top 14px / 2px 16px no-repeat,
+    linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb))) left 10px bottom 10px / 16px 2px no-repeat,
+    linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb))) left 10px bottom 10px / 2px 16px no-repeat,
+    repeating-linear-gradient(135deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 7px),
+    var(--tac-panel);
+  /* 0.6px ≈ 1px measured perpendicular to the 45° cut, after the 1px inset */
+  clip-path: polygon(calc(var(--cut) - 0.6px) 0, 100% 0, 100% calc(100% - var(--cut) + 0.6px),
+                     calc(100% - var(--cut) + 0.6px) 100%, 0 100%, 0 calc(var(--cut) - 0.6px));
+}
+/* Solid accent bar along the top edge, starting after the cut */
+[data-theme="tactical"] .ui-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--cut);
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, rgb(var(--accent-rgb)) 0 40%, rgb(var(--accent-rgb) / 0.25) 100%);
+}
+[data-theme="tactical"] .ui-card-interactive:hover {
+  border-color: transparent;
+  background: linear-gradient(160deg, rgb(var(--accent-rgb)), #3f3f46 35%, #3f3f46 65%, rgb(var(--accent-rgb)));
+}
+[data-theme="tactical"] .ui-card.ui-card-interactive:hover::before {
+  background-color: #141418;
+}
+
+[data-theme="tactical"] .ui-stat {
+  border: 0;
+  border-left: 4px solid rgb(var(--accent-rgb));
+  border-radius: 0;
+  background:
+    repeating-linear-gradient(90deg, rgb(var(--accent-rgb) / 0.35) 0 1px, transparent 1px 12px) left bottom / 100% 5px no-repeat,
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.12), var(--tac-panel) 55%);
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 0 100%);
+}
+[data-theme="tactical"] .ui-stat-value {
+  font-size: 38px;
+  line-height: 1;
+  letter-spacing: 0.01em;
+}
+@media (min-width: 1025px) {
+  [data-theme="tactical"] .ui-stat-value { font-size: 44px; }
+}
+[data-theme="tactical"] .ui-stat-label {
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: rgb(var(--accent-rgb));
+}
+
+/* Buttons — slanted parallelograms. Primary: solid accent with an arrow and a
+   shine sweep on hover. Secondary: accent outline + accent text. */
+[data-theme="tactical"] .ui-btn {
+  --slant: 12px;
+  position: relative;
+  overflow: hidden;
+  border-width: 0;
+  border-radius: 0;
+  padding-inline: 26px;
+  font-family: var(--skin-display);
+  font-size: 17px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  clip-path: polygon(var(--slant) 0, 100% 0, calc(100% - var(--slant)) 100%, 0 100%);
+}
+@media (min-width: 481px) {
+  [data-theme="tactical"] .ui-btn { font-size: 16px; padding-inline: 24px; }
+}
+[data-theme="tactical"] .ui-btn.ui-btn-sm { --slant: 8px; font-size: 13px; padding-inline: 16px; }
+[data-theme="tactical"] .ui-btn.ui-btn-lg { --slant: 14px; font-size: 18px; padding-inline: 32px; }
+[data-theme="tactical"] .ui-btn.ui-btn-icon { padding-inline: 0; }
+[data-theme="tactical"] .ui-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.4) 50%, transparent 65%);
+  transform: translateX(-120%);
+  transition: transform 0.5s ease;
+  pointer-events: none;
+}
+[data-theme="tactical"] .ui-btn:hover::before {
+  transform: translateX(120%);
+}
+[data-theme="tactical"] .ui-btn-primary {
+  box-shadow: none;
+}
+[data-theme="tactical"] .ui-btn-primary::after {
+  content: '▸';
+  font-size: 1.1em;
+  line-height: 1;
+  transition: transform 0.2s ease;
+}
+[data-theme="tactical"] .ui-btn-primary:hover::after {
+  transform: translateX(3px);
+}
+[data-theme="tactical"] .ui-btn-secondary {
+  background: rgb(var(--accent-rgb) / 0.06);
+  color: rgb(var(--accent-rgb));
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb) / 0.55);
+}
+[data-theme="tactical"] .ui-btn-secondary:hover {
+  background: rgb(var(--accent-rgb) / 0.16);
+  color: rgb(var(--accent-rgb));
+}
+[data-theme="tactical"] .ui-btn-ghost::before {
+  display: none;
+}
+
+/* Inputs — underline only (no box), with automatic field numbers on labels */
+[data-theme="tactical"] :is(.ui-input, .ui-textarea, .ui-select) {
+  border-width: 0 0 2px 0;
+  border-color: #3f3f46;
+  border-radius: 0;
+  background-color: rgb(255 255 255 / 0.035);
+}
+[data-theme="tactical"] :is(.ui-input, .ui-textarea, .ui-select):hover {
+  border-color: #71717a;
+}
+[data-theme="tactical"] :is(.ui-input, .ui-textarea, .ui-select):focus {
+  border-color: rgb(var(--accent-rgb));
+  background-color: rgb(var(--accent-rgb) / 0.06);
+  box-shadow: none;
+}
+[data-theme="tactical"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  border-color: rgb(var(--danger-rgb));
+  background-color: rgb(var(--danger-rgb) / 0.06);
+}
+[data-theme="tactical"] .ui-form {
+  counter-reset: ui-field;
+}
+[data-theme="tactical"] .ui-form .ui-field {
+  counter-increment: ui-field;
+}
+[data-theme="tactical"] .ui-label {
+  font-family: var(--skin-display);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: #d4d4d8;
+}
+[data-theme="tactical"] .ui-form .ui-label::before {
+  content: counter(ui-field, decimal-leading-zero);
+  margin-right: 10px;
+  color: rgb(var(--accent-rgb));
+}
+[data-theme="tactical"] .ui-label-hint {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: #71717a;
+}
+
+[data-theme="tactical"] .ui-alert {
+  border-width: 0 0 0 4px;
+  border-radius: 0;
+  font-weight: 600;
+}
+[data-theme="tactical"] .ui-badge {
+  border-radius: 0;
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  padding-inline: 12px;
+}
+[data-theme="tactical"] .ui-card-footer {
+  border-top-style: dashed;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   2. NEON — cyber / synthwave. Neon glow, an animated gradient border,
+      accent + magenta pairing, grid and scanlines behind the page.
+   ════════════════════════════════════════════════════════════════════════ */
+
+@property --neon-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes ui-neon-spin {
+  to { --neon-angle: 360deg; }
+}
+@keyframes ui-neon-pulse {
+  0%, 100% { box-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.30), inset 0 0 10px rgb(var(--accent-rgb) / 0.12); }
+  50%      { box-shadow: 0 0 20px rgb(var(--accent-rgb) / 0.55), inset 0 0 14px rgb(var(--accent-rgb) / 0.22); }
+}
+
+[data-theme="neon"] {
+  --skin-display: 'Orbitron', 'Inter', system-ui, sans-serif;
+  /* The second neon: fuchsia, paired with whatever the theme accent is. */
+  --neon-2: 217 70 239;
+}
+
+[data-theme="neon"] .ui-page::before {
+  background:
+    radial-gradient(ellipse 50% 40% at 12% 0%, rgb(var(--accent-rgb) / 0.20), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 92% 8%, rgb(var(--neon-2) / 0.16), transparent 70%),
+    linear-gradient(rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.07) 1px, transparent 1px) 0 0 / 32px 32px;
+}
+/* CRT scanlines — very faint, behind content only */
+[data-theme="neon"] .ui-page::after {
+  background: repeating-linear-gradient(0deg, rgb(0 0 0 / 0.28) 0 1px, transparent 1px 3px);
+  opacity: 0.5;
+}
+
+/* Orbitron is very wide: display sizes scaled DOWN ~8–12% to fit the same
+   line length as the base scale. */
+[data-theme="neon"] :is(.ui-display, .ui-page-title, .ui-section-title, .ui-card-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  text-transform: uppercase;
+}
+[data-theme="neon"] :is(.ui-display, .ui-page-title) {
+  letter-spacing: 0.04em;
+  background: linear-gradient(90deg, #ffffff 0%, rgb(var(--accent-rgb)) 55%, rgb(var(--neon-2)) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 14px rgb(var(--accent-rgb) / 0.45));
+}
+[data-theme="neon"] .ui-display {
+  font-size: calc(var(--ui-fs-display) * 0.9);
+}
+[data-theme="neon"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 0.92);
+  line-height: 1.2;
+}
+[data-theme="neon"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 0.88);
+  letter-spacing: 0.06em;
+  text-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.45);
+}
+[data-theme="neon"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 0.86);
+  letter-spacing: 0.06em;
+  color: rgb(var(--accent-rgb));
+  text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.5);
+}
+
+[data-theme="neon"] .ui-eyebrow {
+  letter-spacing: 0.3em;
+  text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.7);
+}
+[data-theme="neon"] .ui-eyebrow::before {
+  content: '◆ ';
+  color: rgb(var(--neon-2));
+  text-shadow: 0 0 10px rgb(var(--neon-2) / 0.8);
+}
+
+/* Card — slowly rotating accent→magenta gradient border + outer glow */
+[data-theme="neon"] .ui-card {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(rgb(13 13 18 / 0.92), rgb(13 13 18 / 0.92)) padding-box,
+    conic-gradient(from var(--neon-angle),
+      rgb(var(--accent-rgb) / 0.95), rgb(var(--neon-2) / 0.75),
+      rgb(var(--accent-rgb) / 0.12) 35%, rgb(var(--accent-rgb) / 0.12) 65%,
+      rgb(var(--neon-2) / 0.75), rgb(var(--accent-rgb) / 0.95)) border-box;
+  box-shadow: 0 0 36px -10px rgb(var(--accent-rgb) / 0.45), 0 24px 48px -24px rgb(0 0 0 / 0.9);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  animation: ui-neon-spin 8s linear infinite;
+}
+[data-theme="neon"] .ui-card-interactive:hover {
+  box-shadow: 0 0 48px -6px rgb(var(--accent-rgb) / 0.6), 0 24px 48px -24px rgb(0 0 0 / 0.9);
+}
+
+[data-theme="neon"] .ui-stat {
+  border-color: rgb(var(--accent-rgb) / 0.3);
+  border-radius: 12px;
+  background: rgb(0 0 0 / 0.45);
+  box-shadow: inset 0 0 24px rgb(var(--accent-rgb) / 0.07), 0 0 18px -6px rgb(var(--accent-rgb) / 0.35);
+}
+[data-theme="neon"] .ui-stat-value {
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 14px rgb(var(--accent-rgb) / 0.6);
+}
+@media (min-width: 1025px) {
+  [data-theme="neon"] .ui-stat-value { font-size: 26px; }
+}
+
+/* Buttons — outlined neon tubes; primary fills solid with a bloom on hover */
+[data-theme="neon"] .ui-btn {
+  border-radius: 8px;
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+@media (min-width: 481px) {
+  [data-theme="neon"] .ui-btn { font-size: 12px; }
+}
+[data-theme="neon"] .ui-btn.ui-btn-sm { font-size: 11px; }
+[data-theme="neon"] .ui-btn.ui-btn-lg { font-size: 14px; }
+[data-theme="neon"] .ui-btn-primary {
+  background: rgb(var(--accent-rgb) / 0.1);
+  border-color: rgb(var(--accent-rgb));
+  color: rgb(var(--accent-rgb));
+  text-shadow: 0 0 8px rgb(var(--accent-rgb) / 0.7);
+  animation: ui-neon-pulse 2.8s ease-in-out infinite;
+}
+[data-theme="neon"] .ui-btn-primary:hover {
+  background: rgb(var(--accent-rgb));
+  border-color: rgb(var(--accent-rgb));
+  color: #09090b;
+  text-shadow: none;
+  filter: none;
+  animation: none;
+  box-shadow: 0 0 24px rgb(var(--accent-rgb) / 0.75), 0 0 56px rgb(var(--accent-rgb) / 0.35);
+}
+[data-theme="neon"] .ui-btn-secondary {
+  background: rgb(var(--neon-2) / 0.08);
+  border-color: rgb(var(--neon-2) / 0.6);
+  color: #f5d0fe;
+  box-shadow: 0 0 12px -2px rgb(var(--neon-2) / 0.4);
+}
+[data-theme="neon"] .ui-btn-secondary:hover {
+  background: rgb(var(--neon-2) / 0.18);
+  border-color: rgb(var(--neon-2));
+  color: #ffffff;
+  box-shadow: 0 0 22px rgb(var(--neon-2) / 0.6);
+}
+[data-theme="neon"] .ui-btn-ghost:hover {
+  background: transparent;
+  color: rgb(var(--accent-rgb));
+  text-shadow: 0 0 10px rgb(var(--accent-rgb) / 0.7);
+}
+[data-theme="neon"] .ui-btn-danger {
+  box-shadow: 0 0 12px -2px rgb(var(--danger-rgb) / 0.4);
+}
+
+/* Inputs — dark glass, accent outline that lights up on focus */
+[data-theme="neon"] :is(.ui-input, .ui-textarea, .ui-select) {
+  background-color: rgb(0 0 0 / 0.45);
+  border-color: rgb(var(--accent-rgb) / 0.25);
+}
+[data-theme="neon"] :is(.ui-input, .ui-textarea, .ui-select):hover {
+  border-color: rgb(var(--accent-rgb) / 0.5);
+}
+[data-theme="neon"] :is(.ui-input, .ui-textarea, .ui-select):focus {
+  border-color: rgb(var(--accent-rgb));
+  box-shadow: 0 0 0 1px rgb(var(--accent-rgb)), 0 0 18px rgb(var(--accent-rgb) / 0.35);
+}
+[data-theme="neon"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  border-color: rgb(var(--danger-rgb));
+}
+[data-theme="neon"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 1px rgb(var(--danger-rgb)), 0 0 18px rgb(var(--danger-rgb) / 0.35);
+}
+[data-theme="neon"] .ui-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgb(var(--accent-rgb) / 0.9);
+}
+[data-theme="neon"] .ui-label-hint {
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+
+[data-theme="neon"] .ui-alert {
+  border-radius: 8px;
+  box-shadow: 0 0 18px -4px currentColor;
+}
+[data-theme="neon"] .ui-badge {
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 10px -2px currentColor;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   3. QUEST — fantasy RPG. Warm stone and forged gold: Cinzel serif titles in
+      metallic gold, studded double-framed panels, filigree dividers,
+      embossed gold buttons that press in, carved (inset) fields.
+      Uses fixed GOLD rather than the theme accent — gold is the identity.
+   ════════════════════════════════════════════════════════════════════════ */
+
+[data-theme="quest"] {
+  --skin-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --gold: 212 168 87;          /* #d4a857 — main gold */
+  --gold-light: #f5d98b;
+  --gold-dark: #8a6a2f;
+  --gold-deep: #5c4313;
+  --stone: #0c0a09;            /* stone-950, warm black */
+  --stone-panel: #1a1613;
+  --stone-raised: #2a2420;
+  --parchment: #e9dcc0;        /* warm off-white text */
+  --parchment-muted: #b5a68a;
+}
+
+/* Background: torch-light from above, a warm vignette, and a faint
+   diamond lattice like an old tapestry. */
+[data-theme="quest"] .ui-page::before {
+  background:
+    radial-gradient(ellipse 50% 40% at 50% 0%, rgb(245 158 11 / 0.16), transparent 70%),
+    radial-gradient(ellipse 35% 30% at 10% 30%, rgb(180 83 9 / 0.10), transparent 70%),
+    repeating-linear-gradient(45deg, rgb(var(--gold) / 0.035) 0 1px, transparent 1px 28px),
+    repeating-linear-gradient(-45deg, rgb(var(--gold) / 0.035) 0 1px, transparent 1px 28px);
+}
+
+/* Warm text everywhere inside a migrated page */
+[data-theme="quest"] .ui-theme {
+  color: var(--parchment);
+}
+[data-theme="quest"] :is(.ui-page-subtitle, .ui-text, .ui-text-small, .ui-caption, .ui-hint) {
+  color: var(--parchment-muted);
+}
+
+/* Titles — Cinzel in forged-gold gradient. Cinzel is all small-caps by
+   design and reads large, so sizes stay close to the base scale. */
+[data-theme="quest"] :is(.ui-display, .ui-page-title, .ui-section-title, .ui-card-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  font-weight: 700;
+}
+[data-theme="quest"] :is(.ui-display, .ui-page-title, .ui-stat-value) {
+  letter-spacing: 0.04em;
+  background: linear-gradient(180deg, #fff3c4 0%, var(--gold-light) 30%, rgb(var(--gold)) 60%, var(--gold-dark) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.6)) drop-shadow(0 0 18px rgb(var(--gold) / 0.25));
+}
+[data-theme="quest"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 1.05);
+  line-height: 1.15;
+}
+[data-theme="quest"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 0.95);
+  letter-spacing: 0.06em;
+  color: var(--gold-light);
+}
+[data-theme="quest"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 0.98);
+  letter-spacing: 0.06em;
+  color: var(--gold-light);
+}
+
+/* Eyebrow — framed by fading gold rules:  ——— ✦ SUPPORT ✦ ——— */
+[data-theme="quest"] .ui-eyebrow {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.25em;
+  color: rgb(var(--gold));
+}
+[data-theme="quest"] .ui-eyebrow::before,
+[data-theme="quest"] .ui-eyebrow::after {
+  content: '✦';
+  font-size: 10px;
+  padding-inline: 34px 0;
+  background: linear-gradient(90deg, transparent, rgb(var(--gold) / 0.8)) left center / 28px 1px no-repeat;
+}
+[data-theme="quest"] .ui-eyebrow::after {
+  padding-inline: 0 34px;
+  background: linear-gradient(90deg, rgb(var(--gold) / 0.8), transparent) right center / 28px 1px no-repeat;
+}
+
+/* Filigree divider under the page header:  ────── ◆ ────── */
+[data-theme="quest"] .ui-page-header::after {
+  content: '◆';
+  width: 220px;
+  max-width: 100%;
+  margin-top: 6px;
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+  color: rgb(var(--gold));
+  background: linear-gradient(90deg,
+      transparent 0%, rgb(var(--gold) / 0.7) 35%, transparent 46%,
+      transparent 54%, rgb(var(--gold) / 0.7) 65%, transparent 100%)
+    center / 100% 1px no-repeat;
+}
+[data-theme="quest"] .ui-page-header:not(.ui-page-header-center)::after {
+  text-align: left;
+  padding-left: 60px;
+  width: 140px;
+  background: linear-gradient(90deg, rgb(var(--gold) / 0.8) 0 52px, transparent 52px 70px,
+      rgb(var(--gold) / 0.5) 70px, transparent 100%) center / 100% 1px no-repeat;
+}
+
+/* Card — double frame (gold outer line, faint inner line), warm panel lit
+   from above, and a gold stud in each corner. */
+[data-theme="quest"] .ui-card {
+  border-color: rgb(var(--gold) / 0.5);
+  border-radius: 6px;
+  background:
+    radial-gradient(circle, var(--gold-light) 0 2px, var(--gold-dark) 2.5px, transparent 3.5px) left 9px top 9px / 8px 8px no-repeat,
+    radial-gradient(circle, var(--gold-light) 0 2px, var(--gold-dark) 2.5px, transparent 3.5px) right 9px top 9px / 8px 8px no-repeat,
+    radial-gradient(circle, var(--gold-light) 0 2px, var(--gold-dark) 2.5px, transparent 3.5px) left 9px bottom 9px / 8px 8px no-repeat,
+    radial-gradient(circle, var(--gold-light) 0 2px, var(--gold-dark) 2.5px, transparent 3.5px) right 9px bottom 9px / 8px 8px no-repeat,
+    radial-gradient(ellipse 90% 60% at 50% 0%, #2c251f, var(--stone-panel) 70%);
+  box-shadow:
+    inset 0 0 0 5px var(--stone-panel),
+    inset 0 0 0 6px rgb(var(--gold) / 0.18),
+    0 18px 40px -12px rgb(0 0 0 / 0.8);
+}
+[data-theme="quest"] .ui-card-interactive:hover {
+  border-color: rgb(var(--gold) / 0.9);
+  box-shadow:
+    inset 0 0 0 5px var(--stone-panel),
+    inset 0 0 0 6px rgb(var(--gold) / 0.35),
+    0 0 28px -4px rgb(var(--gold) / 0.35),
+    0 18px 40px -12px rgb(0 0 0 / 0.8);
+}
+[data-theme="quest"] .ui-card-footer {
+  border-top-color: rgb(var(--gold) / 0.2);
+}
+
+[data-theme="quest"] .ui-stat {
+  border-color: rgb(var(--gold) / 0.4);
+  border-radius: 6px;
+  background: radial-gradient(ellipse 90% 70% at 50% 0%, #2c251f, var(--stone-panel) 75%);
+  box-shadow: inset 0 0 0 4px var(--stone-panel), inset 0 0 0 5px rgb(var(--gold) / 0.15);
+  text-align: center;
+  align-items: center;
+}
+[data-theme="quest"] .ui-stat-label {
+  font-family: var(--skin-display);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--parchment-muted);
+}
+[data-theme="quest"] .ui-stat-value {
+  font-size: 30px;
+}
+@media (min-width: 1025px) {
+  [data-theme="quest"] .ui-stat-value { font-size: 34px; }
+}
+
+/* Buttons — embossed forged gold that physically presses in on click */
+[data-theme="quest"] .ui-btn {
+  border-radius: 4px;
+  font-family: var(--skin-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.15s, transform 0.1s, filter 0.2s;
+}
+@media (min-width: 481px) {
+  [data-theme="quest"] .ui-btn { font-size: 14px; }
+}
+[data-theme="quest"] .ui-btn.ui-btn-sm { font-size: 12px; }
+[data-theme="quest"] .ui-btn.ui-btn-lg { font-size: 16px; }
+[data-theme="quest"] .ui-btn:active {
+  transform: translateY(2px);
+}
+[data-theme="quest"] .ui-btn:focus-visible {
+  outline-color: var(--gold-light);
+}
+[data-theme="quest"] .ui-btn-primary {
+  border: 1px solid var(--gold-deep);
+  background: linear-gradient(180deg, var(--gold-light) 0%, rgb(var(--gold)) 45%, #a87e34 100%);
+  color: #1c1206;
+  text-shadow: 0 1px 0 rgb(255 240 200 / 0.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), 0 3px 0 var(--gold-deep), 0 8px 18px -4px rgb(0 0 0 / 0.7);
+}
+[data-theme="quest"] .ui-btn-primary:hover {
+  border-color: var(--gold-deep);
+  color: #1c1206;
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 3px 0 var(--gold-deep),
+              0 0 22px rgb(var(--gold) / 0.45), 0 8px 18px -4px rgb(0 0 0 / 0.7);
+}
+[data-theme="quest"] .ui-btn-primary:active {
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.35), 0 1px 0 var(--gold-deep);
+}
+[data-theme="quest"] .ui-btn-secondary {
+  border: 1px solid rgb(var(--gold) / 0.5);
+  background: linear-gradient(180deg, #332b25, var(--stone-raised));
+  color: var(--gold-light);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 3px 0 #0a0807;
+}
+[data-theme="quest"] .ui-btn-secondary:hover {
+  border-color: rgb(var(--gold) / 0.85);
+  background: linear-gradient(180deg, #3a3129, #2e2722);
+  color: #fff3c4;
+}
+[data-theme="quest"] .ui-btn-secondary:active {
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.5), 0 1px 0 #0a0807;
+}
+[data-theme="quest"] .ui-btn-ghost {
+  color: var(--parchment-muted);
+}
+[data-theme="quest"] .ui-btn-ghost:hover {
+  background: rgb(var(--gold) / 0.08);
+  color: var(--gold-light);
+}
+
+/* Fields — carved into the stone: dark, inset shadow, gold edge on focus */
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select) {
+  border-color: #3d342b;
+  border-radius: 4px;
+  background-color: #0e0c0b;
+  color: var(--parchment);
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65);
+}
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select)::placeholder {
+  color: #7a6d58;
+}
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select):hover {
+  border-color: #5a4c3d;
+}
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select):focus {
+  border-color: rgb(var(--gold));
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65), 0 0 0 3px rgb(var(--gold) / 0.2);
+}
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  border-color: rgb(var(--danger-rgb));
+}
+[data-theme="quest"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.65), 0 0 0 3px rgb(var(--danger-rgb) / 0.2);
+}
+[data-theme="quest"] .ui-label {
+  font-family: var(--skin-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #c9b48a;
+}
+[data-theme="quest"] .ui-label-hint {
+  font-family: 'Inter', system-ui, sans-serif;
+  letter-spacing: 0;
+  color: #7a6d58;
+}
+[data-theme="quest"] .ui-checkbox {
+  accent-color: rgb(var(--gold));
+}
+[data-theme="quest"] .ui-link {
+  color: var(--gold-light);
+  text-decoration-color: rgb(var(--gold) / 0.5);
+}
+
+[data-theme="quest"] .ui-alert {
+  border-radius: 4px;
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 0.4);
+}
+/* Plain + accent badges turn gold; success/danger keep their meaning */
+[data-theme="quest"] :is(.ui-badge:not([class*="ui-badge-"]), .ui-badge-accent) {
+  border-color: rgb(var(--gold) / 0.45);
+  background: rgb(var(--gold) / 0.1);
+  color: var(--gold-light);
+}
+[data-theme="quest"] .ui-badge {
+  border-radius: 3px;
+  font-family: var(--skin-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+/* "Info" alerts and the eyebrow-style accent touches follow gold too */
+[data-theme="quest"] .ui-alert-info {
+  border-color: rgb(var(--gold) / 0.35);
+  background: rgb(var(--gold) / 0.08);
+  color: var(--gold-light);
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   4. ARCADE — retro 8-bit. Deep indigo with saturated yellow / pink / cyan,
+      pixel font titles, chunky pixel borders with stepped corners, HARD
+      offset shadows (no blur anywhere), bevelled buttons that press down
+      like arcade keys, a chessboard background, a blinking ▶ cursor.
+      Uses its own fixed palette rather than the theme accent.
+
+   Pixel borders are drawn with four offset box-shadows (top, bottom, left,
+   right). Because each one is only as long as its side, the corners are left
+   out — that missing square IS the stepped 8-bit corner.
+   ════════════════════════════════════════════════════════════════════════ */
+
+@keyframes ui-arcade-blink {
+  50% { opacity: 0; }
+}
+
+[data-theme="arcade"] {
+  --skin-display: 'Press Start 2P', ui-monospace, monospace;
+  --a-yellow: #ffd60a;
+  --a-yellow-hi: #ffe45c;
+  --a-pink: #ff3d7f;
+  --a-cyan: #00e5ff;
+  --a-green: #39ff14;
+  --a-ink: #0d0826;      /* field background */
+  --a-panel: #1b1446;    /* cards */
+  --a-line: #5b4bd6;     /* pixel borders */
+  --a-line-hi: #8070f5;
+  --a-text: #e6e2ff;
+  --a-muted: #a9a3dc;    /* 7:1 on the panel */
+}
+
+/* Background: a chessboard of two deep indigos + a pink and a cyan glow */
+[data-theme="arcade"] .ui-page::before {
+  background:
+    radial-gradient(ellipse 45% 35% at 20% 0%, rgb(255 61 127 / 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 35% at 85% 5%, rgb(0 229 255 / 0.12), transparent 70%),
+    conic-gradient(#191142 25%, #110b2e 0 50%, #191142 0 75%, #110b2e 0) 0 0 / 56px 56px;
+}
+
+[data-theme="arcade"] .ui-theme {
+  color: var(--a-text);
+}
+[data-theme="arcade"] :is(.ui-page-subtitle, .ui-text, .ui-text-small, .ui-caption, .ui-hint) {
+  color: var(--a-muted);
+}
+
+/* Titles — Press Start 2P is very wide and heavy, so sizes are scaled DOWN
+   a lot and line-height opened up. Classic two-step offset shadow. */
+[data-theme="arcade"] :is(.ui-display, .ui-page-title, .ui-section-title, .ui-card-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+[data-theme="arcade"] :is(.ui-display, .ui-page-title) {
+  color: var(--a-yellow);
+  line-height: 1.5;
+  text-shadow: 3px 3px 0 var(--a-pink), 6px 6px 0 #000;
+}
+[data-theme="arcade"] .ui-display {
+  font-size: calc(var(--ui-fs-display) * 0.72);
+}
+[data-theme="arcade"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 0.78);
+}
+[data-theme="arcade"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 0.62);
+  line-height: 1.6;
+  color: var(--a-cyan);
+  text-shadow: 2px 2px 0 #000;
+}
+[data-theme="arcade"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 0.72);
+  line-height: 1.6;
+  color: var(--a-yellow);
+  text-shadow: 2px 2px 0 #000;
+}
+
+/* Eyebrow with a blinking ▶ cursor, like a game menu waiting for input */
+[data-theme="arcade"] .ui-eyebrow {
+  font-family: var(--skin-display);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0.08em;
+  color: var(--a-cyan);
+}
+[data-theme="arcade"] .ui-eyebrow::before {
+  content: '▶';
+  margin-right: 10px;
+  color: var(--a-yellow);
+  animation: ui-arcade-blink 1s steps(1) infinite;
+}
+
+/* Divider under the header: a row of pixel blocks */
+[data-theme="arcade"] .ui-page-header::after {
+  content: '';
+  width: 168px;
+  height: 8px;
+  margin-top: 10px;
+  background: repeating-linear-gradient(90deg, var(--a-pink) 0 8px, transparent 8px 16px);
+}
+
+/* Card — pixel border + hard drop shadow */
+[data-theme="arcade"] .ui-card {
+  border: 0;
+  border-radius: 0;
+  background: var(--a-panel);
+  box-shadow:
+    0 -4px 0 0 var(--a-line), 0 4px 0 0 var(--a-line),
+    -4px 0 0 0 var(--a-line), 4px 0 0 0 var(--a-line),
+    8px 8px 0 4px rgb(0 0 0 / 0.6);
+}
+[data-theme="arcade"] .ui-card-interactive {
+  transition: transform 0.1s steps(2), box-shadow 0.1s steps(2);
+}
+[data-theme="arcade"] .ui-card-interactive:hover {
+  border-color: transparent;
+  background: var(--a-panel);
+  transform: translate(-3px, -3px);
+  box-shadow:
+    0 -4px 0 0 var(--a-yellow), 0 4px 0 0 var(--a-yellow),
+    -4px 0 0 0 var(--a-yellow), 4px 0 0 0 var(--a-yellow),
+    11px 11px 0 4px rgb(0 0 0 / 0.6);
+}
+[data-theme="arcade"] .ui-card-footer {
+  border-top: 4px dotted var(--a-line);
+}
+
+/* Stat — scoreboard: centred, pixel digits in neon green */
+[data-theme="arcade"] .ui-stat {
+  align-items: center;
+  border: 0;
+  border-radius: 0;
+  background: var(--a-ink);
+  text-align: center;
+  box-shadow:
+    0 -4px 0 0 var(--a-line), 0 4px 0 0 var(--a-line),
+    -4px 0 0 0 var(--a-line), 4px 0 0 0 var(--a-line);
+}
+[data-theme="arcade"] .ui-stat-label {
+  font-family: var(--skin-display);
+  font-size: 9px;
+  line-height: 1.6;
+  letter-spacing: 0.06em;
+  color: var(--a-pink);
+}
+[data-theme="arcade"] .ui-stat-value {
+  font-size: 20px;
+  line-height: 1.5;
+  color: var(--a-green);
+  text-shadow: 3px 3px 0 #000;
+}
+@media (min-width: 1025px) {
+  [data-theme="arcade"] .ui-stat-value { font-size: 24px; }
+}
+[data-theme="arcade"] .ui-stat-delta {
+  color: var(--a-yellow);
+}
+
+/* Buttons — bevelled 8-bit keys: light top-left edge, dark bottom-right
+   edge, hard black shadow. Pressing moves the key INTO its shadow. */
+[data-theme="arcade"] .ui-btn {
+  border: 0;
+  border-radius: 0;
+  padding-inline: 22px;
+  font-family: var(--skin-display);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  box-shadow:
+    inset -4px -4px 0 0 rgb(0 0 0 / 0.28),
+    inset 4px 4px 0 0 rgb(255 255 255 / 0.4),
+    5px 5px 0 0 #000;
+  transition: transform 0.06s steps(1), box-shadow 0.06s steps(1), background-color 0.1s;
+}
+[data-theme="arcade"] .ui-btn.ui-btn-sm { font-size: 9px; padding-inline: 14px; }
+[data-theme="arcade"] .ui-btn.ui-btn-lg { font-size: 14px; padding-inline: 28px; }
+[data-theme="arcade"] .ui-btn.ui-btn-icon { padding-inline: 0; }
+[data-theme="arcade"] .ui-btn:active {
+  transform: translate(5px, 5px);
+  box-shadow:
+    inset 4px 4px 0 0 rgb(0 0 0 / 0.28),
+    inset -4px -4px 0 0 rgb(255 255 255 / 0.25);
+}
+[data-theme="arcade"] .ui-btn:focus-visible {
+  outline: 3px dashed var(--a-yellow);
+  outline-offset: 6px;
+}
+[data-theme="arcade"] .ui-btn-primary {
+  background: var(--a-yellow);
+  color: #1a1033;
+}
+[data-theme="arcade"] .ui-btn-primary:hover {
+  background: var(--a-yellow-hi);
+  color: #1a1033;
+  filter: none;
+}
+[data-theme="arcade"] .ui-btn-secondary {
+  background: var(--a-cyan);
+  color: #06202a;
+}
+[data-theme="arcade"] .ui-btn-secondary:hover {
+  background: #5cf0ff;
+  color: #06202a;
+}
+[data-theme="arcade"] .ui-btn-danger {
+  background: var(--a-pink);
+  color: #ffffff;
+}
+[data-theme="arcade"] .ui-btn-danger:hover {
+  background: #ff6b9c;
+  color: #ffffff;
+}
+[data-theme="arcade"] .ui-btn-ghost {
+  background: transparent;
+  color: var(--a-text);
+  box-shadow: none;
+}
+[data-theme="arcade"] .ui-btn-ghost:hover {
+  background: transparent;
+  color: var(--a-yellow);
+}
+[data-theme="arcade"] .ui-btn-ghost:active {
+  box-shadow: none;
+}
+
+/* Fields — dark screens inside a pixel frame; the frame turns yellow on
+   focus and the text caret is yellow. Typed text stays in Inter so long
+   messages remain easy to read. */
+[data-theme="arcade"] :is(.ui-input, .ui-textarea, .ui-select) {
+  --px: var(--a-line);
+  border: 0;
+  border-radius: 0;
+  background-color: var(--a-ink);
+  color: var(--a-text);
+  caret-color: var(--a-yellow);
+  box-shadow:
+    0 -3px 0 0 var(--px), 0 3px 0 0 var(--px),
+    -3px 0 0 0 var(--px), 3px 0 0 0 var(--px);
+}
+[data-theme="arcade"] :is(.ui-input, .ui-textarea, .ui-select)::placeholder {
+  color: #726aad;
+}
+[data-theme="arcade"] :is(.ui-input, .ui-textarea, .ui-select):hover {
+  --px: var(--a-line-hi);
+}
+[data-theme="arcade"] :is(.ui-input, .ui-textarea, .ui-select):focus {
+  --px: var(--a-yellow);
+  box-shadow:
+    0 -3px 0 0 var(--px), 0 3px 0 0 var(--px),
+    -3px 0 0 0 var(--px), 3px 0 0 0 var(--px);
+}
+[data-theme="arcade"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  --px: var(--a-pink);
+}
+[data-theme="arcade"] .ui-label {
+  font-family: var(--skin-display);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--a-cyan);
+}
+[data-theme="arcade"] .ui-label-hint {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--a-muted);
+}
+[data-theme="arcade"] .ui-field-error {
+  color: var(--a-pink);
+}
+[data-theme="arcade"] .ui-checkbox {
+  accent-color: var(--a-yellow);
+}
+[data-theme="arcade"] .ui-link {
+  color: var(--a-cyan);
+}
+
+/* Alerts & badges — pixel frames in their own colour */
+[data-theme="arcade"] .ui-alert {
+  border: 0;
+  border-radius: 0;
+  font-weight: 600;
+  box-shadow:
+    0 -3px 0 0 currentColor, 0 3px 0 0 currentColor,
+    -3px 0 0 0 currentColor, 3px 0 0 0 currentColor;
+}
+[data-theme="arcade"] .ui-badge {
+  border: 0;
+  border-radius: 0;
+  font-family: var(--skin-display);
+  font-size: 9px;
+  line-height: 1.6;
+  text-transform: uppercase;
+  box-shadow:
+    0 -2px 0 0 currentColor, 0 2px 0 0 currentColor,
+    -2px 0 0 0 currentColor, 2px 0 0 0 currentColor;
+}
+[data-theme="arcade"] :is(.ui-badge:not([class*="ui-badge-"])) {
+  background: var(--a-ink);
+  color: var(--a-muted);
+}
+[data-theme="arcade"] .ui-badge-accent {
+  background: rgb(255 214 10 / 0.12);
+  color: var(--a-yellow);
+}
+[data-theme="arcade"] .ui-alert-info {
+  background: rgb(0 229 255 / 0.08);
+  color: var(--a-cyan);
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   5. RONIN — samurai ink brush (Ghost of Tsushima / Sekiro menus).
+      Quiet and elegant: ink black, rice-paper white, ONE vermilion red.
+      Brush-script titles with a painted underline, rough brush-stroke
+      buttons, a faint ink ensō circle, a red hanko stamp, red card ribbons.
+      Uses its own fixed palette rather than the theme accent.
+
+   The brush shapes are inline SVG (data URIs), drawn as BACKGROUNDS — not
+   masks — so keyboard focus outlines still show around them.
+   ════════════════════════════════════════════════════════════════════════ */
+
+[data-theme="ronin"] {
+  --skin-display: 'Kaushan Script', 'Brush Script MT', cursive;
+  --r-ink: #0b0a09;
+  --r-panel: #13110f;
+  --r-rice: #ece6da;        /* rice-paper white (text) */
+  --r-rice-muted: #a8a196;  /* 7.6:1 on the panel */
+  --r-red: #d7372b;         /* vermilion */
+  --r-red-hi: #ec4a3c;
+  --r-line: rgb(236 230 218 / 0.14);
+
+  /* Brush stroke (painted underline) */
+  --r-stroke: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'%3E%3Cpath d='M3 12 C 25 5, 60 6, 95 7 C 130 8, 165 4, 198 8 L 195 11 C 175 12, 170 14, 150 13 C 115 12, 85 16, 55 15 C 35 14, 18 18, 6 16 Z' fill='%23d7372b'/%3E%3C/svg%3E");
+  /* Rough brushed slab (button) in vermilion, and a brighter one for hover */
+  --r-slab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M7 7 L 48 4 L 92 8 L 140 3 L 195 6 L 197 21 L 193 33 L 198 52 L 160 55 L 118 52 L 70 57 L 30 53 L 4 56 L 6 40 L 2 27 L 5 15 Z' fill='%23d7372b'/%3E%3C/svg%3E");
+  --r-slab-hi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 60' preserveAspectRatio='none'%3E%3Cpath d='M7 7 L 48 4 L 92 8 L 140 3 L 195 6 L 197 21 L 193 33 L 198 52 L 160 55 L 118 52 L 70 57 L 30 53 L 4 56 L 6 40 L 2 27 L 5 15 Z' fill='%23ec4a3c'/%3E%3C/svg%3E");
+  /* Ensō — the open Zen ink circle */
+  --r-enso: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 240'%3E%3Cpath d='M168 46 C 120 18, 52 36, 34 98 C 18 154, 62 208, 122 206 C 180 204, 214 158, 206 104 C 202 80, 190 64, 176 54' fill='none' stroke='%23ece6da' stroke-opacity='0.08' stroke-width='16' stroke-linecap='round'/%3E%3Cpath d='M176 54 C 184 62, 190 70, 194 80' fill='none' stroke='%23ece6da' stroke-opacity='0.08' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Background: a large faint ensō on the right + soft ink washes */
+[data-theme="ronin"] .ui-page::before {
+  background:
+    var(--r-enso) right 4% top 40px / 380px 380px no-repeat,
+    radial-gradient(ellipse 45% 35% at 20% 10%, rgb(236 230 218 / 0.05), transparent 70%),
+    radial-gradient(ellipse 30% 25% at 80% 20%, rgb(215 55 43 / 0.07), transparent 70%);
+  opacity: 0.9;
+}
+/* Soft ink vignette darkening the edges (the ensō above is kept faint by
+   the stroke-opacity inside its SVG) */
+[data-theme="ronin"] .ui-page::after {
+  background: radial-gradient(circle at 50% 50%, transparent 60%, rgb(0 0 0 / 0.35) 100%);
+}
+
+[data-theme="ronin"] .ui-theme {
+  color: var(--r-rice);
+}
+[data-theme="ronin"] :is(.ui-page-subtitle, .ui-text, .ui-text-small, .ui-caption, .ui-hint) {
+  color: var(--r-rice-muted);
+}
+
+/* Titles — brush script for the big ones only (page title, display, stat
+   numbers). Smaller headings use widely-spaced Inter capitals, which keeps
+   them calm and legible at small sizes. */
+[data-theme="ronin"] :is(.ui-display, .ui-page-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  color: var(--r-rice);
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);
+}
+[data-theme="ronin"] .ui-display {
+  font-size: calc(var(--ui-fs-display) * 1.2);
+  line-height: 1.15;
+}
+[data-theme="ronin"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 1.3);
+  line-height: 1.2;
+}
+[data-theme="ronin"] :is(.ui-section-title, .ui-card-title) {
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--r-rice);
+}
+[data-theme="ronin"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 0.8);
+  letter-spacing: 0.24em;
+}
+[data-theme="ronin"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 0.85);
+  letter-spacing: 0.2em;
+}
+
+/* Eyebrow = a red hanko (seal) stamp, set slightly askew */
+[data-theme="ronin"] .ui-eyebrow {
+  width: fit-content;
+  padding: 5px 10px 4px;
+  border: 2px solid var(--r-red);
+  border-radius: 3px;
+  background: rgb(215 55 43 / 0.12);
+  color: var(--r-red-hi);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  transform: rotate(-2.5deg);
+}
+
+/* Painted vermilion stroke under the page header */
+[data-theme="ronin"] .ui-page-header::after {
+  content: '';
+  width: 180px;
+  max-width: 70%;
+  height: 14px;
+  margin-top: 2px;
+  background: var(--r-stroke) center / 100% 100% no-repeat;
+}
+
+/* Card — a hanging scroll: hairlines top and bottom, ink-wash panel with a
+   faint paper grain, and a red ribbon tab at the top-right. */
+[data-theme="ronin"] .ui-card {
+  position: relative;
+  border-width: 1px 0;
+  border-color: rgb(236 230 218 / 0.22);
+  border-radius: 2px;
+  background:
+    radial-gradient(ellipse 70% 50% at 0% 0%, rgb(236 230 218 / 0.05), transparent 70%),
+    repeating-linear-gradient(100deg, rgb(236 230 218 / 0.012) 0 1px, transparent 1px 5px),
+    var(--r-panel);
+  box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.9);
+}
+[data-theme="ronin"] .ui-card::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: 28px;
+  width: 8px;
+  height: 34px;
+  background: var(--r-red);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  transition: height 0.3s ease;
+}
+[data-theme="ronin"] .ui-card-interactive:hover {
+  border-color: rgb(236 230 218 / 0.4);
+  background:
+    radial-gradient(ellipse 70% 50% at 0% 0%, rgb(236 230 218 / 0.08), transparent 70%),
+    var(--r-panel);
+}
+[data-theme="ronin"] .ui-card-interactive:hover::after {
+  height: 48px;
+}
+[data-theme="ronin"] .ui-card-footer {
+  border-top-color: var(--r-line);
+}
+
+[data-theme="ronin"] .ui-stat {
+  border-width: 0 0 0 2px;
+  border-color: var(--r-red);
+  border-radius: 0;
+  background: linear-gradient(90deg, rgb(215 55 43 / 0.08), transparent 70%);
+}
+[data-theme="ronin"] .ui-stat-label {
+  letter-spacing: 0.24em;
+  color: var(--r-rice-muted);
+}
+[data-theme="ronin"] .ui-stat-value {
+  font-size: 34px;
+  line-height: 1.2;
+}
+@media (min-width: 1025px) {
+  [data-theme="ronin"] .ui-stat-value { font-size: 40px; }
+}
+[data-theme="ronin"] .ui-stat-delta {
+  color: var(--r-rice-muted);
+}
+
+/* Buttons — primary is a rough vermilion brush slab; secondary is rice-
+   white text on a painted underline; both are wide-tracked capitals. */
+[data-theme="ronin"] .ui-btn {
+  border: 0;
+  border-radius: 0;
+  padding-inline: 28px;
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  transition: background 0.2s, color 0.2s, transform 0.2s ease, filter 0.2s;
+}
+[data-theme="ronin"] .ui-btn.ui-btn-sm { font-size: 11px; padding-inline: 16px; letter-spacing: 0.18em; }
+[data-theme="ronin"] .ui-btn.ui-btn-lg { font-size: 14px; padding-inline: 36px; }
+[data-theme="ronin"] .ui-btn.ui-btn-icon { padding-inline: 0; letter-spacing: 0; }
+[data-theme="ronin"] .ui-btn:focus-visible {
+  outline: 1px solid var(--r-rice);
+  outline-offset: 4px;
+}
+[data-theme="ronin"] .ui-btn-primary {
+  background: var(--r-slab) center / 100% 100% no-repeat;
+  color: #fff7ee;
+  box-shadow: none;
+  text-shadow: 0 1px 0 rgb(0 0 0 / 0.25);
+}
+[data-theme="ronin"] .ui-btn-primary:hover {
+  background: var(--r-slab-hi) center / 100% 100% no-repeat;
+  color: #ffffff;
+  filter: none;
+  transform: translateX(2px) skewX(-3deg);
+}
+[data-theme="ronin"] .ui-btn-secondary {
+  background: linear-gradient(var(--r-rice), var(--r-rice)) center bottom 6px / calc(100% - 40px) 1px no-repeat;
+  color: var(--r-rice);
+}
+[data-theme="ronin"] .ui-btn-secondary:hover {
+  background: var(--r-stroke) center bottom 2px / calc(100% - 24px) 8px no-repeat;
+  color: #ffffff;
+}
+[data-theme="ronin"] .ui-btn-ghost {
+  background: transparent;
+  color: var(--r-rice-muted);
+}
+[data-theme="ronin"] .ui-btn-ghost:hover {
+  background: transparent;
+  color: var(--r-rice);
+}
+[data-theme="ronin"] .ui-btn-danger {
+  border: 1px solid rgb(215 55 43 / 0.6);
+  background: transparent;
+  color: var(--r-red-hi);
+}
+[data-theme="ronin"] .ui-btn-danger:hover {
+  border-color: var(--r-red);
+  background: rgb(215 55 43 / 0.12);
+  color: var(--r-red-hi);
+}
+
+/* Fields — quiet: ink fill, hairline edge, vermilion edge + left mark on focus */
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select) {
+  border-color: var(--r-line);
+  border-radius: 2px;
+  background-color: rgb(236 230 218 / 0.03);
+  color: var(--r-rice);
+  caret-color: var(--r-red-hi);
+}
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select)::placeholder {
+  color: #6f685e;
+}
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select):hover {
+  border-color: rgb(236 230 218 / 0.28);
+}
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select):focus {
+  border-color: var(--r-red);
+  background-color: rgb(236 230 218 / 0.05);
+  box-shadow: inset 3px 0 0 var(--r-red);
+}
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  border-color: rgb(var(--danger-rgb));
+}
+[data-theme="ronin"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus {
+  box-shadow: inset 3px 0 0 rgb(var(--danger-rgb));
+}
+[data-theme="ronin"] .ui-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  color: var(--r-rice-muted);
+}
+[data-theme="ronin"] .ui-label-hint {
+  text-transform: none;
+  letter-spacing: 0.02em;
+  color: #6f685e;
+}
+[data-theme="ronin"] .ui-checkbox {
+  accent-color: var(--r-red);
+}
+[data-theme="ronin"] .ui-link {
+  color: var(--r-rice);
+  text-decoration-color: var(--r-red);
+}
+
+[data-theme="ronin"] .ui-alert {
+  border-width: 0 0 0 2px;
+  border-radius: 0;
+  background-color: rgb(236 230 218 / 0.03);
+}
+[data-theme="ronin"] .ui-alert-info {
+  border-color: var(--r-rice-muted);
+  color: var(--r-rice);
+}
+/* Badges as little seal stamps */
+[data-theme="ronin"] .ui-badge {
+  border-width: 1px;
+  border-radius: 2px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+}
+[data-theme="ronin"] :is(.ui-badge:not([class*="ui-badge-"]), .ui-badge-accent) {
+  border-color: rgb(215 55 43 / 0.7);
+  background: rgb(215 55 43 / 0.1);
+  color: var(--r-red-hi);
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   6. PRISM — holographic foil + liquid chrome (Fortnite / Apex holo look).
+      Cool black base; pastel-rainbow iridescent foil on borders and the main
+      button; liquid-metal chrome titles with a horizon line; a light sheen
+      that slides across cards on hover. Wide, sleek Michroma type.
+      Uses its own fixed palette rather than the theme accent.
+
+   Foil borders use the two-background trick: the panel colour painted on
+   the padding-box, the foil gradient on the border-box, with a transparent
+   1px border letting the foil show through as the edge.
+   ════════════════════════════════════════════════════════════════════════ */
+
+[data-theme="prism"] {
+  --skin-display: 'Michroma', 'Inter', system-ui, sans-serif;
+  --p-base: #0a0a10;
+  --p-panel: #101018;
+  --p-text: #ececf4;
+  --p-muted: #a3a3b8;      /* 7.4:1 on the panel */
+  --p-faint: #6c6c82;
+  /* Pastel holographic foil */
+  --p-holo: linear-gradient(115deg, #ff9ad5 0%, #9ad4ff 22%, #b4ffcf 42%, #fff3a8 58%, #c8a6ff 78%, #ff9ad5 100%);
+  /* Same foil, dimmed, for resting borders */
+  --p-holo-dim: linear-gradient(115deg, rgb(255 154 213 / 0.55), rgb(154 212 255 / 0.45), rgb(180 255 207 / 0.35), rgb(255 243 168 / 0.35), rgb(200 166 255 / 0.55));
+  /* Liquid chrome: bright sky, dark horizon band, bright ground */
+  --p-chrome: linear-gradient(180deg, #ffffff 0%, #e6e6f2 38%, #8a8aa0 48%, #3d3d4f 52%, #c9c9da 58%, #f5f5ff 78%, #a5a5ba 100%);
+  /* Chrome for hairline borders */
+  --p-chrome-line: linear-gradient(180deg, #f0f0fa, #6a6a80 50%, #d4d4e4);
+}
+
+/* Background: a faint prismatic light beam + a fine dot matrix */
+[data-theme="prism"] .ui-page::before {
+  background:
+    linear-gradient(115deg, transparent 30%,
+      rgb(255 154 213 / 0.10) 38%, rgb(154 212 255 / 0.11) 44%,
+      rgb(180 255 207 / 0.08) 50%, rgb(200 166 255 / 0.09) 56%, transparent 64%),
+    radial-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1.5px) 0 0 / 22px 22px;
+}
+
+[data-theme="prism"] .ui-theme {
+  color: var(--p-text);
+}
+[data-theme="prism"] :is(.ui-page-subtitle, .ui-text, .ui-text-small, .ui-caption, .ui-hint) {
+  color: var(--p-muted);
+}
+
+/* Titles — Michroma is very wide: sizes scaled down, uppercase, chrome fill */
+[data-theme="prism"] :is(.ui-display, .ui-page-title, .ui-section-title, .ui-card-title, .ui-stat-value) {
+  font-family: var(--skin-display);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+[data-theme="prism"] :is(.ui-display, .ui-page-title, .ui-stat-value) {
+  letter-spacing: 0.06em;
+  background: var(--p-chrome);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.8)) drop-shadow(0 0 22px rgb(200 166 255 / 0.25));
+}
+[data-theme="prism"] .ui-display {
+  font-size: calc(var(--ui-fs-display) * 0.82);
+  line-height: 1.2;
+}
+[data-theme="prism"] .ui-page-title {
+  font-size: calc(var(--ui-fs-title) * 0.86);
+  line-height: 1.25;
+}
+[data-theme="prism"] .ui-section-title {
+  font-size: calc(var(--ui-fs-heading) * 0.72);
+  letter-spacing: 0.14em;
+  color: var(--p-text);
+}
+[data-theme="prism"] .ui-card-title {
+  font-size: calc(var(--ui-fs-subheading) * 0.74);
+  letter-spacing: 0.12em;
+  color: var(--p-text);
+}
+
+/* Eyebrow — text printed in holographic foil */
+[data-theme="prism"] .ui-eyebrow {
+  width: fit-content;
+  font-family: var(--skin-display);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.3em;
+  background: var(--p-holo);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Thin foil line under the page header */
+[data-theme="prism"] .ui-page-header::after {
+  content: '';
+  width: 140px;
+  height: 2px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--p-holo);
+}
+
+/* Card — dark glass with an iridescent foil edge and a hover sheen */
+[data-theme="prism"] .ui-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background:
+    linear-gradient(160deg, #14141e, var(--p-panel) 60%) padding-box,
+    var(--p-holo-dim) border-box;
+  box-shadow: 0 24px 50px -24px rgb(0 0 0 / 0.9), 0 0 40px -20px rgb(200 166 255 / 0.25);
+}
+[data-theme="prism"] .ui-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%,
+    rgb(255 255 255 / 0.05) 45%, rgb(154 212 255 / 0.07) 50%, rgb(255 154 213 / 0.05) 55%, transparent 65%);
+  background-size: 250% 100%;
+  background-position: 100% 0;
+  transition: background-position 0.9s ease;
+}
+[data-theme="prism"] .ui-card:hover::after {
+  background-position: 0 0;
+}
+[data-theme="prism"] .ui-card-interactive:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(160deg, #181824, #12121b 60%) padding-box,
+    var(--p-holo) border-box;
+  box-shadow: 0 24px 50px -20px rgb(0 0 0 / 0.9), 0 0 40px -12px rgb(200 166 255 / 0.45);
+}
+[data-theme="prism"] .ui-card-footer {
+  border-top-color: rgb(255 255 255 / 0.08);
+}
+
+[data-theme="prism"] .ui-stat {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background:
+    linear-gradient(160deg, #14141e, var(--p-panel)) padding-box,
+    var(--p-holo-dim) border-box;
+}
+[data-theme="prism"] .ui-stat-label {
+  font-family: var(--skin-display);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--p-muted);
+}
+[data-theme="prism"] .ui-stat-value {
+  font-size: 22px;
+  line-height: 1.3;
+}
+@media (min-width: 1025px) {
+  [data-theme="prism"] .ui-stat-value { font-size: 26px; }
+}
+
+/* Buttons — primary is a holographic foil bar whose colours slide on hover;
+   secondary has a chrome edge; all in wide Michroma capitals. */
+[data-theme="prism"] .ui-btn {
+  border-radius: 10px;
+  font-family: var(--skin-display);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  transition: background-position 0.6s ease, box-shadow 0.3s, color 0.2s, transform 0.2s, filter 0.2s;
+}
+@media (min-width: 481px) {
+  [data-theme="prism"] .ui-btn { font-size: 11px; }
+}
+[data-theme="prism"] .ui-btn.ui-btn-sm { font-size: 9px; }
+[data-theme="prism"] .ui-btn.ui-btn-lg { font-size: 13px; }
+[data-theme="prism"] .ui-btn:focus-visible {
+  outline: 2px solid #c8a6ff;
+  outline-offset: 3px;
+}
+[data-theme="prism"] .ui-btn-primary {
+  border: 0;
+  background: var(--p-holo);
+  background-size: 220% 100%;
+  background-position: 0% 0;
+  color: #0b0b12;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.6), 0 10px 28px -10px rgb(200 166 255 / 0.7);
+}
+[data-theme="prism"] .ui-btn-primary:hover {
+  background: var(--p-holo);
+  background-size: 220% 100%;
+  background-position: 100% 0;
+  color: #0b0b12;
+  filter: none;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 12px 32px -8px rgb(154 212 255 / 0.8);
+}
+[data-theme="prism"] .ui-btn-secondary {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(#14141e, #14141e) padding-box,
+    var(--p-chrome-line) border-box;
+  color: var(--p-text);
+}
+[data-theme="prism"] .ui-btn-secondary:hover {
+  border-color: transparent;
+  background:
+    linear-gradient(#1c1c28, #1c1c28) padding-box,
+    var(--p-holo) border-box;
+  color: #ffffff;
+}
+[data-theme="prism"] .ui-btn-ghost {
+  color: var(--p-muted);
+}
+[data-theme="prism"] .ui-btn-ghost:hover {
+  background: rgb(255 255 255 / 0.06);
+  color: var(--p-text);
+}
+
+/* Fields — dark, with a chrome hairline that turns to holographic foil on
+   focus. (The aria-invalid rule restores the red edge for errors.) */
+[data-theme="prism"] :is(.ui-input, .ui-textarea, .ui-select) {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background:
+    linear-gradient(#0b0b12, #0b0b12) padding-box,
+    linear-gradient(180deg, #3a3a4c, #24242f) border-box;
+  color: var(--p-text);
+  caret-color: #c8a6ff;
+}
+[data-theme="prism"] .ui-select {
+  /* re-add the chevron, which the background shorthand above replaced */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a3a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right 12px center / 16px no-repeat padding-box,
+    linear-gradient(#0b0b12, #0b0b12) padding-box,
+    linear-gradient(180deg, #3a3a4c, #24242f) border-box;
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea, .ui-select)::placeholder {
+  color: var(--p-faint);
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea):hover {
+  background:
+    linear-gradient(#0b0b12, #0b0b12) padding-box,
+    var(--p-chrome-line) border-box;
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea):focus {
+  background:
+    linear-gradient(#0d0d16, #0d0d16) padding-box,
+    var(--p-holo) border-box;
+  box-shadow: 0 0 24px -6px rgb(200 166 255 / 0.55);
+}
+[data-theme="prism"] .ui-select:focus {
+  box-shadow: 0 0 0 1px #c8a6ff, 0 0 24px -6px rgb(200 166 255 / 0.55);
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"] {
+  background:
+    linear-gradient(#0b0b12, #0b0b12) padding-box,
+    linear-gradient(rgb(var(--danger-rgb)), rgb(var(--danger-rgb))) border-box;
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea, .ui-select)[aria-invalid="true"]:focus {
+  box-shadow: 0 0 20px -6px rgb(var(--danger-rgb) / 0.6);
+}
+[data-theme="prism"] :is(.ui-input, .ui-textarea, .ui-select):disabled {
+  background:
+    linear-gradient(#0b0b12, #0b0b12) padding-box,
+    linear-gradient(#24242f, #24242f) border-box;
+}
+[data-theme="prism"] .ui-label {
+  font-family: var(--skin-display);
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b8b8cc;
+}
+[data-theme="prism"] .ui-label-hint {
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--p-faint);
+}
+[data-theme="prism"] .ui-checkbox {
+  accent-color: #c8a6ff;
+}
+[data-theme="prism"] .ui-link {
+  color: #9ad4ff;
+  text-decoration-color: rgb(200 166 255 / 0.6);
+}
+
+[data-theme="prism"] .ui-alert {
+  border-radius: 10px;
+}
+[data-theme="prism"] .ui-alert-info {
+  border-color: rgb(154 212 255 / 0.35);
+  background: rgb(154 212 255 / 0.07);
+  color: #b9e2ff;
+}
+/* Plain + accent badges become holo foil chips with dark text */
+[data-theme="prism"] .ui-badge {
+  font-family: var(--skin-display);
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+[data-theme="prism"] :is(.ui-badge:not([class*="ui-badge-"]), .ui-badge-accent) {
+  border: 0;
+  background: var(--p-holo);
+  color: #0b0b12;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   REDUCED MOTION — no spinning borders, pulses, sweeps or lifts.
+   ════════════════════════════════════════════════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  [data-theme="arcade"] .ui-eyebrow::before {
+    animation: none;
+  }
+  :is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-card,
+  :is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-btn-primary {
+    animation: none;
+  }
+  :is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-btn::before {
+    transition: none;
+  }
+  [data-theme="prism"] .ui-card::after,
+  [data-theme="prism"] .ui-btn {
+    transition: none;
+  }
+  :is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-btn:hover,
+  :is([data-theme="quest"], [data-theme="neon"], [data-theme="arcade"], [data-theme="ronin"], [data-theme="prism"], [data-theme="tactical"]) .ui-card-interactive:hover {
+    transform: none;
+  }
+}

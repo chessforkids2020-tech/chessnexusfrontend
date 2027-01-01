@@ -5,8 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api';
-import './CoachDashboard.css';
-import './CourseBuilder.css'; // reuse cb-* styles (cb-card, cb-group, cb-check…)
+import '../../css/coach-batches.css';
 
 export default function CoachBatches() {
   const [students, setStudents] = useState([]);
@@ -126,97 +125,135 @@ export default function CoachBatches() {
     setEditing({ ...g, studentIds: (g.studentIds || []).map(String) });
   };
 
-  if (loading) return <div className="coach-dash coach-dash--compact"><p>{tr("Loading…")}</p></div>;
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page cbt">
+        <div className="cbt-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>
+      </section>
+    );
+  }
 
   return (
-    <div className="coach-dash coach-dash--compact">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("👥 Batches")}</h1>
-          <p className="coach-dash-sub">{tr("Group your students into batches. Use them to enroll a whole batch into a course or assign homework in one click.")}</p>
-        </div>
-      </div>
+    <section className="ui-theme ui-page cbt">
+      <div className="ui-container ui-container-medium cbt-wrap">
+        <header className="cbt-top">
+          <h1 className="cbt-h1">
+            <span className="cbt-h1-icon" aria-hidden="true">👥</span>
+            {tr("Batches")}
+          </h1>
+          <p className="cbt-sub">{tr("Group your students into batches. Use them to enroll a whole batch into a course or assign homework in one click.")}</p>
+        </header>
 
-      {error && <div className="cb-error">{error}</div>}
+        {error && <div className="ui-alert ui-alert-error">⚠️ {error}</div>}
 
-      <div className="cb-card" data-tour="batches-new">
-        <h3>{tr("➕ New batch")}</h3>
-        <div className="cb-row" style={{ alignItems: 'center' }}>
-          <input className="cb-input" style={{ marginBottom: 0 }} placeholder={tr("Batch name (e.g. Beginners · Batch A)")}
-            value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') createGroup(); }} />
-          <button className="btn-primary" onClick={createGroup} disabled={!newGroupName.trim()} style={{ flex: '0 0 auto' }}>{tr("Add batch")}</button>
-        </div>
-        {students.length === 0 && (
-          <p className="cb-muted" style={{ marginTop: 8 }}>
-            {tr("Add students on the")} <Link to="/coach/dashboard">{tr("Coach Dashboard")}</Link> {tr("first, then group them here.")}
-          </p>
-        )}
-      </div>
-
-      <div className="cb-card">
-        <h3>{tr("Your batches")}</h3>
-        {groups.length === 0 ? (
-          <p className="cb-muted">{tr("No batches yet. Create your first above.")}</p>
-        ) : groups.map(g => (
-          <div key={g._id} className="cb-group">
-            <div className="cb-group-head">
-              <span className="cb-group-name">{g.name}</span>
-              <span className="cb-group-count">{g.memberCount} {tr("student")}{g.memberCount === 1 ? '' : 's'}</span>
-              <button className="cb-icon-btn" onClick={() => toggleEdit(g)} disabled={savingMembers}
-                title={editing?._id === g._id ? tr('Save and close') : undefined}>
-                {editing?._id === g._id ? (savingMembers ? tr('Saving…') : tr('Done')) : tr('Edit')}
-              </button>
-              <button className="cb-icon-btn" onClick={() => deleteGroup(g._id)}>✕</button>
-            </div>
-
-            {/* Who is in this batch, at a glance. Hidden while editing — the
-                checkbox list below is showing the same thing. */}
-            {editing?._id !== g._id && (
-              (memberNames[g._id] || []).length > 0 ? (
-                <div className="cb-group-names">
-                  {memberNames[g._id].map((n, i) => (
-                    <span key={i} className="cb-name-chip">{n}</span>
-                  ))}
-                </div>
-              ) : (
-                <p className="cb-muted cb-group-empty">
-                  {tr("No students yet — press")} <strong>{tr("Edit")}</strong> {tr("to add some.")}
-                </p>
-              )
-            )}
-
-            {editing?._id === g._id && (
-              <div className="cb-group-members">
-                {students.length === 0 ? (
-                  <p className="cb-muted">{tr("No students to add yet.")}</p>
-                ) : students.map(s => {
-                  const sid = studentId(s);
-                  const checked = editing.studentIds.some(x => String(x) === sid);
-                  return (
-                    <label key={sid} className="cb-check">
-                      <input type="checkbox" checked={checked} onChange={() => toggleMember(sid)} />
-                      {studentLabel(s)}
-                    </label>
-                  );
-                })}
-                {/* Sticks to the bottom of the screen while the list scrolls,
-                    so it is always in reach. Done (top) saves too. */}
-                <div className="cb-save-bar">
-                  <span className="cb-muted">
-                    {tr("{n} selected", { n: editing.studentIds.length })}
-                    {isDirty() ? ` · ${tr('unsaved changes')}` : ''}
-                  </span>
-                  <button className="btn-primary" onClick={saveMembers} disabled={savingMembers}>
-                    {savingMembers ? tr('Saving…') : tr("Save members")}
-                  </button>
-                </div>
-              </div>
-            )}
+        <div className="cbt-card" data-tour="batches-new">
+          <h2 className="cbt-h2">
+            <span className="cbt-h-icon" aria-hidden="true">➕</span>
+            {tr("New batch")}
+          </h2>
+          <div className="cbt-inline">
+            <input className="ui-input cbt-grow" aria-label={tr("Batch name")} placeholder={tr("Batch name (e.g. Beginners · Batch A)")}
+              value={newGroupName} onChange={e => setNewGroupName(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') createGroup(); }} />
+            <button type="button" className="ui-btn ui-btn-primary" onClick={createGroup} disabled={!newGroupName.trim()}>{tr("Add batch")}</button>
           </div>
-        ))}
+          {students.length === 0 && (
+            <p className="cbt-hint">
+              {tr("Add students on the")} <Link className="ui-link" to="/coach/dashboard">{tr("Coach Dashboard")}</Link> {tr("first, then group them here.")}
+            </p>
+          )}
+        </div>
+
+        <div className="cbt-card">
+          <h2 className="cbt-h2">
+            <span className="cbt-h-icon" aria-hidden="true">🗂</span>
+            {tr("Your batches")}
+            {groups.length > 0 && <span className="cbt-count">{groups.length}</span>}
+          </h2>
+          {groups.length === 0 ? (
+            <div className="ui-empty cbt-empty">
+              <div className="ui-empty-icon" aria-hidden="true">👥</div>
+              <div className="ui-empty-title">{tr("No batches yet. Create your first above.")}</div>
+            </div>
+          ) : (
+            <div className="cbt-list">
+              {groups.map((g, gi) => {
+                const open = editing?._id === g._id;
+                return (
+                  <div key={g._id} className="cbt-group" data-open={open ? '1' : undefined} data-i={Math.min(gi, 5)}>
+                    <div className="cbt-group-head">
+                      <span className="cbt-avatar" aria-hidden="true">{(g.name || '?').trim().charAt(0).toUpperCase()}</span>
+                      <span className="cbt-group-text">
+                        <span className="cbt-group-name">{g.name}</span>
+                        <span className="cbt-group-count">{g.memberCount} {tr("student")}{g.memberCount === 1 ? '' : 's'}</span>
+                      </span>
+                      <span className="cbt-group-tools">
+                        <button type="button" className={`ui-btn ui-btn-sm ${open ? 'ui-btn-primary' : 'ui-btn-secondary'}`}
+                          onClick={() => toggleEdit(g)} disabled={savingMembers}
+                          aria-expanded={open}
+                          title={open ? tr('Save and close') : undefined}>
+                          {open ? (savingMembers ? tr('Saving…') : tr('Done')) : tr('Edit')}
+                        </button>
+                        <button type="button" className="cbt-icon-btn" onClick={() => deleteGroup(g._id)}
+                          aria-label={tr("Delete batch")} title={tr("Delete batch")}>✕</button>
+                      </span>
+                    </div>
+
+                    {/* Who is in this batch, at a glance. Hidden while editing — the
+                        checkbox list below is showing the same thing. */}
+                    {!open && (
+                      (memberNames[g._id] || []).length > 0 ? (
+                        <div className="cbt-names">
+                          {memberNames[g._id].map((n, i) => (
+                            <span key={i} className="cbt-name">{n}</span>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="cbt-hint">
+                          {tr("No students yet — press")} <strong className="cbt-strong">{tr("Edit")}</strong> {tr("to add some.")}
+                        </p>
+                      )
+                    )}
+
+                    {open && (
+                      <div className="cbt-members">
+                        {students.length === 0 ? (
+                          <p className="cbt-hint">{tr("No students to add yet.")}</p>
+                        ) : (
+                          <div className="cbt-checks">
+                            {students.map(s => {
+                              const sid = studentId(s);
+                              const checked = editing.studentIds.some(x => String(x) === sid);
+                              return (
+                                <label key={sid} className="cbt-check" data-on={checked ? '1' : undefined}>
+                                  <input type="checkbox" className="ui-checkbox" checked={checked} onChange={() => toggleMember(sid)} />
+                                  <span className="cbt-check-name">{studentLabel(s)}</span>
+                                </label>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {/* Sticks to the bottom of the screen while the list scrolls,
+                            so it is always in reach. Done (top) saves too. */}
+                        <div className="cbt-save-bar">
+                          <span className="cbt-save-text">
+                            {tr("{n} selected", { n: editing.studentIds.length })}
+                            {isDirty() && <span className="cbt-dirty"> · {tr('unsaved changes')}</span>}
+                          </span>
+                          <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={saveMembers} disabled={savingMembers}>
+                            {savingMembers ? tr('Saving…') : tr("Save members")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 

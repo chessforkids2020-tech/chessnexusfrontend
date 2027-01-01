@@ -13,7 +13,7 @@ export default function FeaturesPage() {
     "@type": "CollectionPage",
     name: "Chess Nexus Features",
     description:
-      "Explore everything Chess Nexus offers — free chess puzzles, tactics races, online games, game analysis, 3D arena tournaments, structured study and a chess community. Free, with no ads.",
+      "Explore everything Chess Nexus offers — free chess puzzles, tactics races, online games, game analysis, structured study and a chess community. Free, with no ads.",
     url: `https://chessnexus.in${CANONICAL}`,
   };
 
@@ -21,7 +21,7 @@ export default function FeaturesPage() {
     <div className="mkt-page">
       <SEO
         title={tr("Features — Free Online Chess Training & Community")}
-        description={tr("Explore every Chess Nexus feature: free chess puzzles, tactics races, play online, game analysis, 3D arena tournaments, chess study and community — all free, no ads.")}
+        description={tr("Explore every Chess Nexus feature: free chess puzzles, tactics races, play online, game analysis, chess study and community — all free, no ads.")}
         keywords="chess training features, free online chess, chess puzzles, chess tactics, play chess online, chess analysis, chess tournament, chess study, chess community"
         canonical={CANONICAL}
       />
@@ -36,9 +36,7 @@ export default function FeaturesPage() {
           <img src="/logo.png" alt={tr("Chess Nexus logo")} className="mkt-hero-logo" />
           <h1>{tr("Everything Chess Nexus Offers")}</h1>
           <p className="mkt-hero-sub">
-            One free platform to learn, train and compete at chess — daily puzzles,
-            tactics races, live games, deep game analysis, 3D arena tournaments,
-            structured study and a friendly community. No ads, no paywalls, ever.
+            {tr("One free platform to learn, train and compete at chess — daily puzzles, tactics races, live games, deep game analysis, structured study and a friendly community. No ads, no paywalls, ever.")}
           </p>
           <div className="mkt-free-badge">{tr("✅ 100% Core Features · No Ads, ever")}</div>
           <div className="mkt-cta-row">
@@ -54,7 +52,7 @@ export default function FeaturesPage() {
         <section className="mkt-section" aria-label={tr("What you can do")}>
           <h2>{tr("What you can do on Chess Nexus")}</h2>
           <p className="mkt-section-lead">
-            {tr("Six ways to grow at chess, all in one place — free, no ads.")}
+            {tr("Seven ways to grow at chess, all in one place — free, no ads.")}
           </p>
           <ul className="mkt-featurelist">
             <li>
@@ -68,7 +66,7 @@ export default function FeaturesPage() {
               <span className="mkt-feat-ic" aria-hidden="true">🏁</span>
               <span className="mkt-feat-tx">
                 <strong>{tr("Compete live")}</strong>
-                <span>{tr("Timed puzzle races, team races, and immersive 3D arena tournaments with real-time leaderboards.")}</span>
+                <span>{tr("Timed puzzle races, team races, and arena tournaments with real-time leaderboards.")}</span>
               </span>
             </li>
             <li>
@@ -81,7 +79,7 @@ export default function FeaturesPage() {
             <li>
               <span className="mkt-feat-ic" aria-hidden="true">🔍</span>
               <span className="mkt-feat-tx">
-                <strong>Analyse &amp; study</strong>
+                <strong>{tr("Analyse & study")}</strong>
                 <span>{tr("Deep game review with accuracy scores and blunder detection, master games with guess-the-move, and structured study tracks.")}</span>
               </span>
             </li>
@@ -109,11 +107,10 @@ export default function FeaturesPage() {
           </ul>
         </section>
 
-        <section className="mkt-section" aria-label={tr("All features")}>
+        <section className="mkt-section" id="all-features" aria-label={tr("All features")}>
           <h2>{tr("Explore every feature")}</h2>
           <p className="mkt-section-lead">
-            Pick a feature to learn exactly how it works — then jump straight into
-            the app and play.
+            {tr("Pick a feature to learn exactly how it works — then jump straight into the app and play.")}
           </p>
           <FeatureLinkGrid />
         </section>

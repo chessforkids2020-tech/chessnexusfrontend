@@ -2,12 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import socket from '../../socket';
-import { getTopicTitle } from '../../utils/topicTitles';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 import { useAuth } from '../../contexts/AuthContext';
-import './EliteTeamRace.css';
+import '../../css/team-race.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 function EliteTeamRaceManage() {
+  useTopicTitles(); // re-render once topic titles load
   const { raceId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -182,234 +183,200 @@ function EliteTeamRaceManage() {
   const formatTime = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
   // ── Render ────────────────────────────────────────────────────────────────────
-  if (loading) return <div className="elite-tr-root" style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'60vh' }}><span style={{ color:'var(--color-text-muted)' }}>{tr("Loading…")}</span></div>;
-  if (!race)   return <div className="elite-tr-root" style={{ display:'flex', alignItems:'center', justifyContent:'center', minHeight:'60vh' }}><span style={{ color:'var(--color-text-muted)' }}>{tr("Race not found.")}</span></div>;
+  const stateCard = (body) => (
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap"><div className="ui-card tmr-state">{body}</div></div>
+    </div>
+  );
+  if (loading) return stateCard(<><div className="tmr-spinner" aria-hidden="true" /><p>{tr("Loading…")}</p></>);
+  if (!race) return stateCard(<><p>{tr("Race not found.")}</p><button type="button" onClick={() => navigate('/elite/team-race')} className="ui-btn ui-btn-secondary">{tr("← Back to Races")}</button></>);
 
   // Only the creator can manage this race; admins bypass this check
   const creatorId = race.createdBy?._id || race.createdBy;
   if (user?.role === 'elite' && String(creatorId) !== String(currentUserId)) {
-    return (
-      <div className="elite-tr-root" style={{ display:'flex', flexDirection:'column', alignItems:'center', justifyContent:'center', minHeight:'60vh', gap:'16px' }}>
-        <div style={{ fontSize:'3rem' }}>🔒</div>
-        <h2 style={{ color:'var(--color-text)', margin:0 }}>{tr("Access Denied")}</h2>
-        <p style={{ color:'var(--color-text-muted)', textAlign:'center', maxWidth:'380px' }}>
-          {tr("You can only manage races")} <strong style={{ color:'var(--color-warning)' }}>{tr("you created")}</strong>.
-        </p>
-        <button onClick={() => navigate('/elite/team-race')} className="btn-elite-back">{tr("← Back to Races")}</button>
-      </div>
-    );
- }
+    return stateCard(<>
+      <div className="tmr-state-icon" aria-hidden="true">🔒</div>
+      <h2 className="tmr-state-title">{tr("Access Denied")}</h2>
+      <p>{tr("You can only manage races")} <strong className="tmr-strong">{tr("you created")}</strong>.</p>
+      <button type="button" onClick={() => navigate('/elite/team-race')} className="ui-btn ui-btn-secondary">{tr("← Back to Races")}</button>
+    </>);
+  }
 
   const timerPct = race.duration ? (timeLeft / race.duration) * 100 : 100;
-  const timerColor = timerPct > 50 ? 'var(--color-success)' : timerPct > 20 ? 'var(--color-warning)' : 'var(--color-danger)';
+  const urgency = timerPct > 50 ? 'ok' : timerPct > 20 ? 'warn' : 'low';
+  const STATE = { waiting: 'soon', running: 'live' };
+  const freeUsers = users.filter(u => !teams.some(t => t.players.some(p => (p.userId?._id || p.userId) === u._id)));
+  const setBulk = (i, key, value) => { const upd = [...bulkAssignData]; upd[i] = { ...upd[i], [key]: value }; setBulkAssignData(upd); };
+
+  const modal = (open, onClose, id, title, body, wide) => open && (
+    <div className="tmr-modal-back" role="presentation" onClick={onClose}>
+      <div className={`ui-card tmr-modal${wide ? ' tmr-modal--wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()}>
+        <div className="tmr-modal-head">
+          <h2 id={id} className="tmr-h2">{title}</h2>
+          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm tmr-modal-x" aria-label={tr("Cancel")} onClick={onClose}>✕</button>
+        </div>
+        {body}
+      </div>
+    </div>
+  );
 
   return (
-    <div className="elite-tr-root">
+    <div className="ui-page tmr-page tmr-page--bare">
+      <div className="tmr-wrap">
+        <button type="button" onClick={() => navigate('/elite/team-race')} className="ui-btn ui-btn-ghost ui-btn-sm tmr-back">{tr("← Back")}</button>
 
-      {/* ── Header ── */}
-      <div className="elite-tr-manage-header">
-        <div>
-          <h1>💎 {race.raceName}</h1>
-          <div className="elite-race-info-chips">
-            <span className="elite-chip cyan">🎯 {getTopicTitle(race.topic)}</span>
-            <span className="elite-chip">⏱ {Math.floor(race.duration / 60)} {tr("min")}</span>
-            <span className={`elite-chip ${race.status === 'running' ? 'green' : race.status === 'finished' ? 'red' : race.status === 'waiting' ? 'amber' : ''}`}>
-              {race.status}
-            </span>
-            {race.scheduledStartTime && race.status !== 'running' && race.status !== 'finished' && (
-              <span className="elite-chip amber">
-                📅 {new Date(race.scheduledStartTime).toLocaleString()}
+        <header className="ui-card tmr-manage-head">
+          <div className="tmr-head tmr-min">
+            <h1 className="tmr-title">💎 {race.raceName}</h1>
+            <div className="tmr-facts-row">
+              <span className="tmr-chip">🎯 {getTopicTitle(race.topic)}</span>
+              <span className="tmr-chip">⏱ {Math.floor(race.duration / 60)} {tr("min")}</span>
+              <span className="tmr-status" data-state={STATE[race.status]}>
+                {race.status === 'running' && <span className="tmr-live-dot" aria-hidden="true" />}{race.status}
               </span>
-            )}
-            {race.status === 'running' && (
-              <span className="elite-timer-chip">⏱️ {formatTime(timeLeft)}</span>
-            )}
-          </div>
-        </div>
-        <div className="elite-tr-header-actions">
-          {race.status === 'created' && (
-            <button onClick={handleStartRace} className="btn-elite-start">{tr("🚀 Open Lobby")}</button>
-          )}
-          {race.status === 'waiting' && (
-            <button onClick={handleRunRace} className="btn-elite-run">{tr("▶️ Begin Race")}</button>
-          )}
-          {race.status === 'running' && (
-            <button onClick={handleFinishRace} className="btn-elite-finish">{tr("🏁 Finish Race")}</button>
-          )}
-          {(race.status === 'finished' || race.status === 'running') && (
-            <button onClick={() => navigate(`/elite/team-race/${raceId}/results`)} className="btn-elite-results">
-              {tr("📊 Results")}
-            </button>
-          )}
-          <button onClick={() => navigate('/elite/team-race')} className="btn-elite-back">{tr("← Back")}</button>
-        </div>
-      </div>
-
-      {/* ── Teams section ── */}
-      <div className="elite-section-header">
-        <h2>{tr("Teams (")}{teams.length})</h2>
-        <button onClick={() => setShowTeamModal(true)} className="btn-elite-primary" disabled={race.status === 'finished'}>
-          {tr("➕ Add Team")}
-        </button>
-      </div>
-
-      {teams.length === 0 ? (
-        <div className="elite-tr-empty">{tr("No teams yet. Click")} <strong>{tr("Add Team")}</strong> {tr("to create one.")}</div>
-      ) : (
-        <div className="elite-teams-grid">
-          {teams.map(team => (
-            <div key={team._id} className="elite-team-card">
-              <div className="elite-team-card-head">
-                <h3>{team.teamName}</h3>
-                <span className="elite-player-count">{team.players.length}/{team.maxPlayers}</span>
-              </div>
-
-              <div className="elite-players-list">
-                {team.players.length === 0
-                  ? <div className="elite-no-players">{tr("No players yet")}</div>
-                  : team.players.slice().sort((a, b) => a.position - b.position).map(player => (
-                    <div key={player.userId?._id || player.userId} className="elite-player-row">
-                      <div className="elite-player-info">
-                        <span className="elite-pos-badge">#{player.position}</span>
-                        <span className="elite-player-name">
-                          {player.userId?.displayName || player.userId?.username || '—'}
-                        </span>
-                      </div>
-                      <button
-                        onClick={() => handleRemoveUser(team._id, player.userId?._id || player.userId)}
-                        className="btn-elite-remove"
-                        disabled={race.status === 'finished'}
-                      >✕</button>
-                    </div>
-                  ))
-                }
-              </div>
-
-              <div className="elite-team-foot">
-                <button
-                  onClick={() => openAssignModal(team)}
-                  className="btn-elite-assign"
-                  disabled={team.players.length >= team.maxPlayers || race.status === 'finished'}
-                >{tr("➕ Assign")}</button>
-                <button
-                  onClick={() => openBulkModal(team)}
-                  className="btn-elite-assign btn-elite-bulk"
-                  disabled={team.players.length >= team.maxPlayers || race.status === 'finished'}
-                >{tr("📋 Bulk")}</button>
-              </div>
+              {race.scheduledStartTime && race.status !== 'running' && race.status !== 'finished' && (
+                <span className="tmr-chip">📅 {new Date(race.scheduledStartTime).toLocaleString()}</span>
+              )}
             </div>
-          ))}
-        </div>
-      )}
-
-      {/* ── Create Team Modal ── */}
-      {showTeamModal && (
-        <div className="elite-modal-overlay" onClick={() => setShowTeamModal(false)}>
-          <div className="elite-modal" onClick={e => e.stopPropagation()}>
-            <h2>{tr("🏟️ Create Team")}</h2>
-            <form onSubmit={handleCreateTeam}>
-              <div className="elite-form-group">
-                <label>{tr("Team Name *")}</label>
-                <input type="text" required placeholder={tr("e.g., Blue Dragons")}
-                  value={newTeam.teamName}
-                  onChange={e => setNewTeam({ ...newTeam, teamName: e.target.value })} />
-              </div>
-              <div className="elite-form-group">
-                <label>{tr("Max Players")}</label>
-                <input type="number" min="1" max="20"
-                  value={newTeam.maxPlayers}
-                  onChange={e => setNewTeam({ ...newTeam, maxPlayers: parseInt(e.target.value) })} />
-              </div>
-              <div className="elite-modal-actions">
-                <button type="submit" className="btn-elite-primary">{tr("Create")}</button>
-                <button type="button" onClick={() => setShowTeamModal(false)} className="btn-elite-back">{tr("Cancel")}</button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
-
-      {/* ── Assign User Modal ── */}
-      {showAssignModal && selectedTeam && (
-        <div className="elite-modal-overlay" onClick={() => setShowAssignModal(false)}>
-          <div className="elite-modal" onClick={e => e.stopPropagation()}>
-            <h2>{tr("👤 Assign to")} {selectedTeam.teamName}</h2>
-            <form onSubmit={handleAssignUser}>
-              <div className="elite-form-group">
-                <label>{tr("User *")}</label>
-                <select required value={assignData.userId}
-                  onChange={e => setAssignData({ ...assignData, userId: e.target.value })}>
-                  <option value="">{tr("Choose user…")}</option>
-                  {users
-                    .filter(u => !teams.some(t => t.players.some(p => (p.userId?._id || p.userId) === u._id)))
-                    .map(u => <option key={u._id} value={u._id}>{u.displayName || u.username}</option>)}
-                </select>
-              </div>
-              <div className="elite-form-group">
-                <label>{tr("Position *")}</label>
-                <input type="number" required min="1" max={selectedTeam.maxPlayers}
-                  value={assignData.position}
-                  onChange={e => setAssignData({ ...assignData, position: parseInt(e.target.value) })} />
-                <small>{tr("Position determines which puzzle set this player gets")}</small>
-              </div>
-              <div className="elite-modal-actions">
-                <button type="submit" className="btn-elite-primary">{tr("Assign")}</button>
-                <button type="button" onClick={() => setShowAssignModal(false)} className="btn-elite-back">{tr("Cancel")}</button>
-              </div>
-            </form>
+          {race.status === 'running' && (
+            <div className="tmr-timer tmr-timer--inline" data-urgency={urgency}>
+              <span className="tmr-label">{tr("Time Left")}</span>
+              <span className="tmr-timer-val">⏱️ {formatTime(timeLeft)}</span>
+            </div>
+          )}
+          <div className="tmr-btn-row tmr-manage-actions">
+            {race.status === 'created' && <button type="button" onClick={handleStartRace} className="ui-btn ui-btn-primary">{tr("🚀 Open Lobby")}</button>}
+            {race.status === 'waiting' && <button type="button" onClick={handleRunRace} className="ui-btn ui-btn-primary">{tr("▶️ Begin Race")}</button>}
+            {race.status === 'running' && <button type="button" onClick={handleFinishRace} className="ui-btn ui-btn-danger">{tr("🏁 Finish Race")}</button>}
+            {(race.status === 'finished' || race.status === 'running') && (
+              <button type="button" onClick={() => navigate(`/elite/team-race/${raceId}/results`)} className="ui-btn ui-btn-secondary">{tr("📊 Results")}</button>
+            )}
           </div>
-        </div>
-      )}
+        </header>
 
-      {/* ── Bulk Assign Modal ── */}
-      {showBulkAssignModal && selectedTeam && (
-        <div className="elite-modal-overlay" onClick={() => setShowBulkAssignModal(false)}>
-          <div className="elite-modal" onClick={e => e.stopPropagation()}>
-            <h2>{tr("📋 Bulk Assign to")} {selectedTeam.teamName}</h2>
-            <form onSubmit={handleBulkAssign}>
-              {bulkAssignData.map((a, i) => (
-                <div key={i} className="elite-bulk-row">
-                  <div className="elite-form-group" style={{ margin: 0 }}>
-                    <label>{tr("User")} {i + 1}</label>
-                    <select required value={a.userId}
-                      onChange={e => {
-                        const upd = [...bulkAssignData]; upd[i].userId = e.target.value; setBulkAssignData(upd);
-                      }}>
-                      <option value="">{tr("Choose…")}</option>
-                      {users
-                        .filter(u => !teams.some(t => t.players.some(p => (p.userId?._id || p.userId) === u._id)))
-                        .map(u => <option key={u._id} value={u._id}>{u.displayName || u.username}</option>)}
-                    </select>
+        <section className="tmr-section">
+          <div className="tmr-section-head">
+            <h2 className="tmr-h2">{tr("Teams (")}{teams.length})</h2>
+            <button type="button" onClick={() => setShowTeamModal(true)} className="ui-btn ui-btn-primary ui-btn-sm" disabled={race.status === 'finished'}>{tr("➕ Add Team")}</button>
+          </div>
+
+          {teams.length === 0 ? (
+            <div className="ui-card tmr-state"><p>{tr("No teams yet. Click")} <strong>{tr("Add Team")}</strong> {tr("to create one.")}</p></div>
+          ) : (
+            <div className="tmr-team-grid">
+              {teams.map((team, i) => (
+                <div key={team._id} className="ui-card tmr-team" data-team={(i % 4) + 1}>
+                  <div className="tmr-team-head">
+                    <h3 className="tmr-team-name"><span className="tmr-team-dot" aria-hidden="true" />{team.teamName}</h3>
+                    <span className="tmr-count"><b>{team.players.length}</b>/{team.maxPlayers}</span>
                   </div>
-                  <div className="elite-form-group" style={{ margin: 0 }}>
-                    <label>{tr("Pos")}</label>
-                    <input type="number" required min="1" max={selectedTeam.maxPlayers}
-                      value={a.position} style={{ width: 70 }}
-                      onChange={e => {
-                        const upd = [...bulkAssignData]; upd[i].position = parseInt(e.target.value); setBulkAssignData(upd);
-                      }} />
+                  {team.players.length === 0 ? (
+                    <div className="tmr-no-members">{tr("No players yet")}</div>
+                  ) : (
+                    <ul className="tmr-members">
+                      {team.players.slice().sort((a, b) => a.position - b.position).map(player => {
+                        const name = player.userId?.displayName || player.userId?.username || '—';
+                        return (
+                          <li key={player.userId?._id || player.userId} className="tmr-member">
+                            <span className="tmr-member-pos">#{player.position}</span>
+                            <span className="tmr-member-name">{name}</span>
+                            <button type="button" className="tmr-x" aria-label={`${tr("Remove this user?")} ${name}`}
+                              onClick={() => handleRemoveUser(team._id, player.userId?._id || player.userId)} disabled={race.status === 'finished'}>✕</button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  <div className="tmr-btn-row tmr-admin-actions">
+                    <button type="button" onClick={() => openAssignModal(team)} className="ui-btn ui-btn-secondary ui-btn-sm"
+                      disabled={team.players.length >= team.maxPlayers || race.status === 'finished'}>{tr("➕ Assign")}</button>
+                    <button type="button" onClick={() => openBulkModal(team)} className="ui-btn ui-btn-ghost ui-btn-sm"
+                      disabled={team.players.length >= team.maxPlayers || race.status === 'finished'}>{tr("📋 Bulk")}</button>
                   </div>
-                  <button type="button" className="btn-elite-remove" style={{ marginTop: 20 }}
-                    onClick={() => setBulkAssignData(bulkAssignData.filter((_, idx) => idx !== i))}>❌</button>
                 </div>
               ))}
-              <div className="elite-bulk-actions">
-                <button type="button" className="btn-elite-add-row"
-                  onClick={() => setBulkAssignData([...bulkAssignData, { userId: '', position: bulkAssignData.length + 1 }])}>
-                  {tr("➕ Add Row")}
-                </button>
-              </div>
-              <div className="elite-modal-actions">
-                <button type="submit" className="btn-elite-primary" disabled={!bulkAssignData.length}>
-                  {tr("Assign")} {bulkAssignData.length} {tr("User")}{bulkAssignData.length !== 1 ? 's' : ''}
-                </button>
-                <button type="button" onClick={() => setShowBulkAssignModal(false)} className="btn-elite-back">{tr("Cancel")}</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+          )}
+        </section>
+      </div>
 
+      {modal(showTeamModal, () => setShowTeamModal(false), 'tmr-eteam-title', tr("🏟️ Create Team"), (
+        <form className="tmr-form" onSubmit={handleCreateTeam}>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="tmr-etname">{tr("Team Name *")}</label>
+            <input id="tmr-etname" type="text" className="ui-input" required placeholder={tr("e.g., Blue Dragons")}
+              value={newTeam.teamName} onChange={e => setNewTeam({ ...newTeam, teamName: e.target.value })} />
+          </div>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="tmr-etmax">{tr("Max Players")}</label>
+            <input id="tmr-etmax" type="number" className="ui-input" min="1" max="20"
+              value={newTeam.maxPlayers} onChange={e => setNewTeam({ ...newTeam, maxPlayers: parseInt(e.target.value) || 1 })} />
+          </div>
+          <div className="tmr-btn-row tmr-modal-actions">
+            <button type="button" onClick={() => setShowTeamModal(false)} className="ui-btn ui-btn-ghost">{tr("Cancel")}</button>
+            <button type="submit" className="ui-btn ui-btn-primary">{tr("Create")}</button>
+          </div>
+        </form>
+      ))}
+
+      {selectedTeam && modal(showAssignModal, () => setShowAssignModal(false), 'tmr-eassign-title', <>{tr("👤 Assign to")} {selectedTeam.teamName}</>, (
+        <form className="tmr-form" onSubmit={handleAssignUser}>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="tmr-eauser">{tr("User *")}</label>
+            <select id="tmr-eauser" className="ui-select" required value={assignData.userId}
+              onChange={e => setAssignData({ ...assignData, userId: e.target.value })}>
+              <option value="">{tr("Choose user…")}</option>
+              {freeUsers.map(u => <option key={u._id} value={u._id}>{u.displayName || u.username}</option>)}
+            </select>
+          </div>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="tmr-eapos">{tr("Position *")}</label>
+            <input id="tmr-eapos" type="number" className="ui-input" required min="1" max={selectedTeam.maxPlayers}
+              value={assignData.position} onChange={e => setAssignData({ ...assignData, position: parseInt(e.target.value) })} />
+            <p className="ui-hint">{tr("Position determines which puzzle set this player gets")}</p>
+          </div>
+          <div className="tmr-btn-row tmr-modal-actions">
+            <button type="button" onClick={() => setShowAssignModal(false)} className="ui-btn ui-btn-ghost">{tr("Cancel")}</button>
+            <button type="submit" className="ui-btn ui-btn-primary">{tr("Assign")}</button>
+          </div>
+        </form>
+      ))}
+
+      {selectedTeam && modal(showBulkAssignModal, () => setShowBulkAssignModal(false), 'tmr-ebulk-title', <>{tr("📋 Bulk Assign to")} {selectedTeam.teamName}</>, (
+        <form className="tmr-form" onSubmit={handleBulkAssign}>
+          <div className="tmr-bulk-rows">
+            {bulkAssignData.map((a, i) => (
+              <div key={i} className="tmr-bulk-row">
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor={`tmr-ebu-${i}`}>{tr("User")} {i + 1}</label>
+                  <select id={`tmr-ebu-${i}`} className="ui-select" required value={a.userId} onChange={e => setBulk(i, 'userId', e.target.value)}>
+                    <option value="">{tr("Choose…")}</option>
+                    {freeUsers.map(u => <option key={u._id} value={u._id}>{u.displayName || u.username}</option>)}
+                  </select>
+                </div>
+                <div className="ui-field">
+                  <label className="ui-label" htmlFor={`tmr-ebp-${i}`}>{tr("Pos")}</label>
+                  <input id={`tmr-ebp-${i}`} type="number" className="ui-input" required min="1" max={selectedTeam.maxPlayers}
+                    value={a.position} onChange={e => setBulk(i, 'position', parseInt(e.target.value))} />
+                </div>
+                <button type="button" className="tmr-x tmr-x--row" aria-label={`${tr("User")} ${i + 1}: ✕`}
+                  onClick={() => setBulkAssignData(bulkAssignData.filter((_, idx) => idx !== i))}>✕</button>
+              </div>
+            ))}
+          </div>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm tmr-back"
+            onClick={() => setBulkAssignData([...bulkAssignData, { userId: '', position: bulkAssignData.length + 1 }])}>
+            {tr("➕ Add Row")}
+          </button>
+          <div className="tmr-btn-row tmr-modal-actions">
+            <button type="button" onClick={() => setShowBulkAssignModal(false)} className="ui-btn ui-btn-ghost">{tr("Cancel")}</button>
+            <button type="submit" className="ui-btn ui-btn-primary" disabled={!bulkAssignData.length}>
+              {tr("Assign")} {bulkAssignData.length} {tr("User")}{bulkAssignData.length !== 1 ? 's' : ''}
+            </button>
+          </div>
+        </form>
+      ), true)}
     </div>
   );
 }

@@ -1,0 +1,177 @@
+/* css/chessboard-panel.css — Settings → Chessboard tab
+ * (components/ChessboardDevicePanel.jsx)
+ *
+ * Shared pieces (card, input, button, badge, alert) come from css/ui.css.
+ * ui.css loads AFTER this file, so rules that change a ui- class double the
+ * class (see the LOAD ORDER note in ui.css).
+ */
+
+@reference "../styles/tailwind.css";
+
+.cb-stack {
+  @apply flex flex-col gap-4 tablet:gap-5;
+}
+
+/* ── Showcase ──────────────────────────────────────────────────────────── */
+
+.ui-card.cb-showcase {
+  @apply overflow-hidden;
+}
+.cb-hero {
+  @apply relative flex flex-col items-start gap-2.5 overflow-hidden border-b border-edge px-5 py-6
+         tablet:px-6 tablet:py-7 desktop:px-8;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.16), transparent 65%);
+}
+/* A faint chequerboard in the corner — it's a chessboard product */
+.cb-hero::after {
+  content: "";
+  @apply pointer-events-none absolute -top-6 -right-6 size-40 rotate-12 opacity-[0.07] tablet:size-52;
+  background: repeating-conic-gradient(rgb(var(--accent-rgb)) 0 25%, transparent 0 50%) 0 0 / 25% 25%;
+}
+.ui-badge.cb-now {
+  @apply border-transparent bg-accent font-extrabold uppercase tracking-[0.12em] text-on-accent;
+}
+.cb-hero-title {
+  @apply relative m-0 text-heading text-balance text-fg;
+  font-family: var(--skin-display, inherit);
+}
+:is([data-theme="ronin"], [data-theme="arcade"]) .cb-hero-title {
+  font-family: inherit;
+}
+.cb-hero-text {
+  @apply relative max-w-[62ch];
+}
+
+.cb-features {
+  @apply m-0 grid list-none grid-cols-1 gap-3 p-5 sm:grid-cols-2 tablet:p-6 desktop:grid-cols-3 desktop:px-8;
+}
+/* Phones: compact rows, icon on the left (six stacked cards were very tall).
+   sm+: cards with the icon on top. */
+.cb-feature {
+  @apply grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 rounded-lg border border-edge bg-canvas/40 px-3.5 py-3
+         sm:flex sm:flex-col sm:gap-1 sm:px-4 sm:py-3.5;
+}
+.cb-feature-icon {
+  @apply row-span-2 flex size-9 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-lg
+         sm:mb-1 sm:size-10 sm:text-xl;
+}
+.cb-feature-title {
+  @apply text-small font-semibold text-fg;
+}
+.cb-feature-text {
+  @apply text-caption leading-relaxed text-fg-muted;
+}
+.cb-showcase-foot {
+  @apply px-5 pb-5 tablet:px-6 tablet:pb-6 desktop:px-8;
+}
+
+/* ── Connect form ──────────────────────────────────────────────────────── */
+
+.cb-connect {
+  @apply flex flex-col gap-4;
+}
+.cb-steps {
+  @apply m-0 flex list-none flex-wrap gap-x-5 gap-y-2 p-0;
+}
+.cb-steps > li {
+  @apply flex items-center gap-2 text-small text-fg-muted;
+}
+.cb-step-num {
+  @apply flex size-6 shrink-0 items-center justify-center rounded-full border border-accent/40 bg-accent/10
+         text-caption font-bold text-accent;
+}
+.cb-code-row {
+  @apply flex flex-col gap-3 sm:flex-row sm:items-stretch;
+}
+/* The code box: big, spaced digits like the board's screen */
+.ui-input.cb-code {
+  @apply h-14 text-center font-mono text-[26px] font-bold tracking-[0.3em] sm:w-[230px] tablet:h-14;
+}
+.ui-input.cb-code::placeholder {
+  @apply font-normal tracking-[0.3em] text-fg-subtle/60;
+}
+.ui-btn.cb-code-btn {
+  @apply h-14 w-full sm:w-auto tablet:h-14;
+}
+
+/* ── Play accounts ─────────────────────────────────────────────────────── */
+
+.cb-accounts {
+  @apply m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2;
+}
+.cb-account {
+  @apply flex flex-col gap-2.5 rounded-lg border border-edge bg-canvas/40 p-4 tablet:p-5;
+}
+.cb-account[data-on] {
+  @apply border-success/45 bg-success/[0.07];
+}
+.cb-account-head {
+  @apply flex flex-wrap items-center gap-2.5;
+}
+.cb-account-icon {
+  @apply flex size-9 items-center justify-center rounded-lg border border-edge bg-raised text-lg;
+}
+.cb-account[data-on] .cb-account-icon {
+  @apply border-success/40 bg-success/10;
+}
+.cb-account-name {
+  @apply m-0 mr-auto text-subheading font-semibold text-fg;
+}
+.cb-account-text {
+  @apply text-pretty;
+}
+.cb-strong {
+  @apply font-semibold text-fg;
+}
+.cb-account-actions {
+  @apply mt-auto flex pt-1;
+}
+
+/* ── My boards ─────────────────────────────────────────────────────────── */
+
+.cb-boards {
+  @apply m-0 flex list-none flex-col gap-2.5 p-0;
+}
+/* Phones: icon + name on top, status and button on a second line.
+   sm+: one row. */
+.cb-board {
+  @apply grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2.5 rounded-lg border border-edge bg-canvas/40 p-3.5
+         sm:grid-cols-[auto_1fr_auto_auto] sm:gap-x-4 sm:px-4;
+}
+.cb-board-icon {
+  @apply flex size-10 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-xl;
+}
+.cb-board-text {
+  @apply flex min-w-0 flex-col gap-0.5;
+}
+.cb-board-name {
+  @apply truncate text-small font-semibold text-fg;
+}
+.cb-board-meta {
+  @apply truncate text-caption text-fg-muted;
+}
+.cb-mono {
+  @apply font-mono;
+}
+.ui-badge.cb-board-status {
+  @apply col-start-2 justify-self-start sm:col-start-auto;
+}
+.cb-dot {
+  @apply inline-block size-2 shrink-0 rounded-full bg-fg-subtle;
+}
+.cb-dot[data-online] {
+  @apply bg-success shadow-[0_0_0_3px_rgb(var(--success-rgb)/0.25)];
+}
+.ui-btn.cb-board-btn {
+  @apply col-span-2 w-full sm:col-span-1 sm:w-auto;
+}
+.ui-alert.cb-boards-error {
+  @apply mb-4;
+}
+.cb-loading {
+  @apply flex items-center gap-2;
+}
+
+.cb-guest-text {
+  @apply max-w-[44ch] text-balance;
+}

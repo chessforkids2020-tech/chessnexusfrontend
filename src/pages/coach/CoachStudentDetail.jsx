@@ -19,6 +19,7 @@ import './CoachStudentDetail3.css';
 import StudentGamesCard from './StudentGamesCard';
 import { summarizeGames, gameInsights } from './studentGamesSummary';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 function fmt(n) { return n != null ? Number(n).toLocaleString() : '—'; }
 // Chess ratings are plain numbers — never thousands-separated (1200, not 1,200).
@@ -211,6 +212,8 @@ function weakestPhaseOf(phases) {
 function raceTopicLabel(r) {
   const slug = String(r?.topic || '').replace(/^racer-/, '');
   if (slug) {
+    const dbTitle = getTopicTitle(slug);
+    if (dbTitle && dbTitle !== slug) return dbTitle;
     return RACE_TOPIC_TITLES[slug]
       // A topic seeded after this map was written: tidy the id rather than
       // print it raw ('back-rank' -> 'Back rank').
@@ -235,6 +238,7 @@ function fmtTime(secs) {
 // Can render as a routed page (studentLinkId from the URL) OR embedded (pass
 // `studentLinkId` + `onBack` + `embedded` props, e.g. inside the admin dashboard).
 export default function CoachStudentDetail({ studentLinkId: propLinkId, onBack, embedded = false }) {
+  useTopicTitles(); // re-render once topic titles load
   const params = useParams();
   const studentLinkId = propLinkId || params.studentLinkId;
   const navigate = useNavigate();

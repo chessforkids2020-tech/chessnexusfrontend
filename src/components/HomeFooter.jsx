@@ -15,18 +15,19 @@ import { t as tr } from '../i18n/LanguageContext';
 // it restates what the product is, gives a route into every part of the site,
 // and ends on a call to action.
 //
-// SEO note: the column links are the site's PRERENDERED pages (see
-// frontend/prerender.js). The homepage is the most-crawled URL on the domain,
-// so linking those pages from here is what passes authority to them — a footer
-// full of in-app routes (/dashboard, /puzzles-hub) would do nothing for search,
-// since those are behind auth and are not prerendered.
+// Link targets: the player columns (Training, Play) open the app pages, because
+// players click them to USE a feature. The coach and site columns link the
+// PRERENDERED feature pages (see frontend/prerender.js), which coaches read to
+// learn what the platform does; those pages are also listed in sitemap.xml and
+// on /features, so search engines still find them.
 //
 // The stylesheet lives in HomeFooter.css rather than an inline <style>. The
 // compact Footer inlines ~4.8k chars of CSS and has to strip it during prerender
 // because crawlers count style text as page text; keeping this one in a real
 // stylesheet avoids that problem entirely.
 export default function HomeFooter() {
-  const year = new Date().getFullYear();
+  // At least 2027 (shown from New Year's Eve 2026); follows the clock after that.
+  const year = Math.max(2027, new Date().getFullYear());
 
   return (
     <footer className="home-footer" aria-labelledby="home-footer-heading">
@@ -71,35 +72,36 @@ export default function HomeFooter() {
 
         {/* ── Link columns ──
             <nav> per column so a screen reader announces each group's purpose
-            instead of reading one undifferentiated list of twenty links. */}
+            instead of reading one undifferentiated list of links. Only the important
+            links stay here; the rest are reachable from /features and sitemap.xml. */}
+        {/* Training + Play open the app itself, not the SEO feature pages:
+            a player clicking "Chess puzzles" wants to solve puzzles, not read
+            about them. The feature pages stay crawlable through sitemap.xml
+            and /features (linked in the last column). */}
         <nav className="hf-col" aria-label={tr("Training")}>
           <h3 className="hf-col-head">{tr("Training")}</h3>
-          <Link to="/chess-puzzles">{tr("Chess puzzles")}</Link>
-          <Link to="/chess-tactics-race">{tr("Tactics races")}</Link>
-          <Link to="/chess-study">{tr("Study")}</Link>
-          <Link to="/chess-endgame-training">{tr("Endgames")}</Link>
-          <Link to="/chess-opening-repertoire">{tr("Openings")}</Link>
-          <Link to="/analyse-my-chess-game">{tr("Analyse a game")}</Link>
+          <Link to="/puzzles-hub">{tr("Chess puzzles")}</Link>
+          <Link to="/arena">{tr("Tactics races")}</Link>
+          <Link to="/study">{tr("Study")}</Link>
+          <Link to="/game-analysis">{tr("Analyse a game")}</Link>
         </nav>
 
         <nav className="hf-col" aria-label={tr("Play")}>
           <h3 className="hf-col-head">{tr("Play")}</h3>
-          <Link to="/play-chess-online">{tr("Play online")}</Link>
-          <Link to="/play-chess-with-friends">{tr("Play friends")}</Link>
-          <Link to="/3d-chess-arena-tournament">{tr("3D arena")}</Link>
-          <Link to="/masters-chess-games">{tr("Master games")}</Link>
-          <Link to="/chess-practice-streak">{tr("Daily streak")}</Link>
-          <Link to="/improve-at-chess">{tr("Improve at chess")}</Link>
+          <Link to="/games">{tr("Play online")}</Link>
+          {/* ?friend=1 makes the Games page open "Play with a Friend" at once. */}
+          <Link to="/games?friend=1">{tr("Play friends")}</Link>
+          <Link to="/master-games">{tr("Master games")}</Link>
         </nav>
+
+        {/* "For coaches" and "Chess Nexus" deliberately keep the feature
+            pages: a coach needs to read what the platform offers. */}
 
         <nav className="hf-col" aria-label={tr("For coaches")}>
           <h3 className="hf-col-head">{tr("For coaches")}</h3>
           <Link to="/chess-coaching">{tr("Coaching platform")}</Link>
           <Link to="/live-chess-classroom">{tr("Live classroom")}</Link>
-          <Link to="/chess-courses">{tr("Courses")}</Link>
-          <Link to="/chess-progress-reports">{tr("Progress reports")}</Link>
           <Link to="/chess-coach-pricing">{tr("Pricing")}</Link>
-          <Link to="/chess-coach-guide">{tr("Coach guide")}</Link>
         </nav>
 
         <nav className="hf-col" aria-label={tr("Chess Nexus")}>
@@ -107,9 +109,6 @@ export default function HomeFooter() {
           <Link to="/features">{tr("Features")}</Link>
           <Link to="/coaches">{tr("Find a coach")}</Link>
           <Link to="/chess-community">{tr("Community")}</Link>
-          <Link to="/members">{tr("Members")}</Link>
-          <Link to="/nexus-supporter">{tr("Supporters")}</Link>
-          <Link to="/careers">{tr("Careers")}</Link>
           <Link to="/contact">{tr("Contact us")}</Link>
         </nav>
       </div>
@@ -121,7 +120,6 @@ export default function HomeFooter() {
           <Link to="/privacy-policy">{tr("Privacy")}</Link>
           <Link to="/terms">{tr("Terms")}</Link>
           <Link to="/refund-policy">{tr("Refund")}</Link>
-          <Link to="/contest-rules">{tr("Contest rules")}</Link>
           <Link to="/report">{tr("Report a problem")}</Link>
         </nav>
         <p className="hf-made">{tr("Made in India 🇮🇳")}</p>

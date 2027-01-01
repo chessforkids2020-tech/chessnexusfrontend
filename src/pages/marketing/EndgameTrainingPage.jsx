@@ -99,7 +99,7 @@ export default function EndgameTrainingPage() {
           you convert the win or hold the draw yourself. That's the difference between
           having read about an endgame and being able to play it.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/study/endgame-challenges" className="mkt-btn mkt-btn-primary">{tr("Try a challenge")}</Link>
         </div>
       </section>

@@ -5,8 +5,8 @@ import api from '../api';
 import Chessboard from '../components/Chessboard';
 import { RACE_MOVE_MS } from '../contexts/GamePrefsContext';
 import { introOf, holdThen, later, INTRO_MOVE_MS } from '../utils/puzzleIntro';
-import useResponsiveBoardSize from '../hooks/useResponsiveBoardSize';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/timed-race.css';
 
 export default function TimedRace() {
   const [searchParams] = useSearchParams();
@@ -17,7 +17,7 @@ export default function TimedRace() {
   const initialTime = parseInt(timeParam) * 60;
   const [timeLeft, setTimeLeft] = useState(initialTime);
   const [isActive, setIsActive] = useState(false);
-  const [puzzlesSolved, setPuzzlesSolved] = useState(0);
+  const [, setPuzzlesSolved] = useState(0);
   const [currentPuzzle, setCurrentPuzzle] = useState(1);
   const [score, setScore] = useState(0);
   const [currentPuzzleData, setCurrentPuzzleData] = useState(null);
@@ -35,41 +35,24 @@ export default function TimedRace() {
     w: typeof window !== 'undefined' ? window.innerWidth : 0,
     h: typeof window !== 'undefined' ? window.innerHeight : 0,
   }));
-  // Two separate refs — one per layout — so each ResizeObserver always
-  // watches its own stable DOM element (avoids stale-ref bug on layout switch)
-  const mobileBoardRef = useRef(null);
+  // Desktop: the board fills its column, capped by the screen height.
   const desktopBoardRef = useRef(null);
-  const mobileBoardWidth = useResponsiveBoardSize(mobileBoardRef, 580, 280);
-  const desktopBoardWidth = useResponsiveBoardSize(desktopBoardRef, 530, 360);
-  // coordinateSize = 20 if boardWidth < 400, else 32
-  // Container >= 440 means board will end up >= 400 → use 64 offset, else 40
-  // Subtract 30 less than full coord space (clips outer dead padding) → +30px chess squares
-  // PHONES: size the board from the VIEWPORT, not from the measured container.
-  //
-  // Measuring the container meant the board inherited every wrapper's padding —
-  // container 4px + glassCard 12px on each side, then another 10px shaved off
-  // here — so a 390px phone rendered a ~348px board with dead space either side.
-  // Daily Puzzles (pages/Puzzles.jsx) gives the board `innerWidth - 16` on a
-  // phone and looks right, so match that: the board IS the page at this size.
-  //
-  // 78% of viewport height matches Daily Puzzles too, and keeps the timer and
-  // score above the board visible instead of pushing them off screen.
-  // Edge to edge on phones AND tablets/iPads: the board spans the full viewport
-  // width, like lichess and like the Healthy Mix board. `- 16` left an 8px gap
-  // either side, and capping at 480px sent every tablet down the
-  // container-measured path, which inherited each wrapper's padding.
-  // The .board-fullbleed class on the wrapper cancels the page gutters to match.
+  const [boardRoom, setBoardRoom] = useState(0);
+  // Phones AND tablets (<= 1024px, the stacked layout): edge to edge, sized
+  // from the VIEWPORT like Daily Puzzles and Healthy Mix — the board IS the
+  // page at this size. 85% of the height keeps the timer and score visible.
+  // The .board-fullbleed class on the wrapper cancels the page gutters.
   const phoneBoardWidth = viewport.w > 0 && viewport.w <= 1024
     ? Math.max(260, Math.min(viewport.w, Math.floor(viewport.h * 0.85)))
     : null;
-
-  const effectiveMobileWidth = phoneBoardWidth ?? (mobileBoardWidth >= 440
-    ? Math.max(220, mobileBoardWidth - 34)
-    : Math.max(220, mobileBoardWidth - 10));
-  const effectiveDesktopWidth = desktopBoardWidth >= 440
-    ? Math.max(220, desktopBoardWidth - 64)
-    : Math.max(220, desktopBoardWidth - 40);
-  const boardWidth = isMobile ? effectiveMobileWidth : effectiveDesktopWidth;
+  // The default board draws a coordinate gutter on top of its width
+  // (b + 0.0275·b + 2), so solve for a board whose total fits the room.
+  const desktopBoardWidth = (() => {
+    const byWidth = Math.floor(((boardRoom || 560) - 2) / 1.0275);
+    const byHeight = Math.floor((viewport.h - 96) / 1.0275);
+    return Math.max(300, Math.min(820, byWidth, byHeight));
+  })();
+  const boardWidth = isMobile ? (phoneBoardWidth ?? 360) : desktopBoardWidth;
   const [raceCompleted, setRaceCompleted] = useState(false);
   const [noPuzzlesAvailable, setNoPuzzlesAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -188,8 +171,7 @@ export default function TimedRace() {
         if (topic) {
           setCurrentTopic(topic);
         }
-      } catch (error) {
-      }
+      } catch { /* topic name is optional */ }
     };
 
     if (topicId) {
@@ -204,7 +186,7 @@ export default function TimedRace() {
       try {
         const response = await api.get(`/api/public/racer/leaderboard/${topicId}`);
         setLeaderboard(response.data || []);
-      } catch (error) {
+      } catch {
         setLeaderboard([]);
       }
     };
@@ -252,7 +234,7 @@ export default function TimedRace() {
             to: expectedMove.slice(2, 4),
             promotion: expectedMove[4] || undefined
           });
-        } catch (_) { m = null; }
+        } catch { m = null; }
       }
       return m ? (m.from + m.to + (m.promotion || '')).toLowerCase() : '';
     })();
@@ -262,7 +244,7 @@ export default function TimedRace() {
     let moveObj = null;
     try {
       moveObj = chess.move({ from: sourceSquare, to: targetSquare, promotion: promotion || 'q' });
-    } catch (_) { moveObj = null; }
+    } catch { moveObj = null; }
     if (!moveObj) return false;
 
     // The user's move in full UCI (incl. promotion suffix, e.g. "e7e8q").
@@ -307,7 +289,7 @@ export default function TimedRace() {
         if (!botMoveObj && cleanMoveSan.length === 4) {
           botMoveObj = chess.move({ from: cleanMoveSan.slice(0,2), to: cleanMoveSan.slice(2,4), promotion: 'q' });
         }
-      } catch (error) {
+      } catch {
         // Skip this bot move and continue
         nextMoveIndex++;
         setMoveIndex(nextMoveIndex);
@@ -369,8 +351,7 @@ export default function TimedRace() {
         
         setAvailablePuzzles(prev => [...prev, ...newPuzzles]);
       }
-    } catch (err) {
-    } finally {
+    } catch { /* keep racing with what we have */ } finally {
       isFetchingMoreRef.current = false;
     }
   };
@@ -430,10 +411,10 @@ export default function TimedRace() {
 
   useEffect(() => {
     const updateSize = () => {
-      setIsMobile(window.innerWidth < 768);
+      setIsMobile(window.innerWidth <= 1024);
       // Track the viewport too, not just the mobile/desktop flag. The phone
       // board is sized from innerWidth/innerHeight, and a rotate that stays
-      // under 768px would not change `isMobile` — so without this the component
+      // within the same layout would not change `isMobile` — so without this the component
       // never re-renders and the board keeps its old (wrong) size.
       setViewport({ w: window.innerWidth, h: window.innerHeight });
     };
@@ -455,6 +436,17 @@ export default function TimedRace() {
       }
     }
   }, [currentPuzzle, availablePuzzles, loadPuzzle, currentPuzzleData]);
+
+  // Measure the desktop board column (it only exists in the desktop layout).
+  useEffect(() => {
+    const el = desktopBoardRef.current;
+    if (isMobile || !el) return;
+    const measure = () => setBoardRoom(el.clientWidth);
+    measure();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, [isMobile]);
 
   useEffect(() => {
     let interval = null;
@@ -491,477 +483,147 @@ export default function TimedRace() {
     }
   };
 
-  const styles = {
-    container: {
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-      background: 'var(--color-bg)',
-      minHeight: '100vh',
-      padding: isMobile ? '4px' : '10px',
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    background: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'radial-gradient(circle at 20% 50%, var(--color-accent-2-a12) 0%, transparent 50%), radial-gradient(circle at 80% 80%, var(--color-accent-2-a15) 0%, transparent 50%)',
-      pointerEvents: 'none',
-      zIndex: 0,
-    },
-    content: {
-      position: 'relative',
-      zIndex: 1,
-      maxWidth: isMobile ? '100%' : '1400px',
-      margin: '0 auto',
-    },
-    raceContainer: {
-      display: isMobile ? 'flex' : 'grid',
-      flexDirection: isMobile ? 'column' : undefined,
-      gridTemplateColumns: isMobile ? undefined : '1fr 2fr',
-      gap: isMobile ? '12px' : '20px',
-      alignItems: isMobile ? 'stretch' : 'start',
-    },
-    statsRow: {
-      display: 'flex',
-      gap: '12px',
-      marginBottom: '12px',
-    },
-    glassCard: {
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(10px)',
-      padding: isMobile ? '12px' : '28px',
-      boxShadow: '0 8px 32px var(--color-black-a50)',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      position: isMobile ? 'relative' : 'sticky',
-      top: isMobile ? '0' : '20px',
-    },
-    glassCardCenter: {
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(10px)',
-      padding: isMobile ? '4px' : '10px',
-      boxShadow: '0 8px 32px var(--color-black-a50)',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      width: isMobile ? '100%' : undefined,
-      boxSizing: 'border-box',
-      minWidth: 0,
-      overflow: 'hidden',
-    },
-    statCard: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-xl)',
-      padding: isMobile ? '6px' : '8px',
-      textAlign: 'center',
-      marginBottom: isMobile ? '0' : '12px',
-      transition: 'all 0.3s ease',
-      flex: isMobile ? '1' : undefined,
-    },
-    statCardTimer: {
-      background: timeLeft < 60 ? 'var(--color-danger-a12)' : 'var(--color-success-a12)',
-      borderColor: timeLeft < 60 ? 'var(--color-danger-a30)' : 'var(--color-success-a30)',
-    },
-    statCardScore: {
-      background: 'var(--color-accent-a12)',
-      borderColor: 'var(--color-accent-a30)',
-    },
-    statValue: {
-      fontSize: isMobile ? '36px' : '48px',
-      fontWeight: '700',
-      marginBottom: '4px',
-      fontFamily: 'monospace',
-      color: timeLeft < 60 ? 'var(--color-danger)' : 'var(--color-success)',
-      textShadow: timeLeft < 60 ? '0 0 20px var(--color-danger-a30)' : '0 0 20px var(--color-success-a30)',
-    },
-    statValueScore: {
-      fontSize: isMobile ? '28px' : '32px',
-      fontWeight: '700',
-      color: 'var(--color-accent)',
-      textShadow: '0 0 20px var(--color-accent-a40)',
-    },
-    statLabel: {
-      fontSize: '11px',
-      color: 'var(--color-text-faint)',
-      fontWeight: '600',
-      letterSpacing: '1.5px',
-      textTransform: 'uppercase',
-    },
-    compactCard: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-xl)',
-      padding: isMobile ? '12px' : '15px',
-      marginBottom: isMobile ? '0' : '20px',
-      textAlign: 'center',
-    },
-    topicText: {
-      fontSize: isMobile ? '18px' : '22px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-    },
-    leaderboardTitle: {
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-      marginBottom: '12px',
-      textAlign: 'center',
-    },
-    leaderboardItem: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '8px 12px',
-      marginBottom: '8px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      transition: 'all 0.3s ease',
-    },
-    button: {
-      background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      color: 'var(--color-text)',
-      border: 'none',
-      padding: '14px 32px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '15px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 4px 16px var(--color-accent-a40)',
-      width: '100%',
-      marginBottom: '10px',
-    },
-    buttonSecondary: {
-      background: 'var(--color-black-a35)',
-      color: 'var(--color-text-muted)',
-      border: '1px solid var(--color-white-a10)',
-      padding: '14px 32px',
-      borderRadius: 'var(--radius-lg)',
-      fontSize: '15px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      width: '100%',
-    },
-    puzzleHeader: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-lg)',
-      padding: isMobile ? '8px 12px' : '10px 16px',
-      marginBottom: '12px',
-      textAlign: 'center',
-      fontSize: isMobile ? '14px' : '16px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-    },
-    boardContainer: {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--color-black-a20)',
-      borderRadius: 'var(--radius-lg)',
-      border: '1px solid var(--color-white-a04)',
-      padding: isMobile ? '0' : '12px',
-      width: '100%',
-      boxSizing: 'border-box',
-      overflow: 'hidden',
-    },
-    placeholderIcon: {
-      fontSize: isMobile ? '48px' : '64px',
-      marginBottom: '16px',
-      filter: 'drop-shadow(0 4px 12px var(--color-accent-a30))',
-    },
-    placeholderText: {
-      fontSize: isMobile ? '16px' : '18px',
-      color: 'var(--color-text)',
-      textAlign: 'center',
-      lineHeight: '1.8',
-    },
-    infoStatCard: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a04)',
-      borderRadius: 'var(--radius-xl)',
-      padding: '20px',
-      textAlign: 'center',
-      marginBottom: '12px',
-    },
-    infoStatValue: {
-      fontSize: isMobile ? '24px' : '28px',
-      fontWeight: '700',
-      marginBottom: '4px',
-    },
+  const whiteToMove = !!currentPosition && currentPosition.split(' ')[1] === 'w';
+  const lowTime = timeLeft < 60;
+
+  // Board, or a message in its place (loading / no puzzles / all done).
+  const renderBoard = (coordinatesInside) => {
+    const note = (icon, title, lines) => (
+      <div className="trc-note">
+        <div className="trc-note-icon" aria-hidden="true">{icon}</div>
+        <strong className="trc-note-title">{title}</strong>
+        {lines}
+      </div>
+    );
+    if (loading) {
+      return note('⏳', tr("Loading puzzles..."), <small>{tr("Please wait while we prepare your race.")}</small>);
+    }
+    if (noPuzzlesAvailable) {
+      return note('🔍', tr("No puzzles available"), <>
+        <span>{tr("This topic doesn't have any puzzles yet.")}</span>
+        <small>{tr("Please choose a different topic.")}</small>
+        <Link to="/choose-topic" className="ui-btn ui-btn-secondary ui-btn-sm trc-note-btn">{tr("← Choose another topic")}</Link>
+      </>);
+    }
+    if (raceCompleted) {
+      return note('🎉', tr("Congratulations!"), <>
+        <span>{tr("You've completed all")} {availablePuzzles.length} {tr("puzzles!")}</span>
+        <small>{tr("Final Score:")} {score} {tr("points")}</small>
+      </>);
+    }
+    if (currentPuzzleData) {
+      return (
+        <Chessboard
+          key={currentPuzzleData?._id || `p-${currentPuzzle}`}
+          position={currentPosition}
+          onDrop={isActive ? handleMove : undefined}
+          boardWidth={boardWidth}
+          orientation={userSide}
+          transitionDuration={boardAnimDuration}
+          lastMove={moveIndex === 0 ? setupLast : undefined}
+          coordinatesInside={coordinatesInside}
+        />
+      );
+    }
+    return note('🏆', tr("Chess Puzzle Area"), <small>{tr("Loading puzzle...")}</small>);
   };
 
-  return (
-    <div style={styles.container}>
-      <div style={styles.background}></div>
-      
-      <div style={styles.content}>
-        {isMobile ? (
-          // Mobile Layout: Timer/Score → Chessboard → Leaderboard → Buttons
-          <div style={styles.raceContainer}>
-            {/* Timer and Score Row */}
-            <div style={styles.statsRow}>
-              <div style={{...styles.statCard, ...styles.statCardTimer}}>
-                <div style={styles.statValue}>
-                  {formatTime(timeLeft)}
-                </div>
-              </div>
+  const timerTile = (
+    <div className="trc-tile trc-timer" data-low={lowTime ? 'true' : 'false'} role="timer" aria-label={tr("Time left")}>
+      <div className="trc-timer-val">{formatTime(timeLeft)}</div>
+    </div>
+  );
 
-              <div style={{...styles.statCard, ...styles.statCardScore}}>
-                <div style={{
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: currentPosition && currentPosition.split(' ')[1] === 'w' ? 'var(--color-text)' : 'var(--color-text-muted)',
-                  marginBottom: '4px',
-                  textAlign: 'center'
-                }}>
-                  {currentPosition && currentPosition.split(' ')[1] === 'w' ? '⚪ White to Move' : '⚫ Black to Move'}
-                </div>
-                <div style={styles.statValueScore}>
-                  {score}
-                </div>
-                <div style={styles.statLabel}>{tr("Score")}</div>
-              </div>
-            </div>
-
-            {/* Chessboard */}
-            <div ref={mobileBoardRef} className="board-fullbleed" style={{ width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', overflow: 'hidden' }}>
-              {loading ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>⏳</div>
-                    <div style={styles.placeholderText}>
-                      <strong>{tr("Loading puzzles...")}</strong><br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Please wait while we prepare your race.")}</small>
-                    </div>
-                  </div>
-                ) : noPuzzlesAvailable ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🔍</div>
-                    <div style={styles.placeholderText}>
-                      <strong>{tr("No puzzles available")}</strong><br/>
-                      {tr("This topic doesn't have any puzzles yet.")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Please choose a different topic.")}</small>
-                    </div>
-                  </div>
-                ) : raceCompleted ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🎉</div>
-                    <div style={styles.placeholderText}>
-                      <strong style={{ 
-                        background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text',
-                        fontSize: isMobile ? '20px' : '24px'
-                      }}>
-                        {tr("Congratulations!")}
-                      </strong><br/>
-                      {tr("You've completed all")} {availablePuzzles.length} {tr("puzzles!")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Final Score:")} {score} {tr("points")}</small>
-                    </div>
-                  </div>
-                ) : currentPuzzleData ? (
-                  <Chessboard
-                    key={currentPuzzleData?._id || `p-${currentPuzzle}`}
-                    position={currentPosition}
-                    onDrop={isActive ? handleMove : undefined}
-                    boardWidth={boardWidth}
-                    orientation={userSide}
-                    transitionDuration={boardAnimDuration}
-                    lastMove={moveIndex === 0 ? setupLast : undefined}
-                    coordinatesInside={true}
-                  />
-                ) : (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🏆</div>
-                    <div style={styles.placeholderText}>
-                      {tr("Chess Puzzle Area")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Loading puzzle...")}</small>
-                    </div>
-                  </div>
-                )}
-            </div>
-
-            {/* Leaderboard */}
-            {leaderboard.length > 0 && (
-              <div style={styles.glassCard}>
-                <div style={styles.leaderboardTitle}>
-                  {tr("🏆 Top Racers")}
-                </div>
-                {leaderboard.slice(0, 5).map((player, index) => (
-                  <div key={index} style={styles.leaderboardItem}>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <span style={{
-                        fontWeight: '600',
-                        color: index === 0 ? 'var(--color-warning)' : index === 1 ? '#C0C0C0' : index === 2 ? '#CD7F32' : 'var(--color-text-muted)',
-                        marginRight: '10px',
-                        minWidth: '24px',
-                        fontSize: isMobile ? '12px' : '13px'
-                      }}>
-                        #{player.rank}
-                      </span>
-                      <span style={{ flex: 1, fontSize: isMobile ? '12px' : '13px', color: 'var(--color-text-muted)' }}>
-                        {player.name}
-                      </span>
-                    </div>
-                    <span style={{ fontWeight: '600', color: 'var(--color-success)', fontSize: isMobile ? '12px' : '13px' }}>
-                      {player.points}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Buttons */}
-            <div style={styles.glassCard}>
-              {!isActive && timeLeft === initialTime && !loading && !noPuzzlesAvailable && (
-                <button style={styles.button} onClick={startRace}>
-                  {tr("🚀 Start Race")}
-                </button>
-              )}
-              {!isActive && timeLeft < initialTime && !loading && !noPuzzlesAvailable && (
-                <button style={styles.button} onClick={startRace}>
-                  {tr("▶️ Resume Race")}
-                </button>
-              )}
-              <button style={styles.buttonSecondary} onClick={resetRace}>
-                {tr("🔄 Reset Race")}
-              </button>
-            </div>
-          </div>
-        ) : (
-          // Desktop Layout: 2-column grid
-          <div style={styles.raceContainer}>
-            {/* Stats Panel - Left */}
-            <div style={styles.glassCard}>
-              <div style={{...styles.statCard, ...styles.statCardTimer}}>
-                <div style={styles.statValue}>
-                  {formatTime(timeLeft)}
-                </div>
-              </div>
-
-              <div style={{...styles.statCard, ...styles.statCardScore}}>
-                <div style={{
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  color: currentPosition && currentPosition.split(' ')[1] === 'w' ? 'var(--color-text)' : 'var(--color-text-muted)',
-                  marginBottom: '8px',
-                  textAlign: 'center'
-                }}>
-                  {currentPosition && currentPosition.split(' ')[1] === 'w' ? '⚪ White to Move' : '⚫ Black to Move'}
-                </div>
-                <div style={styles.statValueScore}>
-                  {score}
-                </div>
-                <div style={styles.statLabel}>{tr("Current Score")}</div>
-              </div>
-
-              {leaderboard.length > 0 && (
-                <div style={styles.compactCard}>
-                  <div style={styles.leaderboardTitle}>
-                    {tr("🏆 Top Racers")}
-                  </div>
-                  {leaderboard.slice(0, 5).map((player, index) => (
-                    <div key={index} style={styles.leaderboardItem}>
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <span style={{
-                          fontWeight: '600',
-                          color: index === 0 ? 'var(--color-warning)' : index === 1 ? '#C0C0C0' : index === 2 ? '#CD7F32' : 'var(--color-text-muted)',
-                          marginRight: '10px',
-                          minWidth: '24px',
-                          fontSize: isMobile ? '12px' : '13px'
-                        }}>
-                          #{player.rank}
-                        </span>
-                        <span style={{ flex: 1, fontSize: isMobile ? '12px' : '13px', color: 'var(--color-text-muted)' }}>
-                          {player.name}
-                        </span>
-                      </div>
-                      <span style={{ fontWeight: '600', color: 'var(--color-success)', fontSize: isMobile ? '12px' : '13px' }}>
-                        {player.points}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div>
-                {!isActive && timeLeft === initialTime && !loading && !noPuzzlesAvailable && (
-                  <button style={styles.button} onClick={startRace}>
-                    {tr("🚀 Start Race")}
-                  </button>
-                )}
-                {!isActive && timeLeft < initialTime && !loading && !noPuzzlesAvailable && (
-                  <button style={styles.button} onClick={startRace}>
-                    {tr("▶️ Resume Race")}
-                  </button>
-                )}
-                <button style={styles.buttonSecondary} onClick={resetRace}>
-                  {tr("🔄 Reset Race")}
-                </button>
-              </div>
-            </div>
-
-            {/* Puzzle Area - Center */}
-            <div style={styles.glassCardCenter}>
-              <div ref={desktopBoardRef} style={styles.boardContainer}>
-                {noPuzzlesAvailable ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🔍</div>
-                    <div style={styles.placeholderText}>
-                      <strong>{tr("No puzzles available")}</strong><br/>
-                      {tr("This topic doesn't have any puzzles yet.")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Please choose a different topic.")}</small>
-                    </div>
-                  </div>
-                ) : raceCompleted ? (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🎉</div>
-                    <div style={styles.placeholderText}>
-                      <strong style={{ 
-                        background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text',
-                        fontSize: isMobile ? '20px' : '24px'
-                      }}>
-                        {tr("Congratulations!")}
-                      </strong><br/>
-                      {tr("You've completed all")} {availablePuzzles.length} {tr("puzzles!")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Final Score:")} {score} {tr("points")}</small>
-                    </div>
-                  </div>
-                ) : currentPuzzleData ? (
-                  <Chessboard
-                    key={currentPuzzleData?._id || `p-${currentPuzzle}`}
-                    position={currentPosition}
-                    onDrop={isActive ? handleMove : undefined}
-                    boardWidth={boardWidth}
-                    orientation={userSide}
-                    transitionDuration={boardAnimDuration}
-                    lastMove={moveIndex === 0 ? setupLast : undefined}
-                    coordinatesInside={false}
-                  />
-                ) : (
-                  <div style={{ textAlign: 'center' }}>
-                    <div style={styles.placeholderIcon}>🏆</div>
-                    <div style={styles.placeholderText}>
-                      {tr("Chess Puzzle Area")}<br/>
-                      <small style={{ color: 'var(--color-text-muted)' }}>{tr("Loading puzzle...")}</small>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+  const scoreTile = (label) => (
+    <div className="trc-tile trc-score">
+      <div className="trc-turn" data-side={whiteToMove ? 'white' : 'black'}>
+        {whiteToMove ? tr('⚪ White to Move') : tr('⚫ Black to Move')}
       </div>
+      <div className="trc-score-val">{score}</div>
+      <div className="trc-label">{label}</div>
+    </div>
+  );
+
+  const racers = leaderboard.length > 0 && (
+    <div className="trc-racers">
+      <div className="trc-racers-title">{tr("🏆 Top Racers")}</div>
+      <ol className="trc-racers-list">
+        {leaderboard.slice(0, 5).map((player, index) => (
+          <li key={index} className="trc-racer" data-top={index < 3 ? 'true' : 'false'}>
+            <span className="trc-racer-rank">#{player.rank}</span>
+            <span className="trc-racer-name">{player.name}</span>
+            <span className="trc-racer-pts">{player.points}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+
+  const buttons = (
+    <div className="trc-actions">
+      {!isActive && timeLeft === initialTime && !loading && !noPuzzlesAvailable && (
+        <button type="button" className="ui-btn ui-btn-primary ui-btn-block" onClick={startRace}>
+          {tr("🚀 Start Race")}
+        </button>
+      )}
+      {!isActive && timeLeft < initialTime && !loading && !noPuzzlesAvailable && (
+        <button type="button" className="ui-btn ui-btn-primary ui-btn-block" onClick={startRace}>
+          {tr("▶️ Resume Race")}
+        </button>
+      )}
+      <button type="button" className="ui-btn ui-btn-secondary ui-btn-block" onClick={resetRace}>
+        {tr("🔄 Reset Race")}
+      </button>
+    </div>
+  );
+
+  const topicLine = (
+    <div className="trc-topic">
+      <span className="trc-topic-name">
+        {currentTopic ? `${currentTopic.icon || '⚡'} ${currentTopic.title}` : tr('⚡ Timed Race')}
+      </span>
+      <span className="trc-topic-time">{timeParam} {tr("min")}</span>
+    </div>
+  );
+
+  return (
+    <div className="ui-page trc-page" data-layout={isMobile ? 'stacked' : 'side'}>
+      {isMobile ? (
+        // Phones & tablets: timer / score → board (edge to edge) → racers → buttons
+        <div className="trc-stack">
+          <div className="trc-stats-row">
+            {timerTile}
+            {scoreTile(tr("Score"))}
+          </div>
+
+          <div className="board-fullbleed trc-board-full">
+            {renderBoard(true)}
+          </div>
+
+          {racers && <div className="ui-card trc-card">{racers}</div>}
+          <div className="ui-card trc-card">
+            {topicLine}
+            {buttons}
+          </div>
+        </div>
+      ) : (
+        // Desktop: panel | board
+        <div className="trc-grid">
+          <aside className="ui-card trc-panel">
+            {topicLine}
+            {timerTile}
+            {scoreTile(tr("Current Score"))}
+            {racers}
+            {buttons}
+          </aside>
+
+          <section className="ui-card trc-board-card">
+            <div ref={desktopBoardRef} className="trc-board-room">
+              {renderBoard(false)}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

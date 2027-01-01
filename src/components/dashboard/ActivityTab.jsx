@@ -6,7 +6,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import api from '../../api';
-import './DashGames.css';
+// Styles: css/user-dashboard.css (ud-feed-*), loaded by the dashboard page.
 import { t as tr } from '../../i18n/LanguageContext';
 
 // Arena games are split by speed; friend and Stockfish games get one row each.
@@ -17,7 +17,7 @@ const GAME_ROWS = [
   { id: 'classical', icon: '🐢', label: (k) => `${plural(k, 'classical game', 'classical games')}` },
   { id: 'friend', icon: '🤝', label: (k) => tr("{v0} vs friends", { v0: plural(k, 'game', 'games') }) },
   { id: 'stockfish', icon: '🤖', label: (k) => tr("{v0} vs Stockfish", { v0: plural(k, 'game', 'games') }) },
-  { id: 'board', icon: '♟', label: (k) => tr("{v0} on my board", { v0: plural(k, 'game', 'games') }) },
+  { id: 'board', icon: '♞', label: (k) => tr("{v0} on my board", { v0: plural(k, 'game', 'games') }) },
 ];
 const RATINGS = [
   { id: 'puzzle', icon: '🧩', label: tr('Puzzle') },
@@ -38,21 +38,21 @@ function formatDay(iso) {
 }
 
 const Num = ({ v, kind, word }) => (
-  <span className={`da-num${v ? ` da-num--${kind}` : ''}`}>
-    {n(v)}{word && <span className="da-num-word"> {word}</span>}
+  <span className="ud-n" data-kind={v ? kind : undefined}>
+    {n(v)}{word && <span className="ud-n-word"> {word}</span>}
   </span>
 );
-const Dash = () => <span className="da-none">—</span>;
+const Dash = () => <span className="ud-none">—</span>;
 
 function RatingCell({ rating }) {
   if (!rating || (!rating.up && !rating.down)) return <Dash />;
   const c = rating.change;
   return (
-    <div className="da-rating">
-      <span className={`da-rating-net ${c > 0 ? 'up' : c < 0 ? 'down' : ''}`}>{signed(c)}</span>
-      <span className="da-rating-split">
-        <span className="up">▲ {rating.up}</span>
-        <span className="down">▼ {rating.down}</span>
+    <div className="ud-rc">
+      <span className="ud-rc-net" data-dir={c > 0 ? 'up' : c < 0 ? 'down' : undefined}>{signed(c)}</span>
+      <span className="ud-rc-split">
+        <span className="ud-up">▲ {rating.up}</span>
+        <span className="ud-down">▼ {rating.down}</span>
       </span>
     </div>
   );
@@ -104,22 +104,22 @@ function FeedDay({ day }) {
   if (!rows.length) return null;
   const date = formatDay(day.date);
   return (
-    <tbody className="da-tday">
+    <tbody>
       {rows.map((r, i) => (
         <tr key={r.key}>
           {i === 0 && (
-            <td className="da-t-date" rowSpan={rows.length}>{date}</td>
+            <td className="ud-feed-date" rowSpan={rows.length}>{date}</td>
           )}
           <td>
-            <div className="da-t-what">
-              <span className="da-line-icon">{r.icon}</span>
-              <div className="da-line-body">{r.what}</div>
+            <div className="ud-feed-what">
+              <span className="ud-feed-ic" aria-hidden="true">{r.icon}</span>
+              <div>{r.what}</div>
             </div>
           </td>
-          <td className="da-t-num">{r.right || <Dash />}</td>
-          <td className="da-t-num">{r.draw || <Dash />}</td>
-          <td className="da-t-num">{r.wrong || <Dash />}</td>
-          <td className="da-t-num">{r.rating || <Dash />}</td>
+          <td className="ud-num">{r.right || <Dash />}</td>
+          <td className="ud-num">{r.draw || <Dash />}</td>
+          <td className="ud-num">{r.wrong || <Dash />}</td>
+          <td className="ud-num">{r.rating || <Dash />}</td>
         </tr>
       ))}
     </tbody>
@@ -170,36 +170,36 @@ export default function ActivityTab({ who }) {
       .finally(() => setLoadingOlder(false));
   };
 
-  if (error) return <div className="dg-empty">{error}</div>;
-  if (!data) return <div className="dg-loading">{tr("Loading activity…")}</div>;
+  if (error) return <div className="ui-alert ui-alert-error">{error}</div>;
+  if (!data) return <div className="ui-card ud-state"><span className="ud-spinner" aria-hidden="true" />{tr("Loading activity…")}</div>;
 
   return (
-    <div className="da-wrap">
+    <section className="ud-feed">
       {data.ratings && (
-        <div className="da-ratings" aria-label={tr("Current ratings")}>
+        <div className="ud-feed-ratings" aria-label={tr("Current ratings")}>
           {RATINGS.map(r => (
-            <div key={r.id} className="da-rating-chip">
-              <span className="da-rating-chip-label">{r.icon} {r.label}</span>
-              <span className="da-rating-chip-val">{data.ratings[r.id] || 0}</span>
+            <div key={r.id} className="ud-feed-rating">
+              <span className="ud-feed-rating-label">{r.icon} {r.label}</span>
+              <span className="ud-feed-rating-val">{data.ratings[r.id] || 0}</span>
             </div>
           ))}
         </div>
       )}
       {feed.length === 0 ? (
-        <div className="dg-empty">
+        <div className="ui-card ud-chart-empty">
           {older?.hasOlder ? tr("No activity in the last {v0} days.", { v0: data.feedDays || 30 }) : tr('No activity yet.')}
         </div>
       ) : (
-        <div className="da-table-wrap">
-          <table className="da-table">
+        <div className="ui-card ud-scroll">
+          <table className="ud-feed-table">
             <thead>
               <tr>
                 <th>{tr("Date")}</th>
                 <th>{tr("Activity")}</th>
-                <th className="da-t-num"><span className="da-h-long">{tr("✓ Correct / Won")}</span><span className="da-h-short">✓</span></th>
-                <th className="da-t-num"><span className="da-h-long">{tr("½ Draw")}</span><span className="da-h-short">½</span></th>
-                <th className="da-t-num"><span className="da-h-long">{tr("✗ Wrong / Lost")}</span><span className="da-h-short">✗</span></th>
-                <th className="da-t-num">{tr("Rating")}</th>
+                <th className="ud-num"><span className="ud-h-long">{tr("✓ Correct / Won")}</span><span className="ud-h-short">✓</span></th>
+                <th className="ud-num"><span className="ud-h-long">{tr("½ Draw")}</span><span className="ud-h-short">½</span></th>
+                <th className="ud-num"><span className="ud-h-long">{tr("✗ Wrong / Lost")}</span><span className="ud-h-short">✗</span></th>
+                <th className="ud-num">{tr("Rating")}</th>
               </tr>
             </thead>
             {feed.map(d => <FeedDay key={d.date} day={d} />)}
@@ -207,10 +207,10 @@ export default function ActivityTab({ who }) {
         </div>
       )}
       {older?.hasOlder && (
-        <button type="button" className="dg-more" onClick={loadOlder} disabled={loadingOlder}>
+        <button type="button" className="ui-btn ui-btn-secondary ud-more" onClick={loadOlder} disabled={loadingOlder}>
           {loadingOlder ? tr('Loading…') : tr('Show older activity')}
         </button>
       )}
-    </div>
+    </section>
   );
 }

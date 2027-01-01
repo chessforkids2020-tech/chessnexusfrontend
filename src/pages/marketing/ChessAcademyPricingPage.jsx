@@ -133,7 +133,7 @@ function PlanTable({ plans }) {
 // crawlable prose so an AI answering "what does each coach get?" can read it.
 function PlanCards({ plans }) {
   return (
-    <ul className="mkt-featurelist" style={{ marginTop: 22 }}>
+    <ul className="mkt-featurelist mkt-featurelist-spaced">
       {plans.map((p) => (
         <li key={p.id}>
           <span className="mkt-feat-ic" aria-hidden="true">🏫</span>
@@ -330,7 +330,7 @@ export default function ChessAcademyPricingPage() {
           <>
             <PlanTable plans={allPlans} />
             <PlanCards plans={allPlans} />
-            <p className="mkt-p" style={{ fontSize: 13, opacity: 0.75, marginTop: 10 }}>
+            <p className="mkt-p mkt-p-note">
               Prices shown in US dollars. At checkout your academy is billed in its own currency —
               ₹ INR, €, £, A$, C$, S$ or د.إ. India is priced separately for the Indian market.
             </p>

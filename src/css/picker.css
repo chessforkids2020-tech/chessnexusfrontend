@@ -1,0 +1,103 @@
+/* css/picker.css — Training → Themes (pages/ThemesPicker.jsx) and
+ * Training → Pieces (pages/PiecesPicker.jsx) in the theme system. Built on
+ * the shared .ui-card / .ui-btn components, so all 5 themes style them.
+ * Each group has a tone (data-tone → --tone, an "R G B" triple).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+.pk-page,
+.pk-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.pk-page [data-tone="success"] { --tone: var(--success-rgb); }
+.pk-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.pk-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+.pk-page [data-tone="violet"]  { --tone: 167 139 250; }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.pk-page {
+  @apply relative min-h-dvh overflow-x-hidden pt-2 pb-24 desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.06),transparent_60%)];
+}
+.pk-wrap { @apply relative mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-3 tablet:px-5 desktop:px-6; }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.pk-head { @apply flex flex-col items-start gap-1; }
+.pk-page .ui-btn.pk-back { @apply -ml-2 mb-1 text-fg-muted hover:text-accent; }
+.pk-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.pk-sub { @apply m-0 max-w-[720px] text-body text-fg-muted; }
+.pk-sub strong { @apply font-semibold text-fg; }
+
+.pk-page .ui-card.pk-state { @apply p-6 text-center text-fg-muted; }
+.pk-page .ui-card.pk-state[data-tone="danger"] { @apply text-danger; }
+
+/* ── Groups ────────────────────────────────────────────────────────────── */
+.pk-group { @apply flex flex-col gap-3; }
+.pk-group-head { @apply flex items-center gap-3; }
+.pk-group-head::before {
+  content: '';
+  @apply h-6 w-1 shrink-0 rounded-full;
+  background: rgb(var(--tone));
+  box-shadow: 0 0 10px rgb(var(--tone) / 0.5);
+}
+.pk-group-title { @apply m-0 whitespace-nowrap text-subheading font-bold text-fg; }
+.pk-group-count {
+  @apply rounded-full border px-2 py-0.5 text-caption font-bold;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.4);
+  background: rgb(var(--tone) / 0.1);
+}
+.pk-group-hint { @apply text-small text-fg-muted; }
+
+.pk-grid { @apply grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-3; }
+.pk-grid--pieces { @apply grid-cols-2 tablet:grid-cols-3 desktop:grid-cols-4; }
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.pk-page .ui-card.pk-card {
+  @apply flex w-full cursor-pointer items-start gap-3 p-4 text-left font-[inherit] transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5;
+  border-left: 3px solid rgb(var(--tone));
+}
+.pk-page .ui-card.pk-card:hover { box-shadow: 0 10px 26px rgb(var(--tone) / 0.2); }
+.pk-page .ui-card.pk-card:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }
+.pk-grid--pieces .ui-card.pk-card { @apply items-center; }
+
+.pk-ic {
+  @apply grid size-10 shrink-0 place-items-center rounded-lg border text-xl leading-none;
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.12);
+}
+.pk-num {
+  @apply grid size-11 shrink-0 place-items-center rounded-lg border text-subheading font-extrabold tabular-nums;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.4);
+  background: rgb(var(--tone) / 0.12);
+}
+.pk-card-text { @apply flex min-w-0 flex-1 flex-col gap-1; }
+.pk-card-top { @apply flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5; }
+.pk-card-label { @apply text-body font-bold leading-snug text-fg; }
+.pk-card-count { @apply text-caption font-semibold tabular-nums; color: rgb(var(--tone)); }
+/* Pieces: the puzzle count is plain grey, not highlighted. */
+.pk-grid--pieces .pk-card-count { @apply font-normal text-fg-muted; }
+.pk-card-desc { @apply text-caption font-normal leading-snug text-fg-muted; }
+.pk-go { @apply shrink-0 self-center text-xl text-fg-subtle transition-transform duration-150; }
+.pk-card:hover .pk-go { @apply translate-x-0.5 text-fg; }
+
+/* Loading placeholders (first visit only) */
+.pk-page .ui-card.pk-skel {
+  @apply h-[92px] cursor-default border-l-edge;
+  animation: pk-pulse 1.2s ease-in-out infinite;
+}
+@keyframes pk-pulse { 0%, 100% { opacity: .55; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) {
+  .pk-page *, .pk-page *::before, .pk-page *::after { animation: none !important; transition: none !important; }
+}
+
+/* Phones: two piece cards per row — tighter, label on one line, no arrow
+   (the whole card is the button). */
+@media (width < 30.0625rem) {
+  .pk-grid--pieces { @apply gap-2.5; }
+  .pk-grid--pieces .ui-card.pk-card { @apply gap-2.5 px-3 py-3; }
+  .pk-grid--pieces .pk-num { @apply size-9 text-body; }
+  .pk-grid--pieces .pk-card-label { @apply whitespace-nowrap text-small; }
+  .pk-grid--pieces .pk-go { @apply hidden; }
+}

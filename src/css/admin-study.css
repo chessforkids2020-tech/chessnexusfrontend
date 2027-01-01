@@ -1,0 +1,238 @@
+/* css/admin-study.css — admin study manager (/admin/studies,
+ * pages/study/AdminStudyManagement.jsx): studies → chapters → puzzles.
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin styles it. Cards pick a tone with data-tone (--tone, "R G B").
+ * The embedded AdminTestManagement / AdminPuzzleBoardEditor keep their own look.
+ */
+
+@reference "../styles/tailwind.css";
+
+.asm-page,
+.asm-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.asm-page [data-tone="success"] { --tone: var(--success-rgb); }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.ui-page.asm-page {
+  @apply pt-3 desktop:pt-6 max-desktop:portrait:pt-14;
+}
+.ui-page-header.asm-head {
+  @apply mb-5;
+}
+.ui-btn.asm-back {
+  @apply -ml-2 mb-1;
+}
+.asm-state {
+  @apply flex items-center justify-center gap-3 py-16 text-body text-fg-muted;
+}
+.ui-alert.asm-alert {
+  @apply mb-4 flex items-center justify-between gap-3;
+}
+
+/* ── Segmented tabs ────────────────────────────────────────────────────── */
+.asm-tabs {
+  @apply mb-6 inline-flex max-w-full flex-wrap gap-1 rounded-2xl border border-edge bg-panel p-1;
+}
+.asm-tab,
+.asm-mode {
+  @apply cursor-pointer rounded-xl border-0 bg-transparent px-4 py-2 text-small font-semibold text-fg-muted
+         transition-colors hover:bg-raised hover:text-fg
+         aria-selected:bg-accent aria-selected:text-white aria-selected:shadow-[0_6px_18px_-8px_rgb(var(--accent-rgb)/0.8)]
+         aria-pressed:bg-accent aria-pressed:text-white;
+}
+.asm-modes {
+  @apply inline-flex w-fit max-w-full flex-wrap gap-1 rounded-2xl border border-edge bg-raised p-1;
+}
+
+.asm-sub {
+  @apply min-w-0;
+}
+
+/* ── Breadcrumb ────────────────────────────────────────────────────────── */
+.asm-crumbs {
+  @apply mb-5 flex flex-wrap items-center gap-2 text-small text-fg-subtle;
+}
+.asm-crumb {
+  @apply cursor-pointer rounded-lg border-0 bg-transparent px-2 py-1 text-small font-medium text-accent hover:bg-raised;
+}
+.asm-crumb.is-here {
+  @apply cursor-default text-fg hover:bg-transparent;
+}
+
+/* ── Section bar ───────────────────────────────────────────────────────── */
+.asm-bar {
+  @apply mb-4 flex flex-wrap items-center justify-between gap-3;
+}
+.asm-h2 {
+  @apply m-0 flex items-center gap-2 text-subheading font-bold text-fg;
+}
+.asm-count {
+  @apply rounded-full bg-raised px-2 py-0.5 text-caption font-semibold text-fg-muted;
+}
+.asm-bar-tools {
+  @apply flex flex-wrap items-center gap-2;
+}
+.ui-select.asm-filter {
+  @apply w-auto min-w-40;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.asm-grid {
+  @apply m-0 grid list-none gap-3 p-0 sm:grid-cols-2 desktop:grid-cols-3 desktop:gap-4;
+}
+.asm-page .ui-card.asm-card {
+  @apply overflow-hidden rounded-3xl border-[rgb(var(--tone)/0.25)] p-0
+         bg-[linear-gradient(160deg,rgb(var(--tone)/0.14),transparent_60%)]
+         transition-[border-color,box-shadow] duration-200
+         hover:border-[rgb(var(--tone)/0.55)] hover:shadow-[0_14px_34px_-14px_rgb(var(--tone)/0.45)];
+}
+.asm-card-in {
+  @apply flex h-full flex-col gap-2 p-5;
+}
+.asm-card-top {
+  @apply flex items-center justify-between gap-2;
+}
+.asm-tag {
+  @apply w-fit rounded-full bg-[rgb(var(--tone)/0.16)] px-2.5 py-0.5 text-caption font-bold uppercase tracking-wide text-[rgb(var(--tone))];
+}
+.asm-meta {
+  @apply text-caption text-fg-subtle;
+}
+.asm-num {
+  @apply text-heading font-black leading-none text-[rgb(var(--tone)/0.85)];
+}
+.asm-card-title {
+  @apply m-0 text-body font-bold text-fg;
+}
+.asm-card-desc {
+  @apply m-0 line-clamp-3 text-small text-fg-muted;
+}
+.asm-actions {
+  @apply mt-auto flex flex-wrap gap-2 pt-2;
+}
+.asm-table .asm-actions {
+  @apply mt-0 flex-nowrap pt-0;
+}
+.asm-empty {
+  @apply m-0 rounded-2xl border border-dashed border-edge p-8 text-center text-small text-fg-subtle;
+}
+.asm-table-card .asm-empty {
+  @apply m-4;
+}
+
+/* ── Chapter info (puzzles view) ───────────────────────────────────────── */
+.asm-page .ui-card.asm-info {
+  @apply mb-5 rounded-3xl border-[rgb(var(--accent-rgb)/0.3)] p-0
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)/0.16),transparent_70%)];
+}
+.asm-info-in {
+  @apply flex flex-col gap-1 p-5;
+}
+.asm-info-title {
+  @apply m-0 text-subheading font-bold text-fg;
+}
+.asm-info-sub {
+  @apply m-0 text-small text-fg-muted;
+}
+
+/* ── Forms ─────────────────────────────────────────────────────────────── */
+.asm-page .ui-card.asm-form {
+  @apply mb-6 rounded-3xl p-0;
+}
+.asm-form-in {
+  @apply flex flex-col gap-4 p-5 desktop:p-6;
+}
+.asm-form-title {
+  @apply m-0 text-subheading font-bold text-fg;
+}
+.asm-row {
+  @apply flex flex-col gap-4 sm:flex-row;
+}
+.asm-num-field {
+  @apply sm:w-40;
+}
+.asm-grow {
+  @apply min-w-0 flex-1;
+}
+.asm-form-actions {
+  @apply flex flex-wrap gap-2 pt-1;
+}
+.asm-mono {
+  @apply font-mono text-small;
+}
+.asm-sol {
+  @apply flex flex-col gap-3 rounded-2xl border border-edge bg-raised p-4;
+}
+.asm-sol + .asm-sol {
+  @apply mt-3;
+}
+.asm-sol-head {
+  @apply flex items-center justify-between gap-2 text-small text-fg;
+}
+.ui-btn.asm-add-sol {
+  @apply mt-3 w-fit;
+}
+
+/* ── Puzzles table ─────────────────────────────────────────────────────── */
+.asm-page .ui-card.asm-table-card {
+  @apply overflow-hidden rounded-3xl p-0;
+}
+.asm-table-scroll {
+  @apply overflow-x-auto;
+}
+.asm-table {
+  @apply w-full min-w-[680px] border-collapse text-small;
+}
+.asm-table th {
+  @apply border-b border-edge bg-raised px-4 py-3 text-left text-caption font-bold uppercase tracking-wide text-fg-subtle;
+}
+.asm-table td {
+  @apply border-b border-edge px-4 py-3 align-top text-fg-muted;
+}
+.asm-table tbody tr {
+  @apply transition-colors hover:bg-[rgb(var(--accent-rgb)/0.06)];
+}
+.asm-table tbody tr:last-child td {
+  @apply border-b-0;
+}
+.asm-td-n {
+  @apply w-10 font-bold text-fg-subtle;
+}
+.asm-td-name {
+  @apply block text-fg;
+}
+.asm-td-sub {
+  @apply mt-1 block max-w-64 truncate text-caption text-fg-subtle;
+}
+.asm-fen {
+  @apply block max-w-64 truncate rounded-lg bg-raised px-2 py-1 font-mono text-caption text-fg-muted;
+}
+.asm-pill {
+  @apply whitespace-nowrap rounded-full bg-[rgb(var(--success-rgb)/0.15)] px-2.5 py-0.5 text-caption font-semibold text-success;
+}
+
+/* ── Puzzle detail modal ───────────────────────────────────────────────── */
+.asm-modal-bg {
+  @apply fixed inset-0 z-[1000] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm;
+}
+.asm-page .ui-card.asm-modal {
+  @apply max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-3xl p-0 shadow-2xl;
+}
+.asm-modal-in {
+  @apply flex flex-col gap-4 p-5 desktop:p-6;
+}
+.asm-modal-head {
+  @apply flex items-center justify-between gap-3;
+}
+.asm-block {
+  @apply flex flex-col gap-2;
+}
+.asm-block-label {
+  @apply text-caption font-bold uppercase tracking-wide text-fg-subtle;
+}
+.asm-code {
+  @apply break-all rounded-xl border border-edge bg-raised p-3 font-mono text-small text-fg;
+}
+.asm-text {
+  @apply whitespace-pre-wrap text-small leading-relaxed text-fg-muted;
+}

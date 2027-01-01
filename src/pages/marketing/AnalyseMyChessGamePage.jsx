@@ -120,7 +120,7 @@ export default function AnalyseMyChessGamePage() {
           shows the better moves, reveals which pieces and which moments cost you,
           and tracks your accuracy over time — all free and ad-free.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/game-analysis" className="mkt-btn mkt-btn-primary">
             {tr("Review a game now")}
           </Link>

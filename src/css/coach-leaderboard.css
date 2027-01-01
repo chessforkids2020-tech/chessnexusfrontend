@@ -1,0 +1,21 @@
+/* css/coach-leaderboard.css — Coach leaderboard page (pages/coach/CoachLeaderboard.jsx)
+ *
+ * Only the page frame: the board itself is components/coach/ClassLeaderboard
+ * (shared with the students' My Coach and Attendance pages) and keeps its own
+ * stylesheet, components/coach/ClassLeaderboard.css.
+ */
+
+@reference "../styles/tailwind.css";
+
+.clp.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.clp-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+
+.clp-top { @apply flex flex-col gap-1; }
+.clp-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.clp-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.clp-sub { @apply m-0 text-small text-fg-muted; }

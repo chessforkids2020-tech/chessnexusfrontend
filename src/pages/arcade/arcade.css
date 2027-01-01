@@ -335,7 +335,7 @@
 }
 
 /* ── Phones/tablets: clear the floating ☰ and fill the width ─────────────
-   The sidebar's ☰ is now the app-standard .floating-menu-btn — a small glyph
+   The sidebar's ☰ is now the app-standard .ui-menu-btn (css/ui.css) — a small glyph
    pinned top-LEFT (8px/10px, ~40px tap target) instead of a 44px bordered box
    at top-right that sat on the board's corner. It only overlaps the very top
    of the page, so a much smaller reserve is enough. */
@@ -354,24 +354,3 @@
   }
 }
 
-/* ── Arcade: compact top-left ☰ ──────────────────────────────────────────
-   The game page renders <Sidebar /> directly (so the ☰ opens the REAL app
-   menu — Dashboard, Puzzles Hub, Race Hub … — not the icon-only rail). That
-   standalone button is a 44px bordered box by default; scoped here it becomes
-   the same small borderless glyph the dashboard uses. Scoped to .arc-shell so
-   no other page that renders Sidebar directly is affected. */
-@media (max-width: 1024px) {
-  .arc-shell .sb-standalone-burger {
-    top: 8px !important;
-    left: 10px !important;
-    width: auto !important;
-    height: auto !important;
-    padding: 7px 9px !important;
-    font-size: 1.35rem !important;
-    background: none !important;
-    border: none !important;
-    box-shadow: none !important;
-    backdrop-filter: none !important;
-    text-shadow: 0 1px 6px var(--color-black-a35);
-  }
-}

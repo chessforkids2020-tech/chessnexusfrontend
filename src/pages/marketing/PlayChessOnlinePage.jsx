@@ -121,7 +121,7 @@ export default function PlayChessOnlinePage() {
           opponent, then run the game through analysis to see exactly where it
           turned. It's the complete loop of play, learn and improve, all free.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/play/ai" className="mkt-btn mkt-btn-primary">
             {tr("Play vs computer")}
           </Link>

@@ -1,0 +1,147 @@
+/* css/monthly-focus-leaderboard.css — /monthly-focus/leaderboard
+ * (pages/monthlyFocus/MonthlyFocusLeaderboard.jsx) in the theme system, plus
+ * its compact table that Social Hub embeds. Built on .ui-card / .ui-btn.
+ *
+ *   head · your performance (6 stats) · top-3 podium · complete rankings
+ *
+ * Prefix mflb-: the old MonthlyFocusLeaderboard.css is still loaded by the
+ * Monthly Practice leaderboard. The table rules are not scoped to the page,
+ * so the compact table looks the same inside Social Hub; it switches to
+ * stacked rows by its own width (container query), not the screen's.
+ * Grey by default; rank, XP of the top 3, "YOU" and Champion stand out.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes mflb-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes mflb-slide { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.mflb-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.05),transparent_60%)];
+}
+.mflb-wrap { @apply relative mx-auto flex w-full max-w-[1100px] flex-col gap-5 px-3 tablet:px-5 desktop:px-6; }
+.mflb-wrap > * { @apply min-w-0 motion-safe:animate-[mflb-rise_0.45s_ease-out_both]; }
+
+.mflb-page .ui-card.mflb-state { @apply m-0 flex flex-col items-center gap-3 p-8 text-center text-small text-fg-muted; }
+.mflb-page .ui-card.mflb-state--error { @apply text-danger; }
+.mflb-state-title { @apply m-0 text-heading font-bold text-fg; }
+.mflb-spinner { @apply size-9 animate-spin rounded-full border-2 border-edge-strong border-t-accent; }
+
+.mflb-head { @apply flex flex-col items-start gap-2; }
+.mflb-back { @apply w-fit; }
+.mflb-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.mflb-sub { @apply m-0 flex flex-wrap items-center gap-2 text-body text-fg-muted; }
+.mflb-chip { @apply inline-flex items-center rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-caption font-semibold text-fg-muted; }
+.mflb-h2 { @apply m-0 pr-8 text-subheading font-bold text-fg; }
+.mflb-section { @apply flex flex-col gap-3; }
+
+/* Status badge: grey; Champion in the accent. */
+.mflb-badge {
+  @apply inline-flex w-fit items-center gap-1 whitespace-nowrap rounded-full border border-edge bg-raised/60 px-2.5 py-0.5
+         text-caption font-semibold text-fg-muted;
+}
+.mflb-badge[data-badge="champion"] { @apply border-accent/40 bg-accent/15 text-accent; }
+
+/* ── Your performance ──────────────────────────────────────────────────── */
+.mflb-page .ui-card.mflb-me { @apply m-0 flex flex-col gap-4 p-5 tablet:p-6; }
+.mflb-stats { @apply grid grid-cols-2 gap-2.5 tablet:grid-cols-3 desktop:grid-cols-6; }
+.mflb-stat { @apply flex min-w-0 flex-col items-start gap-1 rounded-xl border border-edge bg-raised/40 px-3 py-3; }
+.mflb-stat-label { @apply text-caption font-semibold uppercase tracking-wider text-fg-subtle; }
+.mflb-stat-value { @apply text-subheading font-extrabold tabular-nums text-fg; }
+.mflb-stat-value--accent { @apply text-accent; }
+
+/* ── Podium (2 · 1 · 3 on wider screens) ───────────────────────────────── */
+.mflb-podium { @apply grid grid-cols-1 gap-3 tablet:grid-cols-3 tablet:items-end; }
+.mflb-podium[data-count="1"] { @apply tablet:grid-cols-[minmax(0,360px)] tablet:justify-center; }
+.mflb-podium[data-count="2"] { @apply tablet:grid-cols-2; }
+.mflb-page .ui-card.mflb-place {
+  @apply m-0 flex min-w-0 flex-col items-center gap-1.5 px-4 pt-5 pb-4 text-center;
+}
+.mflb-podium[data-count="3"] .mflb-place[data-place="1"] { @apply tablet:order-2 tablet:pt-8; }
+.mflb-podium[data-count="3"] .mflb-place[data-place="2"] { @apply tablet:order-1; }
+.mflb-podium[data-count="3"] .mflb-place[data-place="3"] { @apply tablet:order-3; }
+.mflb-page .ui-card.mflb-place[data-place="1"] {
+  @apply border-accent/45 shadow-[0_14px_34px_-18px_rgb(var(--accent-rgb)/0.8)];
+}
+.mflb-place-medal { @apply text-[40px] leading-none; }
+.mflb-place[data-place="1"] .mflb-place-medal { @apply text-[52px]; }
+.mflb-place-name { @apply m-0 mt-1 max-w-full truncate text-body font-bold text-fg; }
+.mflb-place-xp { @apply text-heading font-extrabold tabular-nums text-fg; }
+.mflb-place[data-place="1"] .mflb-place-xp { @apply text-accent; }
+.mflb-place-score { @apply -mt-1 text-caption text-fg-subtle; }
+.mflb-place-progress { @apply mt-2; }
+
+/* Phones: each podium place is a short row, not a tall card.
+   [medal] name / pts / badge ........ XP */
+@media (max-width: 480px) {
+  .mflb-page .ui-card.mflb-place {
+    @apply grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3 pr-9 text-left;
+  }
+  .mflb-place-medal, .mflb-place[data-place="1"] .mflb-place-medal { @apply row-span-3 text-[36px]; }
+  .mflb-place-name { @apply col-start-2 row-start-1 m-0; }
+  .mflb-place-score { @apply col-start-2 row-start-2 m-0; }
+  .mflb-place .mflb-badge { @apply col-start-2 row-start-3; }
+  .mflb-place-xp { @apply col-start-3 row-span-3 row-start-1 text-subheading; }
+  .mflb-place .mflb-place-progress { @apply hidden; }
+}
+
+/* ── Progress bar ──────────────────────────────────────────────────────── */
+.mflb-progress { @apply block h-1.5 w-full min-w-12 appearance-none overflow-hidden rounded-full border-0 bg-raised; }
+.mflb-progress::-webkit-progress-bar { @apply bg-raised; }
+.mflb-progress::-webkit-progress-value { @apply rounded-full bg-accent; }
+.mflb-progress::-moz-progress-bar { @apply rounded-full bg-accent; }
+
+/* ── Complete rankings ─────────────────────────────────────────────────── */
+.mflb-page .ui-card.mflb-full { @apply m-0 flex flex-col gap-4 p-4 tablet:p-6; }
+.mflb-table { @apply flex min-w-0 flex-col gap-1.5 text-small; container: mflb / inline-size; }
+.mflb-tr {
+  @apply grid min-w-0 items-center gap-3 px-3
+         grid-cols-[48px_minmax(0,1.6fr)_minmax(70px,0.8fr)_minmax(70px,0.8fr)_minmax(90px,1fr)_minmax(110px,1fr)];
+}
+.mflb-thead { @apply py-1.5 text-caption font-bold uppercase tracking-wider text-fg-subtle; }
+.mflb-row { @apply rounded-lg border border-edge bg-raised/25 py-2.5 transition-colors duration-150 hover:bg-raised/60; }
+.mflb-row[data-animate="true"] { @apply motion-safe:animate-[mflb-slide_0.35s_ease-out_both]; }
+.mflb-row[data-me="true"] { @apply border-accent/50 bg-accent/10; }
+.mflb-num { @apply text-right tabular-nums; }
+.mflb-rank { @apply text-center text-body font-bold tabular-nums text-fg-subtle; }
+.mflb-row[data-top="true"] .mflb-rank { @apply text-[20px] leading-none; }
+.mflb-user { @apply flex min-w-0 items-center gap-2; }
+.mflb-name { @apply min-w-0 truncate font-semibold text-fg; }
+.mflb-you { @apply shrink-0 rounded-full bg-accent px-2 py-px text-[10px] font-extrabold tracking-wider text-on-accent; }
+.mflb-xp { @apply font-bold text-fg; }
+.mflb-row[data-top="true"] .mflb-xp { @apply text-accent; }
+.mflb-score { @apply text-fg-muted; }
+.mflb-prog { @apply flex min-w-0 items-center gap-2; }
+.mflb-prog-text { @apply shrink-0 text-caption font-semibold tabular-nums text-fg-muted; }
+.mflb-status { @apply flex min-w-0 justify-start; }
+
+/* Narrow table: two lines per player, no sideways scroll.
+   [rank] name ............. status
+   [    ] XP      pts    progress  */
+@container mflb (max-width: 640px) {
+  .mflb-thead { @apply hidden; }
+  .mflb-tr { @apply grid-cols-[36px_minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-2 gap-y-1.5 px-2.5; }
+  .mflb-rank { @apply col-start-1 row-span-2 row-start-1 self-center; }
+  .mflb-user { @apply col-span-2 col-start-2 row-start-1; }
+  .mflb-status { @apply col-start-4 row-start-1 justify-end; }
+  .mflb-xp, .mflb-score { @apply row-start-2 text-left text-caption; }
+  .mflb-xp { @apply col-start-2; }
+  .mflb-score { @apply col-start-3; }
+  .mflb-prog { @apply col-start-4 row-start-2 w-24; }
+}
+@container mflb (max-width: 400px) {
+  .mflb-score { @apply hidden; }
+  .mflb-xp { @apply col-span-2; }
+  .mflb-prog { @apply w-20; }
+}
+
+.mflb-empty { @apply flex flex-col items-center gap-2 px-4 py-10 text-center; }
+.mflb-empty-title { @apply m-0 text-subheading font-bold text-fg; }
+.mflb-empty-text { @apply m-0 mb-3 text-body text-fg-muted; }
+
+/* Compact (Social Hub) */
+.mflb-compact { @apply min-w-0; }
+.mflb-compact-note { @apply m-0 p-5 text-center text-small text-fg-muted; }
+.mflb-state > p { @apply m-0; }

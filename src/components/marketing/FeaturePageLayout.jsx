@@ -8,6 +8,9 @@ import { t as tr } from '../../i18n/LanguageContext';
 /**
  * Shared shell for the public SEO feature/about pages.
  *
+ * Modern theme: styled by marketing.css (mkt-*), which takes its colours and
+ * heading font from the active app theme.
+ *
  * Props:
  *  - seo:   { title, description, keywords, canonical }  -> passed to <SEO/>
  *  - hero:  { icon, h1, sub, coachTagline?, primary:{label,to}, secondary?:{label,to} }
@@ -111,7 +114,7 @@ export default function FeaturePageLayout({
               <span>{tr("Free for up to 10 coaches — every coach gets 100 students and the full live classroom, with one dashboard over all of them.")}</span>
             </div>
           </div>
-          <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+          <div className="mkt-cta-row">
             <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Start coaching free")}</Link>
             <Link to="/chess-academy-software" className="mkt-btn mkt-btn-ghost">{tr("Academies")}</Link>
           </div>

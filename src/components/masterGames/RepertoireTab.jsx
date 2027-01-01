@@ -1,19 +1,30 @@
 // components/masterGames/RepertoireTab.jsx
 //
-// The "My Repertoire" tab inside Opening Study. Three modes:
+// The Opening Repertoire Trainer (page: /repertoire). Three modes:
 //   Build  — play a line on the board (master explorer beside it) and SAVE it.
 //   Train  — spaced-repetition drill of your DUE lines (you play the moves).
 //   Check  — scan your real games for "you left your prep" deviations.
 // Premium-gated (mirrors Books / Endgame trainer): locked until free / unlocked /
 // supporter / privileged. Reuses moveTree + Chessboard + the master explorer API.
+//
+// Styles: css/master-games.css — mrp- here, plus the Opening Study's mos- board,
+// tools row and moves card, so both boards look and size the same.
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import api from '../../api';
 import Chessboard from '../Chessboard';
 import EnginePanel from '../EnginePanel';
-import { buildTreeFromGame, applyMove, pathToNode, fenAt, lastMoveAt, firstNode, nextNode, prevNode, lastNode, rehydrateTree, hasVariations } from './moveTree';
+import FenCopyBar from '../FenCopyBar';
+import useSquareEvals from '../../hooks/useSquareEvals';
+import GameAnalysisModal from './GameAnalysisModal';
+import { Explorer } from './OpeningStudy';
+import { peekGet, cachedGet } from '../../services/mastersCache';
+import { buildTreeFromGame, applyMove, pathToNode, fenAt, lastMoveAt, nextNode, prevNode, lastNode, rehydrateTree, hasVariations } from './moveTree';
 import { t as tr } from '../../i18n/LanguageContext';
+import MoveList from './TreeMoveList';
+import '../../css/master-games.css';
 
 // localStorage key for the in-progress (unsaved) build, so a reload doesn't lose it.
 const DRAFT_KEY = 'repertoireBuildDraft';
@@ -27,167 +38,80 @@ function loadDraft() {
   } catch { return null; }
 }
 
-// ── Lichess-style move list over a move TREE ─────────────────────────────────
-// Main line = a 2-column numbered table (White | Black). Whenever a main-line move
-// has a comment or a real sideline (2nd+ child), a full-width block is inserted
-// right after it: the comment text, then each variation rendered inline as (…).
-// activeId = current node (highlight). onGo(nodeId) selects a move.
-
-// Move number label for a variation's first move ("N." white / "N…" black).
-function vNum(ply) {
-  const no = Math.ceil(ply / 2);
-  return ply % 2 === 1 ? `${no}.` : `${no}…`;
-}
-
-// Render a variation (a sideline) inline: "d5 4.exd5 Na5 …", following firstborn,
-// and recursing into its own nested sidelines/comments as parenthesised groups.
-function VariationInline({ tree, nodeId, ply, activeId, onGo, first }) {
-  const out = [];
-  let cur = nodeId; let p = ply; let showNum = first;
-  while (cur) {
-    const id = cur; // block-scoped copy so each onClick closes over the RIGHT id
-    const n = tree.nodes[id];
-    if (!n || !n.san) break;
-    const label = p % 2 === 1 ? `${Math.ceil(p / 2)}.` : (showNum ? `${Math.ceil(p / 2)}…` : '');
-    out.push(
-      <span key={id}>
-        {label && <span style={mt.vnum}>{label}</span>}
-        <span style={{ ...mt.vmove, ...(id === activeId ? mt.moveActive : {}) }} onClick={() => onGo(id)}>{n.san}</span>{' '}
-      </span>
-    );
-    if (n.comment) out.push(<span key={`c${id}`} style={mt.vcomment}>{n.comment} </span>);
-    const kids = n.children || [];
-    for (let i = 1; i < kids.length; i++) {
-      out.push(<span key={`v${id}-${i}`}>(<VariationInline tree={tree} nodeId={kids[i]} ply={p + 1} activeId={activeId} onGo={onGo} first />) </span>);
-    }
-    cur = kids[0] || null; p += 1; showNum = kids.length > 1; // after a branch, re-show black number
-  }
-  return <>{out}</>;
-}
-
-function MoveList({ tree, activeId, onGo }) {
-  const root = tree?.nodes?.[tree?.rootId];
-  if (!root || (root.children || []).length === 0) {
-    return <div style={{ ...mt.wrap, color: '#5d6577', padding: 14 }}>{tr("Play moves on the board to build your line.")}</div>;
-  }
-  // Walk the main line (firstborn chain) collecting nodes.
-  const main = [];
-  let cur = root;
-  while (cur && (cur.children || []).length) { const c = tree.nodes[cur.children[0]]; if (!c) break; main.push({ node: c, parent: cur }); cur = c; }
-
-  const cellFor = (item) => {
-    if (!item) return <span style={{ color: '#5d6577' }}>…</span>;
-    const n = item.node;
-    return <span style={{ ...mt.move, ...(n.id === activeId ? mt.moveActive : {}), ...(n.comment ? mt.moveNoted : {}) }} onClick={() => onGo(n.id)}>{n.san}</span>;
-  };
-
-  // Group main line into rows of (white, black), and after each move emit its
-  // comment + sidelines block if present.
-  const rows = [];
-  for (let i = 0; i < main.length; i += 2) {
-    rows.push({ no: i / 2 + 1, white: main[i], black: main[i + 1] || null });
-  }
-
-  const extras = (item) => {
-    if (!item) return null;
-    const n = item.node;
-    const hasSide = (n.children || []).length > 1;
-    if (!n.comment && !hasSide) return null;
-    return (
-      <div style={mt.commentRow} key={`x${n.id}`}>
-        {n.comment && <span>{n.comment} </span>}
-        {(n.children || []).slice(1).map((cid, i) => (
-          <span key={cid} style={mt.varBlock}>(<VariationInline tree={tree} nodeId={cid} ply={main.indexOf(item) + 2} activeId={activeId} onGo={onGo} first />)</span>
-        ))}
-      </div>
-    );
-  };
-
-  return (
-    <div style={mt.wrap}>
-      {rows.map((r) => (
-        <React.Fragment key={r.no}>
-          <div style={mt.row}>
-            <span style={mt.num}>{r.no}</span>
-            <span style={mt.col}>{cellFor(r.white)}</span>
-            <span style={mt.col}>{cellFor(r.black)}</span>
-          </div>
-          {extras(r.white)}
-          {extras(r.black)}
-        </React.Fragment>
-      ))}
-    </div>
-  );
-}
-
-const mt = {
-  wrap: { background: 'var(--color-black-a20)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-md)', overflow: 'hidden', fontSize: 15 },
-  row: { display: 'grid', gridTemplateColumns: '44px 1fr 1fr', alignItems: 'stretch' },
-  num: { display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8b93a7', background: 'var(--color-white-a04)', fontVariantNumeric: 'tabular-nums', padding: '6px 0', fontSize: 13 },
-  col: { padding: '6px 12px', borderLeft: '1px solid var(--color-white-a04)', display: 'flex', alignItems: 'center' },
-  move: { cursor: 'pointer', padding: '2px 8px', borderRadius: 'var(--radius-sm)', color: '#e7eaf0', fontWeight: 700 },
-  moveActive: { background: 'var(--color-accent-2)', color: 'var(--color-text)' },
-  moveNoted: { borderBottom: '2px solid #f5c451' },
-  commentRow: { padding: '8px 14px', color: 'var(--color-text-muted)', fontSize: 13.5, background: 'var(--color-white-a04)', borderTop: '1px solid var(--color-white-a04)', lineHeight: 1.6 },
-  varBlock: { color: '#8b93a7' },
-  vnum: { color: '#5d6577', marginRight: 2 },
-  vmove: { cursor: 'pointer', color: '#a9b2c6', fontWeight: 600 },
-  vcomment: { fontStyle: 'italic', color: 'var(--color-text-muted)' },
-};
-
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 
-const C = {
-  glass: 'rgba(22, 26, 34, 0.66)', glassSolid: '#12151c',
-  border: 'var(--color-white-a07)', borderStrong: 'var(--color-white-a13)',
-  text: '#e7eaf0', textMut: '#8b93a7', textFaint: '#5d6577',
-  accent: 'var(--color-accent-2)', active: 'var(--color-accent)', gold: '#f5c451',
-  good: 'var(--color-success)', bad: 'var(--color-danger)',
-};
+// ── Board sizing (same rules as the Opening Study) ───────────────────────────
+// Phones / tablets: as wide as the column (max 760). Desktop: worked out from
+// the row's width — the board column is exactly the board's width and the right
+// card takes the rest, so dragging the board bigger (grip in its corner) narrows
+// the card instead of sliding under it. The board never gets taller than the
+// screen below the row's top edge.
+const GAP = 12;
+const RIGHT_MIN = 280;
+function useBoardFit({ below = 56, dbOpen = false } = {}) {
+  const cardsRef = useRef(null);
+  const colRef = useRef(null);
+  const [m, setM] = useState({ rowW: 0, colW: 0, top: 0, w: window.innerWidth, h: window.innerHeight });
+  const [userSize, setUserSize] = useState(null);
 
-const st = {
-  modeBar: { display: 'flex', gap: 6, marginBottom: 14 },
-  mode: { padding: '7px 14px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: C.glassSolid, color: C.textMut, cursor: 'pointer', fontWeight: 700, fontSize: 13 },
-  modeOn: { background: 'var(--color-accent-a15)', color: C.active, borderColor: C.active },
-  cards: { display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-start' },
-  boardCard: { flex: '0 0 auto', background: C.glass, border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: 10, alignSelf: 'flex-start', display: 'inline-flex', flexDirection: 'column' },
-  // Chessboard reserves gutter space only on the sides that draw labels (bottom+left),
-  // so there is no empty TOP margin to pull up over — a negative marginTop here would
-  // clip the top rank.
-  boardArea: { position: 'relative', display: 'inline-flex', lineHeight: 0, overflow: 'visible' },
-  rightCard: { flex: '1 1 320px', minWidth: 280, background: C.glass, border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: 14, minHeight: '78vh', maxHeight: '92vh', display: 'flex', flexDirection: 'column' },
-  rightScroll: { overflowY: 'auto', flex: '1 1 auto', minHeight: 220 },
-  rightPinned: { flexShrink: 0, paddingTop: 12, marginTop: 4, borderTop: `1px solid ${C.border}` },
-  h: { fontSize: 15, fontWeight: 800, color: 'var(--color-text)', margin: '0 0 8px' },
-  sub: { color: C.textMut, fontSize: 12.5, margin: '0 0 12px' },
-  row: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 10 },
-  input: { padding: '7px 10px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: 'var(--color-white-a04)', color: C.text, fontSize: 13 },
-  btn: { padding: '8px 14px', borderRadius: 'var(--radius-md)', border: 'none', background: `linear-gradient(135deg, ${C.accent}, #7c5cf0)`, color: '#0a0713', cursor: 'pointer', fontWeight: 800, fontSize: 13 },
-  ghost: { padding: '7px 12px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: C.glassSolid, color: C.textMut, cursor: 'pointer', fontSize: 13 },
-  ghostSm: { padding: '4px 10px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: C.glassSolid, color: C.textMut, cursor: 'pointer', fontSize: 12 },
-  engineBtn: { padding: '8px 14px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: C.glassSolid, color: C.textMut, cursor: 'pointer', fontWeight: 600, fontSize: 13 },
-  engineBtnSm: { padding: '4px 10px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: C.glassSolid, color: C.textMut, cursor: 'pointer', fontWeight: 600, fontSize: 12 },
-  engineBtnOn: { background: 'var(--color-accent-2-a15)', color: C.accent, borderColor: C.accent },
-  lineRow: { display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', marginBottom: 6, borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: 'var(--color-white-a04)' },
-  sanChips: { display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 8 },
-  chip: { padding: '2px 7px', borderRadius: 'var(--radius-sm)', background: 'var(--color-white-a07)', color: C.text, fontSize: 12.5, fontWeight: 600 },
-  exRow: { display: 'grid', gridTemplateColumns: '48px 1fr 70px', gap: 8, alignItems: 'center', padding: '5px 6px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.border}`, background: 'var(--color-white-a04)', cursor: 'pointer', color: C.text, fontSize: 13, marginBottom: 3 },
-  fb: (ok) => ({ marginTop: 10, padding: '8px 12px', borderRadius: 'var(--radius-md)', fontWeight: 700, fontSize: 13, background: ok ? 'rgba(52,211,153,0.15)' : 'var(--color-danger-a12)', color: ok ? C.good : C.bad }),
-  locked: { padding: 24, textAlign: 'center', border: `1px solid ${C.gold}55`, borderRadius: 'var(--radius-xl)', background: 'linear-gradient(135deg, rgba(245,196,81,0.10), rgba(245,196,81,0.03))' },
-  goldBtn: { padding: '10px 20px', borderRadius: 'var(--radius-md)', border: 'none', background: `linear-gradient(135deg, ${C.gold}, #e0a92e)`, color: '#1a1206', cursor: 'pointer', fontWeight: 800, marginTop: 12 },
+  useEffect(() => {
+    const measure = () => {
+      const row = cardsRef.current;
+      setM({
+        rowW: row ? Math.floor(row.clientWidth) : 0,
+        colW: colRef.current ? Math.floor(colRef.current.clientWidth) : 0,
+        // How far down the page the cards start (header, notes) — at most 220px.
+        top: row ? Math.min(220, Math.max(0, Math.round(row.getBoundingClientRect().top + window.scrollY))) : 0,
+        w: window.innerWidth, h: window.innerHeight,
+      });
+    };
+    measure();
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(measure);
+      if (cardsRef.current) ro.observe(cardsRef.current);
+    }
+    window.addEventListener('resize', measure);
+    document.addEventListener('fullscreenchange', measure);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', measure);
+      document.removeEventListener('fullscreenchange', measure);
+    };
+  }, []);
 
-  // Full-width "Your Repertoire" section below the board.
-  repSection: { marginTop: 18, background: C.glass, border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: 16 },
-  repGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 },
-  repCard: { border: `1px solid ${C.border}`, borderRadius: 'var(--radius-lg)', padding: 12, background: 'var(--color-white-a04)' },
-  sanChipsSmall: { display: 'flex', flexWrap: 'wrap', gap: 3 },
-  chipSmall: { padding: '1px 6px', borderRadius: 'var(--radius-sm)', background: 'var(--color-white-a07)', color: C.text, fontSize: 11.5, fontWeight: 600 },
-};
+  const isDesktop = m.w >= 1025;
+  let boardSize; let maxDrag = 900;
+  if (!isDesktop) {
+    boardSize = Math.max(240, Math.min(m.colW || m.w, 760));
+  } else {
+    // Masters DB open: its card sits left of the board (≥1200px; under it below).
+    const wide = m.w >= 1600;
+    const dbW = dbOpen && m.w >= 1200 ? (wide ? 380 : 320) + GAP : 0;
+    const avail = m.rowW - dbW - GAP;
+    const rightDefault = dbOpen ? (wide ? 400 : 340) : (m.w < 1280 ? 340 : 400);
+    const autoSize = Math.min(avail - rightDefault, m.h - m.top - below, 900);
+    maxDrag = Math.max(280, Math.min(avail - RIGHT_MIN, m.h - 12, 900));
+    boardSize = Math.max(240, userSize ? Math.min(userSize, maxDrag) : autoSize);
+  }
+  return { cardsRef, colRef, boardSize, maxDrag, isDesktop, setUserSize };
+}
+const coordScale = (size) => (size > 700 ? 0.38 : size > 480 ? 0.48 : 0.7);
 
+// ── Page body: header with the mode switch, then the mode ────────────────────
+const MODES = [['build', '➕', 'Build'], ['train', '🎯', 'Train'], ['check', '🔍', 'Check my games']];
 
 export default function RepertoireTab() {
   const [access, setAccess] = useState(null); // { locked, xpPrice, walletXp, freeAccess }
-  const [mode, setMode] = useState('build');   // build | train | check
+  const [mode, setModeState] = useState('build');   // build | train | check
+  // Leaving Build (Train / Check) closes the Masters DB (?db=1), so the sidebar comes back.
+  const [, setSearchParams] = useSearchParams();
+  const setMode = (m) => {
+    setModeState(m);
+    if (m !== 'build') {
+      setSearchParams(prev => { const p = new URLSearchParams(prev); p.delete('db'); return p; }, { replace: true });
+    }
+  };
   const [err, setErr] = useState('');
 
   const loadAccess = useCallback(async () => {
@@ -202,56 +126,72 @@ export default function RepertoireTab() {
     catch (e) { setErr(e.response?.data?.message || tr('Could not unlock.')); }
   };
 
-  if (!access) return null;
+  const head = (
+    <header className="mgb-head mrp-head">
+      <Link to="/master-games" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon mgb-back"
+        aria-label={tr("Master Games")} title={tr("Master Games")}>←</Link>
+      <h1 className="ui-page-title mgb-title"><span className="mgi-star" aria-hidden="true">⭐</span> {tr("Opening Repertoire")}</h1>
+      {access && !access.locked && (
+        <div className="mgp-seg mrp-modes" role="group" aria-label={tr("Mode")}>
+          {MODES.map(([m, icon, label]) => (
+            <button key={m} type="button" className="mgp-seg-btn" aria-pressed={mode === m} onClick={() => setMode(m)}>
+              <span aria-hidden="true">{icon}</span> <span className="mrp-mode-l">{tr(label)}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </header>
+  );
+
+  if (!access) {
+    return <>{head}<div className="mrp-loading"><span className="ui-spinner" /> {tr("Loading…")}</div></>;
+  }
 
   if (access.locked) {
+    const short = (access.walletXp || 0) < (access.xpPrice || 0);
     return (
-      <div style={st.locked}>
-        <div style={{ fontSize: 22, fontWeight: 900, color: C.gold }}>{tr("⭐ Opening Repertoire Trainer")}</div>
-        <p style={{ color: C.textMut, maxWidth: 460, margin: '10px auto 0', fontSize: 14 }}>
-          Build your own opening lines, get drilled on them with spaced repetition, and see exactly
-          where you left your prep in real games.
-        </p>
-        <div style={{ color: C.text, marginTop: 12, fontWeight: 700 }}>
-          {tr("Unlock for")} {access.xpPrice} {tr("XP · you have")} {access.walletXp} {tr("XP")}
-        </div>
-        <button
-          style={{ ...st.goldBtn, opacity: access.walletXp < access.xpPrice ? 0.55 : 1 }}
-          disabled={access.walletXp < access.xpPrice}
-          onClick={unlock}
-        >
-          {tr("🔓 Unlock (")}{access.xpPrice} {tr("XP)")}
-        </button>
-        {err && <div style={{ color: C.bad, marginTop: 10, fontSize: 13 }}>{err}</div>}
-        <div style={{ color: C.textFaint, fontSize: 12, marginTop: 10 }}>{tr("Supporters and coaches have free access.")}</div>
-      </div>
+      <>
+        {head}
+        <section className="ui-card mrp-locked">
+          <div className="mrp-locked-icon" aria-hidden="true">⭐</div>
+          <h2 className="mrp-locked-title">{tr("Opening Repertoire Trainer")}</h2>
+          <p className="mrp-locked-text">
+            {tr("Build your own opening lines, get drilled on them with spaced repetition, and see exactly where you left your prep in real games.")}
+          </p>
+          <ul className="mrp-perks">
+            <li>➕ {tr("Build lines with sidelines and notes")}</li>
+            <li>🎯 {tr("Train them with spaced repetition")}</li>
+            <li>🔍 {tr("Find where you left your prep")}</li>
+          </ul>
+          <div className="mrp-wallet">
+            {tr("Unlock for")} <strong>{access.xpPrice} {tr("XP")}</strong> · {tr("you have")} <strong>{access.walletXp} {tr("XP")}</strong>
+          </div>
+          <button type="button" className="ui-btn ui-btn-primary mrp-unlock" disabled={short} onClick={unlock}>
+            🔓 {tr("Unlock")} ({access.xpPrice} {tr("XP")})
+          </button>
+          {err && <div className="mrp-err">{err}</div>}
+          <div className="mrp-locked-foot">{tr("Supporters and coaches have free access.")}</div>
+        </section>
+      </>
     );
   }
 
   return (
-    <div>
+    <>
+      {head}
       {access.coach && !access.coach.subscribed && access.coach.free && (
-        <div style={{
-          margin: '0 0 12px', padding: '9px 13px', borderRadius: 'var(--radius-md)',
-          background: 'rgba(250,204,21,0.10)', border: '1px solid rgba(250,204,21,0.35)',
-          color: C.text, fontSize: 13, lineHeight: 1.5,
-        }}>
+        <div className="mrp-note" data-tone="warning">
           🎁 <strong>{tr("Coach free trial")}</strong> {tr("— the Repertoire Trainer is free for you for")}{' '}
-          <strong>{access.coach.daysLeft} {tr("more day")}{access.coach.daysLeft === 1 ? '' : 's'}</strong>.
+          <strong>{access.coach.daysLeft} {tr("more day")}{access.coach.daysLeft === 1 ? '' : 's'}</strong>.{' '}
           {tr("After that, unlocking and saving lines costs XP — or")}{' '}
-          <a href="/coach/subscription" style={{ color: C.gold, fontWeight: 700 }}>{tr("subscribe")}</a>{' '}
-          to keep it free.
+          <Link to="/coach/subscription" className="mrp-note-link">{tr("subscribe")}</Link>{' '}
+          {tr("to keep it free.")}
         </div>
       )}
-      <div style={st.modeBar}>
-        {[['build', '➕ Build'], ['train', '🎯 Train'], ['check', '🔍 Check my games']].map(([m, label]) => (
-          <button key={m} style={{ ...st.mode, ...(mode === m ? st.modeOn : {}) }} onClick={() => setMode(m)}>{label}</button>
-        ))}
-      </div>
       {mode === 'build' && <BuildMode access={access} onWalletChange={loadAccess} />}
-      {mode === 'train' && <TrainMode />}
+      {mode === 'train' && <TrainMode onBuild={() => setMode('build')} />}
       {mode === 'check' && <CheckMode />}
-    </div>
+    </>
   );
 }
 
@@ -266,14 +206,26 @@ function BuildMode({ access, onWalletChange }) {
   const [currentId, setCurrentId] = useState(draft?.currentId ?? null);
   const [explorer, setExplorer] = useState(null);
   const [name, setName] = useState(draft?.name || '');
-  const [lines, setLines] = useState([]);
-
-  const [boardSize, setBoardSize] = useState(420);
-  const resetBoardSize = useCallback(() => setBoardSize(BOARD_DEFAULT), [setBoardSize]);
-  const [msg, setMsg] = useState('');
+  const [lines, setLines] = useState(null);
+  const [msg, setMsg] = useState(null); // { ok, text }
   const [engineOn, setEngineOn] = useState(false);
   const [engineLines, setEngineLines] = useState(3); // MultiPV count (user-chosen)
-  const [dbOn, setDbOn] = useState(false); // "Masters play here" explorer, off by default
+  // Masters DB: open state lives in the URL (?db=1) so the app layout hides the
+  // sidebar while it's open (components/UserLayout.jsx) — the card takes its place.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const dbOn = searchParams.get('db') === '1';
+  const setDbOn = useCallback((next) => {
+    setSearchParams(prev => {
+      const p = new URLSearchParams(prev);
+      const open = typeof next === 'function' ? next(p.get('db') === '1') : next;
+      if (open) p.set('db', '1'); else p.delete('db');
+      return p;
+    }, { replace: true });
+  }, [setSearchParams]);
+  const [exLoading, setExLoading] = useState(false);
+  const [openGame, setOpenGame] = useState(null); // { id, initialPly }
+
+  const { cardsRef, colRef, boardSize, maxDrag, isDesktop, setUserSize } = useBoardFit({ dbOpen: dbOn });
 
   // Browser fullscreen (whole tab). requestFullscreen on the wrapper element.
   const wrapRef = useRef(null);
@@ -288,6 +240,7 @@ function BuildMode({ access, onWalletChange }) {
     document.addEventListener('fullscreenchange', onFs);
     return () => document.removeEventListener('fullscreenchange', onFs);
   }, []);
+
   // Resolve the board FEN + last move by REPLAYING the path from root — works for
   // main line AND sidelines regardless of any stored-fen quirks.
   const { fen, lastMove } = useMemo(() => {
@@ -307,17 +260,31 @@ function BuildMode({ access, onWalletChange }) {
     }
   }, [tree, currentId]);
   const currentNode = currentId ? tree.nodes[currentId] : null;
+
+  // Square evals: click a piece → every square it can go to shows the eval after
+  // that move. Same remembered setting as the Opening Study / analysis boards.
+  const [squaresOn, setSquaresOn] = useState(() => {
+    try { return localStorage.getItem('gaSquareEvals') === 'true'; } catch { return false; }
+  });
+  const toggleSquares = () => setSquaresOn(prev => {
+    const next = !prev;
+    try { localStorage.setItem('gaSquareEvals', String(next)); } catch { /* ignore */ }
+    return next;
+  });
+  const { squareEvals, onSelectionChange } = useSquareEvals(fen, squaresOn);
   const hasMoves = (tree.nodes[tree.rootId]?.children || []).length > 0;
   // SAN prefix to the current node (for the master explorer + draft key).
   const sans = useMemo(() => (currentId ? pathToNode(tree, currentId).map(id => tree.nodes[id].san) : []), [tree, currentId]);
+  const ply = sans.length;
 
-  // Click a move in the list → jump the board there (its comment box shows below).
-  const onGo = (nodeId) => setCurrentId(nodeId);
+  const goStart = () => setCurrentId(null);
+  const goPrev = () => setCurrentId(id => prevNode(tree, id));
+  const goNext = () => setCurrentId(id => nextNode(tree, id));
+  const goEnd = () => setCurrentId(lastNode(tree, null));
 
   // Arrow-key navigation through the line (← back, → forward, ↑ start, ↓ end).
   useEffect(() => {
     const onKey = (e) => {
-      // Ignore when typing in an input/textarea/select.
       const t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if (e.key === 'ArrowLeft') { setCurrentId(id => prevNode(tree, id)); e.preventDefault(); }
@@ -336,22 +303,26 @@ function BuildMode({ access, onWalletChange }) {
   };
 
   const loadLines = useCallback(async () => {
-    try { const r = await api.get('/api/opening-repertoire/lines'); setLines(r.data.lines || []); } catch { /* */ }
+    try { const r = await api.get('/api/opening-repertoire/lines'); setLines(r.data.lines || []); } catch { setLines(l => l || []); }
   }, []);
   useEffect(() => { loadLines(); }, [loadLines]);
 
   // Master explorer for the current line prefix — only when the DB toggle is on.
+  const sansKey = sans.join(',');
   useEffect(() => {
     if (!dbOn) { setExplorer(null); return; }
     let alive = true;
-    (async () => {
-      try {
-        const r = await api.get(`/api/master-games/explorer?moves=${encodeURIComponent(sans.join(','))}&source=masters`);
-        if (alive) setExplorer(r.data);
-      } catch { if (alive) setExplorer(null); }
-    })();
+    // A position seen before shows at once (services/mastersCache).
+    const params = { source: 'masters', moves: sansKey, limit: 24 };
+    const saved = peekGet('/api/master-games/explorer', params);
+    setExplorer(saved || null);
+    setExLoading(!saved);
+    cachedGet('/api/master-games/explorer', params, { persist: !sansKey })
+      .then(data => { if (alive) setExplorer(data); })
+      .catch(() => { if (alive) setExplorer({ total: 0, moves: [], games: [] }); })
+      .finally(() => { if (alive) setExLoading(false); });
     return () => { alive = false; };
-  }, [sans.join(','), dbOn]); // eslint-disable-line
+  }, [sansKey, dbOn]);
 
   // Auto-save the in-progress build (whole tree) to localStorage so a reload keeps it.
   useEffect(() => {
@@ -362,6 +333,7 @@ function BuildMode({ access, onWalletChange }) {
   }, [tree, currentId, side, name, hasMoves]);
 
   const onDrop = useCallback((from, to, promotion) => {
+    if (!from || !to) return false;
     // Play from the CURRENT node → reuses the next move or creates a real sideline.
     const res = applyMove(tree, currentId || tree.rootId, { from, to, promotion: promotion || 'q' });
     if (!res) return false;
@@ -369,7 +341,7 @@ function BuildMode({ access, onWalletChange }) {
   }, [tree, currentId]);
 
   const reset = () => {
-    setTree(buildTreeFromGame([], [])); setCurrentId(null); setMsg('');
+    setTree(buildTreeFromGame([], [])); setCurrentId(null); setMsg(null);
     try { localStorage.removeItem(DRAFT_KEY); } catch { /* */ }
   };
 
@@ -394,191 +366,231 @@ function BuildMode({ access, onWalletChange }) {
       setTree(t); setCurrentId(nodeId === t.rootId ? null : nodeId);
     }
     setName(l.name || '');
-    setMsg(tr("Loaded \"{v0}\" — extend it and Save to update, or Reset.", { v0: l.name || l.openingName || 'line' }));
+    setMsg({ ok: true, text: tr("Loaded \"{v0}\" — extend it and Save to update, or Reset.", { v0: l.name || l.openingName || 'line' }) });
+    wrapRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
   };
 
   const save = async () => {
-    if (!hasMoves) { setMsg(tr('Play some moves first.')); return; }
+    if (!hasMoves) { setMsg({ ok: false, text: tr('Play some moves first.') }); return; }
     if (savePrice > 0 && (access?.walletXp || 0) < savePrice) {
-      setMsg(tr("Saving a line costs {savePrice} XP — you have {v1}.", { savePrice: savePrice, v1: access?.walletXp || 0 }));
+      setMsg({ ok: false, text: tr("Saving a line costs {savePrice} XP — you have {v1}.", { savePrice: savePrice, v1: access?.walletXp || 0 }) });
       return;
     }
     try {
       const r = await api.post('/api/opening-repertoire/lines', { side, name: name.trim(), tree });
       const charged = r.data?.xpCharged || 0;
-      setMsg(charged > 0 ? tr("✓ Saved · −{charged} XP.", { charged: charged }) : tr('✓ Saved to your repertoire.'));
       setName(''); reset(); loadLines();
+      setMsg({ ok: true, text: charged > 0 ? tr("✓ Saved · −{charged} XP.", { charged: charged }) : tr('✓ Saved to your repertoire.') });
       if (charged > 0) onWalletChange?.(); // refresh wallet balance shown in the header
-    } catch (e) { setMsg(e.response?.data?.message || tr('Could not save.')); }
+    } catch (e) { setMsg({ ok: false, text: e.response?.data?.message || tr('Could not save.') }); }
   };
 
-  const del = async (id) => { try { await api.delete(`/api/opening-repertoire/lines/${id}`); loadLines(); } catch { /* */ } };
+  const del = async (l) => {
+    if (!window.confirm(tr("Delete \"{v0}\" from your repertoire?", { v0: l.name || l.openingName || tr('Line') }))) return;
+    try { await api.delete(`/api/opening-repertoire/lines/${l._id}`); loadLines(); } catch { /* */ }
+  };
+
+  const playSan = (san) => {
+    try {
+      const mv = new Chess(fen).move(san, { sloppy: true });
+      if (mv) onDrop(mv.from, mv.to, mv.promotion);
+    } catch { /* */ }
+  };
+
 
   return (
-   <div ref={wrapRef} style={isFull ? { background: 'var(--color-bg)', minHeight: '100vh', padding: 18, overflowY: 'auto' } : undefined}>
-    {/* Stockfish on/off + Fullscreen — ABOVE the cards, aligned right. */}
-    <div style={{ marginBottom: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8 }}>
-        {engineOn && (
-          <label style={{ ...st.sub, margin: 0, display: 'flex', alignItems: 'center', gap: 6 }}>
-            {tr("Lines:")}
-            <select
-              style={{ ...st.input, padding: '4px 8px' }}
-              value={engineLines}
-              onChange={(e) => setEngineLines(Number(e.target.value))}
-            >
-              {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-        )}
-        <button
-          style={{ ...st.engineBtnSm, ...(engineOn ? st.engineBtnOn : {}) }}
-          onClick={() => setEngineOn(v => !v)}
-        >
-          {tr("⚙ Stockfish")} {engineOn ? 'on' : 'off'}
-        </button>
-        <button
-          style={st.engineBtnSm}
-          onClick={toggleFullscreen}
-          title={isFull ? tr('Exit fullscreen') : tr('Fullscreen')}
-        >
-          {isFull ? tr('✕ Exit') : tr('⛶ Full')}
-        </button>
-      </div>
-    </div>
-
-    <div style={st.cards}>
-      <div style={st.boardCard}>
-        <div style={st.boardArea}>
-          <Chessboard position={fen} boardWidth={isFull ? Math.max(boardSize, Math.min(680, Math.round((typeof window !== 'undefined' ? window.innerHeight : 800) * 0.8))) : boardSize} orientation={side} draggable onDrop={onDrop} lastMove={lastMove} />
-          {/* Shared grip — double-click still resets to the default size. */}
-        </div>
-        <div style={{ ...st.row, marginTop: 10, marginBottom: 0 }}>
-          <button style={st.ghostSm} onClick={() => setSide(s => s === 'white' ? 'black' : 'white')}>{tr("⇅ Flip")}</button>
-          <button style={st.ghostSm} onClick={reset}>{tr("↺ Reset")}</button>
-        </div>
-      </div>
-
-      <div style={st.rightCard}>
-        {/* Pinned header: Stockfish PV lines (outside the scroll) */}
-        {engineOn && (
-          <div style={{ flexShrink: 0, marginBottom: 12 }}>
-            <EnginePanel fen={fen} enabled={engineOn} numLines={engineLines} />
-          </div>
+    <div ref={wrapRef} className={`mos-wrap mrp-build${isFull ? ' is-full' : ''}`}>
+      <div className={`mos-cards${dbOn ? ' has-db' : ''}`} ref={cardsRef}>
+        {/* ── Masters DB: its own card LEFT of the board, the sidebar hidden
+            (under the board on phones, tablets and small desktops) ── */}
+        {dbOn && (
+          <aside className="mos-db" aria-label={tr("Masters DB")}>
+            <div className="mos-db-in">
+              <button type="button" className="mos-explorer-close" onClick={() => setDbOn(false)} aria-label={tr("Close")}>×</button>
+              {exLoading && <div className="mos-ex-muted"><span className="ui-spinner" /> {tr("Loading…")}</div>}
+              {!exLoading && explorer && (
+                <Explorer data={explorer} source="masters" onPlay={playSan}
+                  onOpenGame={(id) => setOpenGame({ id, initialPly: ply })} />
+              )}
+            </div>
+          </aside>
         )}
 
-        {/* Scrollable content: move list */}
-        <div style={st.rightScroll}>
-          <MoveList tree={tree} activeId={currentId} onGo={onGo} />
-          {hasMoves && (
-            <div style={{ ...st.sub, marginTop: 6 }}>
-              {tr("Click a move to go there. To add a")} <strong>{tr("sideline")}</strong>{tr(": click the move to branch from, then play the alternative on the board.")}
+        {/* ── LEFT: the board + its tools underneath ── */}
+        {/* Desktop: the column is exactly the board's width (data-driven, inline). */}
+        <div className="mos-board-col" ref={colRef} style={isDesktop ? { width: boardSize } : undefined}>
+          <div className="mos-board-area">
+            <Chessboard
+              position={fen}
+              boardWidth={boardSize}
+              orientation={side}
+              draggable
+              onDrop={onDrop}
+              lastMove={lastMove}
+              coordinatesInside
+              desktopHeightRatio={1}
+              onResize={setUserSize}
+              minBoardWidth={280}
+              maxBoardWidth={maxDrag}
+              coordinateScale={coordScale(boardSize)}
+              squareEvals={squaresOn ? squareEvals : undefined}
+              onSelectionChange={squaresOn ? onSelectionChange : undefined}
+            />
+          </div>
+          <div className="mos-bar">
+            <div className="mgp-seg mrp-side" role="group" aria-label={tr("Repertoire for")}>
+              <button type="button" className="mgp-seg-btn" aria-pressed={side === 'white'} onClick={() => setSide('white')}>
+                ♔ <span className="mrp-side-l">{tr("White")}</span>
+              </button>
+              <button type="button" className="mgp-seg-btn" aria-pressed={side === 'black'} onClick={() => setSide('black')}>
+                ♚ <span className="mrp-side-l">{tr("Black")}</span>
+              </button>
             </div>
-          )}
+            <button type="button" className="mos-chip mos-bar-chip" data-tone="accent" aria-pressed={squaresOn}
+              onClick={toggleSquares} title={tr("Click a piece to see the evaluation of every square it can go to")}>
+              🎯 <span className="mos-chip-l">{tr("Square evals")}</span><span className="mos-bar-s">{tr("Evals")}</span> {squaresOn ? tr('On') : tr('Off')}
+            </button>
+            <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm mos-bar-btn" onClick={reset} title={tr("Reset")} aria-label={tr("Reset")}>
+              ↺<span className="mos-bar-l"> {tr("Reset")}</span>
+            </button>
+            <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm mos-bar-btn mrp-full" onClick={toggleFullscreen}
+              title={isFull ? tr('Exit fullscreen') : tr('Fullscreen')} aria-label={isFull ? tr('Exit fullscreen') : tr('Fullscreen')}>
+              {isFull ? '✕' : '⛶'}<span className="mos-bar-l"> {isFull ? tr('Exit') : tr('Full')}</span>
+            </button>
+            <FenCopyBar fen={fen} themed asButton className="mos-bar-btn mos-copy" />
+          </div>
         </div>
 
-        {/* Pinned footer: Save + Masters DB on one row (outside the scroll) */}
-        <div style={st.rightPinned}>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <input style={{ ...st.input, flex: 1, minWidth: 120 }} placeholder={tr("Line name (optional)")} value={name} onChange={e => setName(e.target.value)} />
-            <button style={st.btn} onClick={save} title={savePrice > 0 ? tr("Costs {savePrice} XP per save", { savePrice: savePrice }) : undefined}>
-              {savePrice > 0 ? tr("Save line ({savePrice} XP)", { savePrice: savePrice }) : tr('Save line')}
+        {/* ── RIGHT CARD: toolbar, engine lines, masters moves, the line, comment, save ── */}
+        <div className="mos-right mrp-right">
+          <div className="mos-toolbar">
+            <button type="button" className="mos-chip" data-tone="success" aria-pressed={engineOn} onClick={() => setEngineOn(v => !v)}>
+              {tr("⚙ Stockfish")} {engineOn ? tr('On') : tr('Off')}
             </button>
-            <button
-              style={{ ...st.engineBtn, ...(dbOn ? st.engineBtnOn : {}) }}
-              onClick={() => setDbOn(v => !v)}
-              title={tr("Masters database")}
-            >
-              {tr("📚 DB")} {dbOn ? 'on' : 'off'}
+            {engineOn && (
+              <select className="ui-select mrp-pv-count" value={engineLines} onChange={(e) => setEngineLines(Number(e.target.value))}
+                aria-label={tr("Engine lines")} title={tr("Engine lines")}>
+                {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n} {n === 1 ? tr('line') : tr('lines')}</option>)}
+              </select>
+            )}
+            <span className="mos-spacer" />
+            <button type="button" className="mos-chip" data-tone="accent" aria-pressed={dbOn} onClick={() => setDbOn(v => !v)}>
+              📚 {tr("Masters DB")}
             </button>
           </div>
-          {msg && <div style={{ ...st.sub, margin: '8px 0 0', color: msg.startsWith('✓') ? C.good : C.bad }}>{msg}</div>}
 
-          {dbOn && (
-            <div style={{ marginTop: 10, maxHeight: 200, overflowY: 'auto' }}>
-                {!explorer ? (
-                  <div style={st.sub}>{tr("Loading…")}</div>
-                ) : explorer.moves?.length > 0 ? (
-                  <>
-                    <div style={{ ...st.sub, marginBottom: 6 }}>{tr("Masters play here (")}{explorer.total} {tr("games):")}</div>
-                    {explorer.moves.slice(0, 6).map(m => (
-                      <div key={m.san} style={st.exRow} onClick={() => onDrop(...uciFromSan(fen, m.san))}>
-                        <span style={{ fontWeight: 700, color: 'var(--color-text)' }}>{m.san}</span>
-                        <span style={{ color: C.textMut, fontSize: 12 }}>{m.games} {tr("games")}</span>
-                        <span style={{ color: C.textFaint, fontSize: 11 }}>{pct(m.white, m.games)}% / {pct(m.draw, m.games)}% / {pct(m.black, m.games)}%</span>
-                      </div>
-                    ))}
-                  </>
-                ) : (
-                  <div style={st.sub}>{tr("No master games from this position.")}</div>
-                )}
+          {engineOn && (
+            <div className="mos-pv">
+              <EnginePanel fen={fen} enabled={engineOn} numLines={engineLines} />
             </div>
           )}
+
+          {/* The line being built (scrolls inside the card) */}
+          <div className="mrp-notation">
+            <MoveList tree={tree} activeId={currentId} onGo={setCurrentId} />
+            {hasMoves && (
+              <div className="mrp-hint">
+                {tr("Click a move to go there. To add a")} <strong>{tr("sideline")}</strong>{tr(": click the move to branch from, then play the alternative on the board.")}
+              </div>
+            )}
+          </div>
+
+          <div className="mos-nav">
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-icon mos-nav-btn" onClick={goStart} title={tr("Start")} aria-label={tr("Start")}>⏮</button>
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-icon mos-nav-btn" onClick={goPrev} title={tr("Back (←)")} aria-label={tr("Back (←)")}>◀</button>
+            <span className="mos-ply">{ply}</span>
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-icon mos-nav-btn" onClick={goNext} title={tr("Forward (→)")} aria-label={tr("Forward (→)")}>▶</button>
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-icon mos-nav-btn" onClick={goEnd} title={tr("End")} aria-label={tr("End")}>⏭</button>
+          </div>
+
+          {/* Note on the current move */}
+          {currentNode && currentNode.san && (
+            <label className="mrp-comment">
+              <span className="mrp-comment-l">💬 {tr("Note on")} <strong>{currentNode.san}</strong></span>
+              <textarea className="ui-input mrp-comment-in" rows={2} maxLength={400}
+                placeholder={tr("e.g. Spanish Exchange starts here…")}
+                value={currentNode.comment || ''} onChange={(e) => setNodeComment(e.target.value)} />
+            </label>
+          )}
+
+          {/* Save */}
+          <div className="mrp-save">
+            <input className="ui-input mrp-name" placeholder={tr("Line name (optional)")} aria-label={tr("Line name (optional)")}
+              value={name} onChange={e => setName(e.target.value)} />
+            <button type="button" className="ui-btn ui-btn-primary mrp-save-btn" onClick={save} disabled={!hasMoves}
+              title={savePrice > 0 ? tr("Costs {savePrice} XP per save", { savePrice: savePrice }) : undefined}>
+              💾 {savePrice > 0 ? tr("Save line ({savePrice} XP)", { savePrice: savePrice }) : tr('Save line')}
+            </button>
+          </div>
+          {msg && <div className="mrp-msg" data-tone={msg.ok ? 'success' : 'danger'} role="status">{msg.text}</div>}
         </div>
-
       </div>
-    </div>
 
-    {/* Comment box for the current move — full width, above Your Repertoire. */}
-    {currentNode && currentNode.san && (
-      <div style={{ marginTop: 14, padding: 12, borderRadius: 'var(--radius-lg)', border: `1px solid ${C.border}`, background: 'var(--color-black-a20)' }}>
-        <div style={{ ...st.sub, marginBottom: 6 }}>{tr("💬 Comment on")} <strong style={{ color: 'var(--color-text)' }}>{currentNode.san}</strong>:</div>
-        <textarea
-          style={{ ...st.input, width: '100%', minHeight: 60, resize: 'vertical', boxSizing: 'border-box' }}
-          placeholder={tr("e.g. Spanish Exchange starts here…")}
-          maxLength={400}
-          value={currentNode.comment || ''}
-          onChange={(e) => setNodeComment(e.target.value)}
-        />
-      </div>
-    )}
-
-    {/* Your saved repertoire — full-width section below the board. */}
-    <div style={st.repSection}>
-      <h3 style={st.h}>{tr("Your Repertoire")} {lines.length > 0 && <span style={{ color: C.textFaint, fontWeight: 600, fontSize: 13 }}>({lines.length})</span>}</h3>
-      {lines.length === 0 ? (
-        <div style={st.sub}>{tr("No lines saved yet. Build a line above and hit “Save line”.")}</div>
-      ) : (
-        <div style={st.repGrid}>
-          {lines.map(l => (
-            <div key={l._id} style={st.repCard}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 16 }}>{l.side === 'white' ? '♔' : '♚'}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: 'var(--color-text)', fontWeight: 700, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{l.name || l.openingName || 'Line'}</div>
-                  <div style={{ color: C.textFaint, fontSize: 11.5 }}>{l.ecoCode ? `${l.ecoCode} · ` : ''}{l.sans.length} moves{l.tree && hasVariations(l.tree) ? ' · ⑂' : ''}{(l.comments || []).some(Boolean) ? ' · 💬' : ''}{l.dueAt && new Date(l.dueAt) <= new Date() ? ' · due' : ''}</div>
-                </div>
-              </div>
-              <div style={st.sanChipsSmall}>
-                {l.sans.slice(0, 8).map((s, i) => <span key={i} style={st.chipSmall}>{s}</span>)}
-                {l.sans.length > 8 && <span style={{ ...st.chipSmall, color: C.textFaint }}>+{l.sans.length - 8}</span>}
-              </div>
-              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                <button style={{ ...st.ghost, flex: 1 }} onClick={() => loadLine(l)}>{tr("▷ Load")}</button>
-                <button style={st.ghost} onClick={() => del(l._id)}>🗑</button>
-              </div>
-            </div>
-          ))}
-        </div>
+      {openGame && (
+        <GameAnalysisModal gameId={openGame.id} initialPly={openGame.initialPly} onClose={() => setOpenGame(null)} />
       )}
+
+      {/* ── Your saved repertoire ── */}
+      <section className="mrp-lines" aria-label={tr("Your Repertoire")}>
+        <div className="mrp-lines-head">
+          <h2 className="mrp-h">{tr("Your Repertoire")}</h2>
+          {lines && lines.length > 0 && <span className="mrp-pill">{lines.length}</span>}
+        </div>
+        {lines === null ? (
+          <div className="mos-ex-muted"><span className="ui-spinner" /> {tr("Loading…")}</div>
+        ) : lines.length === 0 ? (
+          <div className="ui-card ui-empty mrp-lines-empty">
+            <div className="ui-empty-icon" aria-hidden="true">📖</div>
+            <div className="ui-empty-title">{tr("No lines saved yet. Build a line above and hit “Save line”.")}</div>
+          </div>
+        ) : (
+          <div className="mrp-grid">
+            {lines.map(l => {
+              const due = l.dueAt && new Date(l.dueAt) <= new Date();
+              return (
+                <article key={l._id} className="mrp-line" data-side={l.side}>
+                  <div className="mrp-line-top">
+                    <span className="mrp-line-side" aria-label={l.side === 'white' ? tr('White') : tr('Black')}>{l.side === 'white' ? '♔' : '♚'}</span>
+                    <div className="mrp-line-text">
+                      <div className="mrp-line-name">{l.name || l.openingName || tr('Line')}</div>
+                      <div className="mrp-line-meta">
+                        {l.ecoCode ? `${l.ecoCode} · ` : ''}{tr("{v0} moves", { v0: (l.sans || []).length })}
+                        {l.tree && hasVariations(l.tree) ? ' · ⑂' : ''}{(l.comments || []).some(Boolean) ? ' · 💬' : ''}
+                      </div>
+                    </div>
+                    {due && <span className="mrp-due">{tr("Due")}</span>}
+                  </div>
+                  <div className="mrp-chips">
+                    {(l.sans || []).slice(0, 8).map((s, i) => <span key={i} className="mrp-chip">{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{s}</span>)}
+                    {(l.sans || []).length > 8 && <span className="mrp-chip is-more">+{l.sans.length - 8}</span>}
+                  </div>
+                  <div className="mrp-line-actions">
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm mrp-load" onClick={() => loadLine(l)}>▷ {tr("Load")}</button>
+                    <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon mrp-del" onClick={() => del(l)}
+                      title={tr("Delete")} aria-label={tr("Delete")}><TrashIcon /></button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
-   </div>
   );
 }
 
-// Convert a SAN in the given FEN to (from,to,promotion) for onDrop.
-function uciFromSan(fen, san) {
-  try {
-    const c = new Chess(fen);
-    const mv = c.move(san, { sloppy: true });
-    if (!mv) return [null, null, undefined];
-    return [mv.from, mv.to, mv.promotion];
-  } catch { return [null, null, undefined]; }
+function TrashIcon() {
+  return (
+    <svg className="mrp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m2 0v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
+  );
 }
-const pct = (n, total) => (total > 0 ? Math.round((n / total) * 100) : 0);
+
 
 // ── TRAIN (SRS) ─────────────────────────────────────────────────────────────
-function TrainMode() {
+function TrainMode({ onBuild }) {
   const [due, setDue] = useState(null);      // array of lines
   const [idx, setIdx] = useState(0);
   const [total, setTotal] = useState(0);
@@ -589,32 +601,57 @@ function TrainMode() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  if (due === null) return null;
+  if (due === null) return <div className="mrp-loading"><span className="ui-spinner" /> {tr("Loading…")}</div>;
   if (due.length === 0) {
-    return <div style={{ ...st.sub, padding: 20 }}>🎉 Nothing due right now. {total > 0 ? tr("You have {total} line(s) scheduled — come back when they're due.", { total: total }) : 'Build some lines first.'}</div>;
+    return (
+      <div className="ui-card ui-empty mrp-empty">
+        <div className="ui-empty-icon" aria-hidden="true">🎉</div>
+        <div className="ui-empty-title">{tr("Nothing due right now.")}</div>
+        <p className="mrp-empty-text">
+          {total > 0 ? tr("You have {total} line(s) scheduled — come back when they're due.", { total: total }) : tr("Build some lines first.")}
+        </p>
+        {total === 0 && <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={onBuild}>➕ {tr("Build")}</button>}
+      </div>
+    );
   }
   if (idx >= due.length) {
-    return <div style={{ ...st.sub, padding: 20 }}>{tr("✓ Review complete!")} <button style={st.ghost} onClick={load}>{tr("Reload")}</button></div>;
+    return (
+      <div className="ui-card ui-empty mrp-empty">
+        <div className="ui-empty-icon" aria-hidden="true">✓</div>
+        <div className="ui-empty-title">{tr("✓ Review complete!")}</div>
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={load}>↻ {tr("Reload")}</button>
+      </div>
+    );
   }
 
   const line = due[idx];
-  const onGraded = () => setIdx(i => i + 1);
-  return <DrillLine key={line._id} line={line} remaining={due.length - idx} onGraded={onGraded} />;
+  return <DrillLine key={line._id} line={line} index={idx} count={due.length} onGraded={() => setIdx(i => i + 1)} />;
 }
 
 // Drill a single line: user plays each of THEIR moves; the app auto-plays the
 // opponent replies from the stored line. Grade = clean (5) / hint used (2).
-function DrillLine({ line, remaining, onGraded }) {
+function DrillLine({ line, index, count, onGraded }) {
   const side = line.side;
   const [game] = useState(() => new Chess(line.startFen || START_FEN));
   const [fen, setFen] = useState(line.startFen || START_FEN);
+  const [lastMove, setLastMove] = useState(null);
   const [ply, setPly] = useState(0);            // index into line.sans expected next
   const [wrong, setWrong] = useState(false);
   const [usedHint, setUsedHint] = useState(false);
+  const [hint, setHint] = useState(null);
   const [done, setDone] = useState(false);
   const [lastNote, setLastNote] = useState(null); // { san, text } comment to reveal
 
+  const { cardsRef, colRef, boardSize, maxDrag, isDesktop, setUserSize } = useBoardFit({ below: 16 });
+
   const myMoveNow = () => ((side === 'white' && ply % 2 === 0) || (side === 'black' && ply % 2 === 1));
+
+  const finish = useCallback(async () => {
+    if (done) return;
+    setDone(true);
+    const grade = usedHint ? 2 : 5;
+    try { await api.post(`/api/opening-repertoire/lines/${line._id}/review`, { grade }); } catch { /* */ }
+  }, [done, usedHint, line._id]);
 
   // Auto-play opponent moves (the plies that aren't ours).
   useEffect(() => {
@@ -623,18 +660,14 @@ function DrillLine({ line, remaining, onGraded }) {
     if (!myMoveNow()) {
       const t = setTimeout(() => {
         const san = line.sans[ply];
-        try { game.move(san, { sloppy: true }); setFen(game.fen()); setPly(p => p + 1); } catch { finish(); }
+        try {
+          const mv = game.move(san, { sloppy: true });
+          setFen(game.fen()); setLastMove(mv ? { from: mv.from, to: mv.to } : null); setPly(p => p + 1);
+        } catch { finish(); }
       }, 350);
       return () => clearTimeout(t);
     }
   }, [ply, done]); // eslint-disable-line
-
-  const finish = useCallback(async () => {
-    if (done) return;
-    setDone(true);
-    const grade = usedHint ? 2 : 5;
-    try { await api.post(`/api/opening-repertoire/lines/${line._id}/review`, { grade }); } catch { /* */ }
-  }, [done, usedHint, line._id]);
 
   const onDrop = (from, to) => {
     if (done || !myMoveNow()) return false;
@@ -646,10 +679,10 @@ function DrillLine({ line, remaining, onGraded }) {
     if (!mv) return false;
     if (mv.san !== expected) {
       game.undo(); setWrong(true); setUsedHint(true);
-      setTimeout(() => setWrong(false), 700);
+      setTimeout(() => setWrong(false), 900);
       return false;
     }
-    setFen(game.fen()); setWrong(false);
+    setFen(game.fen()); setLastMove({ from: mv.from, to: mv.to }); setWrong(false); setHint(null);
     // Reveal this move's commentary (if any) after the user plays it.
     const note = (line.comments || [])[ply];
     setLastNote(note ? { san: mv.san, text: note } : null);
@@ -657,30 +690,72 @@ function DrillLine({ line, remaining, onGraded }) {
     return true;
   };
 
-  const showHint = () => { setUsedHint(true); setWrong(false); alert(`Play: ${line.sans[ply]}`); };
+  const showHint = () => { setUsedHint(true); setWrong(false); setHint(line.sans[ply]); };
+  const myTurn = !done && myMoveNow();
+  const moveNo = Math.floor(ply / 2) + 1;
+  const progress = Math.round((Math.min(ply, line.sans.length) / Math.max(1, line.sans.length)) * 100);
 
   return (
-    <div style={st.cards}>
-      <div style={st.boardCard}>
-        <Chessboard position={fen} boardWidth={360} orientation={side} draggable={!done && myMoveNow()} onDrop={onDrop} />
-      </div>
-      <div style={st.rightCard}>
-        <h3 style={st.h}>{line.name || line.openingName || 'Line'} <span style={{ color: C.textFaint, fontWeight: 600, fontSize: 12 }}>({remaining} {tr("due)")}</span></h3>
-        <div style={st.sub}>{tr("You are")} <strong style={{ color: 'var(--color-text)' }}>{side}</strong>{tr(". Play your repertoire moves from memory.")}</div>
-        {!done && myMoveNow() && <div style={{ color: C.active, fontWeight: 700, fontSize: 13 }}>Your move ({Math.floor(ply / 2) + 1}).</div>}
-        {wrong && <div style={st.fb(false)}>{tr("Not your line — try again (or use the hint).")}</div>}
-        {lastNote && (
-          <div style={{ marginTop: 10, padding: '8px 12px', borderRadius: 'var(--radius-md)', background: 'rgba(245,196,81,0.10)', border: `1px solid ${C.gold}44`, fontSize: 13, color: '#fde9b8' }}>
-            💬 <strong>{lastNote.san}:</strong> {lastNote.text}
+    <div className="mos-wrap">
+      <div className="mos-cards" ref={cardsRef}>
+        <div className="mos-board-col" ref={colRef} style={isDesktop ? { width: boardSize } : undefined}>
+          <div className="mos-board-area">
+            <Chessboard
+              position={fen}
+              boardWidth={boardSize}
+              orientation={side}
+              draggable={myTurn}
+              onDrop={onDrop}
+              lastMove={lastMove}
+              coordinatesInside
+              desktopHeightRatio={1}
+              onResize={setUserSize}
+              minBoardWidth={280}
+              maxBoardWidth={maxDrag}
+              coordinateScale={coordScale(boardSize)}
+            />
           </div>
-        )}
-        {!done && <button style={{ ...st.ghost, marginTop: 10 }} onClick={showHint}>{tr("💡 Hint")}</button>}
-        {done && (
-          <div>
-            <div style={st.fb(!usedHint)}>{usedHint ? 'Reviewed — keep practising this line.' : '✓ Perfect recall!'}</div>
-            <button style={{ ...st.btn, marginTop: 12 }} onClick={onGraded}>{tr("Next line →")}</button>
+        </div>
+
+        <div className="mos-right mrp-right mrp-drill">
+          <div className="mrp-drill-top">
+            <span className="mrp-pill">{tr("Line {v0} of {v1}", { v0: index + 1, v1: count })}</span>
+            <span className="mrp-line-side" aria-hidden="true">{side === 'white' ? '♔' : '♚'}</span>
           </div>
-        )}
+          <h2 className="mrp-h">{line.name || line.openingName || tr('Line')}</h2>
+          <p className="mrp-sub">
+            {tr("You are")} <strong>{side === 'white' ? tr('White') : tr('Black')}</strong>{tr(". Play your repertoire moves from memory.")}
+          </p>
+          {/* Progress bar width comes from the line, so it stays inline. */}
+          <div className="mrp-progress" aria-hidden="true"><span className="mrp-progress-fill" style={{ width: `${progress}%` }} /></div>
+          {ply > 0 && (
+            <div className="mrp-chips mrp-played" aria-label={tr("Moves played")}>
+              {line.sans.slice(0, ply).map((s2, i) => <span key={i} className="mrp-chip">{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{s2}</span>)}
+            </div>
+          )}
+
+          {myTurn && <div className="mrp-turn">{tr("Your move ({v0}).", { v0: moveNo })}</div>}
+          {!done && !myMoveNow() && <div className="mrp-wait"><span className="ui-spinner" /> {tr("Opponent is moving…")}</div>}
+          {wrong && <div className="mrp-msg" data-tone="danger" role="status">{tr("Not your line — try again (or use the hint).")}</div>}
+          {hint && <div className="mrp-msg" data-tone="warning" role="status">💡 {tr("Play:")} <strong>{hint}</strong></div>}
+          {lastNote && (
+            <div className="mrp-msg" data-tone="warning">💬 <strong>{lastNote.san}:</strong> {lastNote.text}</div>
+          )}
+
+          <div className="mrp-drill-foot">
+            {!done && (
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={showHint} disabled={!myTurn}>💡 {tr("Hint")}</button>
+            )}
+            {done && (
+              <>
+                <div className="mrp-msg" data-tone={usedHint ? 'warning' : 'success'} role="status">
+                  {usedHint ? tr('Reviewed — keep practising this line.') : tr('✓ Perfect recall!')}
+                </div>
+                <button type="button" className="ui-btn ui-btn-primary" onClick={onGraded}>{tr("Next line →")}</button>
+              </>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -695,7 +770,8 @@ function CheckMode() {
   const [result, setResult] = useState(null);
   const [err, setErr] = useState('');
 
-  const scan = async () => {
+  const scan = async (e) => {
+    e?.preventDefault?.();
     setLoading(true); setErr(''); setResult(null);
     try {
       const body = { platform };
@@ -703,47 +779,68 @@ function CheckMode() {
       else body.timeClass = timeClass;
       const r = await api.post('/api/opening-repertoire/scan', body);
       setResult(r.data);
-    } catch (e) { setErr(e.response?.data?.message || tr('Scan failed.')); }
+    } catch (e2) { setErr(e2.response?.data?.message || tr('Scan failed.')); }
     finally { setLoading(false); }
   };
 
+  const needsName = platform !== 'chessnexus';
+
   return (
-    <div style={st.rightCard}>
-      <h3 style={st.h}>{tr("Check my games for deviations")}</h3>
-      <div style={st.sub}>{tr("We replay your recent games and flag where you left your saved prep.")}</div>
-      <div style={st.row}>
-        <select style={st.input} value={platform} onChange={e => setPlatform(e.target.value)}>
-          <option value="chesscom">chess.com</option>
-          <option value="lichess">{tr("lichess")}</option>
-          <option value="chessnexus">{tr("ChessNexus")}</option>
-        </select>
-        {platform !== 'chessnexus'
-          ? <input style={{ ...st.input, flex: 1, minWidth: 140 }} placeholder="username" value={username} onChange={e => setUsername(e.target.value)} />
-          : <select style={st.input} value={timeClass} onChange={e => setTimeClass(e.target.value)}>
-              {['all', 'bullet', 'blitz', 'rapid', 'classical'].map(t => <option key={t} value={t}>{t}</option>)}
-            </select>}
-        <button style={st.btn} disabled={loading} onClick={scan}>{loading ? 'Scanning…' : 'Scan'}</button>
-      </div>
-      {err && <div style={{ ...st.sub, color: C.bad }}>{err}</div>}
+    <section className="mrp-check">
+      <form className="ui-card mrp-check-card" onSubmit={scan}>
+        <h2 className="mrp-h">{tr("Check my games for deviations")}</h2>
+        <p className="mrp-sub">{tr("We replay your recent games and flag where you left your saved prep.")}</p>
+        <div className="mrp-check-row">
+          <select className="ui-select mrp-check-platform" value={platform} onChange={e => setPlatform(e.target.value)} aria-label={tr("Platform")}>
+            <option value="chesscom">chess.com</option>
+            <option value="lichess">{tr("lichess")}</option>
+            <option value="chessnexus">{tr("ChessNexus")}</option>
+          </select>
+          {needsName
+            ? <input className="ui-input mrp-check-name" placeholder={tr("Username")} aria-label={tr("Username")} value={username} onChange={e => setUsername(e.target.value)} />
+            : <select className="ui-select mrp-check-name" value={timeClass} onChange={e => setTimeClass(e.target.value)} aria-label={tr("Time control")}>
+                {['all', 'bullet', 'blitz', 'rapid', 'classical'].map(t => <option key={t} value={t}>{tr(t === 'all' ? 'All time controls' : t.charAt(0).toUpperCase() + t.slice(1))}</option>)}
+              </select>}
+          <button type="submit" className="ui-btn ui-btn-primary mrp-scan" disabled={loading || (needsName && !username.trim())}>
+            {loading ? <><span className="ui-spinner" /> {tr("Scanning…")}</> : <>🔍 {tr("Scan")}</>}
+          </button>
+        </div>
+        {err && <div className="mrp-msg" data-tone="danger" role="alert">{err}</div>}
+      </form>
+
       {result && (
-        <div style={{ marginTop: 10 }}>
-          <div style={st.sub}>{tr("Scanned")} {result.scanned} {tr("games ·")} {result.deviations.length} deviation(s).</div>
-          {result.deviations.map((d, i) => (
-            <div key={i} style={st.lineRow}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ color: 'var(--color-text)', fontSize: 13, fontWeight: 700 }}>
-                  {d.lineName || d.opening || tr('Your line')} {tr("· vs")} {d.opponent}
-                </div>
-                <div style={{ color: C.textMut, fontSize: 12 }}>
-                  Move {d.moveNumber}: you played <strong style={{ color: C.bad }}>{d.played}</strong>,
-                  {tr("prep was")} <strong style={{ color: C.good }}>{d.expected.join(' / ')}</strong>
-                </div>
-              </div>
+        <div className="mrp-results">
+          <div className="mrp-lines-head">
+            <h2 className="mrp-h">{tr("Results")}</h2>
+            <span className="mrp-pill">{tr("{v0} games", { v0: result.scanned })}</span>
+            <span className="mrp-pill" data-tone={result.deviations.length ? 'danger' : 'success'}>
+              {tr("{v0} deviation(s)", { v0: result.deviations.length })}
+            </span>
+          </div>
+          {result.deviations.length === 0 ? (
+            <div className="ui-card ui-empty mrp-empty">
+              <div className="ui-empty-icon" aria-hidden="true">👏</div>
+              <div className="ui-empty-title">{tr("No deviations found — you stuck to your prep.")}</div>
             </div>
-          ))}
-          {result.deviations.length === 0 && <div style={st.sub}>{tr("No deviations found — you stuck to your prep. 👏")}</div>}
+          ) : (
+            <div className="mrp-devs">
+              {result.deviations.map((d, i) => (
+                <div key={i} className="mrp-dev">
+                  <span className="mrp-dev-no">{d.moveNumber}</span>
+                  <div className="mrp-dev-text">
+                    <div className="mrp-dev-title">{d.lineName || d.opening || tr('Your line')} <span className="mrp-dev-vs">{tr("vs")} {d.opponent}</span></div>
+                    <div className="mrp-dev-moves">
+                      {tr("You played")} <span className="mrp-dev-bad">{d.played}</span>
+                      <span className="mrp-dev-arrow" aria-hidden="true">→</span>
+                      {tr("prep was")} <span className="mrp-dev-good">{(d.expected || []).join(' / ')}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

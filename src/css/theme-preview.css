@@ -1,0 +1,49 @@
+/* css/theme-preview.css — layout for the dev-only /theme-preview page. */
+
+@reference "../styles/tailwind.css";
+
+.tp-section {
+  @apply flex flex-col gap-4;
+}
+.tp-tight {
+  @apply gap-3 tablet:gap-3 desktop:gap-3;
+}
+.tp-flush {
+  @apply mb-0 tablet:mb-0 desktop:mb-0;
+}
+
+.tp-row {
+  @apply flex flex-wrap gap-3;
+}
+.tp-row-center {
+  @apply items-center;
+}
+.tp-fit {
+  @apply self-start;
+}
+
+.tp-type {
+  @apply flex flex-col divide-y divide-edge;
+}
+.tp-specimen {
+  @apply flex flex-col gap-2 py-5 first:pt-0 last:pb-0;
+}
+.tp-specimen-meta {
+  @apply flex flex-wrap items-baseline gap-x-3 gap-y-1;
+}
+.tp-code {
+  @apply rounded-sm bg-raised px-1.5 py-0.5 font-mono text-[12px] text-accent;
+}
+
+.tp-swatches {
+  @apply grid grid-cols-3 gap-3 sm:grid-cols-5 desktop:grid-cols-9;
+}
+.tp-swatch {
+  @apply flex flex-col gap-1;
+}
+.tp-swatch-chip {
+  @apply mb-1 h-14 rounded-lg border border-edge-strong;
+}
+.tp-swatch-name {
+  @apply font-medium text-fg;
+}

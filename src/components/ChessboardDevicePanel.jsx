@@ -5,10 +5,17 @@
 // SALES OPEN (2026-12-03): the board is on sale, so the showcase says "Now
 // available" and every logged-in user can enter their board's code. Guest
 // accounts see the showcase only (a board must belong to a real account).
+//
+// Modern theme: ui-card / ui-input / ui-btn / ui-badge (css/ui.css), laid out
+// by css/chessboard-panel.css (cb-*).
+// Order follows what the user needs next:
+//   no board yet → showcase, connect form, play accounts
+//   has a board  → my boards, play accounts, connect another, showcase last
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/chessboard-panel.css';
 
 const FEATURES = [
   ['💡', 'Lights show the way', 'Squares light up to show where pieces go and which moves to play.'],
@@ -19,46 +26,30 @@ const FEATURES = [
   ['📱', 'Simple touch menu', 'A small built-in touchscreen to pick what to play. Connect once with a 6-digit code.'],
 ];
 
-function BoardShowcase() {
+function BoardShowcase({ compact }) {
   return (
-    <section style={{ ...card, padding: 0, overflow: 'hidden' }}>
-      <div style={{
-        padding: '28px 24px 22px',
-        background: 'linear-gradient(135deg, var(--color-accent-a20), transparent 70%)',
-        borderBottom: '1px solid var(--color-border)',
-      }}>
-        <span style={{
-          display: 'inline-block', padding: '4px 12px', borderRadius: 999, fontSize: 11, fontWeight: 800,
-          letterSpacing: 1.4, textTransform: 'uppercase', background: 'var(--color-accent)', color: 'var(--color-bg)',
-          marginBottom: 12,
-        }}>
-          {tr("Now available")}
-        </span>
-        <h2 style={{ fontSize: 22, fontWeight: 700, color: 'var(--color-text)', margin: '0 0 6px' }}>
-          {tr("♟ The ChessNexus Smart Chessboard")}
-        </h2>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-          A real chessboard that lights up, talks and senses every piece — screen-free
-          chess training for kids, connected to their ChessNexus account and coach.
+    <section className="ui-card cb-showcase" aria-labelledby="cb-showcase-title">
+      <div className="cb-hero">
+        <span className="ui-badge cb-now">{tr("Now available")}</span>
+        <h2 id="cb-showcase-title" className="cb-hero-title">{tr("♟ The ChessNexus Smart Chessboard")}</h2>
+        <p className="ui-text cb-hero-text">
+          {tr("A real chessboard that lights up, talks and senses every piece — screen-free chess training for kids, connected to their ChessNexus account and coach.")}
         </p>
       </div>
-      <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12, padding: 20,
-      }}>
+      <ul className="cb-features">
         {FEATURES.map(([icon, title, text]) => (
-          <div key={title} style={{
-            padding: '14px 16px', borderRadius: 'var(--radius-md)',
-            border: '1px solid var(--color-border)', background: 'var(--color-white-a04)',
-          }}>
-            <div style={{ fontSize: 22, marginBottom: 6 }}>{icon}</div>
-            <div style={{ fontWeight: 600, color: 'var(--color-text)', fontSize: 14, marginBottom: 4 }}>{title}</div>
-            <div style={{ color: 'var(--color-text-muted)', fontSize: 12.5, lineHeight: 1.55 }}>{text}</div>
-          </div>
+          <li key={title} className="cb-feature">
+            <span className="cb-feature-icon" aria-hidden="true">{icon}</span>
+            <span className="cb-feature-title">{tr(title)}</span>
+            <span className="cb-feature-text">{tr(text)}</span>
+          </li>
         ))}
-      </div>
-      <p style={{ ...p, margin: 0, padding: '0 24px 22px' }}>
-        {tr("Got your board? Switch it on and type the 6-digit code from its screen below.")}
-      </p>
+      </ul>
+      {!compact && (
+        <p className="ui-text-small cb-showcase-foot">
+          {tr("Got your board? Switch it on and type the 6-digit code from its screen below.")}
+        </p>
+      )}
     </section>
   );
 }
@@ -119,98 +110,187 @@ function LichessCard() {
 
   const connected = st.connected;
   return (
-    <div style={accountCard(connected)}>
-      <div style={accountHead}>
-        <span style={{ fontSize: 22 }}>♞</span>
-        <strong style={{ color: 'var(--color-text)', fontSize: 16 }}>Lichess</strong>
-        {connected && <span style={okPill}>✓ {tr('Connected')}</span>}
+    <li className="cb-account" data-on={connected || undefined}>
+      <div className="cb-account-head">
+        <span className="cb-account-icon" aria-hidden="true">♞</span>
+        <h3 className="cb-account-name">Lichess</h3>
+        {connected && <span className="ui-badge ui-badge-success">✓ {tr('Connected')}</span>}
       </div>
-      <p style={accountText}>
+      <p className="ui-text-small cb-account-text">
         {connected
-          ? <>{tr('Signed in as')} <b>{st.username}</b>. {tr('On the board: Play > Lichess online.')}</>
+          ? <>{tr('Signed in as')} <b className="cb-strong">{st.username}</b>. {tr('On the board: Play > Lichess online.')}</>
           : tr('Play random opponents and tournaments on Lichess from your board. Rapid and classical games.')}
       </p>
-      {st.expired && <p style={{ ...accountText, color: 'var(--color-warning)' }}>{tr('Your Lichess login expired. Please connect again.')}</p>}
-      {err && <p style={{ ...accountText, color: 'var(--color-danger)' }}>{err}</p>}
-      {connected ? (
-        <button onClick={disconnect} disabled={busy} style={ghostBtn}>{tr('Disconnect Lichess')}</button>
-      ) : (
-        <button onClick={connect} disabled={busy || st.loading} style={primaryBtn(busy)}>
-          {busy ? tr('Connecting…') : tr('Connect Lichess')}
-        </button>
-      )}
-    </div>
+      {st.expired && <p className="ui-alert ui-alert-warning">{tr('Your Lichess login expired. Please connect again.')}</p>}
+      {err && <p className="ui-alert ui-alert-error" role="alert">{err}</p>}
+      <div className="cb-account-actions">
+        {connected ? (
+          <button type="button" onClick={disconnect} disabled={busy} className="ui-btn ui-btn-ghost ui-btn-sm">
+            {tr('Disconnect Lichess')}
+          </button>
+        ) : (
+          <button type="button" onClick={connect} disabled={busy || st.loading} className="ui-btn ui-btn-primary ui-btn-sm">
+            {busy && <span className="ui-spinner" aria-hidden="true" />}
+            {busy ? tr('Connecting…') : tr('Connect Lichess')}
+          </button>
+        )}
+      </div>
+    </li>
   );
 }
 
 function PlayAccounts({ boards }) {
   const paired = boards.length > 0;
   return (
-    <section style={card}>
-      <h2 style={h2}>{tr("Sign in to play")}</h2>
-      <p style={p}>{tr("Choose where the board plays. You can use either one.")}</p>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-        <div style={accountCard(paired)}>
-          <div style={accountHead}>
-            <span style={{ fontSize: 22 }}>♟</span>
-            <strong style={{ color: 'var(--color-text)', fontSize: 16 }}>ChessNexus</strong>
-            {paired && <span style={okPill}>✓ {tr('Connected')}</span>}
-          </div>
-          <p style={accountText}>
-            {paired
-              ? tr('Your board is connected. Puzzles, Stockfish and friends count on your account.')
-              : tr('Connect your board with the 6-digit code above to play puzzles, Stockfish and friends.')}
-          </p>
+    <section className="ui-card" aria-labelledby="cb-play-title">
+      <div className="ui-card-body">
+        <div className="ui-card-header">
+          <h2 id="cb-play-title" className="ui-card-title">{tr("Sign in to play")}</h2>
+          <p className="ui-text-small">{tr("Choose where the board plays. You can use either one.")}</p>
         </div>
-        <LichessCard />
+        <ul className="cb-accounts">
+          <li className="cb-account" data-on={paired || undefined}>
+            <div className="cb-account-head">
+              <span className="cb-account-icon" aria-hidden="true">♟</span>
+              <h3 className="cb-account-name">ChessNexus</h3>
+              {paired && <span className="ui-badge ui-badge-success">✓ {tr('Connected')}</span>}
+            </div>
+            <p className="ui-text-small cb-account-text">
+              {paired
+                ? tr('Your board is connected. Puzzles, Stockfish and friends count on your account.')
+                : tr('Connect your board with the 6-digit code above to play puzzles, Stockfish and friends.')}
+            </p>
+          </li>
+          <LichessCard />
+        </ul>
       </div>
     </section>
   );
 }
 
-const accountCard = (on) => ({
-  padding: '16px 18px', borderRadius: 'var(--radius-lg)',
-  border: `1px solid ${on ? 'var(--color-success)' : 'var(--color-border)'}`,
-  background: on ? 'var(--color-success-a20)' : 'var(--color-white-a04)',
-  display: 'flex', flexDirection: 'column', gap: 6,
-});
-const accountHead = { display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' };
-const accountText = { color: 'var(--color-text-muted)', fontSize: 13, lineHeight: 1.55, margin: '0 0 6px' };
-const okPill = {
-  fontSize: 11, fontWeight: 700, padding: '2px 9px', borderRadius: 999,
-  color: 'var(--color-success)', border: '1px solid var(--color-success)',
-};
-const primaryBtn = (busy) => ({
-  alignSelf: 'flex-start', padding: '10px 18px', borderRadius: 'var(--radius-md)', border: 'none',
-  cursor: busy ? 'default' : 'pointer', background: 'var(--color-accent)', color: 'var(--color-bg)',
-  fontWeight: 700, fontSize: 14, opacity: busy ? 0.6 : 1,
-});
-const ghostBtn = {
-  alignSelf: 'flex-start', padding: '8px 14px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 13,
-  border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-text-muted)',
-};
-
-const card = { background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-xl)', padding: '24px', marginBottom: 20 };
-const h2 = { fontSize: 18, fontWeight: 600, color: 'var(--color-text)', marginBottom: 4 };
-const p = { color: 'var(--color-text-muted)', fontSize: 13, marginBottom: 16 };
-
 function timeAgo(d) {
-  if (!d) return 'never';
+  if (!d) return tr('never');
   const s = Math.max(0, (Date.now() - new Date(d).getTime()) / 1000);
-  if (s < 60) return 'just now';
+  if (s < 60) return tr('just now');
   if (s < 3600) return tr("{v0} min ago", { v0: Math.floor(s / 60) });
   if (s < 86400) return tr("{v0} h ago", { v0: Math.floor(s / 3600) });
   return new Date(d).toLocaleDateString();
+}
+
+// "123456" → "123 456", matching how the board shows it
+const formatCode = (digits) => (digits.length > 3 ? `${digits.slice(0, 3)} ${digits.slice(3)}` : digits);
+
+function ConnectForm({ onPaired, another }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const digits = code.replace(/\D/g, '');
+
+  const pair = async (e) => {
+    e.preventDefault();
+    setError(''); setSuccess('');
+    if (digits.length !== 6) { setError(tr('Enter the 6-digit code shown on the board.')); return; }
+    setBusy(true);
+    try {
+      await api.post('/api/board/pair', { code: digits });
+      setSuccess(tr('Board connected! It is now showing your menu.'));
+      setCode('');
+      onPaired();
+    } catch (err) {
+      setError(err.response?.data?.message || tr('Could not connect. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="ui-card" aria-labelledby="cb-connect-title">
+      <div className="ui-card-body">
+        <div className="ui-card-header">
+          <h2 id="cb-connect-title" className="ui-card-title">
+            {another ? tr("Connect another board") : tr("♟ Connect your ChessNexus board")}
+          </h2>
+          <p className="ui-text-small">
+            {tr("Switch on the board. Its screen shows a 6-digit code — type it below. Puzzles solved on the board then count on this account, just like on the website.")}
+          </p>
+        </div>
+
+        <form onSubmit={pair} className="cb-connect">
+          <ol className="cb-steps" aria-label={tr("How to connect")}>
+            <li><span className="cb-step-num">1</span>{tr("Switch on the board")}</li>
+            <li><span className="cb-step-num">2</span>{tr("Find the code on its screen")}</li>
+            <li><span className="cb-step-num">3</span>{tr("Type it here")}</li>
+          </ol>
+          <div className="cb-code-row">
+            <input
+              value={code}
+              onChange={e => setCode(formatCode(e.target.value.replace(/\D/g, '').slice(0, 6)))}
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              placeholder="123 456"
+              aria-label={tr("Board code")}
+              aria-invalid={!!error || undefined}
+              className="ui-input cb-code"
+            />
+            <button type="submit" disabled={busy} className="ui-btn ui-btn-primary ui-btn-lg cb-code-btn">
+              {busy && <span className="ui-spinner" aria-hidden="true" />}
+              {busy ? tr('Connecting…') : tr('Connect board')}
+            </button>
+          </div>
+          {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
+          {success && <p className="ui-alert ui-alert-success" role="status">{success}</p>}
+        </form>
+      </div>
+    </section>
+  );
+}
+
+function MyBoards({ boards, loading, onRelease, error }) {
+  return (
+    <section className="ui-card" aria-labelledby="cb-boards-title">
+      <div className="ui-card-body">
+        <div className="ui-card-header">
+          <h2 id="cb-boards-title" className="ui-card-title">{tr("My boards")}</h2>
+        </div>
+        {error && <p className="ui-alert ui-alert-error cb-boards-error" role="alert">{error}</p>}
+        {loading ? (
+          <p className="ui-text-small cb-loading"><span className="ui-spinner" aria-hidden="true" /> {tr("Loading…")}</p>
+        ) : boards.length === 0 ? (
+          <p className="ui-text-small">{tr("No board connected yet.")}</p>
+        ) : (
+          <ul className="cb-boards">
+            {boards.map(b => (
+              <li key={b.boardId} className="cb-board">
+                <span className="cb-board-icon" aria-hidden="true">♟</span>
+                <div className="cb-board-text">
+                  <span className="cb-board-name">{b.name}</span>
+                  <span className="cb-board-meta">
+                    <span className="cb-mono">{b.boardId}</span>
+                    {b.fw ? tr(" · fw {fw}", { fw: b.fw }) : ''}
+                  </span>
+                </div>
+                <span className={`ui-badge ${b.online ? 'ui-badge-success' : ''} cb-board-status`}>
+                  <span className="cb-dot" data-online={b.online || undefined} aria-hidden="true" />
+                  {b.online ? tr('online now') : tr("last seen {v0}", { v0: timeAgo(b.lastSeen) })}
+                </span>
+                <button type="button" onClick={() => onRelease(b.boardId)} className="ui-btn ui-btn-ghost ui-btn-sm cb-board-btn">
+                  {tr("Disconnect")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
 }
 
 export default function ChessboardDevicePanel() {
   const { user } = useAuth();
   const [boards, setBoards] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
 
   const load = useCallback(() => {
     api.get('/api/board/mine')
@@ -220,124 +300,62 @@ export default function ChessboardDevicePanel() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const pair = async (e) => {
-    e.preventDefault();
-    setError(''); setSuccess('');
-    const digits = code.replace(/\D/g, '');
-    if (digits.length !== 6) { setError(tr('Enter the 6-digit code shown on the board.')); return; }
-    setBusy(true);
-    try {
-      await api.post('/api/board/pair', { code: digits });
-      setSuccess('Board connected! It is now showing your menu.');
-      setCode('');
-      load();
-    } catch (err) {
-      setError(err.response?.data?.message || 'Could not connect. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const release = async (boardId) => {
     if (!window.confirm(tr('Disconnect this board from your account? It will show a new code.'))) return;
+    setError('');
     try {
       await api.delete(`/api/board/${boardId}`);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not disconnect.');
+      setError(err.response?.data?.message || tr('Could not disconnect.'));
     }
   };
 
   // Sales are open: any real account can connect a board. Guests can't.
   if (!user || user.role === 'guest') {
     return (
-      <>
-        <BoardShowcase />
-        <section style={card}>
-          <h2 style={h2}>{tr("♟ Connect your ChessNexus board")}</h2>
-          <p style={{ ...p, marginBottom: 0 }}>{tr("Log in with your ChessNexus account (not a guest account) to connect your board.")}</p>
+      <div className="cb-stack">
+        <BoardShowcase compact />
+        <section className="ui-card">
+          <div className="ui-empty">
+            <span className="ui-empty-icon" aria-hidden="true">🔒</span>
+            <h2 className="ui-empty-title">{tr("♟ Connect your ChessNexus board")}</h2>
+            <p className="ui-text-small cb-guest-text">
+              {tr("Log in with your ChessNexus account (not a guest account) to connect your board.")}
+            </p>
+          </div>
         </section>
-      </>
+      </div>
+    );
+  }
+
+  // Until /api/board/mine answers, we don't know which layout applies — show
+  // the boards card loading rather than flashing the wrong one.
+  if (loading) {
+    return (
+      <div className="cb-stack">
+        <MyBoards boards={[]} loading onRelease={release} error="" />
+      </div>
     );
   }
 
   return (
-    <>
-      <BoardShowcase />
-      <section style={card}>
-        <h2 style={h2}>{tr("♟ Connect your ChessNexus board")}</h2>
-        <p style={p}>
-          Switch on the board. Its screen shows a 6-digit code — type it below.
-          Puzzles solved on the board then count on this account, just like on the website.
-        </p>
-        <form onSubmit={pair} style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <input
-            value={code}
-            onChange={e => setCode(e.target.value.replace(/[^\d ]/g, '').slice(0, 7))}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            placeholder="123 456"
-            aria-label={tr("Board code")}
-            style={{
-              flex: '1 1 160px', maxWidth: 220, padding: '12px 14px', fontSize: 22, letterSpacing: 4,
-              fontWeight: 700, textAlign: 'center', borderRadius: 'var(--radius-md)',
-              border: '2px solid var(--color-border)', background: 'var(--color-white-a04)', color: 'var(--color-text)',
-            }}
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            style={{
-              padding: '12px 22px', borderRadius: 'var(--radius-md)', border: 'none', cursor: busy ? 'default' : 'pointer',
-              background: 'var(--color-accent)', color: 'var(--color-bg)', fontWeight: 700, fontSize: 15, opacity: busy ? 0.6 : 1,
-            }}
-          >
-            {busy ? tr('Connecting…') : tr('Connect board')}
-          </button>
-        </form>
-        {error && <div style={{ color: 'var(--color-danger)', fontSize: 13, marginTop: 10 }}>{error}</div>}
-        {success && <div style={{ color: 'var(--color-success)', fontSize: 13, marginTop: 10 }}>{success}</div>}
-      </section>
-
-      <PlayAccounts boards={boards} />
-
-      <section style={card}>
-        <h2 style={h2}>{tr("My boards")}</h2>
-        {loading ? (
-          <p style={{ ...p, marginBottom: 0 }}>{tr("Loading…")}</p>
-        ) : boards.length === 0 ? (
-          <p style={{ ...p, marginBottom: 0 }}>{tr("No board connected yet.")}</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {boards.map(b => (
-              <div key={b.boardId} style={{
-                display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-                padding: '12px 14px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border)',
-              }}>
-                <span title={b.online ? 'Online' : 'Offline'} style={{
-                  width: 10, height: 10, borderRadius: '50%', flexShrink: 0,
-                  background: b.online ? 'var(--color-success)' : 'var(--color-text-faint)',
-                }} />
-                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                  <div style={{ fontWeight: 600, color: 'var(--color-text)' }}>{b.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-                    {b.boardId} · {b.online ? tr('online now') : tr("last seen {v0}", { v0: timeAgo(b.lastSeen) })}{b.fw ? tr(" · fw {fw}", { fw: b.fw }) : ''}
-                  </div>
-                </div>
-                <button
-                  onClick={() => release(b.boardId)}
-                  style={{
-                    padding: '8px 14px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 13,
-                    border: '1px solid var(--color-border)', background: 'transparent', color: 'var(--color-text-muted)',
-                  }}
-                >
-                  {tr("Disconnect")}
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    </>
+    <div className="cb-stack">
+      {boards.length > 0 ? (
+        <>
+          <MyBoards boards={boards} loading={loading} onRelease={release} error={error} />
+          <PlayAccounts boards={boards} />
+          <ConnectForm onPaired={load} another />
+          <BoardShowcase compact />
+        </>
+      ) : (
+        <>
+          <BoardShowcase />
+          <ConnectForm onPaired={load} />
+          <PlayAccounts boards={boards} />
+          {error && <p className="ui-alert ui-alert-error" role="alert">{error}</p>}
+        </>
+      )}
+    </div>
   );
 }

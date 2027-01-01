@@ -10,11 +10,13 @@ import socket from '../../socket';
 import RoomCodeBadge, { joinLinkForCode } from '../../components/RoomCodeBadge';
 import './CoachDashboard.css';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 // Works BOTH as a route (/coach/arena/:roomId) and EMBEDDED inside the live class
 // stage: pass `roomId` + `embedded` + `onBack` as props and it renders inline with a
 // "back" affordance instead of a route <Link>. When used as a route, params drive it.
 export default function CoachArenaLive({ roomId: roomIdProp, embedded = false, onBack, sessionId = null }) {
+  useTopicTitles(); // re-render once topic titles load
   const params = useParams();
   const roomId = roomIdProp || params.roomId;
 
@@ -180,7 +182,7 @@ export default function CoachArenaLive({ roomId: roomIdProp, embedded = false, o
         <div>
           <h1>🏁 {data?.name || tr('Class Race')}</h1>
           <p className="coach-dash-sub">
-            {data?.topic} · {statusLabel}
+            {getTopicTitle(data?.topic)} · {statusLabel}
             {isActive && <> · <strong style={{ color: timeLeft != null && timeLeft < 60 ? '#f87171' : '#6ee7b7' }}>⏱ Ends in {fmtTime(timeLeft)}</strong></>}
             {isWaiting && !isManual && startsInSec != null && startsInSec > 0 && <> · <strong style={{ color: '#fcd34d' }}>⏱ Starts in {fmtDur(startsInSec)}</strong></>}
           </p>

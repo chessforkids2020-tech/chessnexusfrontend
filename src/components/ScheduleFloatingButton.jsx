@@ -4,26 +4,52 @@ import { t as tr } from '../i18n/LanguageContext';
 
 // Pages where the floating button is visible (exact match only).
 // Not /dashboard: the dock already fills that corner and the page felt crowded.
-const ALLOWED_PATHS = new Set(['/', '/puzzles-hub', '/race', '/arcade', '/study', '/games', '/game-analysis']);
+const ALLOWED_PATHS = new Set(['/', '/puzzles-hub', '/race', '/arcade', '/games']);
 
+// Schedule items are set by the admin in IST: a list of dates (YYYY-MM-DD),
+// or recurringDays (0-6, IST weekday) when isRecurring, plus timeUTC ("HH:MM",
+// despite the name an IST time). Same rules as SchedulePage. The old version
+// read a dayOfWeek field that items no longer have, so it showed "in NaNm".
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+function istDateStr(utcMs) {
+  const d = new Date(utcMs + IST_OFFSET_MS);
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+}
+
+// Start times (ms) of the item from yesterday up to three weeks ahead.
+function occurrences(item) {
+  if (!item?.timeUTC || !String(item.timeUTC).includes(':')) return [];
+  const [hh, mm] = String(item.timeUTC).split(':').map(Number);
+  let dates;
+  if (item.isRecurring) {
+    const days = item.recurringDays || [];
+    dates = [];
+    for (let i = -1; i < 22; i++) {
+      const ms = Date.now() + i * 86400000;
+      if (days.length === 0 || days.includes(new Date(ms + IST_OFFSET_MS).getUTCDay())) dates.push(istDateStr(ms));
+    }
+  } else {
+    dates = Array.isArray(item.dates) ? item.dates : [];
+  }
+  return dates.map((ds) => {
+    const [y, mo, d] = String(ds).split('-').map(Number);
+    return Date.UTC(y, (mo || 1) - 1, d || 1, hh || 0, mm || 0) - IST_OFFSET_MS;
+  }).filter(Number.isFinite);
+}
+
+// ms until the next start; Infinity when nothing is ahead.
 function msUntilNext(item) {
-  const now = new Date();
-  const [hh, mm] = item.timeUTC.split(':').map(Number);
-  let diff = item.dayOfWeek - now.getUTCDay();
-  if (diff < 0) diff += 7;
-  const candidate = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + diff, hh, mm));
-  if (candidate <= now) candidate.setUTCDate(candidate.getUTCDate() + 7);
-  return candidate - now;
+  const now = Date.now();
+  let min = Infinity;
+  for (const t of occurrences(item)) if (t > now && t - now < min) min = t - now;
+  return min;
 }
 
 function isLiveNow(item) {
-  const now = new Date();
-  const [hh, mm] = item.timeUTC.split(':').map(Number);
-  const startUTC = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), hh, mm));
-  const diffDays = item.dayOfWeek - now.getUTCDay();
-  startUTC.setUTCDate(startUTC.getUTCDate() + diffDays);
-  const endUTC = new Date(startUTC.getTime() + item.durationMinutes * 60 * 1000);
-  return now >= startUTC && now <= endUTC;
+  const now = Date.now();
+  const dur = (Number(item?.durationMinutes) || 0) * 60000;
+  return occurrences(item).some((t) => now >= t && now <= t + dur);
 }
 
 function formatCountdown(ms) {
@@ -66,8 +92,10 @@ export default function ScheduleFloatingButton() {
   if (!visible) return null;
 
   const liveNow = items.find(isLiveNow);
-  const upcoming = items.length
-    ? items.reduce((best, it) => (msUntilNext(it) < msUntilNext(best) ? it : best), items[0])
+  // Only items that still have a start ahead; past one-off events are skipped.
+  const ahead = items.filter((it) => msUntilNext(it) < Infinity);
+  const upcoming = ahead.length
+    ? ahead.reduce((best, it) => (msUntilNext(it) < msUntilNext(best) ? it : best), ahead[0])
     : null;
 
   const isLive = !!liveNow;

@@ -1,0 +1,496 @@
+/* css/arena.css — Arena tournament pages in the theme system:
+ *   result page  (pages/arenatournament/ArenaTournamentLeaderboard.jsx)
+ *   lobby        (pages/arenatournament/ArenaTournamentLobby.jsx)
+ *   chat         (components/TournamentChat.jsx — also the coach live page)
+ *
+ * Built on the shared theme components (css/ui.css), so all 5 themes style
+ * it. Tones use data-tone → --tone (an "R G B" triple). Animations stop for
+ * people who ask for reduced motion.
+ *
+ *   ar-          shared: page, cards, crown badges, tables, sheet, chat
+ *   ar-spot-     result podium
+ *   ar-hero / ar-tile / ar-count / ar-prow / ar-team*  lobby
+ *   tc-          shared tournament chat
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+.ar-page,
+.ar-page [data-tone="accent"]   { --tone: var(--accent-rgb); }
+.ar-page [data-tone="success"]  { --tone: var(--success-rgb); }
+.ar-page [data-tone="warning"]  { --tone: var(--warning-rgb); }
+.ar-page [data-tone="danger"]   { --tone: var(--danger-rgb); }
+.ar-page [data-tone="violet"]   { --tone: 167 139 250; }
+.ar-page [data-tone="orange"]   { --tone: 249 115 22; }
+.ar-page [data-tone="fg"]       { --tone: 244 244 245; }
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.ar-page {
+  @apply relative min-h-dvh overflow-x-hidden pt-2 pb-24 desktop:pt-6 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.06),transparent_60%)];
+}
+.ar-wrap {
+  @apply relative z-[1] mx-auto w-full max-w-[1400px] px-3 tablet:px-5 desktop:px-6;
+}
+.ar-layout {
+  @apply grid gap-5 desktop:grid-cols-[300px_minmax(0,1fr)] desktop:items-start;
+}
+.ar-main {
+  @apply flex min-w-0 flex-col gap-5;
+}
+
+/* Loading / error */
+.ar-state {
+  @apply flex min-h-[60vh] flex-col items-center justify-center gap-3 text-fg-muted;
+}
+.ar-state .ui-spinner { @apply size-8 text-accent; }
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.ar-head {
+  @apply flex flex-col gap-2;
+}
+.ar-title {
+  @apply m-0 text-heading font-extrabold leading-tight text-balance text-fg tablet:text-title;
+}
+.ar-meta {
+  @apply flex flex-wrap items-center gap-2 text-small text-fg-muted;
+}
+.ar-meta-dot { @apply text-fg-subtle; }
+.ar-chip {
+  @apply inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-caption font-bold;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.35);
+  background: rgb(var(--tone) / 0.12);
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.ar-page .ui-card.ar-card {
+  @apply flex flex-col gap-3 p-4 tablet:p-5;
+}
+.ar-card-title {
+  @apply m-0 text-caption font-bold uppercase tracking-[0.08em] text-accent;
+}
+
+/* Details list */
+.ar-dl { @apply m-0 flex flex-col; }
+.ar-dl-row {
+  @apply flex items-center justify-between gap-3 border-b border-edge py-2.5 text-small last:border-b-0;
+}
+.ar-dl-row dt { @apply text-fg-muted; }
+.ar-dl-row dd { @apply m-0 text-right font-semibold text-fg; }
+
+/* ── Crown badges + names ──────────────────────────────────────────────── */
+.ar-page [data-tier="gold"]     { --tier: 245 158 11; }
+.ar-page [data-tier="platinum"] { --tier: 226 232 240; }
+.ar-page [data-tier="gem"]      { --tier: 96 165 250; }
+.ar-crown {
+  @apply inline-flex shrink-0 select-none items-center gap-1 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[11px] font-bold leading-none;
+  color: rgb(var(--tier));
+  border-color: rgb(var(--tier) / 0.5);
+  background: rgb(var(--tier) / 0.12);
+  box-shadow: 0 0 8px rgb(var(--tier) / 0.45);
+}
+.ar-crown[data-size="lg"] { @apply px-2.5 py-1 text-[13px]; }
+.ar-name { @apply min-w-0 truncate; }
+.ar-name[data-tier] {
+  @apply font-bold;
+  color: rgb(var(--tier));
+  text-shadow: 0 0 8px rgb(var(--tier) / 0.35);
+}
+.ar-you {
+  @apply inline-flex shrink-0 items-center rounded-full border border-accent/40 bg-accent/15 px-2 py-px text-[10px] font-bold uppercase tracking-wide text-accent;
+}
+.ar-online {
+  @apply inline-block size-2 shrink-0 rounded-full bg-success;
+  box-shadow: 0 0 6px rgb(var(--success-rgb) / 0.7);
+}
+/* team colour comes from the data (style --team) */
+.ar-team {
+  color: var(--team);
+  @apply font-bold;
+}
+.ar-team-dot {
+  @apply inline-block size-2.5 shrink-0 rounded-full;
+  background: var(--team);
+  box-shadow: 0 0 8px var(--team);
+}
+.ar-team-chip {
+  @apply inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-caption font-semibold;
+  color: var(--team);
+  border-color: color-mix(in srgb, var(--team) 35%, transparent);
+  background: color-mix(in srgb, var(--team) 13%, transparent);
+}
+
+/* ── Result podium (2nd · 1st · 3rd, always one row) ───────────────────── */
+.ar-podium {
+  @apply grid grid-cols-3 items-end gap-2 tablet:gap-4 mx-auto w-full max-w-[760px] pt-2;
+}
+.ar-spot {
+  @apply flex min-w-0 flex-col items-center text-center;
+  animation: ar-rise .5s ease-out both;
+}
+.ar-spot[data-place="1"] { --tone: 250 204 21;  animation-delay: .1s; }
+.ar-spot[data-place="2"] { --tone: 203 213 225; animation-delay: .25s; }
+.ar-spot[data-place="3"] { --tone: 217 119 6;   animation-delay: .4s; }
+.ar-spot-trophy {
+  @apply block object-contain;
+  filter: drop-shadow(0 6px 18px rgb(var(--tone) / 0.35));
+}
+.ar-spot[data-place="1"] .ar-spot-trophy { @apply size-[96px] tablet:size-[150px] desktop:size-[180px]; animation: ar-float 4s ease-in-out infinite; }
+.ar-spot[data-place="2"] .ar-spot-trophy { @apply size-[80px] tablet:size-[124px] desktop:size-[150px]; }
+.ar-spot[data-place="3"] .ar-spot-trophy { @apply size-[68px] tablet:size-[106px] desktop:size-[128px]; }
+.ar-spot-name {
+  @apply mt-2 flex w-full min-w-0 flex-col items-center gap-1 text-small font-bold text-fg tablet:text-body;
+}
+.ar-spot-name > .ar-name,
+.ar-spot-name > .ar-team { @apply block max-w-full; }
+.ar-spot-sub { @apply text-caption font-medium text-fg-muted; }
+.ar-spot-score {
+  @apply mt-1 text-body font-extrabold tabular-nums tablet:text-subheading;
+  color: rgb(var(--tone));
+}
+/* the step each trophy stands on */
+.ar-spot-step {
+  @apply mt-2 flex w-full items-start justify-center rounded-t-lg border border-b-0 pt-1.5 text-subheading font-black tabular-nums;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.35);
+  background: linear-gradient(to bottom, rgb(var(--tone) / 0.22), rgb(var(--tone) / 0.03));
+}
+.ar-spot[data-place="1"] .ar-spot-step { @apply h-16 tablet:h-20; }
+.ar-spot[data-place="2"] .ar-spot-step { @apply h-11 tablet:h-14; }
+.ar-spot[data-place="3"] .ar-spot-step { @apply h-8 tablet:h-10; }
+.ar-podium-base {
+  @apply mx-auto -mt-5 h-px w-full max-w-[760px] bg-edge-strong;
+}
+
+/* ── Summary stats ─────────────────────────────────────────────────────── */
+.ar-stats {
+  @apply grid grid-cols-2 gap-2 tablet:grid-cols-4 tablet:gap-3;
+}
+.ar-stat {
+  @apply flex flex-col items-center gap-0.5 rounded-lg border border-edge bg-raised/60 px-2 py-2.5 text-center;
+}
+.ar-stat-label { @apply text-[11px] font-semibold uppercase tracking-wide text-fg-muted; }
+.ar-stat-value {
+  @apply text-heading font-extrabold tabular-nums;
+  color: rgb(var(--tone));
+}
+
+/* Coach assignment card */
+.ar-page .ui-card.ar-assign {
+  border-color: rgb(var(--tone) / 0.35);
+  background-image: linear-gradient(135deg, rgb(var(--tone) / 0.12), transparent 70%);
+}
+.ar-assign-title { @apply m-0 text-body font-bold; color: rgb(var(--tone)); }
+.ar-ok   { @apply text-body font-bold text-success; }
+.ar-err  { @apply text-small text-danger; }
+.ar-muted { @apply text-small text-fg-muted; }
+
+/* ── Tables ────────────────────────────────────────────────────────────── */
+.ar-page .ui-card.ar-table-card {
+  @apply overflow-x-auto p-0;
+}
+.ar-table-title {
+  @apply m-0 px-4 pt-4 pb-1 text-caption font-bold uppercase tracking-[0.08em] text-accent;
+}
+.ar-table {
+  @apply w-full border-collapse text-small;
+}
+.ar-table th {
+  @apply whitespace-nowrap bg-raised/50 px-3 py-3 text-center text-[11px] font-bold uppercase tracking-[0.08em] text-fg-subtle tablet:px-4;
+}
+.ar-table td {
+  @apply border-t border-edge px-3 py-3 text-center text-fg tabular-nums tablet:px-4;
+}
+.ar-table tbody tr { @apply transition-colors duration-150; }
+.ar-table tbody tr:hover { @apply bg-raised/40; }
+.ar-table tr[data-me="true"] { @apply bg-accent/10; }
+.ar-table tr[data-me="true"] td:first-child { box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)); }
+.ar-table .ar-left { @apply text-left; }
+.ar-table .ar-right { @apply text-right; }
+.ar-rank { @apply w-14 text-body font-bold; }
+.ar-player {
+  @apply flex min-w-0 items-center gap-2;
+}
+.ar-win   { @apply font-semibold text-success; }
+.ar-loss  { @apply font-semibold text-danger; }
+.ar-draw  { @apply font-semibold text-fg-muted; }
+.ar-score { @apply text-body font-extrabold text-accent; }
+/* Phones: Rank · Player · Rating · Score only */
+.ar-table .ar-extra { @apply max-tablet:hidden; }
+
+/* Rating at the end + change */
+.ar-rating { @apply flex items-baseline justify-center gap-1.5 whitespace-nowrap leading-snug; }
+.ar-rating-label { @apply text-[10px] font-semibold uppercase tracking-wide text-fg-subtle; }
+.ar-rating-value { @apply font-extrabold text-fg; }
+.ar-rating-change { @apply text-caption font-bold text-fg-subtle; }
+.ar-rating-change[data-dir="up"]   { @apply text-success; }
+.ar-rating-change[data-dir="down"] { @apply text-danger; }
+
+/* ── Chat ──────────────────────────────────────────────────────────────── */
+.ar-chat-list {
+  @apply flex max-h-[280px] min-h-[140px] flex-col gap-1.5 overflow-y-auto rounded-lg border border-edge bg-canvas/40 p-3;
+}
+.ar-chat-empty { @apply m-auto text-center text-small text-fg-subtle; }
+.ar-chat-msg { @apply text-small leading-snug break-words; }
+.ar-chat-who { @apply mr-1 font-bold text-accent; }
+.ar-chat-text { @apply text-fg; }
+.ar-chat-form { @apply flex gap-2; }
+.ar-chat-form .ui-input { @apply min-w-0 flex-1; }
+.ar-chat-login { @apply py-4 text-center text-small text-fg-muted; }
+.ar-chat-login a { @apply font-bold text-accent; }
+
+/* ── Lobby ─────────────────────────────────────────────────────────────── */
+.ar-lobby { @apply flex flex-col gap-5; }
+.ar-page .ui-btn.ar-back { @apply text-fg-muted hover:text-accent; }
+.ar-page .ui-btn.ar-withdraw { @apply text-danger hover:border-danger/50 hover:bg-danger/10; }
+.ar-page .ui-card.ar-hero {
+  @apply relative grid gap-5 overflow-hidden p-4 tablet:p-6 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start;
+  background-image: radial-gradient(ellipse at 100% 0%, rgb(var(--accent-rgb) / 0.12), transparent 60%);
+}
+.ar-hero-main { @apply flex min-w-0 flex-col gap-3; }
+.ar-hero-side { @apply flex flex-col gap-3; }
+.ar-tiles { @apply mt-1 grid grid-cols-2 gap-2 tablet:grid-cols-4 tablet:gap-3; }
+.ar-tile {
+  @apply flex min-w-0 flex-col gap-1 rounded-lg border px-3 py-2.5;
+  border-color: rgb(var(--tone) / 0.25);
+  background: rgb(var(--tone) / 0.07);
+}
+.ar-tile-label { @apply text-[11px] font-semibold uppercase tracking-wide text-fg-muted; }
+.ar-tile-value {
+  @apply truncate text-subheading font-extrabold tabular-nums;
+  color: rgb(var(--tone));
+}
+.ar-tile-sub { @apply text-caption text-fg-muted; }
+.ar-code { @apply font-mono tracking-[0.15em]; }
+.ar-desc {
+  @apply m-0 rounded-lg border-l-4 border-accent/50 bg-raised/40 px-4 py-3 text-small italic leading-relaxed text-fg-muted;
+}
+.ar-count {
+  @apply flex flex-col items-center gap-1 rounded-xl border px-4 py-4 text-center;
+  border-color: rgb(var(--tone) / 0.35);
+  background: linear-gradient(to bottom, rgb(var(--tone) / 0.16), rgb(var(--tone) / 0.04));
+}
+.ar-count-label { @apply text-caption font-bold uppercase tracking-[0.08em]; color: rgb(var(--tone)); }
+.ar-count-value {
+  @apply text-title font-black tabular-nums leading-none;
+  color: rgb(var(--tone));
+  text-shadow: 0 0 18px rgb(var(--tone) / 0.35);
+}
+.ar-count-sub { @apply text-small text-fg-muted; }
+.ar-action { @apply flex flex-col gap-2; }
+.ar-note {
+  @apply m-0 rounded-lg border px-3 py-2.5 text-center text-small font-semibold;
+  color: rgb(var(--tone));
+  border-color: rgb(var(--tone) / 0.3);
+  background: rgb(var(--tone) / 0.1);
+}
+.ar-grow { @apply min-w-0 flex-1; }
+
+/* Teams */
+.ar-teams { @apply grid grid-cols-2 gap-3 tablet:grid-cols-[repeat(auto-fill,minmax(160px,1fr))]; }
+.ar-teamcard {
+  @apply relative flex min-w-0 flex-col overflow-hidden rounded-xl border px-4 pt-4 pb-3;
+  border-color: color-mix(in srgb, var(--team) 35%, transparent);
+  background: color-mix(in srgb, var(--team) 7%, transparent);
+}
+.ar-teamcard::before { content: ''; @apply absolute inset-x-0 top-0 h-[3px]; background: var(--team); }
+.ar-teamcard[data-mine="true"] { box-shadow: 0 0 16px color-mix(in srgb, var(--team) 30%, transparent); }
+.ar-teamcard-head { @apply mb-2 flex min-w-0 items-center gap-2 text-body; }
+.ar-teamcard-count { @apply text-title font-black leading-none text-fg tabular-nums; }
+
+/* Players + chat */
+.ar-lobby-grid { @apply grid gap-5; }
+.ar-lobby-grid[data-chat="true"] { @apply desktop:grid-cols-[minmax(0,1fr)_380px] desktop:items-start; }
+.ar-page .ui-card.ar-players { @apply overflow-hidden p-0; }
+.ar-players-head { @apply flex items-center justify-between gap-3 border-b border-edge px-4 py-3.5 tablet:px-5; }
+.ar-players-title { @apply m-0 flex items-center gap-2 text-subheading font-extrabold text-fg; }
+.ar-count-pill { @apply rounded-full border border-accent/30 bg-accent/15 px-2.5 py-px text-small font-bold text-accent; }
+.ar-prow {
+  @apply grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-2.5 border-b border-edge px-3 py-2.5 transition-colors duration-150 tablet:px-5;
+  box-shadow: inset 3px 0 0 transparent;
+}
+.ar-prow[data-team="true"] { @apply grid-cols-[32px_minmax(0,1fr)_auto]; }
+.ar-prow:not(.ar-prow-head):hover { @apply bg-raised/40; }
+.ar-prow-head { @apply bg-raised/50 py-2 text-[11px] font-bold uppercase tracking-[0.09em] text-fg-subtle; }
+.ar-prow[style] { box-shadow: inset 3px 0 0 var(--team); }
+.ar-prow[data-tier] { background: rgb(var(--tier) / 0.07); box-shadow: inset 3px 0 0 rgb(var(--tier) / 0.6); }
+.ar-prow[data-me="true"] { @apply bg-accent/10; box-shadow: inset 3px 0 0 rgb(var(--accent-rgb)); }
+.ar-prank { @apply flex size-6 items-center justify-center justify-self-center text-small font-semibold text-fg-subtle tabular-nums; }
+.ar-prank[data-top] { @apply rounded-full border text-[11px] font-extrabold; }
+.ar-prank[data-top="1"] { @apply border-warning/50 bg-warning/20 text-warning; }
+.ar-prank[data-top="2"] { @apply border-zinc-300/40 bg-zinc-300/15 text-zinc-200; }
+.ar-prank[data-top="3"] { @apply border-amber-700/50 bg-amber-700/20 text-amber-500; }
+.ar-offline { @apply inline-block size-2 shrink-0 rounded-full border border-edge-strong; }
+.ar-crown-ico { @apply shrink-0 text-small; filter: drop-shadow(0 0 4px rgb(var(--tier))); }
+.ar-prow .ar-name { @apply text-body font-medium text-fg; }
+.ar-prow[data-me="true"] .ar-name:not([data-tier]) { @apply font-bold text-accent; }
+.ar-prating { @apply shrink-0 text-small font-bold text-fg tabular-nums; }
+.ar-prow[data-tier] .ar-prating { color: rgb(var(--tier)); }
+.ar-pager { @apply flex flex-wrap items-center justify-center gap-1 border-t border-edge px-4 py-3; }
+.ar-page-btn[data-active="true"] { @apply border-accent/40 bg-accent/15 font-extrabold text-accent; }
+
+.ar-lobby-chat { @apply flex h-[560px] min-h-0 flex-col; }
+.ar-lobby-chat > .tc { @apply flex-1; }
+
+/* Team picker */
+.ar-modal-backdrop {
+  @apply fixed inset-0 z-[9999] flex items-center justify-center bg-black/65 p-4;
+  backdrop-filter: blur(6px);
+}
+.ar-page .ui-card.ar-modal {
+  @apply relative flex max-h-[90vh] w-full max-w-[540px] flex-col gap-4 overflow-y-auto p-5 tablet:p-7;
+  animation: ar-rise .2s ease-out;
+}
+.ar-modal-x { @apply absolute top-3 right-3; }
+.ar-modal-head { @apply flex items-center gap-3 pr-10; }
+.ar-modal-ico { @apply text-2xl; }
+.ar-modal-title { @apply m-0 text-subheading font-extrabold text-fg; }
+.ar-teamopts { @apply grid grid-cols-2 gap-2.5 tablet:grid-cols-3; }
+.ar-teamopt {
+  @apply flex cursor-pointer select-none flex-col gap-2 rounded-lg border p-3 text-left transition-[border-color,box-shadow,background-color] duration-150 disabled:cursor-not-allowed disabled:opacity-40;
+  border-color: color-mix(in srgb, var(--team) 30%, transparent);
+  background: color-mix(in srgb, var(--team) 5%, transparent);
+}
+.ar-teamopt[data-selected="true"] {
+  border-color: var(--team);
+  background: color-mix(in srgb, var(--team) 14%, transparent);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--team) 30%, transparent);
+}
+.ar-teamopt-name { @apply flex min-w-0 items-center gap-2 text-small font-extrabold; color: var(--team); }
+.ar-teamopt-bar { @apply block h-1 overflow-hidden rounded-full bg-raised; }
+.ar-teamopt-bar > span { @apply block h-full rounded-full; width: var(--fill); background: var(--team); }
+.ar-teamopt[data-full="true"] .ar-teamopt-bar > span { @apply bg-danger; }
+.ar-teamopt-count { @apply text-caption text-fg-muted; }
+.ar-teamopt[data-full="true"] .ar-teamopt-count { @apply font-bold text-danger; }
+.ar-teamopt-pick {
+  @apply flex items-center gap-2 rounded-md border px-3 py-2 text-small text-fg-muted;
+  border-color: color-mix(in srgb, var(--team) 30%, transparent);
+  background: color-mix(in srgb, var(--team) 9%, transparent);
+}
+.ar-modal-actions { @apply flex gap-2.5; }
+
+/* Toasts */
+.ar-toasts { @apply pointer-events-none fixed top-4 left-1/2 z-[9998] flex w-[min(92vw,520px)] -translate-x-1/2 flex-col items-center gap-2; }
+.ar-toast {
+  @apply flex items-center gap-2 rounded-xl border px-4 py-3 text-small font-bold text-fg shadow-[0_8px_32px_rgb(0_0_0/0.45)] tablet:text-body;
+  border-color: rgb(var(--tone) / 0.5);
+  background: linear-gradient(135deg, rgb(var(--tone) / 0.3), rgb(var(--tone) / 0.12)), #18181b;
+  animation: ar-rise .3s ease-out;
+}
+.ar-toast b { color: rgb(var(--tone)); }
+
+/* ── Shared tournament chat (components/TournamentChat.jsx) ─────────────
+   Not scoped to .ar-page: the coach's live page uses it too. */
+.tc {
+  @apply flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-edge bg-canvas/40;
+}
+.tc-head {
+  @apply flex shrink-0 items-center gap-2 border-b border-edge bg-accent/10 px-4 py-3 text-body font-bold text-accent;
+}
+.tc-list {
+  @apply flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto p-3;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--accent-rgb) / 0.4) transparent;
+}
+.tc-empty { @apply m-auto px-4 py-8 text-center text-small italic text-fg-subtle; }
+.tc-msg {
+  @apply w-full min-w-0 rounded-md px-2 py-1.5 text-small leading-normal break-words text-fg-muted;
+  overflow-wrap: anywhere;
+}
+.tc-msg[data-me="true"] { @apply bg-accent/8; }
+.tc-who { @apply mr-1.5 font-semibold text-accent; }
+.tc-text { @apply text-fg; }
+.tc-form { @apply relative z-[2] shrink-0 border-t border-edge p-3; }
+.tc[data-compact="true"] .tc-form { @apply px-3 pt-2 pb-1.5; }
+.tc-row { @apply flex gap-2; }
+.tc-input { @apply min-w-0 flex-1; }
+.tc-count { @apply mt-1 text-right text-[11px] italic text-fg-subtle; }
+.tc-guest { @apply rounded-lg border border-accent/25 bg-accent/8 p-3 text-center text-small text-accent; }
+
+/* ── Phones + iPad portrait: details / chat as a bottom sheet ──────────── */
+.ar-details-row, .ar-sheet-head, .ar-sheet-backdrop, .ar-chat-fab { @apply hidden; }
+.ar-side {
+  @apply flex flex-col gap-4 desktop:sticky desktop:top-4;
+}
+@media (width < 64.0625rem) {
+  .ar-side { @apply hidden; }
+  .ar-side[data-panel] {
+    @apply fixed inset-x-0 bottom-0 z-[1001] flex max-h-[82vh] flex-col gap-3 overflow-y-auto rounded-t-2xl border-t border-edge-strong bg-canvas px-3 pt-3 shadow-[0_-12px_40px_rgb(0_0_0/0.45)];
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+    animation: ar-sheet-up .22s ease-out;
+  }
+  .ar-lobby-chat { @apply hidden; }
+  .ar-lobby-chat[data-open="true"] {
+    @apply fixed inset-x-0 bottom-0 z-[1001] flex h-[78vh] flex-col gap-2 rounded-t-2xl border-t border-edge-strong bg-canvas px-3 pt-3 shadow-[0_-12px_40px_rgb(0_0_0/0.45)];
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    animation: ar-sheet-up .22s ease-out;
+  }
+  .ar-lobby-chat[data-open="true"] .tc-head { @apply hidden; }
+  .ar-side[data-panel="details"] .ar-chat,
+  .ar-side[data-panel="chat"] .ar-details { @apply hidden; }
+  .ar-side[data-panel] .ar-card-title { @apply hidden; }
+  .ar-sheet-head { @apply flex items-center justify-between px-1 text-body font-extrabold text-fg; }
+  .ar-sheet-backdrop { @apply fixed inset-0 z-[1000] block cursor-pointer border-0 bg-black/55 p-0; }
+  .ar-details-row { @apply flex justify-center; }
+  .ar-chat-fab {
+    @apply fixed right-4 z-[999] flex size-14 cursor-pointer items-center justify-center rounded-full border border-accent/40 bg-accent text-2xl text-on-accent shadow-[0_8px_24px_rgb(0_0_0/0.45)] transition-transform duration-150 active:scale-95;
+    bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+  .ar-chat-fab-badge {
+    @apply absolute -top-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-extrabold text-white;
+  }
+}
+
+/* ── Confetti (when the tournament ends while you watch) ───────────────── */
+.ar-confetti { @apply pointer-events-none fixed inset-0 z-[1100] overflow-hidden; }
+.ar-confetti i {
+  @apply absolute -top-3 block h-3 w-2 rounded-[2px];
+  animation: ar-fall 4s linear infinite;
+}
+.ar-confetti i:nth-child(6n+1) { background: rgb(var(--accent-rgb)); }
+.ar-confetti i:nth-child(6n+2) { background: rgb(var(--success-rgb)); }
+.ar-confetti i:nth-child(6n+3) { background: rgb(var(--warning-rgb)); }
+.ar-confetti i:nth-child(6n+4) { background: #ec4899; }
+.ar-confetti i:nth-child(6n+5) { background: #a78bfa; }
+.ar-confetti i:nth-child(6n)   { background: #38bdf8; }
+.ar-confetti i:nth-child(1)  { left: 3%;  animation-delay: 0s;    animation-duration: 3.6s; }
+.ar-confetti i:nth-child(2)  { left: 9%;  animation-delay: 1.2s;  animation-duration: 4.4s; }
+.ar-confetti i:nth-child(3)  { left: 14%; animation-delay: .4s;   animation-duration: 3.9s; }
+.ar-confetti i:nth-child(4)  { left: 20%; animation-delay: 2.1s;  animation-duration: 4.8s; }
+.ar-confetti i:nth-child(5)  { left: 26%; animation-delay: .9s;   animation-duration: 3.3s; }
+.ar-confetti i:nth-child(6)  { left: 31%; animation-delay: 1.7s;  animation-duration: 4.1s; }
+.ar-confetti i:nth-child(7)  { left: 37%; animation-delay: .2s;   animation-duration: 4.6s; }
+.ar-confetti i:nth-child(8)  { left: 42%; animation-delay: 2.6s;  animation-duration: 3.7s; }
+.ar-confetti i:nth-child(9)  { left: 48%; animation-delay: 1s;    animation-duration: 4.3s; }
+.ar-confetti i:nth-child(10) { left: 53%; animation-delay: .6s;   animation-duration: 3.5s; }
+.ar-confetti i:nth-child(11) { left: 59%; animation-delay: 2.3s;  animation-duration: 4.9s; }
+.ar-confetti i:nth-child(12) { left: 64%; animation-delay: 1.4s;  animation-duration: 3.8s; }
+.ar-confetti i:nth-child(13) { left: 70%; animation-delay: .3s;   animation-duration: 4.2s; }
+.ar-confetti i:nth-child(14) { left: 75%; animation-delay: 1.9s;  animation-duration: 3.4s; }
+.ar-confetti i:nth-child(15) { left: 81%; animation-delay: .8s;   animation-duration: 4.7s; }
+.ar-confetti i:nth-child(16) { left: 86%; animation-delay: 2.8s;  animation-duration: 3.6s; }
+.ar-confetti i:nth-child(17) { left: 92%; animation-delay: 1.1s;  animation-duration: 4.5s; }
+.ar-confetti i:nth-child(18) { left: 97%; animation-delay: .5s;   animation-duration: 3.9s; }
+.ar-confetti i:nth-child(n+19) { animation-delay: 1.6s; }
+.ar-confetti i:nth-child(19) { left: 6%;  }
+.ar-confetti i:nth-child(20) { left: 17%; animation-delay: 3s; }
+.ar-confetti i:nth-child(21) { left: 28%; animation-delay: 2.4s; }
+.ar-confetti i:nth-child(22) { left: 39%; animation-delay: 3.3s; }
+.ar-confetti i:nth-child(23) { left: 50%; animation-delay: 2.9s; }
+.ar-confetti i:nth-child(24) { left: 61%; animation-delay: 3.5s; }
+.ar-confetti i:nth-child(25) { left: 72%; animation-delay: 2.2s; }
+.ar-confetti i:nth-child(26) { left: 83%; animation-delay: 3.1s; }
+.ar-confetti i:nth-child(27) { left: 94%; animation-delay: 2.7s; }
+
+/* ── Keyframes ─────────────────────────────────────────────────────────── */
+@keyframes ar-rise     { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ar-float    { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes ar-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes ar-fall     { 0% { transform: translateY(0) rotate(0); opacity: 1; } 100% { transform: translateY(105vh) rotate(720deg); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-page *, .ar-page *::before, .ar-page *::after { animation: none !important; transition: none !important; }
+  .ar-confetti { display: none; }
+}

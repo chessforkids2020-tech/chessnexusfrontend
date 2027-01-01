@@ -114,7 +114,7 @@ export default function ChessStudyPage() {
           the way — you turn scattered knowledge into real chess strength. It's a
           complete, beginner-friendly curriculum, free with no ads.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/study" className="mkt-btn mkt-btn-primary">
             {tr("Open Chess Study")}
           </Link>

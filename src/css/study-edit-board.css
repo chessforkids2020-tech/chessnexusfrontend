@@ -1,0 +1,68 @@
+/* css/study-edit-board.css — the study puzzle page's "Edit position" board
+ * (components/study/StudyEditBoard.jsx). Looks like the real board (theme
+ * colours come in as data); the floating pieces live in a portal on <body>.
+ *
+ *   peb-  position edit board
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Same frame as the real board: 2px wood border on desktop, none on touch. */
+.peb-board {
+  @apply relative box-border grid touch-none select-none grid-cols-8 grid-rows-8 overflow-hidden
+         desktop:rounded-lg desktop:border-2 desktop:border-solid desktop:border-[#8B4513];
+}
+.peb-board[data-tool="move"] {
+  @apply cursor-grab active:cursor-grabbing;
+}
+/* A chosen piece or the basket replaces the mouse cursor over the board. */
+@media (hover: hover) {
+  .peb-board[data-tool="piece"],
+  .peb-board[data-tool="erase"] {
+    @apply cursor-none;
+  }
+}
+.peb-sq {
+  @apply relative;
+}
+.peb-pc {
+  @apply pointer-events-none absolute inset-0 size-full select-none;
+}
+.peb-rank,
+.peb-file {
+  @apply pointer-events-none absolute font-bold leading-none;
+}
+.peb-rank {
+  @apply left-[4%] top-[3%];
+}
+.peb-file {
+  @apply bottom-[3%] right-[5%];
+}
+
+/* Floating layer (portal on <body>) */
+.peb-fly,
+.peb-drag,
+.peb-cursor {
+  @apply pointer-events-none fixed left-0 top-0 z-[10000] select-none will-change-transform;
+}
+.peb-drag {
+  @apply drop-shadow-[0_10px_14px_rgba(0,0,0,0.45)];
+}
+.peb-cursor {
+  @apply grid place-items-center;
+}
+.peb-cursor-pc {
+  @apply size-full drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)];
+}
+.peb-basket {
+  @apply leading-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.5)];
+}
+.peb-basket.is-bump {
+  @apply animate-[peb-bump_380ms_ease-out];
+}
+@keyframes peb-bump {
+  0%   { transform: scale(1) rotate(0deg); }
+  30%  { transform: scale(1.25) rotate(-12deg); }
+  60%  { transform: scale(0.92) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}

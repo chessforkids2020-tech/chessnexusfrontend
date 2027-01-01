@@ -1,0 +1,428 @@
+/* css/user-study.css — studies made by users.
+ *
+ *   pst-   public studies list   /public-studies            (pages/PublicStudiesPage.jsx)
+ *   usd-   a study's chapters    /public-studies/:id, /my-studies/:id   (pages/UserStudyDetailPage.jsx)
+ *   usp-   a chapter's positions …/chapter/:chapterId       (pages/UserStudyPuzzleView.jsx)
+ *
+ * The list and chapter pages also use css/study-learn.css (stl- / stc-);
+ * the positions page uses css/study-puzzle.css (spv-), so they look like
+ * the main Study pages. All built on the shared theme components
+ * (css/ui.css), so every theme and gaming skin applies.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Page top: tight, like Master Games / Study Duel ───────────────────── */
+.ui-page.stl-page.pst-page,
+.ui-page.stl-page.usd-page {
+  @apply min-h-dvh pt-2 pb-12 tablet:pt-2 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12;
+}
+.user-main-content.no-sidebar > .ui-page.pst-page,
+.user-main-content.no-sidebar > .ui-page.usd-page {
+  @apply desktop:mt-0;
+}
+.pst-wrap,
+.usd-wrap {
+  @apply max-w-[1100px];
+}
+
+
+/* ── Public studies list (pst-) ────────────────────────────────────────── */
+.pst-head {
+  @apply mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 desktop:mb-4;
+}
+.pst-count {
+  @apply text-small text-fg-subtle;
+}
+.pst-search {
+  @apply mb-4 flex w-full gap-2 sm:max-w-[440px];
+}
+.ui-input.pst-input {
+  @apply min-w-0 flex-1 rounded-xl;
+}
+.pst-meta {
+  @apply flex flex-wrap gap-1.5;
+}
+.pst-stat {
+  @apply rounded-lg bg-raised px-2 py-0.5 text-caption text-fg-muted;
+}
+.pst-stat b {
+  @apply font-bold text-fg;
+}
+.pst-by {
+  @apply mt-auto border-t border-edge pt-2.5 text-caption text-fg-subtle;
+}
+.pst-by b {
+  @apply font-bold text-fg-muted;
+}
+.pst-type {
+  @apply capitalize;
+}
+.pst-pages {
+  @apply mt-6 flex flex-wrap justify-center gap-1.5;
+}
+.pst-pages .ui-btn[aria-current="page"] {
+  @apply border-accent/50 bg-accent/15 text-accent;
+}
+
+
+/* ── A study's chapters (usd-) ─────────────────────────────────────────── */
+/* The page itself carries the study's tone (basics = success). */
+.ui-page.usd-page[data-tone="success"] { --tone: var(--success-rgb); }
+.ui-page.usd-page[data-tone="accent"]  { --tone: var(--accent-rgb); }
+.usd-head {
+  @apply mb-3 flex min-w-0 flex-wrap items-center gap-2;
+}
+.usd-name {
+  @apply flex min-w-0 flex-1 items-center gap-2;
+}
+.usd-page .ui-page-title.stl-title {
+  @apply bg-[linear-gradient(135deg,rgb(var(--tone)),rgb(var(--accent-rgb)))] bg-clip-text text-transparent;
+}
+.usd-rename {
+  @apply m-0 shrink-0 cursor-pointer rounded-lg border border-edge bg-transparent px-1.5 py-0.5 text-small
+         text-fg-subtle transition-colors hover:border-edge-strong hover:text-fg;
+}
+.usd-name-edit {
+  @apply flex min-w-0 flex-1 flex-wrap items-center gap-2;
+}
+.ui-input.usd-name-input {
+  @apply min-w-[180px] flex-1 rounded-xl text-subheading font-bold;
+}
+.usd-err {
+  @apply m-0 w-full text-caption font-semibold text-danger;
+}
+.usd-err.is-ok {
+  @apply text-success;
+}
+
+/* Type, author and the owner's actions */
+.usd-sub {
+  @apply mb-4 flex flex-wrap items-center gap-2;
+}
+.usd-type {
+  @apply rounded-full bg-[rgb(var(--tone)/0.15)] px-2.5 py-0.5 text-caption font-bold capitalize text-[rgb(var(--tone))];
+}
+.usd-by {
+  @apply text-small text-fg-subtle;
+}
+.usd-by b {
+  @apply font-bold text-fg-muted;
+}
+.usd-owner {
+  @apply ml-auto flex flex-wrap gap-1.5;
+}
+.usd-page .ui-btn.usd-public[aria-pressed="true"] {
+  @apply border-success/50 bg-success/12 text-success;
+}
+
+/* Chapters / positions counts */
+.usd-stats {
+  @apply mb-5 flex flex-wrap gap-3;
+}
+.usd-stat {
+  @apply flex min-w-[130px] items-center gap-3 rounded-2xl border border-[rgb(var(--tone)/0.25)]
+         bg-[linear-gradient(135deg,rgb(var(--tone)/0.12),transparent_70%)] px-4 py-3;
+}
+.usd-stat-icon {
+  @apply text-[26px] leading-none;
+}
+.usd-stat-v {
+  @apply block text-heading font-black leading-none tabular-nums text-[rgb(var(--tone))];
+}
+.usd-stat-l {
+  @apply block text-caption text-fg-subtle;
+}
+
+/* "Select a chapter" + import / add */
+.usd-bar {
+  @apply mb-3 flex flex-wrap items-center justify-between gap-2;
+}
+.usd-label {
+  @apply m-0 text-caption font-bold tracking-[0.08em] text-fg-subtle uppercase;
+}
+.usd-bar-btns {
+  @apply flex flex-wrap gap-1.5;
+}
+.usd-form {
+  @apply mb-4 flex flex-wrap items-center gap-2;
+}
+.ui-input.usd-form-input {
+  @apply min-w-[200px] flex-1 rounded-xl;
+}
+.usd-page .ui-card.usd-import {
+  @apply mb-4 flex flex-col gap-2 rounded-2xl p-4;
+}
+.usd-import-title {
+  @apply m-0 text-small font-extrabold text-fg;
+}
+.usd-import-hint {
+  @apply m-0 text-caption leading-relaxed text-fg-muted;
+}
+
+/* Chapter tiles: the stc- tile, plus a delete ✕ above the tile's link */
+.usd-del {
+  @apply relative z-[2] m-0 grid size-8 shrink-0 cursor-pointer place-items-center rounded-full border border-danger/30
+         bg-danger/10 text-small leading-none text-danger transition-colors hover:bg-danger/25;
+}
+.stc-desc.is-empty {
+  @apply italic text-fg-subtle;
+}
+
+/* Delete study? */
+.usd-scrim {
+  @apply fixed inset-0 z-[999] grid place-items-center bg-black/65 p-4 backdrop-blur-sm;
+}
+.usd-page .ui-card.usd-dialog {
+  @apply w-full max-w-[380px] rounded-3xl border-danger/35 p-6 text-center shadow-2xl;
+}
+.usd-dialog-icon {
+  @apply text-[30px] leading-none;
+}
+.usd-dialog-title {
+  @apply mt-2 mb-1 text-subheading font-extrabold text-fg;
+}
+.usd-dialog-text {
+  @apply m-0 mb-5 text-small text-fg-muted;
+}
+.usd-dialog-btns {
+  @apply flex justify-center gap-2;
+}
+
+
+/* ── A chapter's positions (usp-, on top of spv-) ──────────────────────── */
+/* The creator's 🗑 beside each position. */
+.usp-row {
+  @apply flex items-center gap-1;
+}
+.usp-row > .spv-pos {
+  @apply min-w-0 flex-1;
+}
+.usp-del {
+  @apply m-0 grid size-6 shrink-0 cursor-pointer place-items-center rounded-md border border-danger/30 bg-danger/10
+         text-[11px] text-danger transition-colors hover:bg-danger/25;
+}
+.spv-left .ui-btn.usp-create {
+  @apply mt-1 w-full;
+}
+.spv-left-in.usp-left-in {
+  @apply desktop:min-h-full;
+}
+.usp-left-list {
+  @apply min-h-0 flex-1;
+}
+
+/* "Saving…" + REC / PAUSED in the moves card's head */
+.usp-rec {
+  @apply flex min-w-0 items-center gap-2;
+}
+.usp-rec-status {
+  @apply truncate text-[10.5px] text-fg-subtle;
+}
+.usp-rec-status.is-error {
+  @apply text-danger;
+}
+.usp-rec-btn {
+  @apply m-0 flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-edge bg-raised/60 px-2 py-0.5
+         font-sans text-[10.5px] font-extrabold tracking-[0.05em] text-fg-subtle;
+}
+.usp-rec-btn[aria-pressed="true"] {
+  @apply border-danger/35 bg-danger/12 text-danger;
+}
+.usp-rec-dot {
+  @apply size-1.5 rounded-full bg-current;
+}
+.usp-rec-btn[aria-pressed="true"] .usp-rec-dot {
+  @apply animate-pulse;
+}
+.usp-foot-btns {
+  @apply flex gap-1.5;
+}
+.usp-foot-btn {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-transparent px-2 py-0.5 font-sans text-[11px] font-semibold
+         text-fg-subtle transition-colors hover:text-fg;
+}
+
+/* Written notes + the creator's comment box */
+.usp-note-hint {
+  @apply mt-2.5 text-caption leading-relaxed text-fg-subtle;
+}
+.usp-note-hint .ui-btn {
+  @apply mt-1.5;
+}
+.usp-comment {
+  @apply flex flex-col gap-2;
+}
+.usp-comment-label {
+  @apply text-caption text-fg-subtle;
+}
+.usp-comment-label b {
+  @apply font-bold text-fg-muted;
+}
+.ui-textarea.usp-comment-input {
+  @apply min-h-[80px] resize-y rounded-xl text-small;
+}
+.usp-comment-btns {
+  @apply flex gap-2;
+}
+.usp-comment-tip {
+  @apply m-0 text-caption leading-relaxed text-fg-subtle;
+}
+
+/* The vs-Stockfish line: you play · Stockfish plays */
+.usp-vs {
+  @apply text-center text-caption text-fg-subtle;
+}
+.usp-vs b {
+  @apply font-bold capitalize text-accent;
+}
+.usp-vs b.is-sf {
+  @apply text-danger;
+}
+
+/* No positions yet */
+.usp-empty {
+  @apply flex flex-col items-center gap-4;
+}
+.usp-empty-icon {
+  @apply text-[52px] leading-none;
+}
+
+/* ── Create a position (the creator's dialog) ──────────────────────────── */
+.usp-scrim {
+  @apply fixed inset-0 z-[5000] flex items-start justify-center overflow-y-auto bg-black/65 p-2 backdrop-blur-sm
+         desktop:p-6;
+}
+.spv-page .ui-card.usp-modal {
+  @apply m-auto w-full max-w-[980px] rounded-3xl shadow-2xl;
+}
+.usp-modal-head {
+  @apply flex items-center justify-between gap-3 border-b border-edge px-5 py-4;
+}
+.usp-modal-title {
+  @apply m-0 text-subheading font-extrabold text-accent;
+}
+.usp-modal-body {
+  @apply flex flex-col gap-6 p-5 desktop:flex-row;
+}
+.usp-modal-board {
+  @apply flex shrink-0 flex-col items-center gap-2.5;
+}
+.usp-modal-quick {
+  @apply grid w-full grid-cols-3 gap-1.5;
+}
+.usp-modal-side {
+  @apply flex min-w-0 flex-1 flex-col gap-5;
+}
+.usp-modal-form {
+  @apply flex flex-col gap-2.5;
+}
+.usp-modal-label {
+  @apply border-b border-edge pb-2 text-caption font-bold tracking-[0.08em] text-fg-subtle uppercase;
+}
+.ui-input.usp-mono {
+  @apply font-mono;
+}
+.usp-modal-foot {
+  @apply flex flex-wrap items-center justify-between gap-3 border-t border-edge px-5 py-4;
+}
+.usp-modal-errs {
+  @apply flex flex-col gap-1 text-small font-semibold text-danger;
+}
+.usp-modal-btns {
+  @apply ml-auto flex gap-2;
+}
+
+/* Studying an edited position (not saved) — above the moves card */
+.usp-off {
+  @apply m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-warning/35 bg-warning/10 px-3 py-2
+         text-caption font-semibold text-warning;
+}
+.usp-off-btn {
+  @apply m-0 cursor-pointer border-0 bg-transparent p-0 font-sans text-caption font-bold text-fg underline underline-offset-2
+         hover:text-accent;
+}
+
+
+/* ── My studies (mys-, on top of stl- / pst-) ──────────────────────────── */
+.mys-head {
+  @apply items-start;
+}
+.mys-title {
+  @apply min-w-0 flex-1;
+}
+.mys-sub {
+  @apply m-0 text-small text-fg-subtle;
+}
+.mys-actions {
+  @apply flex flex-wrap gap-1.5 max-tablet:w-full;
+}
+.mys-tabs {
+  @apply mb-4 flex flex-wrap items-center justify-between gap-2;
+}
+.mys-tab-group {
+  @apply flex flex-wrap gap-1.5;
+}
+.mys-tab {
+  @apply m-0 cursor-pointer rounded-full border border-edge bg-transparent px-3.5 py-1.5 font-sans text-small font-semibold
+         text-fg-subtle transition-colors hover:border-edge-strong hover:text-fg;
+}
+.mys-page .mys-tab[aria-pressed="true"] {
+  @apply border-accent/50 bg-accent/15 text-accent;
+}
+.mys-tab.is-small {
+  @apply px-2.5 py-0.5 text-caption;
+}
+.ui-alert.mys-err {
+  @apply mb-4;
+}
+.mys-name {
+  @apply line-clamp-2;
+}
+.mys-vis {
+  @apply rounded-lg bg-raised px-2 py-0.5 text-caption font-semibold text-fg-muted;
+}
+.mys-vis[data-public="true"] {
+  @apply bg-success/12 text-success;
+}
+
+/* Nothing here yet */
+.mys-page .ui-card.mys-empty {
+  @apply flex flex-col items-center gap-2 rounded-3xl px-6 py-14 text-center;
+}
+.mys-empty-text {
+  @apply m-0 max-w-[460px] text-small text-fg-muted;
+}
+.mys-empty-btns {
+  @apply mt-3 flex flex-wrap justify-center gap-2;
+}
+
+/* New study / Import pop-ups */
+.mys-page .ui-card.mys-dialog {
+  @apply flex w-full max-w-[460px] flex-col gap-3 rounded-3xl p-5 shadow-2xl tablet:p-6;
+}
+.mys-dialog-title {
+  @apply m-0 text-subheading font-extrabold text-accent;
+}
+.mys-dialog-text {
+  @apply m-0 text-small leading-relaxed text-fg-muted;
+}
+.mys-vis-pick {
+  @apply grid grid-cols-2 gap-2;
+}
+.mys-pick {
+  @apply m-0 flex cursor-pointer flex-col items-center gap-0.5 rounded-xl border border-edge bg-transparent px-2 py-2
+         font-sans text-small font-semibold text-fg-subtle transition-colors hover:text-fg;
+}
+.mys-dialog .mys-pick[aria-pressed="true"] {
+  @apply border-2 border-accent bg-accent/20 font-bold text-accent shadow-[0_0_16px_-4px_rgb(var(--accent-rgb)/0.7)];
+}
+.mys-pick-hint {
+  @apply text-[11px] font-normal opacity-80;
+}
+.mys-cat {
+  @apply flex flex-wrap items-center gap-1.5 text-caption text-fg-subtle;
+}
+.mys-dialog-btns {
+  @apply flex gap-2 [&>.ui-btn-primary]:flex-1;
+}

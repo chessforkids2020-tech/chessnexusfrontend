@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../api';
 import Chessboard from '../components/Chessboard';
 import FenCopyBar from '../components/FenCopyBar';
+import StudyEditBoard from '../components/study/StudyEditBoard';
+import { useBoardEditor, pieceCode } from '../components/study/useBoardEditor';
+import { usePieceTheme } from '../contexts/PieceThemeContext';
 import { Chess } from 'chess.js';
-import { motion } from 'framer-motion';
 import { useAuth } from '../contexts/AuthContext';
 import EditableBoard from '../components/PositionEditor/EditableBoard';
 import PieceSelector from '../components/PositionEditor/PieceSelector';
@@ -15,6 +17,8 @@ import useSquareEvals from '../hooks/useSquareEvals';
 import StudyMovesCard from '../components/StudyMovesCard';
 import SolutionText from '../components/SolutionText';
 import { parseSolutionTree, formatSolutionTree } from '../utils/solutionLine';
+import '../css/study-puzzle.css';
+import '../css/user-study.css';
 import { t as tr } from '../i18n/LanguageContext';
 
 // `tree` with a node that playMove just created (its state update hasn't landed yet).
@@ -28,56 +32,47 @@ const withNode = (tree, node) => {
 };
 
 // ── Full-screen board layout budget ────────────────────────────────────────
-// These pages render OUTSIDE UserLayout (see App.jsx), so there is no sidebar
-// to subtract — the whole viewport belongs to the study. The board is sized by
-// arithmetic over these numbers rather than by measuring the DOM, so it is
-// correct on the very first paint with no resize flash.
-const SHELL_W = 0;             // no persistent sidebar on this route
-const PAGE_PAD_X = 16;         // st.page horizontal padding, per side
-const PAGE_PAD_TOP = 8;        // st.page padding-top
-const PAGE_PAD_BOTTOM = 8;     // st.page padding-bottom
-// Lichess-style desktop layout: the board is bare (coordinates inside it) and
-// its column is exactly the board's width; the two side panels share whatever
-// width is left (between their min and max), so the gaps are even and all three
-// columns start and end on the same line.
-const LEFT_MIN = 200;          // positions list column
-const LEFT_MAX = 340;
-const RIGHT_MIN = 320;         // engine / moves column
-const RIGHT_MAX = 480;
-const COL_GAP = 16;            // gap between the three columns
+// This route renders OUTSIDE UserLayout (see App.jsx), so the whole viewport
+// belongs to the study. Same layout as the main Study positions page
+// (css/study-puzzle.css spv-): positions | board | moves. The board is sized
+// by arithmetic over these numbers (keep them in step with that CSS), so it
+// is right on the first paint with no resize flash.
+const PAGE_PAD_X = 16;         // spv-page desktop:px-4
+const PAGE_PAD_Y = 4;          // spv-page desktop:py-1
+const LEFT_W = 200;            // positions column minimum (grows to 320)
+const RIGHT_W = 300;           // moves column minimum (grows to 600)
+const COL_GAP = 12;            // spv-main gap-3
+const BELOW_BOARD = 40;        // the tool row under the board (spv-center gap 6 + spv-bar 34)
 
-// Shared look for the inline "annotate this position" editor (creator only).
-const metaInputStyle = {
-  width: '100%',
-  boxSizing: 'border-box',
-  background: 'var(--color-black-a35)',
-  border: '1px solid var(--color-white-a13)',
-  borderRadius: 'var(--radius-md)',
-  color: 'var(--color-text)',
-  padding: '10px 12px',
-  fontSize: 13,
-  lineHeight: 1.6,
-  outline: 'none',
-  resize: 'vertical',
-  fontFamily: 'inherit',
+const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
+const START_POS = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const EDIT_PIECES = ['K', 'Q', 'R', 'B', 'N', 'P', 'k', 'q', 'r', 'b', 'n', 'p'];
+// Load a FEN without chess.js's checks — the position is mid-edit.
+const looseChess = (fen) => {
+  try { return new Chess(fen, { skipValidation: true }); } catch { return null; }
 };
-
-const metaBtnStyle = (primary, busy) => ({
-  padding: '8px 16px',
-  borderRadius: 'var(--radius-md)',
-  fontSize: 13,
-  fontWeight: 600,
-  cursor: busy ? 'default' : 'pointer',
-  opacity: busy ? 0.6 : 1,
-  border: primary ? 'none' : '1px solid var(--color-white-a13)',
-  background: primary ? 'linear-gradient(135deg,var(--color-accent-2),#047857)' : 'var(--color-white-a07)',
-  color: primary ? 'var(--color-text)' : 'var(--color-text-muted)',
-});
+// A playable copy of an edited position, or an error to show. Castling /
+// en-passant rights that no longer fit the pieces are dropped rather than
+// rejecting the whole position.
+const playableFen = (fen) => {
+  const kings = { K: 0, k: 0 };
+  for (const ch of fen.split(' ')[0]) if (ch in kings) kings[ch] += 1;
+  if (kings.K !== 1) return { error: 'White needs exactly one king' };
+  if (kings.k !== 1) return { error: 'Black needs exactly one king' };
+  const tries = [fen, fen.split(' ').map((f, i) => (i === 2 || i === 3 ? '-' : f)).join(' ')];
+  for (const f of tries) {
+    try { return { fen: new Chess(f).fen() }; } catch { /* try the next */ }
+  }
+  return { error: 'This position is not legal (is the side not to move in check?)' };
+};
 
 const UserStudyPuzzleView = () => {
   const { id, chapterId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { user: authUser } = useAuth();
+  // The same page serves /my-studies/… and /public-studies/…: go back to the right one.
+  const basePath = location.pathname.startsWith('/my-studies') ? '/my-studies' : '/public-studies';
 
   const [puzzles, setPuzzles] = useState([]);
   const [currentPuzzleIndex, setCurrentPuzzleIndex] = useState(0);
@@ -106,7 +101,6 @@ const UserStudyPuzzleView = () => {
 
   const [studyName, setStudyName] = useState('');
   const [chapterName, setChapterName] = useState('');
-  const [studyType, setStudyType] = useState('basics');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -185,13 +179,6 @@ const UserStudyPuzzleView = () => {
   const anSearchingRef = useRef(false);
   const anPendingFenRef = useRef(null);
 
-  const typeColors = {
-    basics:     { color: 'var(--color-success)', gradient: 'linear-gradient(135deg,var(--color-accent-2),var(--color-accent))', accentColor: 'var(--color-success-a12)', bgColor: 'var(--color-success-a20)' },
-    positional: { color: '#6366f1', gradient: 'linear-gradient(135deg,#6366f1,var(--color-accent-2))', accentColor: 'rgba(99,102,241,0.15)',  bgColor: 'rgba(99,102,241,0.2)'  },
-  };
-
-  const currentColor = typeColors[studyType] || typeColors.basics;
-
   /* ── responsive ─────────────────────────────── */
   useEffect(() => {
     const check = () => setIsMobile(window.innerWidth <= 1024);
@@ -203,31 +190,19 @@ const UserStudyPuzzleView = () => {
   useEffect(() => {
     const update = () => {
       const w = window.innerWidth;
-      // Phones/tablets (<=1024px): edge to edge, the way the board's own touch
-      // layout and the Friend room do it. Chessboard caps the height itself.
-      if (w <= 1024)      setBoardWidth(Math.floor(w));
+      const h = window.innerHeight;
+      // Phones & tablets: one column, the board as wide as the page (12px
+      // padding each side), but never taller than the screen under the top bar.
+      if (w <= 1024) setBoardWidth(Math.max(260, Math.min(720, w - 24, h - 90)));
       else {
-        // FULL-SCREEN BOARD (chess.com style).
-        //
-        // The page no longer scrolls: it is exactly one viewport tall, so the
-        // board should take every pixel of height the layout is not already
-        // using. Previously the board was capped at 900 and sized from a `top`
-        // measured on a scrolling page, which left a wide empty band under the
-        // board on tall screens and a small board on short ones.
-        //
-        // Width budget: the shell sidebar + page gutters + the two side panels.
-        // No 1600px container cap any more — on a wide monitor that cap was
-        // throwing away centre width for nothing.
-        const centre = w - SHELL_W - PAGE_PAD_X * 2 - LEFT_MIN - RIGHT_MIN - COL_GAP * 2;
-        // Height budget: the full viewport height minus the page's own vertical
-        // padding. The board is bare with its coordinates inside, so the board
-        // IS the column — nothing above or below it takes height.
-        const byHeight = window.innerHeight - PAGE_PAD_TOP - PAGE_PAD_BOTTOM;
+        // Desktop: the full height, minus the tool row under the board and
+        // what the two side columns need — so board + tools fit one screen.
+        const centre = w - PAGE_PAD_X * 2 - LEFT_W - RIGHT_W - COL_GAP * 2;
+        const byHeight = h - PAGE_PAD_Y * 2 - BELOW_BOARD;
         setBoardWidth(Math.max(360, Math.floor(Math.min(centre, byHeight))));
       }
     };
     update();
-    // Recomputed on resize.
     window.addEventListener('resize', update);
     window.addEventListener('orientationchange', update);
     return () => {
@@ -247,7 +222,6 @@ const UserStudyPuzzleView = () => {
         // Set before loadPuzzle below, which needs it to preload the solution.
         const uid = authUser?.id || authUser?._id;
         creatorRef.current = !!uid && !!study.userId && String(study.userId) === String(uid);
-        setStudyType(study.studyType || 'basics');
         const chapter = study.chapters.find(c => c._id?.toString() === chapterId?.toString());
         if (!chapter) { setError(tr('Chapter not found')); setLoading(false); return; }
         setChapterName(chapter.name);
@@ -304,6 +278,8 @@ const UserStudyPuzzleView = () => {
   const loadPuzzle = (puzzle) => {
     flushRecSave();
     setRecStatus('');
+    setEditing(false);
+    setOffPosition(false);
     // Reset SF when switching puzzle
     if (sfModeRef.current) {
       if (sfWorkerRef.current) { sfWorkerRef.current.terminate(); sfWorkerRef.current = null; }
@@ -335,7 +311,7 @@ const UserStudyPuzzleView = () => {
     // Auto-record — creator only, and never while playing Stockfish. Replaying
     // saved moves changes nothing; a new move is saved together with the line
     // leading to it.
-    if (node && creatorRef.current && recOn && recordable && !sfModeRef.current
+    if (node && creatorRef.current && recOn && recordable && !sfModeRef.current && !offPositionRef.current
         && !recordedRef.current.has(node.id)) {
       const t = withNode(before, node);
       for (let n = node; n; n = t.nodes[n.parentId]) recordedRef.current.add(n.id);
@@ -371,6 +347,51 @@ const UserStudyPuzzleView = () => {
     if (puzzles[currentPuzzleIndex]) {
       loadPuzzle(puzzles[currentPuzzleIndex]);
     }
+  };
+
+  // ── Edit position, right here ─────────────────────────────────────────────
+  // The board becomes editable and the right card shows the piece tools; "Study
+  // this position" loads the result as a fresh line to analyse. It is only on
+  // this screen: nothing is saved, not even for the study's creator (whose
+  // auto-save stays off until ↺ Reset or another position is picked).
+  const [editing, setEditing] = useState(false);
+  const [editChess, setEditChess] = useState(null);
+  const [editErr, setEditErr] = useState('');
+  const [offPosition, setOffPositionState] = useState(false);
+  const offPositionRef = useRef(false);
+  const setOffPosition = (v) => { offPositionRef.current = v; setOffPositionState(v); };
+  const setEditFen = (fen) => { const c = looseChess(fen); if (c) { setEditChess(c); setEditErr(''); } };
+  const editor = useBoardEditor({
+    fen: editing && editChess ? editChess.fen() : '',
+    onFenChange: setEditFen,
+    orientation: boardOrientation,
+  });
+  const { getPieceSrc } = usePieceTheme();
+  const editFields = editChess ? editChess.fen().split(' ') : [];
+  const setEditField = (i, v) => {
+    const f = [...editFields]; f[i] = v; setEditFen(f.join(' '));
+  };
+  const toggleCastle = (flag) => {
+    const cur = (editFields[2] || '-').replace('-', '');
+    const next = cur.includes(flag) ? cur.replace(flag, '') : cur + flag;
+    setEditField(2, ['K', 'Q', 'k', 'q'].filter(x => next.includes(x)).join('') || '-');
+  };
+  const startEdit = () => {
+    if (sfModeRef.current) stopSfWorker();
+    setCommentFor(null);
+    setEditChess(looseChess(currentNode.fen));
+    editor.setTool(undefined);
+    setEditErr('');
+    setEditing(true);
+  };
+  const studyEdited = () => {
+    const res = playableFen(editChess.fen());
+    if (res.error) { setEditErr(tr(res.error)); return; }
+    flushRecSave();
+    setOffPosition(true);
+    analysis.load(res.fen, null);
+    setBoardOrientation(res.fen.split(' ')[1] === 'b' ? 'black' : 'white');
+    setEditing(false);
   };
 
   // Highlight the move that produced the current position — taken straight from
@@ -409,7 +430,6 @@ const UserStudyPuzzleView = () => {
       w.onerror = () => { sfModeRef.current = false; sfReadyRef.current = false; setSfMode(false); setSfReady(false); };
       w.postMessage('uci');
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardOrientation]);
 
   useEffect(() => {
@@ -597,7 +617,7 @@ const UserStudyPuzzleView = () => {
     try {
       const c = new Chess(newFen, { skipValidation: true });
       setEditorChess(c);
-    } catch (e) { /* ignore invalid FEN */ }
+    } catch { /* ignore invalid FEN */ }
   };
 
   const handleCreatePosition = async () => {
@@ -711,102 +731,38 @@ const UserStudyPuzzleView = () => {
     saveTree(t);
   };
 
-  /* ── styles (identical structure to StudyPuzzleView) ── */
-  const st = {
-    // FULL-SCREEN: the page is exactly one viewport tall and never scrolls.
-    // Each column scrolls inside itself instead, so the board can own the
-    // full height without the controls below it pushing the page taller.
-    page: { fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif", background: 'var(--color-bg)', height: isMobile ? 'auto' : '100dvh', minHeight: isMobile ? '100vh' : 0, padding: isMobile ? '8px 0 20px 0' : `${PAGE_PAD_TOP}px ${PAGE_PAD_X}px ${PAGE_PAD_BOTTOM}px ${PAGE_PAD_X}px`, position: 'relative', overflow: 'hidden', boxSizing: 'border-box', display: 'flex', flexDirection: 'column' },
-    bg: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: `radial-gradient(circle at 30% 20%, ${currentColor.bgColor} 0%, transparent 50%), radial-gradient(circle at 70% 60%, rgba(99,102,241,0.08) 0%, transparent 50%)`, pointerEvents: 'none', zIndex: 0 },
-    grid: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundImage: `linear-gradient(${currentColor.accentColor} 1px, transparent 1px), linear-gradient(90deg, ${currentColor.accentColor} 1px, transparent 1px)`, backgroundSize: '50px 50px', pointerEvents: 'none', zIndex: 0, opacity: 0.5 },
-    // No 1600px cap on desktop: on a wide monitor that cap threw away centre
-    // width and shrank the board for nothing.
-    // Desktop: the row is exactly board-tall; centred vertically for the rare
-    // width-limited screen where the board is shorter than the viewport.
-    container: { maxWidth: isMobile ? '1600px' : 'none', width: '100%', margin: '0 auto', position: 'relative', zIndex: 1, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', justifyContent: isMobile ? 'flex-start' : 'center' },
-    // The header holds only absolutely-positioned buttons, so its height is
-    // whatever the tallest one is (~45px). Pinning it keeps the row from
-    // reserving more than the button needs — the board is height-limited here,
-    // so every pixel above it comes straight off the board.
-    // On desktop the header collapses to nothing: its only desktop control
-    // (Back to Chapters) moves into the left column, so no horizontal band sits
-    // above the board stealing height from it. On mobile it still holds the
-    // list toggle, so it keeps its row there.
-    // Phone: one compact row [Back to Chapters] [Positions n/N]. The old
-    // absolutely-positioned 12/24px-padded buttons overlapped each other on a
-    // 390px screen and sat under the floating menu button. Left padding clears
-    // that button, like the page headers do.
-    header: { marginBottom: isMobile ? 8 : 0, display: isMobile ? 'flex' : 'none', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: isMobile ? '0 10px 0 var(--menu-btn-clearance, 52px)' : 0 },
-    backButton: { position: 'static', width: isMobile ? 'auto' : '100%', justifyContent: isMobile ? 'flex-start' : 'center', marginBottom: isMobile ? 0 : 12, flexShrink: 0, whiteSpace: 'nowrap', padding: isMobile ? '9px 12px' : '9px 14px', background: 'var(--color-surface)', backdropFilter: 'blur(20px)', color: 'var(--color-text)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-xl)', cursor: 'pointer', fontSize: 14, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8, zIndex: 2 },
-    toggleButton: { position: 'static', flexShrink: 0, whiteSpace: 'nowrap', padding: '9px 12px', background: 'var(--color-surface)', backdropFilter: 'blur(20px)', color: 'var(--color-text)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-xl)', cursor: 'pointer', fontSize: 14, fontWeight: 600, display: isMobile ? 'flex' : 'none', alignItems: 'center', gap: 8, zIndex: 2 },
-    mainContent: isMobile
-      ? { display: 'flex', flexDirection: 'column', gap: 0, padding: '0 10px', boxSizing: 'border-box', minHeight: 600, flex: 1, alignItems: 'stretch' }
-      : { display: 'flex', flexDirection: 'row', gap: COL_GAP, boxSizing: 'border-box', flex: 'none', height: boardWidth, alignItems: 'stretch', justifyContent: 'center' },
-    leftPanel: { flex: isMobile ? 'none' : `1 1 ${LEFT_MIN}px`, minWidth: isMobile ? 0 : LEFT_MIN, maxWidth: isMobile ? 'none' : LEFT_MAX, display: isMobile && !showPuzzleList ? 'none' : 'flex', flexDirection: 'column', background: 'var(--color-surface)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-2xl)', backdropFilter: 'blur(20px)', padding: isMobile ? 16 : 12, overflowY: 'auto', maxHeight: isMobile ? '70dvh' : 'none', height: isMobile ? 'auto' : '100%', minHeight: 0, boxSizing: 'border-box', position: isMobile ? 'fixed' : 'static', top: isMobile ? 64 : 'auto', left: isMobile ? 10 : 'auto', right: isMobile ? 10 : 'auto', zIndex: isMobile ? 1000 : 'auto', boxShadow: isMobile ? '0 20px 60px var(--color-black-a50)' : 'none' },
-    tableHeaderRow: { borderBottom: `2px solid ${currentColor.color}40` },
-    tableHeader: { padding: '5px 8px', textAlign: 'center', fontSize: 12, fontWeight: 700, color: currentColor.color, letterSpacing: '0.5px', textTransform: 'uppercase' },
-    tableRow: { borderBottom: '1px solid var(--color-white-a04)', cursor: 'pointer', transition: 'all 0.3s' },
-    tableRowActive: { background: currentColor.accentColor, boxShadow: `0 4px 12px ${currentColor.accentColor}` },
-    tableCell: { padding: '5px 8px', textAlign: 'center', fontSize: 13, fontWeight: 600, color: 'var(--color-text-muted)' },
-    tableCellName: { padding: '5px 8px', textAlign: 'left', fontSize: 13, fontWeight: 600, color: 'var(--color-text)' },
-    // Desktop: exactly the board's width — no empty margin either side of it.
-    centerPanel: { flex: isMobile ? 'none' : `0 0 ${boardWidth}px`, width: isMobile ? '100%' : boardWidth, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start', padding: 0, order: isMobile ? -1 : 0, minWidth: 0, minHeight: 0, overflow: 'visible' },
-    // Bare board on both: no card around it (lichess style). Phone: edge to
-    // edge (.board-fullbleed); desktop: coordinates sit inside the squares.
-    chessboardContainer: isMobile
-      ? { marginBottom: 10, flexShrink: 0, padding: 0 }
-      : { marginBottom: 0, flexShrink: 0, padding: 0 },
-    controlButtons: { display: 'flex', gap: isMobile ? 8 : 6, marginTop: isMobile ? 4 : 0, marginBottom: isMobile ? 14 : 0, flexWrap: 'wrap', justifyContent: isMobile ? 'center' : 'flex-start', flexShrink: 0 },
-    rowBtn: { padding: isMobile ? '6px 14px' : '5px 10px', fontSize: isMobile ? 13 : 12, border: '1px solid var(--color-white-a10)', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontWeight: 700, background: 'var(--color-white-a04)', color: 'var(--color-text-muted)', whiteSpace: 'nowrap', transition: 'background 0.2s' },
-    btn: { padding: '12px 24px', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', cursor: 'pointer', fontSize: 15, fontWeight: 600, transition: 'all 0.3s', background: 'var(--color-surface)', backdropFilter: 'blur(10px)', color: 'var(--color-text)', display: 'flex', alignItems: 'center', gap: 8 },
-    navBtn: { borderColor: currentColor.color + '40', color: currentColor.color },
-    navBtnDisabled: { background: 'rgba(23,23,23,0.8)', borderColor: 'var(--color-white-a04)', color: 'var(--color-text-faint)', cursor: 'not-allowed' },
-    resetBtn: { borderColor: 'var(--color-text-muted)', color: 'var(--color-text-muted)' },
-    solBtn: { background: currentColor.accentColor, borderColor: currentColor.color + '60', color: 'var(--color-text)' },
-    // Desktop: a flex column, so the moves card (fill) takes all the height the
-    // engine row and notes leave, with its nav bar at the bottom.
-    rightPanel: { flex: isMobile ? 'none' : `1.2 1 ${RIGHT_MIN}px`, minWidth: isMobile ? 0 : RIGHT_MIN, maxWidth: isMobile ? 'none' : RIGHT_MAX, width: isMobile ? '100%' : 'auto', display: isMobile ? 'block' : 'flex', flexDirection: 'column', background: 'var(--color-surface)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-2xl)', backdropFilter: 'blur(20px)', padding: isMobile ? 24 : 14, overflowY: 'auto', maxHeight: 'none', height: isMobile ? 'auto' : '100%', minHeight: 0, boxSizing: 'border-box', order: isMobile ? 1 : 0 },
-    turnIndicator: { display: 'flex', alignItems: 'center', gap: 12, padding: 16, background: 'var(--color-black-a35)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', marginBottom: 20 },
-    movesContainer: { background: 'var(--color-black-a35)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', padding: 20, marginBottom: 20, minHeight: 180 },
-    sectionTitle: { fontSize: 16, fontWeight: 700, color: currentColor.color, marginBottom: 16, letterSpacing: '-0.5px' },
-    movesList: { fontFamily: 'monospace', fontSize: 15, lineHeight: '1.8', color: 'var(--color-text)' },
-    moveRow: { marginBottom: 8, display: 'flex', gap: 12, alignItems: 'center' },
-    solutionContainer: { background: 'var(--color-black-a35)', border: `1px solid ${currentColor.color}40`, borderRadius: 'var(--radius-lg)', padding: 20, marginBottom: 20 },
-    solutionText: { fontFamily: 'monospace', fontSize: 15, lineHeight: '1.8', color: currentColor.color, fontWeight: 600, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
-    descContainer: { background: 'var(--color-black-a35)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', padding: 20 },
-    // pre-wrap: an imported Lichess chapter puts one note per LINE ("Nf3: …"),
-    // and without this they collapse into a single run-on paragraph.
-    descText: { fontSize: 15, lineHeight: 1.6, color: 'var(--color-text-muted)', whiteSpace: 'pre-wrap' },
-    mobileOverlay: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'var(--color-black-a65)', zIndex: 999, display: isMobile && showPuzzleList ? 'block' : 'none' },
-    loading: { textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 18, padding: 60, fontStyle: 'italic', background: 'var(--color-surface)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-2xl)', backdropFilter: 'blur(20px)' },
-    error: { textAlign: 'center', color: 'var(--color-danger)', fontSize: 18, padding: 60, fontWeight: 500, background: 'var(--color-surface)', border: '1px solid var(--color-danger-a20)', borderRadius: 'var(--radius-2xl)', backdropFilter: 'blur(20px)' },
-  };
-
   if (loading) return (
-    <div style={st.page}><div style={st.bg}/><div style={st.grid}/>
-      <div style={st.container}><div style={st.loading}>{tr("Loading puzzles...")}</div></div>
+    <div className="ui-theme spv-page usp-page">
+      <div className="spv-state" role="status"><span className="ui-spinner" /> {tr("Loading positions...")}</div>
     </div>
   );
 
-  /* ── computed (after styles so st is available) ── */
+  /* ── computed ── */
   const currentUserId = authUser?.id || authUser?._id;
   const isCreator = !!currentUserId && !!studyOwnerId && String(studyOwnerId) === String(currentUserId);
   creatorRef.current = isCreator;
   const editorBoardWidth = isMobile ? Math.min(280, window.innerWidth - 40) : 440;
   const editorValidErr = validateEditorPosition(editorChess);
+  const backPath = `${basePath}/${id}`;
+  const flipEditor = () => setEditorOrientation(o => (o === 'white' ? 'black' : 'white'));
+
+  const backToChapters = (
+    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon spv-back"
+            onClick={() => navigate(backPath)}
+            aria-label={tr("Back to Chapters")} title={tr("Back to Chapters")}>←</button>
+  );
 
   const createModal = showCreateModal ? (
-    <div style={{ position: 'fixed', inset: 0, background: 'var(--color-black-a65)', zIndex: 5000, display: 'flex', alignItems: 'flex-start', justifyContent: 'center', padding: isMobile ? 8 : 24, overflowY: 'auto' }} onClick={e => { if (e.target === e.currentTarget) setShowCreateModal(false); }}>
-      <div style={{ background: '#111827', border: '1px solid rgba(99,102,241,0.35)', borderRadius: 'var(--radius-2xl)', width: '100%', maxWidth: 980, margin: 'auto', boxShadow: '0 24px 64px var(--color-black-a65)' }}>
-        {/* Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '18px 24px', borderBottom: '1px solid var(--color-white-a07)' }}>
-          <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--color-accent-2)' }}>{tr("♟️ Create New Position")}</div>
-          <button onClick={() => setShowCreateModal(false)} style={{ background: 'none', border: 'none', color: 'var(--color-text-muted)', fontSize: 22, cursor: 'pointer', lineHeight: 1, padding: '2px 10px', borderRadius: 'var(--radius-md)', transition: 'color 0.15s' }}>✕</button>
+    <div className="usp-scrim" onClick={e => { if (e.target === e.currentTarget) setShowCreateModal(false); }}>
+      <div className="ui-card usp-modal" role="dialog" aria-modal="true" aria-labelledby="usp-create-title">
+        <div className="usp-modal-head">
+          <h2 className="usp-modal-title" id="usp-create-title">{tr("➕ Create New Position")}</h2>
+          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon" onClick={() => setShowCreateModal(false)}
+                  aria-label={tr("Cancel")} title={tr("Cancel")}>✕</button>
         </div>
-        {/* Body */}
-        <div style={{ display: 'flex', flexDirection: isMobile ? 'column' : 'row', gap: 24, padding: 24 }}>
-          {/* Left: Board + FEN + Quick buttons */}
-          <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="usp-modal-body">
+          {/* Left: board + FEN + quick buttons */}
+          <div className="usp-modal-board">
             <EditableBoard
               chess={editorChess}
               selectedPiece={editorSelectedPiece}
@@ -815,235 +771,158 @@ const UserStudyPuzzleView = () => {
               boardWidth={editorBoardWidth}
             />
             <FenBar fen={editorChess.fen()} onFenChange={handleEditorFenChange} />
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button onClick={() => handleEditorFenChange('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')} style={{ flex: 1, padding: '7px 0', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a13)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{tr("Start")}</button>
-              <button onClick={() => handleEditorFenChange('8/8/8/8/8/8/8/8 w - - 0 1')} style={{ flex: 1, padding: '7px 0', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a13)', borderRadius: 'var(--radius-md)', color: 'var(--color-text-muted)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{tr("Empty")}</button>
-              <button onClick={() => setEditorOrientation(o => o === 'white' ? 'black' : 'white')} style={{ flex: 1, padding: '7px 0', background: 'rgba(99,102,241,0.08)', border: '1px solid rgba(99,102,241,0.3)', borderRadius: 'var(--radius-md)', color: 'var(--color-accent-2)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}>{tr("⇅ Flip")}</button>
+            <div className="usp-modal-quick">
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => handleEditorFenChange('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')}>{tr("Start")}</button>
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => handleEditorFenChange('8/8/8/8/8/8/8/8 w - - 0 1')}>{tr("Empty")}</button>
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={flipEditor}>{tr("⇅ Flip")}</button>
             </div>
           </div>
-          {/* Right: Piece selector + Setup controls + Form */}
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
+          {/* Right: pieces + setup + title / moves */}
+          <div className="usp-modal-side">
             <PieceSelector selectedPiece={editorSelectedPiece} onSelectPiece={setEditorSelectedPiece} />
-            <SetupControls chess={editorChess} onFenChange={handleEditorFenChange} orientation={editorOrientation} onFlipOrientation={() => setEditorOrientation(o => o === 'white' ? 'black' : 'white')} />
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ fontSize: 12, color: 'var(--color-text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, paddingBottom: 8, borderBottom: '1px solid var(--color-white-a07)' }}>{tr("Position Info")}</div>
-              <input
-                placeholder={tr("Title (optional)")}
-                value={posTitle}
-                onChange={e => setPosTitle(e.target.value)}
-                style={{ background: 'var(--color-black-a35)', border: '1px solid var(--color-white-a13)', borderRadius: 'var(--radius-md)', color: 'var(--color-text)', padding: '10px 14px', fontSize: 14, outline: 'none', width: '100%', boxSizing: 'border-box' }}
-              />
-              <input
-                placeholder={tr("Moves (optional — or just play them on the board after creating)")}
-                value={posSolution}
-                onChange={e => setPosSolution(e.target.value)}
-                style={{ background: 'var(--color-black-a35)', border: '1px solid var(--color-white-a13)', borderRadius: 'var(--radius-md)', color: 'var(--color-text)', padding: '10px 14px', fontSize: 14, fontFamily: 'monospace', outline: 'none', width: '100%', boxSizing: 'border-box' }}
-              />
+            <SetupControls chess={editorChess} onFenChange={handleEditorFenChange} orientation={editorOrientation} onFlipOrientation={flipEditor} />
+            <div className="usp-modal-form">
+              <div className="usp-modal-label">{tr("Position Info")}</div>
+              <input className="ui-input" placeholder={tr("Title (optional)")} aria-label={tr("Title (optional)")}
+                     value={posTitle} onChange={e => setPosTitle(e.target.value)} />
+              <input className="ui-input usp-mono" placeholder={tr("Moves (optional — or just play them on the board after creating)")}
+                     aria-label={tr("Moves (optional — or just play them on the board after creating)")}
+                     value={posSolution} onChange={e => setPosSolution(e.target.value)} />
             </div>
           </div>
         </div>
-        {/* Footer */}
-        <div style={{ padding: '16px 24px', borderTop: '1px solid var(--color-white-a07)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-          <div>
-            {editorValidErr && <div style={{ color: 'var(--color-danger)', fontSize: 13, fontWeight: 600 }}>⚠️ {editorValidErr}</div>}
-            {posError && <div style={{ color: 'var(--color-danger)', fontSize: 13, fontWeight: 600, marginTop: 4 }}>❌ {posError}</div>}
+        <div className="usp-modal-foot">
+          <div className="usp-modal-errs" role="alert">
+            {editorValidErr && <span>⚠️ {editorValidErr}</span>}
+            {posError && <span>❌ {posError}</span>}
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
-            <button onClick={() => setShowCreateModal(false)} style={{ padding: '10px 20px', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a13)', borderRadius: 'var(--radius-lg)', color: 'var(--color-text-muted)', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>{tr("Cancel")}</button>
-            <button
-              onClick={handleCreatePosition}
-              disabled={!!editorValidErr || posCreating}
-              style={{ padding: '10px 28px', background: editorValidErr ? 'rgba(99,102,241,0.2)' : 'rgba(99,102,241,0.85)', border: '1px solid rgba(99,102,241,0.5)', borderRadius: 'var(--radius-lg)', color: 'var(--color-text)', fontSize: 14, fontWeight: 700, cursor: editorValidErr || posCreating ? 'not-allowed' : 'pointer', opacity: editorValidErr ? 0.6 : 1, transition: 'all 0.2s' }}
-            >{posCreating ? tr('⏳ Creating...') : tr('✓ Create this position')}</button>
+          <div className="usp-modal-btns">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowCreateModal(false)}>{tr("Cancel")}</button>
+            <button type="button" className="ui-btn ui-btn-primary" onClick={handleCreatePosition} disabled={!!editorValidErr || posCreating}>
+              {posCreating ? tr('⏳ Creating...') : tr('✓ Create this position')}
+            </button>
           </div>
         </div>
       </div>
     </div>
   ) : null;
 
-  if (error) return (
-    <div style={st.page}><div style={st.bg}/><div style={st.grid}/>
-      <div style={st.container}>
-        <button style={{ ...st.btn, ...st.navBtn, marginBottom: 20 }} onClick={() => navigate(`/public-studies/${id}`)}>{tr("← Back to Chapters")}</button>
-        <div style={st.error}>{error}</div>
-      </div>
-    </div>
-  );
-
-  if (puzzles.length === 0 && !isCreator) return (
-    <div style={st.page}><div style={st.bg}/><div style={st.grid}/>
-      <div style={st.container}>
-        <button style={{ ...st.btn, ...st.navBtn, marginBottom: 20 }} onClick={() => navigate(`/public-studies/${id}`)}>{tr("← Back to Chapters")}</button>
-        <div style={st.error}>{tr("No puzzles in this chapter yet")}</div>
-      </div>
-    </div>
-  );
-
-  if (puzzles.length === 0 && isCreator) return (
-    <div style={st.page}><div style={st.bg}/><div style={st.grid}/>
-      <div style={st.container}>
-        <motion.button
-          style={{ ...st.btn, ...st.navBtn, marginBottom: 20 }}
-          onClick={() => navigate(`/public-studies/${id}`)}
-          whileHover={{ x: -4, background: currentColor.accentColor }}
-        >{tr("← Back to Chapters")}</motion.button>
-        <div style={{ ...st.error, color: 'var(--color-accent-2)', borderColor: 'rgba(99,102,241,0.2)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 20 }}>
-          <div style={{ fontSize: 52 }}>♟️</div>
-          <div>{tr("This chapter has no positions yet.")}</div>
-          <motion.button
-            onClick={openCreateModal}
-            style={{ padding: '14px 36px', background: 'rgba(99,102,241,0.8)', border: '1px solid rgba(99,102,241,0.5)', borderRadius: 'var(--radius-lg)', color: 'var(--color-text)', fontSize: 16, fontWeight: 700, cursor: 'pointer' }}
-            whileHover={{ scale: 1.05, background: '#6366f1' }}
-          >{tr("➕ Create First Position")}</motion.button>
-        </div>
+  if (error || puzzles.length === 0) return (
+    <div className="ui-theme spv-page usp-page">
+      <div className="spv-state">
+        {backToChapters}
+        {!error && isCreator ? (
+          <div className="ui-empty usp-empty">
+            <span className="usp-empty-icon" aria-hidden="true">♞</span>
+            <p className="ui-empty-title">{tr("This chapter has no positions yet.")}</p>
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-lg" onClick={openCreateModal}>{tr("➕ Create First Position")}</button>
+          </div>
+        ) : (
+          <div className="ui-alert ui-alert-error" role="alert">{error || tr('No positions in this chapter yet')}</div>
+        )}
       </div>
       {createModal}
     </div>
   );
 
-  if (error || puzzles.length === 0) return (
-    <div style={st.page}><div style={st.bg}/><div style={st.grid}/>
-      <div style={st.container}>
-        <button style={{ ...st.btn, ...st.navBtn, marginBottom: 20 }} onClick={() => navigate(`/public-studies/${id}`)}>{tr("← Back to Chapters")}</button>
-        <div style={st.error}>{error || 'No puzzles in this chapter yet'}</div>
-      </div>
-    </div>
-  );
-
   const currentPuzzle = puzzles[currentPuzzleIndex];
+  const whiteToMove = chess.turn() === 'w';
+  // The creator's moves are saved only on the position itself, not on an
+  // edited one.
+  const canRecord = isCreator && recordable && !offPosition;
 
-  // Board tools: copy the FEN, reset, square evals. Under the board on phones;
-  // on desktop in the right panel, so the board can take the full height.
-  // Stepping through moves is the moves card's ⏮ ◀ ▶ ⏭.
+  // Positions list: shared by the desktop column and the phone sheet.
+  const positionsList = (
+    <ol className="spv-list">
+      {puzzles.map((puzzle, i) => (
+        <li key={puzzle._id} className="usp-row">
+          <button type="button" className="spv-pos" aria-current={i === currentPuzzleIndex ? 'true' : undefined}
+                  onClick={() => selectPuzzle(i)}>
+            <span className="spv-pos-n">{i + 1}</span>
+            <span className="spv-pos-name">{puzzle.title || tr("Position {v0}", { v0: i + 1 })}</span>
+          </button>
+          {isCreator && (
+            <button type="button" className="usp-del" onClick={() => handleDeletePosition(puzzle, i)}
+                    title={tr("Delete position")} aria-label={tr("Delete position")}>🗑</button>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+  const createButton = isCreator ? (
+    <button type="button" className="ui-btn ui-btn-primary ui-btn-sm usp-create" onClick={openCreateModal}>{tr("➕ Create Position")}</button>
+  ) : null;
+
+  // Under the board (phones, tablets and desktop): square evals, reset, edit
+  // position, copy FEN. Stepping through moves is the moves card's ⏮ ◀ ▶ ⏭.
   const boardTools = (
-    <div style={st.controlButtons}>
-      <FenCopyBar asButton fen={currentNode.fen} buttonStyle={st.rowBtn} />
-      <button style={st.rowBtn} onClick={resetPosition}>{tr("↺ Reset")}</button>
-      <button
-        data-testid="square-evals-toggle"
-        onClick={toggleSquares}
-        aria-pressed={squaresOn}
-        title={tr("Click a piece — every square it can reach gets a score.")}
-        disabled={sfMode}
-        style={{ ...st.rowBtn, ...(squaresOn && !sfMode ? { background: 'rgba(56,189,248,0.16)', color: '#38bdf8', borderColor: 'rgba(56,189,248,0.45)' } : {}), ...(sfMode ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
-      >
+    <div className="spv-bar">
+      <button type="button" data-testid="square-evals-toggle" className="spv-chip spv-bar-chip" data-tone="accent"
+              onClick={toggleSquares} aria-pressed={squaresOn && !sfMode} disabled={sfMode}
+              title={sfMode ? tr("Off while playing vs Stockfish") : tr("Click a piece — every square it can reach gets a score.")}>
         🎯 {tr("Square evals")} {squaresOn && !sfMode ? tr('On') : tr('Off')}
       </button>
+      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm spv-bar-btn" onClick={resetPosition}
+              title={tr("Reset")} aria-label={tr("Reset")}>
+        ↺<span className="spv-bar-l"> {tr("Reset")}</span>
+      </button>
+      <button type="button" data-testid="edit-position" className="ui-btn ui-btn-ghost ui-btn-sm spv-bar-btn" onClick={startEdit}
+              title={tr("Set up a position on this board")} aria-label={tr("Edit position")}>
+        🔧<span className="spv-bar-l"> {tr("Edit position")}</span>
+      </button>
+      <FenCopyBar fen={currentNode.fen} themed asButton className="spv-bar-btn spv-copy" />
     </div>
   );
 
+  const recText = sfMode ? tr('Not saving vs Stockfish')
+    : !recOn ? tr('Not saving')
+    : recStatus === 'saving' ? tr('Saving…')
+    : recStatus === 'saved' ? tr('Saved ✓')
+    : recStatus === 'error' ? tr("Couldn't save")
+    : tr('Auto-saving');
+
   return (
-    <div style={st.page}>
-      <div style={st.bg}/>
-      <div style={st.grid}/>
-      <div style={st.container}>
-        {/* Header */}
-        <div style={st.header}>
-          {isMobile && (
-            <motion.button
-              style={st.backButton}
-              onClick={() => navigate(`/public-studies/${id}`)}
-              initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.4 }}
-              whileHover={{ x: -4, background: currentColor.accentColor, borderColor: currentColor.color + '40', boxShadow: `0 8px 32px ${currentColor.accentColor}` }}
-            >{tr("← Back to Chapters")}</motion.button>
-          )}
+    <div className="ui-theme spv-page usp-page">
+      {/* Phones & tablets: back, and the positions button. */}
+      <header className="spv-top">
+        {backToChapters}
+        <h1 className="spv-sr">{[studyName, chapterName].filter(Boolean).join(' — ')}</h1>
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-expanded={showPuzzleList}
+                onClick={() => setShowPuzzleList(v => !v)}>
+          {showPuzzleList ? tr('Hide Positions') : `☰ ${tr('Positions')} ${currentPuzzleIndex + 1}/${puzzles.length}`}
+        </button>
+      </header>
 
-          {isMobile && (
-            <motion.button
-              style={st.toggleButton}
-              onClick={() => setShowPuzzleList(!showPuzzleList)}
-              initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.4 }}
-              whileHover={{ x: 4, background: currentColor.accentColor, borderColor: currentColor.color + '40' }}
-            >
-              {showPuzzleList ? tr('Hide List') : `☰ ${tr('Positions')} ${currentPuzzleIndex + 1}/${puzzles.length}`}
-            </motion.button>
-          )}
-        </div>
+      {/* Phones & tablets: the positions as a sheet over the page. */}
+      {isMobile && showPuzzleList && (
+        <>
+          <div className="spv-scrim" onClick={() => setShowPuzzleList(false)} aria-hidden="true" />
+          <div className="ui-card spv-sheet" role="dialog" aria-label={tr("Positions")}>
+            <div className="spv-sheet-in">{positionsList}{createButton}</div>
+          </div>
+        </>
+      )}
 
-        <div style={st.mainContent}>
-          {/* Mobile overlay */}
-          {isMobile && showPuzzleList && <div style={st.mobileOverlay} onClick={() => setShowPuzzleList(false)}/>}
+      <div className="spv-main">
+        {/* Desktop: back, the chapter's name and the positions. */}
+        <aside className="ui-card spv-left" aria-label={tr("Positions")}>
+          <div className="spv-left-in usp-left-in">
+            <div className="spv-left-head">
+              {backToChapters}
+              <span className="spv-left-title" title={[studyName, chapterName].filter(Boolean).join(' — ')}>{chapterName}</span>
+            </div>
+            <div className="usp-left-list">{positionsList}</div>
+            {createButton}
+          </div>
+        </aside>
 
-          {/* Left Panel – puzzle list */}
-          {(!isMobile || showPuzzleList) && (
-            <motion.div style={st.leftPanel} initial={{ x: -20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.5 }}>
-              {!isMobile && (
-                <button
-                  style={{ ...st.backButton, ...st.navBtn }}
-                  onClick={() => navigate(`/public-studies/${id}`)}
-                >{tr("← Back to Chapters")}</button>
-              )}
-              {/* The list is the flexible, scrolling part of the column so the
-                  Back button stays pinned. */}
-              <div style={{ overflowX: 'auto', overflowY: 'auto', flex: isMobile ? 'none' : 1, minHeight: 0 }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-                  <thead>
-                    <tr style={st.tableHeaderRow}>
-                      <th style={st.tableHeader}>#</th>
-                      <th style={{ ...st.tableHeader, textAlign: 'left' }}>{tr("Title")}</th>
-                      {isCreator && <th style={st.tableHeader} aria-label={tr("Delete")}></th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {puzzles.map((puzzle, i) => (
-                      <motion.tr
-                        key={puzzle._id}
-                        style={{ ...st.tableRow, ...(i === currentPuzzleIndex ? st.tableRowActive : {}) }}
-                        onClick={() => selectPuzzle(i)}
-                        whileHover={{ backgroundColor: currentColor.accentColor }}
-                      >
-                        <td style={st.tableCell}>{i + 1}</td>
-                        <td style={st.tableCellName}>{puzzle.title || tr("Position {v0}", { v0: i + 1 })}</td>
-                        {isCreator && (
-                          <td style={{ ...st.tableCell, textAlign: 'center', padding: '4px' }}>
-                            <button
-                              onClick={(e) => { e.stopPropagation(); handleDeletePosition(puzzle, i); }}
-                              title={tr("Delete position")}
-                              aria-label={tr("Delete position")}
-                              style={{
-                                background: 'var(--color-danger-a12)',
-                                border: '1px solid var(--color-danger-a30)',
-                                borderRadius: 'var(--radius-sm)',
-                                color: 'var(--color-danger)',
-                                cursor: 'pointer',
-                                fontSize: 12,
-                                lineHeight: 1,
-                                padding: '4px 6px',
-                              }}
-                              onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-danger-a20)'; }}
-                              onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--color-danger-a12)'; }}
-                            >
-                              🗑
-                            </button>
-                          </td>
-                        )}
-                      </motion.tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              {isCreator && (
-                <div style={{ marginTop: 14, flexShrink: 0 }}>
-                  <motion.button
-                    onClick={openCreateModal}
-                    style={{ width: '100%', padding: '11px', background: 'rgba(99,102,241,0.12)', border: '1px solid rgba(99,102,241,0.4)', borderRadius: 'var(--radius-lg)', color: 'var(--color-accent-2)', fontSize: 13, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
-                    whileHover={{ background: 'rgba(99,102,241,0.25)', scale: 1.02 }}
-                  >
-                    {tr("➕ Create Position")}
-                  </motion.button>
-                </div>
-              )}
-            </motion.div>
-          )}
-
-          {/* Center Panel – board */}
-          <div style={st.centerPanel}>
-            <motion.div
-              ref={chessboardRef}
-              className={isMobile ? 'board-fullbleed' : undefined}
-              style={{ ...st.chessboardContainer, position: 'relative', display: 'flex', justifyContent: 'center', alignItems: 'center', maxWidth: '100%' }}
-              initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.5 }}
-            >
+        {/* The board (tools under it on phones). */}
+        <div className="spv-center">
+          <div className="spv-board" ref={chessboardRef}>
+            <div className="spv-board-in">
+              {editing && editChess ? (
+                <StudyEditBoard editor={editor} orientation={boardOrientation} boardWidth={boardWidth} />
+              ) : (
               <Chessboard
                 position={currentNode.fen}
                 onDrop={handleMove}
@@ -1053,48 +932,83 @@ const UserStudyPuzzleView = () => {
                 lastMove={lastMove}
                 squareEvals={squareEvals}
                 onSelectionChange={onSelectionChange}
-                // The page's own budget (full height minus padding) governs, not
-                // the board's default 92%-of-viewport cap.
-                desktopHeightRatio={0.99}
+                desktopHeightRatio={1}
                 coordinatesInside
-                // Small corner labels, lichess size — the default inside size
-                // is meant for phones and looks oversized on a big board.
-                coordinateScale={isMobile ? 1 : 0.75}
+                coordinateScale={boardWidth > 560 ? 0.6 : 1}
               />
-            </motion.div>
-
-            {/* Phones: the board tools sit right under the board. */}
-            {isMobile && boardTools}
-          </div>
-
-          {/* Right Panel – moves + solution + description */}
-          <motion.div style={st.rightPanel} initial={{ x: 20, opacity: 0 }} animate={{ x: 0, opacity: 1 }} transition={{ duration: 0.5 }}>
-            {/* Engine row: Stockfish lines on/off (evaluates, plays nothing) +
-                play vs Stockfish — small, side by side. */}
-            <div style={{ display: 'flex', gap: 6, marginBottom: 10, flexShrink: 0 }}>
-              <button
-                data-testid="sf-analysis-toggle"
-                onClick={toggleAnalysis}
-                title={anMode ? tr('Turn the engine evaluation off') : tr('Show the engine evaluation for this position')}
-                style={{ padding: '5px 12px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: anMode ? 'rgba(56,189,248,0.16)' : 'var(--color-white-a04)', color: anMode ? '#38bdf8' : 'var(--color-text-muted)', border: `1px solid ${anMode ? 'rgba(56,189,248,0.45)' : 'var(--color-white-a10)'}`, transition: 'all 0.2s' }}
-              >
-                {tr("🔍 Stockfish")} {anMode ? tr('On') : tr('Off')}
-                {anMode && anDepth ? <span style={{ fontWeight: 500, opacity: 0.75 }}> · d{anDepth}</span> : null}
-              </button>
-              <button
-                data-testid="sf-play-toggle"
-                onClick={toggleSfMode}
-                style={{ padding: '5px 12px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 12, fontWeight: 700, whiteSpace: 'nowrap', background: sfMode ? 'var(--color-danger-a12)' : 'rgba(34,197,94,0.12)', color: sfMode ? 'var(--color-danger)' : 'var(--color-success)', border: `1px solid ${sfMode ? 'var(--color-danger-a30)' : 'rgba(34,197,94,0.35)'}`, transition: 'all 0.2s' }}
-              >{sfMode ? (sfReady ? tr('■ Stop vs Stockfish') : tr('Loading…')) : tr('🤖 vs Stockfish')}</button>
+              )}
             </div>
-            {!isMobile && <div style={{ marginBottom: 10 }}>{boardTools}</div>}
+          </div>
+          {!editing && boardTools}
+        </div>
+
+        {/* Engine, tools, the moves and the notes. */}
+        <aside className="ui-card spv-right">
+          <div className="spv-right-in">
+            {editing && editChess ? (
+              <section className="spv-edit" aria-label={tr("Edit position")}>
+                <h2 className="spv-edit-title">🔧 {tr("Edit position")}</h2>
+                <p className="spv-edit-hint">{tr("Drag pieces on the board, or drag one in from the tray. Or pick a piece and click squares. Drop a piece off the board to remove it.")}</p>
+                <div className="spv-tools" role="group" aria-label={tr("Tool")}>
+                  <button type="button" className="spv-tool" aria-pressed={editor.tool === undefined} onClick={() => editor.setTool(undefined)}>✋ {tr("Move")}</button>
+                  <button type="button" className="spv-tool" data-tone="danger" aria-pressed={editor.tool === null} onClick={() => editor.setTool(editor.tool === null ? undefined : null)}>🗑 {tr("Erase")}</button>
+                </div>
+                <div className="spv-palette">
+                  {EDIT_PIECES.map(pc => (
+                    <button key={pc} type="button" className="spv-piece" aria-pressed={editor.tool === pc}
+                            onPointerDown={editor.paletteDown(pc)} title={pc}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editor.setTool(editor.tool === pc ? undefined : pc); } }}>
+                      <img src={getPieceSrc(pieceCode(pc))} alt={pc} draggable={false} />
+                    </button>
+                  ))}
+                </div>
+                <div className="spv-edit-row">
+                  <span className="spv-edit-label">{tr("Side to move")}</span>
+                  <div className="spv-seg">
+                    {[['w', tr('White')], ['b', tr('Black')]].map(([v, l]) => (
+                      <button key={v} type="button" className="spv-level" aria-pressed={editFields[1] === v} onClick={() => setEditField(1, v)}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="spv-edit-row">
+                  <span className="spv-edit-label">{tr("Castling")}</span>
+                  <div className="spv-seg">
+                    {[['K', 'O-O ♔'], ['Q', 'O-O-O ♔'], ['k', 'O-O ♚'], ['q', 'O-O-O ♚']].map(([f, l]) => (
+                      <button key={f} type="button" className="spv-level" aria-pressed={(editFields[2] || '').includes(f)} onClick={() => toggleCastle(f)}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="spv-edit-quick">
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setEditFen(EMPTY_FEN)}>🗑 {tr("Clear")}</button>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setEditFen(START_POS)}>♔ {tr("Start position")}</button>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setBoardOrientation(o => (o === 'white' ? 'black' : 'white'))}>⇅ {tr("Flip")}</button>
+                </div>
+                {isCreator && <p className="spv-edit-hint">{tr("This is only for studying here — the saved position in your study doesn't change.")}</p>}
+                {editErr && <p className="ui-alert ui-alert-error spv-edit-err" role="alert">⚠ {editErr}</p>}
+                <div className="spv-edit-go">
+                  <button type="button" className="ui-btn ui-btn-primary" onClick={studyEdited}>▶ {tr("Study this position")}</button>
+                  <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setEditing(false)}>{tr("Cancel")}</button>
+                </div>
+              </section>
+            ) : (<>
+            <div className="spv-engine">
+              <button type="button" data-testid="sf-analysis-toggle" className="spv-chip" data-tone="accent" aria-pressed={anMode}
+                      onClick={toggleAnalysis}
+                      title={anMode ? tr('Turn the engine evaluation off') : tr('Show the engine evaluation for this position')}>
+                {tr("🔍 Stockfish")} {anMode ? tr('On') : tr('Off')}
+                {anMode && anDepth ? <span className="spv-chip-sub"> · d{anDepth}</span> : null}
+              </button>
+              <button type="button" data-testid="sf-play-toggle" className="spv-chip" data-tone={sfMode ? 'danger' : 'success'} aria-pressed={sfMode}
+                      onClick={toggleSfMode}>
+                {sfMode ? (sfReady ? tr('■ Stop vs Stockfish') : tr('Loading…')) : tr('🤖 vs Stockfish')}
+              </button>
+            </div>
+
+
             {anMode && (
-              <div data-testid="sf-lines" style={{ marginBottom: 14, padding: '6px 12px 10px', borderRadius: 'var(--radius-md)', background: 'rgba(56,189,248,0.06)', border: '1px solid rgba(56,189,248,0.18)' }}>
-                {!anLines[1] && (
-                  <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--color-text-faint)' }}>{tr("Thinking…")}</div>
-                )}
-                {/* Top 3 engine lines (no separate headline score). Rendered in
-                    MultiPV order: line 1 is the engine's best, 2–3 the next-best. */}
+              <div data-testid="sf-lines" className="spv-lines">
+                {!anLines[1] && <div className="spv-lines-wait">{tr("Thinking…")}</div>}
+                {/* Top 3 engine lines, in MultiPV order: line 1 is the best. */}
                 {[1, 2, 3].map((i) => {
                   const ln = anLines[i];
                   if (!ln) return null;
@@ -1102,12 +1016,9 @@ const UserStudyPuzzleView = () => {
                     ? `M${Math.abs(ln.mate)}`
                     : ln.cp != null ? `${ln.cp > 0 ? '+' : ''}${(ln.cp / 100).toFixed(2)}` : '';
                   return (
-                    <div key={i} style={{ display: 'flex', gap: 8, marginTop: 6, fontSize: 11.5, lineHeight: 1.5 }}>
-                      <span style={{
-                        flex: '0 0 auto', minWidth: 46, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
-                        color: i === 1 ? 'var(--color-accent-2)' : 'var(--color-text-faint)',
-                      }}>{ev}</span>
-                      <span style={{ color: i === 1 ? 'var(--color-text-muted)' : 'var(--color-text-muted)', wordBreak: 'break-word' }}>{ln.san}</span>
+                    <div key={i} className={`spv-line${i === 1 ? ' is-best' : ''}`}>
+                      <span className="spv-line-ev">{ev}</span>
+                      <span className="spv-line-san">{ln.san}</span>
                     </div>
                   );
                 })}
@@ -1116,133 +1027,127 @@ const UserStudyPuzzleView = () => {
 
             {sfMode && (
               <>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                <div className="spv-levels" role="group" aria-label={tr("Level")}>
                   {['easy', 'medium', 'hard'].map(lvl => (
-                    <button key={lvl} onClick={() => setSfLevel(lvl)} style={{ flex: 1, padding: '4px 0', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700, textTransform: 'capitalize', background: sfLevel === lvl ? 'rgba(34,197,94,0.18)' : 'var(--color-white-a04)', color: sfLevel === lvl ? 'var(--color-success)' : 'var(--color-text-faint)', border: `1px solid ${sfLevel === lvl ? 'rgba(34,197,94,0.4)' : 'var(--color-white-a07)'}` }}>{lvl.charAt(0).toUpperCase() + lvl.slice(1)}</button>
+                    <button key={lvl} type="button" className="spv-level" aria-pressed={sfLevel === lvl} onClick={() => setSfLevel(lvl)}>
+                      {tr(lvl.charAt(0).toUpperCase() + lvl.slice(1))}
+                    </button>
                   ))}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-faint)', marginBottom: 14, textAlign: 'center' }}>
-                  {tr("You play")} <span style={{ color: 'var(--color-accent-2)' }}>{humanColor}</span> {tr("· Stockfish plays")} <span style={{ color: 'var(--color-danger)' }}>{humanColor === 'white' ? 'black' : 'white'}</span>
-                  {sfThinking && <span style={{ marginLeft: 8, color: 'var(--color-warning)' }}>{tr("● thinking")}</span>}
-                </div>
+                <p className="usp-vs">
+                  {tr("You play")} <b>{humanColor}</b> {tr("· Stockfish plays")} <b className="is-sf">{humanColor === 'white' ? 'black' : 'white'}</b>
+                  {sfThinking && <span className="spv-vs-think">{tr("● thinking")}</span>}
+                </p>
               </>
             )}
 
-
-
             {/* Written notes (a saved text that isn't just moves) — moves in it
                 stay clickable. The creator can swap it for the board's moves. */}
-            {puzzles[currentPuzzleIndex]?.solution && !recordable && (
-              <div data-testid="rec-prose" style={{ ...st.descContainer, padding: 14, marginBottom: 12 }}>
-                <h3 style={{ ...st.sectionTitle, fontSize: 13, marginBottom: 8 }}>{tr("Notes")}</h3>
-                <div style={{ fontSize: 14, color: 'var(--color-text-muted)', lineHeight: 1.8 }}>
+            {currentPuzzle?.solution && !recordable && !offPosition && (
+              <section data-testid="rec-prose" className="spv-note">
+                <h3 className="spv-note-title">{tr("Notes")}</h3>
+                <div className="spv-note-text">
                   <SolutionText
-                    text={puzzles[currentPuzzleIndex].solution}
-                    startFen={puzzles[currentPuzzleIndex].fen}
-                    accentColor={currentColor.color}
+                    text={currentPuzzle.solution}
+                    startFen={currentPuzzle.fen}
+                    accentColor="rgb(var(--accent-rgb))"
                     onPlayLine={(seq) => analysis.playLine(seq)}
                   />
                 </div>
                 {isCreator && (
-                  <div style={{ marginTop: 10, fontSize: 11.5, color: 'var(--color-text-faint)', lineHeight: 1.5 }}>
+                  <div className="usp-note-hint">
                     {tr("Because these are written notes, your board moves aren't saved automatically here.")}
-                    <button onClick={replaceWithBoardLine} style={{ display: 'block', marginTop: 6, padding: '4px 10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a07)', color: 'var(--color-text-muted)', fontSize: 11.5, fontWeight: 700, cursor: 'pointer' }}>
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={replaceWithBoardLine}>
                       {tr("Replace with the moves on the board")}
                     </button>
                   </div>
                 )}
-              </div>
+              </section>
+            )}
+
+            {offPosition && (
+              <p className="usp-off" data-testid="edited-note">
+                🔧 {tr("Your edited position — not saved.")} <button type="button" className="usp-off-btn" onClick={resetPosition}>↺ {tr("Back to the study position")}</button>
+              </p>
             )}
 
             <StudyMovesCard
-                tree={analysis.tree}
-                currentId={analysis.tree.currentId}
-                accentColor={currentColor.color}
-                fill={!isMobile}
-                onSelect={(nid) => analysis.goTo(nid)}
-                onComment={isCreator && recordable && !sfMode ? startComment : undefined}
-                onFirst={() => analysis.toStart()}
-                onPrev={moveBackward}
-                onNext={moveForward}
-                onLast={moveToEnd}
-                emptyText={isCreator && recordable
-                  ? 'Play moves on the board — they are saved automatically. Go back and play a different move to add a sideline.'
-                  : 'No moves yet — make a move on the board.'}
-                headExtra={isCreator && recordable ? (
-                  <span data-testid="rec-strip" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
-                    <span style={{ fontSize: 10.5, color: recStatus === 'error' ? 'var(--color-danger)' : 'var(--color-text-faint)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {sfMode ? tr('Not saving vs Stockfish')
-                        : !recOn ? 'Not saving'
-                        : recStatus === 'saving' ? 'Saving…'
-                        : recStatus === 'saved' ? 'Saved ✓'
-                        : recStatus === 'error' ? "Couldn't save"
-                        : 'Auto-saving'}
-                    </span>
-                    <button
-                      onClick={() => setRecOn(v => !v)}
-                      title={recOn ? tr('Pause saving your moves') : tr('Resume saving your moves')}
-                      style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '3px 9px', borderRadius: 'var(--radius-2xl)', cursor: 'pointer', fontSize: 10.5, fontWeight: 800, letterSpacing: 0.5, background: recOn && !sfMode ? 'var(--color-danger-a12)' : 'var(--color-white-a04)', color: recOn && !sfMode ? 'var(--color-danger)' : 'var(--color-text-faint)', border: `1px solid ${recOn && !sfMode ? 'var(--color-danger-a30)' : 'var(--color-white-a07)'}` }}
-                    >
-                      <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'currentColor' }} />
-                      {recOn && !sfMode ? 'REC' : tr('PAUSED')}
-                    </button>
-                  </span>
-                ) : null}
-                footExtra={isCreator && recordable ? (
-                  analysis.hasMoves && (
-                    <span style={{ display: 'flex', gap: 8 }}>
-                      {analysis.tree.currentId !== analysis.tree.rootId && (
-                        <button onClick={deleteFromHere} style={{ padding: '3px 10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'transparent', color: 'var(--color-text-faint)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                          {tr("Delete from here")}
-                        </button>
-                      )}
-                      <button onClick={clearRecording} style={{ padding: '3px 10px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'transparent', color: 'var(--color-text-faint)', fontSize: 11, fontWeight: 600, cursor: 'pointer' }}>
-                        {tr("Clear all")}
-                      </button>
-                    </span>
-                  )
-                ) : null}
-              />
+              tree={analysis.tree}
+              currentId={analysis.tree.currentId}
+              accentColor="rgb(var(--accent-rgb))"
+              fill
+              onSelect={(nid) => analysis.goTo(nid)}
+              onComment={canRecord && !sfMode ? startComment : undefined}
+              onFirst={() => analysis.toStart()}
+              onPrev={moveBackward}
+              onNext={moveForward}
+              onLast={moveToEnd}
+              emptyText={canRecord
+                ? tr('Play moves on the board — they are saved automatically. Go back and play a different move to add a sideline.')
+                : tr('No moves yet — make a move on the board.')}
+              headExtra={canRecord ? (
+                <span data-testid="rec-strip" className="usp-rec">
+                  <span className={`usp-rec-status${recStatus === 'error' ? ' is-error' : ''}`}>{recText}</span>
+                  <button type="button" className="usp-rec-btn" aria-pressed={recOn && !sfMode} onClick={() => setRecOn(v => !v)}
+                          title={recOn ? tr('Pause saving your moves') : tr('Resume saving your moves')}>
+                    <span className="usp-rec-dot" aria-hidden="true" />
+                    {recOn && !sfMode ? 'REC' : tr('PAUSED')}
+                  </button>
+                </span>
+              ) : (
+                <span className="spv-turn" data-turn={whiteToMove ? 'w' : 'b'}>
+                  <span className="spv-turn-king" aria-hidden="true">{whiteToMove ? '♔' : '♚'}</span>
+                  {whiteToMove ? tr('White to move') : tr('Black to move')}
+                </span>
+              )}
+              footExtra={canRecord && analysis.hasMoves ? (
+                <span className="usp-foot-btns">
+                  {analysis.tree.currentId !== analysis.tree.rootId && (
+                    <button type="button" className="usp-foot-btn" onClick={deleteFromHere}>{tr("Delete from here")}</button>
+                  )}
+                  <button type="button" className="usp-foot-btn" onClick={clearRecording}>{tr("Clear all")}</button>
+                </span>
+              ) : null}
+            />
 
             {/* Creator-only: comment on the selected move; it shows right after
                 that move in the moves card and is saved with the moves. */}
-            {isCreator && recordable && currentPuzzle?._id && !sfMode && (
-              <div style={{ marginTop: 4 }} data-testid="comment-box">
+            {canRecord && currentPuzzle?._id && !sfMode && (
+              <div className="usp-comment" data-testid="comment-box">
                 {commentFor && analysis.tree.nodes[commentFor] ? (
                   <>
-                    <div style={{ fontSize: 12, color: 'var(--color-text-faint)', marginBottom: 6 }}>
-                      {tr("Comment after")} <strong style={{ color: 'var(--color-text-muted)' }}>{moveLabel(commentFor)}</strong>
-                    </div>
+                    <div className="usp-comment-label">{tr("Comment after")} <b>{moveLabel(commentFor)}</b></div>
                     <textarea
+                      className="ui-textarea usp-comment-input"
                       autoFocus
                       value={commentText}
                       onChange={(e) => setCommentText(e.target.value)}
                       onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) saveComment(); }}
                       placeholder={tr("e.g. White takes the centre.")}
+                      aria-label={tr("Comment")}
                       rows={3}
-                      style={metaInputStyle}
                     />
-                    <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-                      <button onClick={saveComment} style={metaBtnStyle(true, false)}>{tr("✓ Save")}</button>
-                      <button onClick={() => setCommentFor(null)} style={metaBtnStyle(false, false)}>{tr("Cancel")}</button>
+                    <div className="usp-comment-btns">
+                      <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={saveComment}>{tr("✓ Save")}</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setCommentFor(null)}>{tr("Cancel")}</button>
                     </div>
                   </>
                 ) : analysis.tree.currentId === analysis.tree.rootId && !analysis.current?.comment ? (
                   // At the start nothing is selected — commenting here used to
                   // put every comment at the top. Point at the moves instead.
-                  <div style={{ fontSize: 12, color: 'var(--color-text-faint)', lineHeight: 1.5 }}>
+                  <p className="usp-comment-tip">
                     {tr("💬 To add a comment, click a move in the list (or play one) — the comment appears right after that move.")}
-                  </div>
+                  </p>
                 ) : (
-                  <button onClick={() => startComment()} style={metaBtnStyle(false, false)}>
+                  <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => startComment()}>
                     💬 {analysis.current?.comment ? tr('Edit comment') : tr('Comment')} {tr("on")} {moveLabel(analysis.tree.currentId)}
                   </button>
                 )}
               </div>
             )}
-
-          </motion.div>
-        </div>
+            </>)}
+          </div>
+        </aside>
       </div>
       {createModal}
     </div>

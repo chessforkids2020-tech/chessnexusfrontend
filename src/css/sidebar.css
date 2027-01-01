@@ -1,0 +1,466 @@
+/* css/sidebar.css — the main app sidebar (components/Sidebar.jsx)
+ *
+ * Layout (unchanged from the inline-style version, other CSS relies on it):
+ *   desktop          fixed rail, 170px (var(--sidebar-w)); page content is
+ *                    offset by UserLayout.css
+ *   landscape ≤1024  60px icon rail (.is-rail); tapping any item expands it
+ *                    to an overlay (.is-overlay)
+ *   portrait  ≤1024  hidden (.is-closed) until the ☰ opens it as an overlay
+ *
+ * Built on the theme tokens (canvas / panel / edge / fg / accent …) so it
+ * follows every App Theme. The six gaming skins add their own touches at the
+ * bottom of the file, keyed on html[data-theme] like css/ui-styles.css.
+ *
+ * The theme is `@theme inline`: token values are copied into each rule at
+ * build time, so raw var(--color-edge) etc. do NOT exist at runtime. Use
+ * @apply (border-edge …) or a literal value, never var(--color-…).
+ *
+ * Load-order notes:
+ *   - index.css styles every <button> (padding, 1em font, :hover border) —
+ *     each button class below sets those itself and restates :hover.
+ *   - The fly-out panels (bell, friends, search) are portalled to <body>, so
+ *     their classes cannot rely on being inside .sb.
+ */
+
+@reference "../styles/tailwind.css";
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   RAIL
+   Design: a dark panel inside a gold frame (public/images/sidebar-frame.webp
+   — light streaks and a chessboard at the top, a king on a board at the
+   bottom). Gold line icons in round tiles; the current page is a pill with a
+   glowing gradient border; round control buttons; Coach as a gold pill.
+   ════════════════════════════════════════════════════════════════════════ */
+
+.sb {
+  @apply fixed top-0 left-0 z-[100] flex h-screen flex-col font-sans text-fg antialiased;
+  width: var(--sidebar-w, 170px);
+  height: 100dvh;
+  background:
+    radial-gradient(120% 30% at 50% 0%, rgb(var(--accent-rgb) / 0.10), transparent 70%),
+    linear-gradient(180deg, #0d0b08, #08080a 60%);
+  box-shadow: 4px 0 24px rgb(0 0 0 / 0.5);
+  transition: width .3s cubic-bezier(.4, 0, .2, 1), transform .3s cubic-bezier(.4, 0, .2, 1),
+    opacity .3s ease, visibility .3s;
+}
+
+/* The frame artwork (440×1388 webp, made from images/sidebaroverley.png with
+   an empty band added under the king for the buttons). border-image keeps
+   the top (streaks) and bottom (king + button band) at their natural shape
+   and stretches only a plain stretch of the right edge, so nothing is
+   squashed on short or tall screens. Slices are webp pixels
+   (top 363, right 34, bottom 948, left 9); widths are those × width ÷ 440. */
+.sb::before {
+  content: '';
+  @apply pointer-events-none absolute inset-0;
+  border-style: solid;
+  border-width: 140px 13px 366px 4px;                       /* 170px rail */
+  border-image: url('/images/sidebar-frame.webp') 363 34 948 9 fill / 140px 13px 366px 4px stretch;
+  opacity: 0.15;  /* the artwork stays in the background, behind the menu */
+}
+.sb.is-overlay::before {                                    /* 220px drawer */
+  border-width: 182px 17px 474px 5px;
+  border-image-width: 182px 17px 474px 5px;
+}
+.sb.is-rail::before { display: none; }                      /* 60px icon strip */
+
+.sb.is-rail { width: var(--sidebar-w-narrow, 60px); @apply border-r border-accent/25; }
+.sb.is-closed {
+  width: 0;
+  transform: translateX(-100%);
+  opacity: 0;
+  visibility: hidden;
+}
+/* Expanded over the page (phone drawer, or a landscape rail tapped open):
+   wider than the desktop rail, since it covers content rather than pushing it. */
+.sb.is-overlay {
+  @apply z-[1001];
+  width: 220px;
+}
+
+.sb-inner {
+  @apply relative z-[1] flex h-full min-h-0 flex-col pt-2 pb-2;
+}
+
+
+/* ── Brand ─────────────────────────────────────────────────────────────── */
+
+.sb-brand {
+  @apply mx-auto mb-1.5 flex w-28 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-transparent bg-transparent p-0;
+  font-size: inherit;
+}
+.sb-brand:hover { @apply border-transparent bg-transparent; }
+.sb.is-rail .sb-brand { @apply w-14; }
+
+/* Logo only, centred. */
+.sb-brand-logo {
+  @apply h-auto w-22 shrink-0;   /* height follows the image (1390×1198), no empty band */
+  filter: drop-shadow(0 0 12px rgb(var(--accent-rgb) / 0.55));
+  transition: transform .2s;
+}
+.sb-brand:hover .sb-brand-logo { transform: scale(1.06); }
+.sb.is-rail .sb-brand-logo { @apply w-12; }
+
+/* Rule under the logo: a gold line with a glowing diamond in the middle. */
+.sb-rule {
+  @apply relative mx-4 mb-3 h-px shrink-0;
+  background: linear-gradient(90deg, transparent, rgb(var(--accent-rgb) / 0.7), transparent);
+}
+.sb-rule::after {
+  content: '';
+  @apply absolute top-1/2 left-1/2 size-1.5 bg-accent;
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 8px rgb(var(--accent-rgb) / 0.9);
+}
+
+/* Close (✕) for the overlay — sits in the brand row, right-hand side. */
+.sb-close {
+  @apply absolute top-5 right-4 z-[2] grid size-8 cursor-pointer place-items-center rounded-full border border-accent/30 bg-black/60 p-0 text-base leading-none text-fg-muted;
+  transition: color .2s, background-color .2s, border-color .2s, transform .2s;
+}
+.sb-close:hover {
+  @apply border-danger/40 bg-danger/15 text-danger;
+  transform: rotate(90deg);
+}
+
+
+/* ── Nav items ─────────────────────────────────────────────────────────── */
+
+.sb-nav {
+  @apply flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto pr-3.5 pl-2;
+  scrollbar-width: thin;
+  scrollbar-color: rgb(var(--accent-rgb) / 0.25) transparent;
+}
+.sb.is-rail .sb-nav { @apply px-2; }
+
+.sb-item {
+  @apply relative flex h-9 w-full shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border border-transparent bg-transparent py-0 pr-2 pl-0.5 text-left text-[#e4e4e7];
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color .2s, background-color .2s, border-color .2s, transform .2s;
+}
+.sb-item:hover {
+  @apply border-transparent bg-accent/[0.08] text-fg;
+  transform: translateX(2px);
+}
+/* A light sweep across the row on hover (not on the current page). */
+.sb-item:not([aria-current]):hover {
+  background-image: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.08) 50%, transparent 65%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  animation: sb-sheen .7s ease-out forwards;
+}
+@keyframes sb-sheen {
+  from { background-position: 120% 0; }
+  to   { background-position: -40% 0; }
+}
+.sb.is-rail .sb-item { @apply justify-center px-0; }
+.sb.is-rail .sb-item:hover { transform: none; }
+
+/* Round icon tile: dark disc, thin gold ring, gold line icon. */
+.sb-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-full border border-accent/25 bg-black/60 text-accent;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  transition: border-color .2s, box-shadow .2s, transform .2s, background-color .2s;
+}
+.sb-item:hover .sb-icon {
+  @apply border-accent/60;
+  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.35);
+  transform: scale(1.06);
+}
+
+.sb-label { @apply min-w-0 flex-1 truncate; }
+
+/* Current page: pill with a glowing gradient border (opaque base under the
+   tint, so the border colours don't bleed into the fill). */
+.sb-item[aria-current="page"] {
+  @apply text-fg;
+  border-color: transparent;
+  background:
+    linear-gradient(90deg, rgb(var(--accent-rgb) / 0.30), rgb(var(--accent-rgb) / 0.08)) padding-box,
+    linear-gradient(#120f0a, #120f0a) padding-box,
+    linear-gradient(120deg, rgb(var(--accent-rgb)), rgb(var(--accent-2-rgb) / 0.25), rgb(var(--accent-rgb))) border-box;
+  box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.30);
+}
+.sb-item[aria-current="page"] .sb-icon {
+  @apply border-accent/70 bg-accent/20;
+  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.45);
+}
+
+/* "Resume game" — urgent, pulses red */
+.sb-item.is-alert {
+  @apply border-danger/35 bg-danger/10 text-danger;
+  animation: sb-pulse 2s ease-in-out infinite;
+}
+.sb-item.is-alert:hover { @apply border-danger/50 bg-danger/20 text-fg; }
+.sb-item.is-alert .sb-icon { @apply border-danger/50 text-danger; }
+
+/* "Analysing…" — background job, pulses in the accent */
+.sb-item.is-busy {
+  @apply border-accent/30 bg-accent/10 text-accent;
+  animation: sb-pulse 2s ease-in-out infinite;
+}
+.sb-item.is-busy:hover { @apply border-accent/45 bg-accent/20 text-fg; }
+
+@keyframes sb-pulse {
+  50% { opacity: .65; }
+}
+
+
+/* ── Footer: search box, round control buttons, coach pill ─────────────── */
+
+.sb-foot {
+  @apply mt-auto flex shrink-0 flex-col gap-1.5 pt-2 pr-3.5 pl-2;
+}
+.sb.is-rail .sb-foot { @apply px-2; }
+
+.sb-search { @apply relative; }
+.sb-search-icon {
+  @apply pointer-events-none absolute top-1/2 left-2.5 flex -translate-y-1/2 text-fg-subtle;
+}
+.sb-search-input {
+  @apply w-full rounded-full border border-accent/40 bg-black/60 py-2 pr-3 pl-8 text-[12px] text-fg outline-none;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.sb-search-input::placeholder { @apply text-fg-subtle; }
+.sb-search-input:focus { @apply border-accent; box-shadow: 0 0 0 3px rgb(var(--accent-rgb) / 0.18); }
+
+/* A 42px-tall row of round buttons (the panels' positions below count on
+   that height). */
+.sb-dock {
+  @apply flex h-[42px] items-center justify-between gap-1;
+}
+.sb.is-rail .sb-dock { @apply h-auto flex-col gap-1.5; }
+
+.sb-dock-btn {
+  @apply relative grid size-9 shrink-0 cursor-pointer place-items-center rounded-full border border-accent/30 bg-black/60 p-0 text-accent/85;
+  font-size: inherit;
+  transition: color .2s, background-color .2s, border-color .2s, box-shadow .2s;
+}
+.sb-dock-btn svg { width: 16px; height: 16px; }
+.sb-dock-btn:hover,
+.sb-dock-btn.is-on {
+  @apply border-accent/70 bg-accent/15 text-accent;
+  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.35);
+}
+.sb-dock-btn.is-friends:hover,
+.sb-dock-btn.is-friends.is-on,
+.sb-dock-btn.is-go:hover { @apply border-success/60 bg-success/15 text-success; box-shadow: 0 0 12px rgb(var(--success-rgb) / 0.3); }
+.sb-dock-btn.is-leave:hover { @apply border-danger/60 bg-danger/15 text-danger; box-shadow: 0 0 12px rgb(var(--danger-rgb) / 0.3); }
+
+/* Count badges on the bell / friends buttons */
+.sb-badge {
+  @apply absolute -top-1.5 -right-1.5 h-4 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-extrabold text-white;
+  box-shadow: 0 0 0 2px #0b0b0e;
+}
+.sb-badge.is-success { @apply bg-success text-[#062611]; }
+
+/* Coach dashboard shortcut (coaches only): a gold pill, centred */
+.sb-item.sb-coach {
+  @apply justify-center rounded-full font-bold text-accent;
+  border-color: rgb(var(--accent-rgb) / 0.55);
+  background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.18), rgb(var(--accent-rgb) / 0.05));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.sb-item.sb-coach .sb-label { @apply flex-none; }
+.sb-item.sb-coach .sb-icon { @apply size-auto border-0 bg-transparent shadow-none; }
+.sb-item.sb-coach:hover,
+.sb-item.sb-coach[aria-current="page"] {
+  @apply text-accent;
+  border-color: rgb(var(--accent-rgb) / 0.9);
+  background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.28), rgb(var(--accent-rgb) / 0.10));
+  box-shadow: 0 0 16px rgb(var(--accent-rgb) / 0.35);
+  transform: none;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   FLY-OUT PANELS (portalled to <body>): notifications, friends online,
+   player search results. Positioned by the .is-docked / .is-search rules
+   below (no inline styles).
+   ════════════════════════════════════════════════════════════════════════ */
+
+.sb-backdrop { @apply fixed inset-0 z-[100001] bg-transparent; }
+
+.sb-pop {
+  @apply fixed z-[100002] w-max max-w-[380px] min-w-[300px] overflow-y-auto rounded-xl border border-edge-strong p-3 font-sans text-fg antialiased;
+  max-height: 60vh;
+  background: linear-gradient(180deg, rgb(var(--accent-rgb) / 0.06), transparent 120px), #111114;
+  box-shadow: 0 4px 8px rgb(0 0 0 / 0.4), 0 24px 48px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(var(--accent-rgb) / 0.12);
+  backdrop-filter: blur(16px);
+  scrollbar-width: thin;
+  --tone: var(--accent-rgb);   /* default tint; [data-tone] below overrides */
+}
+/* Where the panels open. Pure CSS — the rail's footer has a fixed shape, so
+   no measuring in JS. Counted up from the bottom of the screen:
+     8px   .sb-inner bottom padding (pb-2)
+     42px  the icon dock (40px buttons + 1px border top and bottom)
+     42px  the coach shortcut + its gap, only for coaches (.over-coach)
+     39px  search box + its gap (guests' player search), then a 6px gap
+   plus an 8px gap above whatever the panel sits on. All line up with the
+   rail's 8px inner edge. Keep in step with the footer rules above. */
+.sb-pop.is-docked              { left: 8px; bottom: 58px; }
+.sb-pop.is-docked.over-coach   { bottom: 100px; }
+.sb-pop.is-search              { left: 8px; bottom: 95px; }   /* 6px above the search box */
+
+.sb-pop.is-friends { @apply min-w-[280px] max-w-[360px]; border-color: rgb(var(--success-rgb) / 0.35); }
+.sb-pop.is-search { @apply max-w-[400px] min-w-[280px] p-0; max-height: 320px; }
+
+.sb-pop-head {
+  @apply mb-2.5 flex items-center justify-between gap-3 border-b border-edge pb-2;
+}
+.sb-pop-title {
+  @apply m-0 flex items-center gap-2 text-sm font-bold text-fg;
+}
+.sb-pop-count { @apply font-extrabold text-success; }
+.sb-live-dot {
+  @apply size-2 shrink-0 rounded-full bg-success;
+  box-shadow: 0 0 6px rgb(var(--success-rgb));
+}
+.sb-pop-close {
+  @apply grid size-7 cursor-pointer place-items-center rounded-md border-0 bg-transparent p-0 text-[15px] text-fg-muted;
+}
+.sb-pop-close:hover { @apply border-0 bg-white/[0.06] text-fg; }
+
+.sb-pop-empty { @apply px-1 py-5 text-center text-[13px] text-fg-muted; }
+
+/* Section label: colour comes from data-tone */
+.sb-pop-section {
+  @apply mt-0.5 mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.06em];
+  color: rgb(var(--tone));
+}
+
+.sb-pop-section.is-spaced { @apply mt-2; }
+
+/* A tinted card. data-tone picks the colour: accent (default, set on
+   .sb-pop), accent-2, success, warning, danger. */
+.sb-note {
+  @apply mb-2 rounded-lg border px-3 py-2.5;
+  background: rgb(var(--tone) / 0.08);
+  border-color: rgb(var(--tone) / 0.25);
+  transition: background-color .2s, border-color .2s;
+}
+[data-tone="accent-2"] { --tone: var(--accent-2-rgb); }
+[data-tone="success"]  { --tone: var(--success-rgb); }
+[data-tone="warning"]  { --tone: var(--warning-rgb); }
+[data-tone="danger"]   { --tone: var(--danger-rgb); }
+
+.sb-note.is-link { @apply cursor-pointer; }
+.sb-note.is-link:hover {
+  background: rgb(var(--tone) / 0.15);
+  border-color: rgb(var(--tone) / 0.5);
+}
+
+.sb-note-title {
+  @apply text-[12.5px] font-bold;
+  color: rgb(var(--tone));
+}
+.sb-note-title.is-clip { @apply truncate; }
+.sb-note-body {
+  @apply mt-0.5 text-[11.5px] leading-snug text-fg-muted;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sb-note-hint { @apply mt-1 text-[10.5px] text-fg-muted; }
+
+.sb-actions { @apply mt-2 flex gap-2; }
+.sb-act {
+  @apply flex-1 cursor-pointer rounded-md border py-1.5 px-0 text-[12px] font-bold;
+  transition: background-color .2s;
+}
+.sb-act.is-yes { @apply border-success/30 bg-success/20 text-success; }
+.sb-act.is-yes:hover { @apply border-success/50 bg-success/30 text-success; }
+.sb-act.is-no { @apply border-danger/30 bg-danger/10 text-danger; }
+.sb-act.is-no:hover { @apply border-danger/50 bg-danger/20 text-danger; }
+
+.sb-more {
+  @apply mb-2.5 block w-full cursor-pointer border-0 bg-transparent p-0 text-right text-[11px] font-semibold;
+  color: rgb(var(--tone));
+}
+.sb-more.is-center { @apply mt-2.5 mb-0 text-center; }
+.sb-more:hover { @apply border-0 underline; color: rgb(var(--tone)); }
+
+/* Person row: avatar + name + one line under it */
+.sb-person {
+  @apply mb-2 flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2;
+  @apply border-edge bg-white/[0.03];
+  transition: background-color .2s, border-color .2s;
+}
+.sb-person:hover { background: rgb(var(--tone) / 0.10); border-color: rgb(var(--tone) / 0.4); }
+.sb-person.is-tinted { background: rgb(var(--tone) / 0.08); border-color: rgb(var(--tone) / 0.22); }
+.sb-person-main { @apply min-w-0 flex-1; }
+.sb-person-top { @apply flex items-center gap-1.5; }
+.sb-person-name { @apply truncate text-[12.5px] font-bold text-fg; }
+.sb-person-sub { @apply truncate text-[11.5px] text-fg-muted; }
+.sb-person-sub.is-online { @apply font-semibold text-success; }
+.sb-person-group { @apply mb-px text-[10px] text-success; }
+.sb-person-go { @apply ml-1.5 shrink-0 text-[11px] text-fg-subtle; }
+.sb-person-count {
+  @apply h-[15px] rounded-full bg-danger px-1.5 text-[9px] leading-[15px] font-extrabold text-white;
+}
+.sb-avatar-wrap { @apply relative shrink-0; }
+.sb-avatar-dot {
+  @apply absolute -right-px -bottom-px size-[11px] rounded-full border-2 bg-success;
+  border-color: #111114;
+}
+.sb-scroll { @apply max-h-[210px] overflow-y-auto pr-0.5; }
+
+/* Admin broadcast notification */
+.sb-news { @apply mb-2 rounded-lg border border-edge bg-white/[0.03] px-3 py-3; transition: background-color .2s, border-color .2s; }
+.sb-news.is-link { @apply cursor-pointer; }
+.sb-news.is-link:hover { @apply border-accent/40 bg-accent/[0.08]; }
+.sb-news-topic { @apply mb-1 text-[10px] font-bold uppercase tracking-[0.06em] text-accent; }
+.sb-news-title { @apply mb-1 flex gap-1.5 text-[15px] leading-tight font-extrabold text-fg; }
+.sb-news-desc { @apply text-[12px] leading-normal text-fg-muted; }
+.sb-news-date { @apply mt-1 text-[10px] text-fg-subtle; }
+.sb-news-link { @apply mt-2 text-[11.5px] font-bold text-accent; }
+
+/* Player search results */
+.sb-result {
+  @apply flex cursor-pointer items-center gap-2.5 px-4 py-2.5;
+  transition: background-color .15s;
+}
+.sb-result + .sb-result { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04); }
+.sb-result:hover { @apply bg-accent/[0.12]; }
+.sb-result-msg { @apply px-4 py-3 text-center text-[13px] text-fg-muted; }
+.sb-result .sb-person-name { @apply max-w-[260px] text-[13px] font-semibold; }
+.sb-result .sb-person-sub { @apply mt-px text-[11px]; }
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   FRAME COLOUR PER THEME
+   The frame artwork is gold. Themes with a different accent turn it to
+   their colour with hue-rotate (gold ≈ 40° on the colour wheel); gold,
+   amber and orange themes keep it as it is.
+   ════════════════════════════════════════════════════════════════════════ */
+[data-theme="neon"] .sb::before,
+[data-theme="midnightCyan"] .sb::before,
+[data-theme="obsidianGlass"] .sb::before   { filter: hue-rotate(148deg) saturate(1.2); }
+[data-theme="slateBlueSteel"] .sb::before  { filter: hue-rotate(174deg); }
+[data-theme="obsidianEmerald"] .sb::before { filter: hue-rotate(120deg); }
+[data-theme="purpleHaze"] .sb::before,
+[data-theme="royalViolet"] .sb::before,
+[data-theme="prism"] .sb::before           { filter: hue-rotate(-140deg); }
+[data-theme="obsidianRose"] .sb::before    { filter: hue-rotate(-68deg); }
+[data-theme="ronin"] .sb::before           { filter: hue-rotate(-36deg) saturate(1.3); }
+
+/* Tactical keeps its HUD lettering. */
+[data-theme="tactical"] .sb-item:not(.sb-coach) {
+  @apply uppercase tracking-[0.05em];
+  font-family: var(--skin-display);
+  font-size: 15px;
+}
+
+
+/* ── Reduced motion ─────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .sb, .sb-item, .sb-close, .sb-dock-btn { transition: none; }
+  .sb-item.is-alert, .sb-item.is-busy, .sb-item:not([aria-current]):hover { animation: none; }
+  .sb-item:hover .sb-icon { transform: none; }
+  .sb-item:hover, .sb-close:hover { transform: none; }
+}

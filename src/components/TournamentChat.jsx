@@ -3,7 +3,7 @@ import socket from '../socket-jwt';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api';
 import PlayerName from './PlayerName';
-import './TournamentChat.css';
+import '../css/arena.css';
 import { t as tr } from '../i18n/LanguageContext';
 
 // hideHeader: the host already shows its own "Chat" title bar (arena live overlay);
@@ -80,189 +80,53 @@ export default function TournamentChat({ tournamentId, hideHeader = false }) {
   };
 
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      height: '100%',
-      background: 'var(--color-black-a20)',
-      borderRadius: 'var(--radius-lg)',
-      overflow: 'hidden',
-      border: '1px solid var(--color-white-a04)',
-      backdropFilter: 'blur(5px)',
-      WebkitBackdropFilter: 'blur(5px)'
-    }}>
+    <div className="tc" data-compact={compact ? 'true' : undefined}>
       {!hideHeader && (
-        <div style={{
-          padding: '16px',
-          background: 'linear-gradient(135deg, var(--color-accent-a15), var(--color-accent-2-a12))',
-          color: 'var(--color-accent)',
-          fontWeight: '700',
-          fontSize: '16px',
-          borderBottom: '1px solid var(--color-white-a04)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '10px'
-        }}>
-          <span style={{ fontSize: '20px' }}>💬</span>
+        <div className="tc-head">
+          <span aria-hidden="true">💬</span>
           {tr("Tournament Chat")}
         </div>
       )}
 
-      <div
-        ref={messagesContainerRef}
-        className="tournament-chat-messages"
-      >
+      <div ref={messagesContainerRef} className="tc-list">
         {messages.length === 0 ? (
-          <div style={{
-            textAlign: 'center',
-            color: 'var(--color-text-muted)',
-            padding: '40px 20px',
-            fontSize: '14px',
-            fontStyle: 'italic'
-          }}>
-            {tr("No messages yet. Start the conversation!")}
-          </div>
+          <div className="tc-empty">{tr("No messages yet. Start the conversation!")}</div>
         ) : (
           messages.map((msg, idx) => (
-            <div
-              key={String(msg._id) || idx}
-              style={{
-                padding: '8px 12px',
-                fontSize: '14px',
-                color: 'var(--color-text-muted)',
-                lineHeight: '1.5',
-                wordBreak: 'break-word',
-                overflowWrap: 'anywhere',
-                minWidth: 0,
-                width: '100%',
-                boxSizing: 'border-box'
-              }}
-            >
-              <span style={{
-                fontWeight: '600',
-                color: msg.userId === currentUserId ? 'var(--color-accent)' : 'var(--color-accent)',
-                marginRight: '6px'
-              }}>
+            <div key={String(msg._id) || idx} className="tc-msg" data-me={String(msg.userId) === String(currentUserId) ? 'true' : undefined}>
+              <span className="tc-who">
                 {/* PlayerName adds the supporter ☕ / founder 👑 badge. It renders
                     nothing when both names are missing, so keep the old fallback. */}
                 {(msg.displayName || msg.username)
-                  ? <PlayerName
-                      displayName={msg.displayName}
-                      username={msg.username}
-                      userId={msg.userId}
-                      style={{ color: 'inherit', fontWeight: 'inherit' }}
-                    />
+                  ? <PlayerName displayName={msg.displayName} username={msg.username} userId={msg.userId} />
                   : 'Anonymous'}:
               </span>
-              <span style={{ color: 'var(--color-text)' }}>
-                {msg.message}
-              </span>
+              <span className="tc-text">{msg.message}</span>
             </div>
           ))
         )}
         <div ref={messagesEndRef} />
       </div>
 
-      <form onSubmit={handleSendMessage} style={{
-        padding: compact ? '8px 12px 6px' : '16px',
-        borderTop: '1px solid var(--color-white-a04)',
-        background: 'var(--color-black-a20)',
-        backdropFilter: 'blur(5px)',
-        WebkitBackdropFilter: 'blur(5px)',
-        flexShrink: 0,
-        position: 'relative',
-        zIndex: 2
-      }}>
+      <form onSubmit={handleSendMessage} className="tc-form">
         {isGuest ? (
-          <div style={{
-            textAlign: 'center',
-            padding: '12px',
-            background: 'rgba(168, 85, 247, 0.08)',
-            border: '1px solid rgba(168, 85, 247, 0.25)',
-            borderRadius: 'var(--radius-lg)',
-            color: 'var(--color-accent-2)',
-            fontSize: '13px',
-          }}>
-            🔒 <strong>{tr("Log in")}</strong> {tr("to send messages")}
-          </div>
+          <div className="tc-guest">🔒 <strong>{tr("Log in")}</strong> {tr("to send messages")}</div>
         ) : (
           <>
-            <div style={{ display: 'flex', gap: '10px' }}>
+            <div className="tc-row">
               <input
                 type="text"
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
                 placeholder={tr("Type a message...")}
                 maxLength={100}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  padding: compact ? '8px 12px' : '12px 16px',
-                  background: 'var(--color-black-a35)',
-                  border: '1px solid var(--color-white-a10)',
-                  borderRadius: 'var(--radius-lg)',
-                  fontSize: '14px',
-                  fontFamily: 'inherit',
-                  color: 'var(--color-text)',
-                  outline: 'none',
-                  transition: 'all 0.3s ease'
-                }}
-                onFocus={(e) => {
-                  e.target.style.borderColor = 'var(--color-accent)';
-                  e.target.style.boxShadow = '0 0 0 3px var(--color-accent-a12)';
-                }}
-                onBlur={(e) => {
-                  e.target.style.borderColor = 'var(--color-white-a10)';
-                  e.target.style.boxShadow = 'none';
-                }}
+                className="ui-input tc-input"
               />
-              <button
-                type="submit"
-                disabled={!inputMessage.trim()}
-                style={{
-                  padding: compact ? '8px 18px' : '12px 24px',
-                  background: inputMessage.trim()
-                    ? 'var(--color-accent-a15)'
-                    : 'rgba(107, 114, 128, 0.3)',
-                  color: inputMessage.trim() ? 'var(--color-accent)' : 'var(--color-text-muted)',
-                  border: inputMessage.trim()
-                    ? '1px solid var(--color-accent-a30)'
-                    : '1px solid rgba(107, 114, 128, 0.2)',
-                  borderRadius: 'var(--radius-lg)',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  cursor: inputMessage.trim() ? 'pointer' : 'not-allowed',
-                  transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)'
-                }}
-                onMouseEnter={(e) => {
-                  if (inputMessage.trim()) {
-                    e.target.style.background = 'var(--color-accent-a20)';
-                    e.target.style.boxShadow = '0 8px 24px var(--color-accent-a30)';
-                    e.target.style.transform = 'translateY(-2px)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (inputMessage.trim()) {
-                    e.target.style.background = 'var(--color-accent-a15)';
-                    e.target.style.boxShadow = 'none';
-                    e.target.style.transform = 'translateY(0)';
-                  }
-                }}
-              >
+              <button type="submit" disabled={!inputMessage.trim()} className="ui-btn ui-btn-primary tc-send">
                 {tr("Send")}
               </button>
             </div>
-            <div style={{
-              fontSize: '11px',
-              color: 'var(--color-text-faint)',
-              marginTop: compact ? '3px' : '8px',
-              textAlign: 'right',
-              fontStyle: 'italic'
-            }}>
-              {inputMessage.length}{tr("/100 characters")}
-            </div>
+            <div className="tc-count">{inputMessage.length}{tr("/100 characters")}</div>
           </>
         )}
       </form>

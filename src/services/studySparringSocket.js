@@ -39,8 +39,10 @@ const studySparringSocket = {
     }
   },
 
-  emit(event, data) {
-    getSocket().emit(event, data);
+  // Pass every argument through — including an acknowledgement callback
+  // (Study Duel waits for the server's { ok, error } answer).
+  emit(event, ...args) {
+    getSocket().emit(event, ...args);
   },
 
   on(event, cb) {

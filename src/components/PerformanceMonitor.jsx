@@ -897,7 +897,7 @@ const PerformanceMonitor = ({ user, publicTrainingStats = null, publicArenaSumma
         displayName={publicArenaSummary ? (user?.displayName || user?.username) : undefined}
         timeLimit={
           selectedRaceType === 'timedRace' ? 5 :
-          selectedRaceType === 'arenaRace' ? 10 :
+          selectedRaceType === 'arenaRace' ? 15 :
           selectedRaceType === 'teamRace' ? 30 : undefined
         }
       />

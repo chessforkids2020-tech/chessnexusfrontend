@@ -1,22 +1,37 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../api";
 import SEO from "../components/SEO";
 import { useAuth } from "../contexts/AuthContext";
-import "./ContactPage.css";
 import { t as tr } from '../i18n/LanguageContext';
+// Modern theme: shared .ui-* components (css/ui.css, loaded globally) plus the
+// few page-only rules in css/report.css.
+import '../css/report.css';
+
+const EMPTY = { email: "", subject: "", details: "" };
 
 export default function ReportPage() {
   const { user } = useAuth();
   const isLoggedIn = !!user && user.role !== "guest";
   const displayName = user?.displayName || user?.username || "";
 
-  const [form, setForm] = useState({ email: "", subject: "", details: "" });
+  const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState(""); // '' | 'ok' | 'error'
   const [submitting, setSubmitting] = useState(false);
 
+  const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+
+  // The form is replaced by the confirmation on success. Move focus to its
+  // heading so keyboard and screen-reader users land on the result instead of
+  // on <body>, where the submit button used to be.
+  const doneHeading = useRef(null);
+  useEffect(() => {
+    if (status === "ok") doneHeading.current?.focus();
+  }, [status]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setStatus("");
     setSubmitting(true);
     try {
@@ -29,11 +44,11 @@ export default function ReportPage() {
       const res = await api.post("/api/reports", payload);
       if (res.data && res.data.ok) {
         setStatus("ok");
-        setForm({ email: "", subject: "", details: "" });
+        setForm(EMPTY);
       } else {
         setStatus("error");
       }
-    } catch (err) {
+    } catch {
       setStatus("error");
     } finally {
       setSubmitting(false);
@@ -41,134 +56,134 @@ export default function ReportPage() {
   };
 
   return (
-    <div className="contact-page-container">
+    <div className="ui-theme ui-page">
       <SEO
         title={tr("Report a Problem — Chess Nexus")}
         description={tr("Report a bug, issue, or complaint to the Chess Nexus team. We review every report and reply directly to you.")}
         canonical="/report"
       />
-      <div className="contact-page-content">
-        <h1 className="contact-page-title">
-          <span className="title-icon">🚩</span>
-          {tr("Submit a Report")}
-        </h1>
-        <p style={{ textAlign: "center", color: "var(--color-text-muted)", marginTop: -8, marginBottom: 24 }}>
-          Found a bug or want to report something? Tell us below — the Chess Nexus
-          team reviews every report.
-        </p>
 
-        <div className="contact-admin-section">
-          <div className="contact-grid">
-            <div className="contact-form-box">
-              {status === "ok" ? (
-                <div style={{ textAlign: "center", padding: "12px 4px" }}>
-                  <div style={{ fontSize: 40 }}>✅</div>
-                  <h3 className="form-box-title" style={{ marginTop: 8 }}>
-                    {tr("Report received")}
-                  </h3>
-                  {isLoggedIn ? (
-                    <>
-                      <p style={{ color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-                        {tr("Thanks,")} {displayName}{tr("! The Chess Nexus team will shortly")}
-                        review your report and reply in your inbox.
-                      </p>
-                      <Link
-                        to="/my-reports"
-                        className="submit-btn"
-                        style={{ display: "inline-flex", marginTop: 12, textDecoration: "none" }}
-                      >
-                        <span>{tr("View My Reports")}</span>
-                        <span className="btn-arrow">→</span>
-                      </Link>
-                    </>
-                  ) : (
-                    <p style={{ color: "var(--color-text-muted)", lineHeight: 1.6 }}>
-                      Thanks! The Chess Nexus team will review your report and reply
-                      to your email shortly.
-                    </p>
+      <div className="ui-container ui-container-narrow">
+        <header className="ui-page-header ui-page-header-center">
+          <p className="ui-eyebrow">{tr("Support")}</p>
+          <h1 className="ui-page-title">{tr("Submit a Report")}</h1>
+          <p className="ui-page-subtitle">
+            {tr("Found a bug or something that needs our attention? Tell us below: the Chess Nexus team reviews every report.")}
+          </p>
+        </header>
+
+        <div className="ui-card">
+          <div className="ui-card-body">
+            {status === "ok" ? (
+              <div className="report-done" role="status">
+                <span className="report-done-icon" aria-hidden="true">✓</span>
+                <h2 className="ui-card-title" tabIndex={-1} ref={doneHeading}>
+                  {tr("Report received")}
+                </h2>
+                <p className="ui-text report-done-text">
+                  {isLoggedIn
+                    ? tr("Thanks, {name}! The Chess Nexus team will review your report and reply in your inbox.", { name: displayName })
+                    : tr("Thanks! The Chess Nexus team will review your report and reply to your email shortly.")}
+                </p>
+                <div className="report-actions report-actions-center">
+                  {isLoggedIn && (
+                    <Link to="/my-reports" className="ui-btn ui-btn-primary report-btn">
+                      {tr("View My Reports")}
+                    </Link>
                   )}
-                  <div style={{ marginTop: 16 }}>
-                    <button
-                      type="button"
-                      className="submit-btn"
-                      style={{ background: "transparent", border: "1px solid var(--color-white-a20)" }}
-                      onClick={() => setStatus("")}
-                    >
-                      <span>{tr("Submit another")}</span>
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-secondary report-btn"
+                    onClick={() => setStatus("")}
+                  >
+                    {tr("Submit another")}
+                  </button>
                 </div>
-              ) : (
-                <>
-                  <h3 className="form-box-title">
+              </div>
+            ) : (
+              <>
+                <div className="ui-card-header">
+                  <h2 className="ui-card-title">
                     {isLoggedIn ? tr("Tell us what happened") : tr("Report a problem")}
-                  </h3>
-                  <form className="contact-form" onSubmit={handleSubmit}>
-                    {isLoggedIn ? (
-                      <div className="form-group">
-                        <label htmlFor="rep-username">{tr("Username")}</label>
-                        <input
-                          type="text"
-                          id="rep-username"
-                          value={displayName}
-                          disabled
-                          style={{ opacity: 0.8 }}
-                        />
-                      </div>
-                    ) : (
-                      <div className="form-group">
-                        <label htmlFor="rep-email">{tr("Email")}</label>
-                        <input
-                          type="email"
-                          id="rep-email"
-                          placeholder={tr("Enter your email")}
-                          value={form.email}
-                          onChange={(e) => setForm({ ...form, email: e.target.value })}
-                          required
-                        />
-                      </div>
-                    )}
+                  </h2>
+                </div>
 
-                    <div className="form-group">
-                      <label htmlFor="rep-subject">{tr("Subject")}</label>
+                <form className="ui-form" onSubmit={handleSubmit}>
+                  {isLoggedIn ? (
+                    <div className="ui-field">
+                      <label htmlFor="rep-username" className="ui-label">{tr("Username")}</label>
                       <input
                         type="text"
-                        id="rep-subject"
-                        placeholder={tr("Briefly, what is this about?")}
-                        value={form.subject}
-                        onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                        id="rep-username"
+                        className="ui-input"
+                        value={displayName}
+                        disabled
+                      />
+                      <p className="ui-hint">{tr("We'll reply to the inbox on your account.")}</p>
+                    </div>
+                  ) : (
+                    <div className="ui-field">
+                      <label htmlFor="rep-email" className="ui-label">{tr("Email")}</label>
+                      <input
+                        type="email"
+                        id="rep-email"
+                        name="email"
+                        autoComplete="email"
+                        className="ui-input"
+                        placeholder={tr("Enter your email")}
+                        value={form.email}
+                        onChange={update("email")}
                         required
                       />
+                      <p className="ui-hint">{tr("We'll send our reply here.")}</p>
                     </div>
+                  )}
 
-                    <div className="form-group">
-                      <label htmlFor="rep-details">
-                        {isLoggedIn ? tr("Details") : tr("Complaint")}
-                      </label>
-                      <textarea
-                        id="rep-details"
-                        placeholder={tr("Describe the issue in as much detail as you can...")}
-                        value={form.details}
-                        onChange={(e) => setForm({ ...form, details: e.target.value })}
-                        rows="6"
-                        required
-                      ></textarea>
-                    </div>
+                  <div className="ui-field">
+                    <label htmlFor="rep-subject" className="ui-label">{tr("Subject")}</label>
+                    <input
+                      type="text"
+                      id="rep-subject"
+                      name="subject"
+                      className="ui-input"
+                      placeholder={tr("Briefly, what is this about?")}
+                      value={form.subject}
+                      onChange={update("subject")}
+                      required
+                    />
+                  </div>
 
-                    <button type="submit" className="submit-btn" disabled={submitting}>
-                      <span>{submitting ? tr("Sending...") : isLoggedIn ? tr("Report Now") : tr("Submit Report")}</span>
-                      <span className="btn-arrow">→</span>
+                  <div className="ui-field">
+                    <label htmlFor="rep-details" className="ui-label">
+                      {isLoggedIn ? tr("Details") : tr("Complaint")}
+                    </label>
+                    <textarea
+                      id="rep-details"
+                      name="details"
+                      className="ui-textarea"
+                      placeholder={tr("Describe the issue in as much detail as you can...")}
+                      value={form.details}
+                      onChange={update("details")}
+                      rows={6}
+                      required
+                    />
+                  </div>
+
+                  {status === "error" && (
+                    <p role="alert" className="ui-alert ui-alert-error">
+                      {tr("Couldn't send your report. Please try again.")}
+                    </p>
+                  )}
+
+                  <div className="report-actions">
+                    <button type="submit" className="ui-btn ui-btn-primary report-btn" disabled={submitting}>
+                      {submitting && <span className="ui-spinner" aria-hidden="true" />}
+                      {submitting ? tr("Sending…") : isLoggedIn ? tr("Report Now") : tr("Submit Report")}
                     </button>
-
-                    {status === "error" && (
-                      <p className="submit-message error">
-                        {tr("Couldn't send your report. Please try again.")}
-                      </p>
-                    )}
-                  </form>
-                </>
-              )}
-            </div>
+                  </div>
+                </form>
+              </>
+            )}
           </div>
         </div>
       </div>

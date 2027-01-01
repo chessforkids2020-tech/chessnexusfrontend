@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
+﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Chess } from 'chess.js';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../api';
@@ -9,308 +9,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import socket from '../../socket';
 import { t as tr } from '../../i18n/LanguageContext';
 import { introOf, holdThen, later, INTRO_MOVE_MS } from '../../utils/puzzleIntro';
+import '../../css/arena-race.css';
 
-// Debug logging function
-const addLog = (message, type = 'info') => {
-  const timestamp = new Date().toLocaleTimeString();
-};
-
-// Updated with Obsidian Glass theme matching ChooseTopic
-
-const styles = {
-  page: {
-    fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-    background: 'var(--color-bg)',
-    minHeight: '100vh',
-    padding: '20px',
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  background: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    background: 'radial-gradient(circle at 20% 50%, var(--color-accent-2-a12) 0%, transparent 50%), radial-gradient(circle at 80% 80%, var(--color-accent-2-a15) 0%, transparent 50%)',
-    pointerEvents: 'none',
-    zIndex: 0,
-  },
-  container: {
-    maxWidth: '1400px',
-    margin: '0 auto',
-    display: 'grid',
-    position: 'relative',
-    zIndex: 1,
-  },
-  boardSection: {
-    background: 'var(--color-surface)',
-    backdropFilter: 'blur(10px)',
-    border: '1px solid var(--color-white-a04)',
-    borderRadius: 'var(--radius-2xl)',
-    padding: '30px',
-    boxShadow: '0 8px 32px var(--color-black-a50)',
-    justifySelf: 'center',
-  },
-  infoSection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px',
-  },
-  statsFlyer: {
-    background: 'var(--color-surface)',
-    backdropFilter: 'blur(10px)',
-    borderRadius: 'var(--radius-2xl)',
-    padding: '25px',
-    border: '1px solid var(--color-white-a04)',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: '15px',
-    boxShadow: '0 8px 32px var(--color-black-a50)',
-  },
-  timerTile: {
-    background: 'var(--color-surface)',
-    backdropFilter: 'blur(5px)',
-    borderRadius: 'var(--radius-xl)',
-    padding: '20px',
-    textAlign: 'center',
-    border: '1px solid rgba(255, 107, 107, 0.15)',
-    boxShadow: '0 8px 25px rgba(255, 107, 107, 0.2)',
-    minWidth: '140px',
-    width: '100%',
-    maxWidth: '180px',
-  },
-  scoreTile: {
-    background: 'var(--color-surface)',
-    backdropFilter: 'blur(5px)',
-    borderRadius: 'var(--radius-xl)',
-    padding: '20px',
-    textAlign: 'center',
-    border: '1px solid rgba(78, 205, 196, 0.15)',
-    boxShadow: '0 8px 25px rgba(78, 205, 196, 0.2)',
-    minWidth: '140px',
-    width: '100%',
-    maxWidth: '180px',
-  },
-  timer: {
-    fontSize: '32px',
-    fontWeight: '800',
-    background: 'linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    backgroundClip: 'text',
-    marginBottom: '5px',
-  },
-  score: {
-    fontSize: '28px',
-    fontWeight: '700',
-    background: 'linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    backgroundClip: 'text',
-    marginBottom: '5px',
-  },
-  timerLabel: {
-    fontSize: '12px',
-    color: 'rgba(156, 163, 175, 0.8)',
-    textTransform: 'uppercase',
-    fontWeight: '600',
-    letterSpacing: '1px',
-  },
-  scoreLabel: {
-    fontSize: '12px',
-    color: 'rgba(156, 163, 175, 0.8)',
-    textTransform: 'uppercase',
-    fontWeight: '600',
-    letterSpacing: '1px',
-  },
-  leaderboardSection: {
-    background: 'var(--color-surface)',
-    backdropFilter: 'blur(10px)',
-    borderRadius: 'var(--radius-2xl)',
-    padding: '25px',
-    border: '1px solid var(--color-white-a04)',
-    boxShadow: '0 8px 32px var(--color-black-a50)',
-    // No `flex: 1`: inside a stretched grid cell it made the card fill the
-    // board's full height, leaving a tall empty panel under the rankings.
-    alignSelf: 'start',
-    width: '100%',
-  },
-  puzzleInfo: {
-    textAlign: 'center',
-    marginBottom: '20px',
-    padding: '15px',
-    background: 'rgba(23, 23, 23, 0.5)',
-    borderRadius: 'var(--radius-lg)',
-    border: '1px solid var(--color-white-a04)',
-  },
-  puzzleNumber: {
-    fontSize: '24px',
-    fontWeight: '600',
-    background: 'linear-gradient(135deg, #ffd93d 0%, #ffb347 100%)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-    backgroundClip: 'text',
-  },
-  leaderboard: {
-    marginTop: '0',
-  },
-  leaderboardTitle: {
-    fontSize: '20px',
-    fontWeight: '700',
-    marginBottom: '15px',
-    color: 'var(--color-text)',
-  },
-  leaderboardItem: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    padding: '12px 0',
-    borderBottom: '1px solid var(--color-white-a04)',
-    color: 'var(--color-text-muted)',
-    fontSize: '14px',
-  },
-  lbPager: {
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: '8px',
-    marginTop: '12px',
-  },
-  lbPagerBtn: {
-    background: 'var(--color-surface)',
-    color: 'var(--color-text)',
-    border: '1px solid var(--color-white-a04)',
-    borderRadius: 'var(--radius-md)',
-    width: '32px',
-    height: '32px',
-    fontSize: '18px',
-    lineHeight: 1,
-    cursor: 'pointer',
-    flex: '0 0 auto',
-  },
-  lbPagerBtnDisabled: {
-    opacity: 0.35,
-    cursor: 'default',
-  },
-  lbPagerLabel: {
-    fontSize: '12px',
-    color: 'var(--color-text-muted)',
-    whiteSpace: 'nowrap',
-  },
-  lbJumpToMe: {
-    display: 'block',
-    width: '100%',
-    marginTop: '8px',
-    padding: '8px',
-    background: 'var(--color-accent-a12)',
-    color: 'var(--color-accent)',
-    border: '1px solid var(--color-accent-a20)',
-    borderRadius: 'var(--radius-md)',
-    fontSize: '12px',
-    fontWeight: 600,
-    cursor: 'pointer',
-  },
-  currentPlayer: {
-    background: 'var(--color-accent-a12)',
-    borderRadius: 'var(--radius-md)',
-    padding: '12px 15px',
-    margin: '0 -10px',
-    border: '1px solid var(--color-accent-a20)',
-  },
-  error: {
-    color: 'var(--color-danger)',
-    textAlign: 'center',
-    padding: '20px',
-    background: 'var(--color-danger-a12)',
-    borderRadius: 'var(--radius-lg)',
-    border: '1px solid var(--color-danger-a20)',
-    backdropFilter: 'blur(10px)',
-  },
-  loading: {
-    textAlign: 'center',
-    padding: '40px',
-    color: 'var(--color-text)',
-    background: 'var(--color-surface)',
-    borderRadius: 'var(--radius-2xl)',
-    border: '1px solid var(--color-white-a04)',
-    backdropFilter: 'blur(10px)',
-    boxShadow: '0 8px 32px var(--color-black-a50)',
-  },
-};
-
-const adminStyles = {
-  page: {
-    minHeight: '100vh',
-    background: 'linear-gradient(135deg, var(--color-accent-2) 0%, #764ba2 100%)',
-    padding: '20px',
-    fontFamily: 'Inter, Arial, sans-serif',
-  },
-  container: {
-    maxWidth: '1200px',
-    margin: '0 auto',
-    background: 'var(--color-surface)',
-    borderRadius: 'var(--radius-2xl)',
-    padding: '30px',
-    boxShadow: '0 20px 40px var(--color-black-a20)',
-  },
-  header: {
-    textAlign: 'center',
-    marginBottom: '30px',
-  },
-  title: {
-    fontSize: '28px',
-    fontWeight: '800',
-    color: 'var(--color-surface)',
-    marginBottom: '10px',
-    background: 'linear-gradient(135deg, var(--color-accent-2), #764ba2)',
-    WebkitBackgroundClip: 'text',
-    WebkitTextFillColor: 'transparent',
-  },
-  backButton: {
-    position: 'absolute',
-    top: '20px',
-    left: '20px',
-    background: 'var(--color-surface-2)',
-    color: 'var(--color-text)',
-    border: 'none',
-    padding: '10px 20px',
-    borderRadius: 'var(--radius-md)',
-    cursor: 'pointer',
-    textDecoration: 'none',
-    fontSize: '14px',
-    zIndex: 10,
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-    marginTop: '20px',
-  },
-  th: {
-    textAlign: 'left',
-    padding: '12px',
-    borderBottom: '2px solid #eee',
-    color: 'var(--color-text-faint)',
-    fontWeight: '600',
-  },
-  td: {
-    padding: '12px',
-    borderBottom: '1px solid #eee',
-    color: 'var(--color-surface)',
-  },
-  score: {
-    fontWeight: '700',
-    color: 'var(--color-accent-2)',
-  },
-  correct: {
-    color: 'var(--color-success)',
-    fontWeight: '600',
-  },
-  wrong: {
-    color: 'var(--color-danger)',
-    fontWeight: '600',
-  }
-};
+// Debug logging hook — a no-op; kept so the call sites document the flow.
+const addLog = () => {};
 
 export default function ArenaRace({ isAdminView = false }) {
   const { roomId } = useParams();
@@ -320,7 +22,6 @@ export default function ArenaRace({ isAdminView = false }) {
   // Helper for result page navigation (admin vs user)
   const getResultPath = () => isAdminView ? `/admin/arena/result/${roomId}` : `/arena/result/${roomId}`;
   
-  const [raceData, setRaceData] = useState(null);
   const [currentPuzzle, setCurrentPuzzle] = useState(null);
   const [chess, setChess] = useState(new Chess());
   const [timeLeft, setTimeLeft] = useState(0);
@@ -330,7 +31,6 @@ export default function ArenaRace({ isAdminView = false }) {
   const [userSide, setUserSide] = useState('white');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [currentUser, setCurrentUser] = useState(null);
   const [leaderboard, setLeaderboard] = useState([]);
   // Leaderboard paging. `null` means "follow me": the page containing the
   // current user is shown and keeps following them as their rank moves during
@@ -360,7 +60,7 @@ export default function ArenaRace({ isAdminView = false }) {
   const [nextPuzzlePrefetched, setNextPuzzlePrefetched] = useState(null);
   // Full preload of all race puzzles (FEN + intro move only — no full solutions, anti-cheat preserved).
   // Lets us render the next puzzle position instantly with zero round-trip.
-  const [puzzleQueue, setPuzzleQueue] = useState(null);
+  const [, setPuzzleQueue] = useState(null);
   const puzzleQueueRef = useRef(null);
   // Ref version of currentPuzzleIndex — updated synchronously before any
   // fetchCurrentPuzzle call so the queue fast-path never uses a stale closure value.
@@ -778,7 +478,7 @@ export default function ArenaRace({ isAdminView = false }) {
         await api.get(`/api/arena/result/${roomId}`);
         navigate(getResultPath());
         return;
-      } catch (resultErr) {
+      } catch {
         setError(tr('Failed to load race data'));
         setLoading(false);
       }
@@ -908,7 +608,7 @@ export default function ArenaRace({ isAdminView = false }) {
             skipInvalid: true
           });
           fetchCurrentPuzzle();
-        } catch (skipErr) {
+        } catch {
           setError(tr('Invalid puzzle position - please refresh'));
         }
         return;
@@ -964,7 +664,7 @@ export default function ArenaRace({ isAdminView = false }) {
             skipInvalid: true
           });
           fetchCurrentPuzzle();
-        } catch (skipErr) {
+        } catch {
           setError(tr('Invalid puzzle position - please refresh'));
         }
         return;
@@ -1007,17 +707,11 @@ export default function ArenaRace({ isAdminView = false }) {
       return;
     }
     
-    const startTime = performance.now();
     try {
       const response = await api.get(`/api/arena/live/${roomId}`);
-      const endTime = performance.now();
-      const duration = endTime - startTime;
       setLeaderboard(response.data.leaderboard || []);
       lastLeaderboardUpdate.current = now;
-    } catch (err) {
-      const endTime = performance.now();
-      const duration = endTime - startTime;
-    }
+    } catch { /* keep the current board */ }
   };
 
   // Optimistically bump the current user's OWN leaderboard row by `delta`,
@@ -1095,7 +789,7 @@ export default function ArenaRace({ isAdminView = false }) {
       if (!m && rawExpected.length >= 4) {
         try {
           m = pre.move({ from: rawExpected.slice(0, 2), to: rawExpected.slice(2, 4), promotion: rawExpected[4] || undefined });
-        } catch (_) { m = null; }
+        } catch { m = null; }
       }
       return m ? (m.from + m.to + (m.promotion || '')).toLowerCase() : '';
     })();
@@ -1232,123 +926,122 @@ export default function ArenaRace({ isAdminView = false }) {
     }
   };
 
+  // Skip: counts as a wrong answer on the server; move on locally at once.
+  const skipPuzzle = async () => {
+    try {
+      // Send skip via socket for faster response
+      if (socket && socket.connected) {
+        socket.emit('submitArenaMove', {
+          roomId,
+          move: 'SKIP',
+          userId: user?.id || user?._id
+        });
+      } else {
+        // Fallback to HTTP - submit wrong move to skip
+        await api.post(`/api/arena/progress/${roomId}`, {
+          move: 'SKIP'
+        });
+      }
+      // Advance the LOCAL puzzle index (ref + state) before fetching,
+      // exactly like a wrong move does. Without this the queue
+      // fast-path re-renders the SAME puzzle and skip appears to do
+      // nothing / repeat the current puzzle.
+      setTimeout(() => {
+        currentPuzzleIndexRef.current += 1;
+        setCurrentPuzzleIndex(prev => prev + 1);
+        fetchCurrentPuzzle();
+      }, 300);
+    } catch { /* the next move will resync */ }
+  };
+
+  const clock = `${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, '0')}`;
+  const lowTime = timeLeft < 60;
+
   if (loading) {
     return (
-      <div style={styles.page}>
-        <div style={styles.background}></div>
-        <div style={styles.loading}>{tr("Loading race...")}</div>
+      <div className="ui-page arn-page arn-page--race">
+        <div className="arn-wrap">
+          <div className="ui-card arn-state">
+            <div className="arn-spinner" aria-hidden="true" />
+            <p className="arn-state-text">{tr("Loading race...")}</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div style={styles.page}>
-        <div style={styles.background}></div>
-        <div style={styles.error}>{error}</div>
+      <div className="ui-page arn-page arn-page--race">
+        <div className="arn-wrap">
+          <div className="ui-card arn-state arn-state--error" role="alert">{error}</div>
+        </div>
       </div>
     );
   }
 
   if (isAdminView) {
     return (
-      <div style={adminStyles.page}>
-        <button onClick={() => navigate('/admin/arena')} style={adminStyles.backButton}>
-          {tr("← Back to Arena Admin")}
-        </button>
-        
-        <div style={adminStyles.container}>
-          <div style={adminStyles.header}>
-            <div style={adminStyles.title}>{tr("🏆 Live Race Monitoring")}</div>
-            <div style={{ fontSize: '20px', color: 'var(--color-accent-2)', fontWeight: '700' }}>{tr("Room:")} {roomId}</div>
-          </div>
+      <div className="ui-page arn-page arn-page--race">
+        <div className="arn-wrap">
+          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm arn-back" onClick={() => navigate('/admin/arena')}>
+            {tr("← Back to Arena Admin")}
+          </button>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px', marginBottom: '30px' }}>
-            <div style={{ padding: '20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px solid var(--color-surface-2)' }}>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-faint)', textTransform: 'uppercase', fontWeight: '600', marginBottom: '5px' }}>{tr("Time Left")}</div>
-              <div style={{ fontSize: '28px', fontWeight: '800', color: timeLeft < 60 ? 'var(--color-danger)' : 'var(--color-surface)' }}>
-                {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, '0')}
-              </div>
+          <header className="arn-head">
+            <h1 className="arn-title">{tr("🏆 Live Race Monitoring")}</h1>
+            <p className="arn-sub">{tr("Room:")} <span className="arn-code">{roomId}</span></p>
+          </header>
+
+          <div className="arn-admin-stats">
+            <div className="arn-stat arn-stat--big">
+              <span className="arn-label">{tr("Time Left")}</span>
+              <span className="arn-big-val" data-low={lowTime ? 'true' : 'false'}>{clock}</span>
             </div>
-            <div style={{ padding: '20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px solid var(--color-surface-2)' }}>
-              <div style={{ fontSize: '12px', color: 'var(--color-text-faint)', textTransform: 'uppercase', fontWeight: '600', marginBottom: '5px' }}>{tr("Active Players")}</div>
-              <div style={{ fontSize: '28px', fontWeight: '800', color: 'var(--color-accent-2)' }}>{leaderboard.length}</div>
+            <div className="arn-stat arn-stat--big">
+              <span className="arn-label">{tr("Active Players")}</span>
+              <span className="arn-big-val">{leaderboard.length}</span>
             </div>
-            <div style={{ padding: '20px', background: 'var(--color-surface)', borderRadius: 'var(--radius-lg)', textAlign: 'center', border: '1px solid var(--color-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px' }}>
-              <button 
-                onClick={() => fetchLeaderboard(true)}
-                style={{
-                  padding: '12px 20px',
-                  background: 'var(--color-surface-2)',
-                  color: 'var(--color-text)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                {tr("🔄 Refresh")}
-              </button>
-              <button 
-                onClick={endRace}
-                style={{
-                  padding: '12px 20px',
-                  background: 'var(--color-danger)',
-                  color: 'var(--color-text)',
-                  border: 'none',
-                  borderRadius: 'var(--radius-md)',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                {tr("🏁 End Race")}
-              </button>
+            <div className="arn-stat arn-stat--actions">
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => fetchLeaderboard(true)}>{tr("🔄 Refresh")}</button>
+              <button type="button" className="ui-btn ui-btn-danger" onClick={endRace}>{tr("🏁 End Race")}</button>
             </div>
           </div>
 
-          <div style={{ background: 'var(--color-surface)', borderRadius: 'var(--radius-xl)', border: '1px solid #eee', overflow: 'hidden' }}>
-            <table style={adminStyles.table}>
-              <thead>
-                <tr>
-                  <th style={adminStyles.th}>{tr("Rank")}</th>
-                  <th style={adminStyles.th}>{tr("Player")}</th>
-                  <th style={adminStyles.th}>{tr("Score")}</th>
-                  <th style={adminStyles.th}>{tr("Correct")}</th>
-                  <th style={adminStyles.th}>{tr("Wrong")}</th>
-                  <th style={adminStyles.th}>{tr("Total Done")}</th>
-                  <th style={adminStyles.th}>{tr("Status")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leaderboard.map((player, index) => (
-                  <tr key={player.username}>
-                    <td style={adminStyles.td}>#{index + 1}</td>
-                    <td style={adminStyles.td}>
-                      <div style={{ fontWeight: '600' }}><PlayerName displayName={player.displayName} username={player.username} /></div>
-                      <div style={{ fontSize: '11px', color: '#999' }}>@{player.username}</div>
-                    </td>
-                    <td style={{ ...adminStyles.td, ...adminStyles.score }}>{player.score}</td>
-                    <td style={{ ...adminStyles.td, ...adminStyles.correct }}>{player.correctCount || 0}</td>
-                    <td style={{ ...adminStyles.td, ...adminStyles.wrong }}>{player.wrongCount || 0}</td>
-                    <td style={adminStyles.td}>{(player.correctCount || 0) + (player.wrongCount || 0)}</td>
-                    <td style={adminStyles.td}>
-                      <span style={{
-                        padding: '4px 8px',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: '11px',
-                        fontWeight: '700',
-                        textTransform: 'uppercase',
-                        background: player.status === 'racing' ? '#e7f5ff' : 'var(--color-surface)',
-                        color: player.status === 'racing' ? '#228be6' : 'var(--color-text-faint)'
-                      }}>
-                        {player.status}
-                      </span>
-                    </td>
+          <section className="ui-card arn-table-card">
+            <div className="arn-table-scroll">
+              <table className="arn-table">
+                <thead>
+                  <tr>
+                    <th>{tr("Rank")}</th>
+                    <th>{tr("Player")}</th>
+                    <th className="arn-num">{tr("Score")}</th>
+                    <th className="arn-num">{tr("Correct")}</th>
+                    <th className="arn-num">{tr("Wrong")}</th>
+                    <th className="arn-num">{tr("Total Done")}</th>
+                    <th>{tr("Status")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {leaderboard.map((player, index) => (
+                    <tr key={player.username}>
+                      <td className="arn-rank-cell">#{index + 1}</td>
+                      <td>
+                        <div className="arn-cell-name"><PlayerName displayName={player.displayName} username={player.username} /></div>
+                        <div className="arn-cell-sub">@{player.username}</div>
+                      </td>
+                      <td className="arn-num arn-cell-score">{player.score}</td>
+                      <td className="arn-num">{player.correctCount || 0}</td>
+                      <td className="arn-num">{player.wrongCount || 0}</td>
+                      <td className="arn-num">{(player.correctCount || 0) + (player.wrongCount || 0)}</td>
+                      <td><span className="arn-status" data-state={player.status === 'racing' ? 'live' : undefined}>{player.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {leaderboard.length === 0 && <p className="arn-empty">{tr("👤 No players yet")}</p>}
+          </section>
         </div>
       </div>
     );
@@ -1367,300 +1060,108 @@ export default function ArenaRace({ isAdminView = false }) {
   const lbCurrentPage = Math.min(lbPage ?? myPage, lbTotalPages - 1);
   const lbStart = lbCurrentPage * LB_PAGE_SIZE;
   const lbSlice = leaderboard.slice(lbStart, lbStart + LB_PAGE_SIZE);
+  const whiteToMove = chess.turn() === 'w';
 
+  // Desktop (>= 1200): leaderboard | board | puzzle, time, score, skip.
+  // Phones & tablets: whose move → board (edge to edge) → skip → time | score
+  // → leaderboard. The middle desktop track is `auto`, so it is exactly as
+  // wide as the board and the side cards take the rest.
   return (
-    <div style={{
-      ...styles.page,
-      // The 20px page padding is another inset the full-bleed board has to
-      // clear on mobile; `overflow: hidden` would also clip it. `overflow-x`
-      // alone still guards against sideways scroll.
-      ...(isMobileLayout ? { padding: '10px 0', overflow: 'visible', overflowX: 'hidden' } : null),
-    }}>
-      <div style={styles.background}></div>
-      
-      <div ref={gridRefCb} data-arena-grid="" style={{
-        ...styles.container,
-        // The board is capped by the window HEIGHT, not by this row's width, so
-        // once it stops growing any width left over just becomes dead space
-        // between the board and the side cards. Sizing the middle track to the
-        // board's real width and giving the sides `1fr` hands that slack to the
-        // cards instead of leaving it as a gap. They still shrink first (down to
-        // 190px) on a narrow window so the board keeps its room.
-        gridTemplateColumns: (isMobileLayout
-          ? '1fr'
-          : `minmax(190px, 1fr) ${boardSize + 24}px minmax(190px, 1fr)`),
-        gap: isMobileLayout ? '20px' : '24px',
-        padding: isMobileLayout ? '10px' : '0',
-        // Grid items stretch to the row height by default, which is why the
-        // leaderboard card grew tall and empty as the board got bigger. Size
-        // each column to its own content and top-align them; the board centres
-        // itself in the middle track.
-        alignItems: isMobileLayout ? 'stretch' : 'start',
-        // The 1400px cap meant a 1920/1440p monitor left the extra room unused.
-        maxWidth: isMobileLayout ? undefined : '1800px',
-      }}>
-        {/* LEADERBOARD - Left Side (drops BELOW the board on mobile) */}
-        <div style={{
-          ...styles.leaderboardSection,
-          // The board is the point of the page; a tall leaderboard above it
-          // pushed it off the first screen on phones.
-          ...(isMobileLayout ? { order: 4 } : null),
-        }}>
-          <div style={styles.leaderboard}>
-            <div style={styles.leaderboardTitle}>{tr("🏆 Leaderboard")}</div>
+    <div className="ui-page arn-page arn-page--race" data-layout={isMobileLayout ? 'stacked' : 'side'}>
+      <div ref={gridRefCb} data-arena-grid="" className="arn-race-grid">
+        {/* Leaderboard (below everything on phones) */}
+        <aside className="ui-card arn-lb">
+          <div className="arn-lb-title">{tr("🏆 Leaderboard")}</div>
+          <ol className="arn-lb-list" start={lbStart + 1}>
             {lbSlice.map((player, index) => (
-              <div key={player.username || index} style={{
-                ...styles.leaderboardItem,
-                ...(user && player.username === user.username ? styles.currentPlayer : {})
-              }}>
+              <li key={player.username || index} className="arn-lb-row" data-me={user && player.username === user.username ? 'true' : 'false'}>
                 {/* Rank is the position in the FULL list, not on this page. */}
-                <span>#{lbStart + index + 1} <PlayerName displayName={player.displayName} username={player.username} /></span>
-                <span>{player.score}</span>
-              </div>
+                <span className="arn-lb-rank">#{lbStart + index + 1}</span>
+                <span className="arn-lb-name"><PlayerName displayName={player.displayName} username={player.username} /></span>
+                <span className="arn-lb-score">{player.score}</span>
+              </li>
             ))}
+          </ol>
 
-            {lbTotalPages > 1 && (
-              <div style={styles.lbPager}>
-                <button
-                  type="button"
-                  onClick={() => setLbPage(Math.max(0, lbCurrentPage - 1))}
-                  disabled={lbCurrentPage === 0}
-                  style={{
-                    ...styles.lbPagerBtn,
-                    ...(lbCurrentPage === 0 ? styles.lbPagerBtnDisabled : null),
-                  }}
-                  aria-label={tr("Previous page")}
-                >‹</button>
-
-                <span style={styles.lbPagerLabel}>
-                  {lbStart + 1}-{Math.min(lbStart + LB_PAGE_SIZE, leaderboard.length)} {tr("of")} {leaderboard.length}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => setLbPage(Math.min(lbTotalPages - 1, lbCurrentPage + 1))}
-                  disabled={lbCurrentPage >= lbTotalPages - 1}
-                  style={{
-                    ...styles.lbPagerBtn,
-                    ...(lbCurrentPage >= lbTotalPages - 1 ? styles.lbPagerBtnDisabled : null),
-                  }}
-                  aria-label={tr("Next page")}
-                >›</button>
-              </div>
-            )}
-
-            {/* Only offered once they've actually navigated away from their own
-                page — otherwise the view is already following them. */}
-            {lbPage !== null && myIndex >= 0 && lbCurrentPage !== myPage && (
-              <button
-                type="button"
-                onClick={() => setLbPage(null)}
-                style={styles.lbJumpToMe}
-              >
-                {tr("Jump to my rank (#")}{myIndex + 1})
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* WHOSE MOVE — mobile only, sits directly ABOVE the board. */}
-        {!isAdminView && isMobileLayout && (
-          <div style={{
-            order: 1,
-            textAlign: 'center',
-            fontSize: '17px',
-            fontWeight: 700,
-            padding: '10px 0 2px',
-            color: chess.turn() === 'w' ? 'var(--color-text)' : 'var(--color-text-muted)',
-          }}>
-            {chess.turn() === 'w' ? 'White' : 'Black'} {tr("to move")}
-          </div>
-        )}
-
-        {/* CHESSBOARD - Center (hidden for admin view) */}
-        {!isAdminView && (
-        <div style={{
-          // NO card on any screen — no surface, border, shadow or padding — so
-          // the board itself is the widest thing in the column. On mobile the
-          // card's 20px padding plus its border was the last inset keeping the
-          // board off the screen edges.
-          padding: 0,
-          marginBottom: isMobileLayout ? '16px' : '0',
-          ...(isMobileLayout ? {
-            order: 2,
-            // Break out of the grid container's 10px side padding so the board
-            // reaches the true screen edges, the way HealthyMix does.
-            width: '100dvw',
-            marginLeft: 'calc(50% - 50dvw)',
-            display: 'flex',
-            justifyContent: 'center',
-          } : {
-            // Fill the middle track so the board sits centred BETWEEN the two
-            // side cards, instead of hugging the left edge of the track.
-            width: '100%',
-            display: 'flex',
-            justifyContent: 'center',
-          }),
-        }}>
-          <div style={{
-            position: 'relative',
-            display: 'inline-block',
-          }}>
-            <Chessboard
-              key={currentPuzzle?._id}
-              transitionDuration={RACE_MOVE_MS}
-              position={chess.fen()}
-              onDrop={handleMove}
-              orientation={userSide}
-              lastMove={lastMove}
-              isInteractive={true}
-              boardWidth={boardSize}
-              // Nothing is stacked under this board any more (no card, and Skip
-              // moved to the right column), so it can use nearly the whole
-              // window height. On a wide 1919x700 window that height — not the
-              // ~1400px of free width — is what caps a square board.
-              desktopHeightRatio={0.99}
-              draggable={true}
-            />
-            {/* Resize Handle */}
-          </div>
-
-
-        </div>
-        )}
-
-        {/* TIME & SCORE - Right Side (sits between board and leaderboard on mobile) */}
-        <div style={{
-          ...styles.infoSection,
-          // Mobile order inside this column: Skip first, then Time + Score.
-          ...(isMobileLayout ? { order: 3, gap: '12px' } : null),
-        }}>
-          {/* PUZZLE NUMBER — desktop only. On mobile the number is dropped and
-              the "X to move" line is rendered above the board instead. */}
-          {!isAdminView && !isMobileLayout && (
-          <div style={{
-            textAlign: 'center',
-            marginBottom: '20px',
-            padding: '15px',
-            backgroundColor: 'var(--color-surface)',
-            borderRadius: 'var(--radius-lg)',
-            border: '1px solid var(--color-accent-a20)',
-          }}>
-            <div style={{
-              fontSize: '24px',
-              fontWeight: '700',
-              color: 'var(--color-accent)',
-              marginBottom: '8px',
-            }}>
-              {tr("Puzzle")} {currentPuzzleIndex + 1}
+          {lbTotalPages > 1 && (
+            <div className="arn-lb-pager">
+              <button type="button" className="arn-page-btn" onClick={() => setLbPage(Math.max(0, lbCurrentPage - 1))}
+                disabled={lbCurrentPage === 0} aria-label={tr("Previous page")}>‹</button>
+              <span className="arn-lb-range">
+                {lbStart + 1}-{Math.min(lbStart + LB_PAGE_SIZE, leaderboard.length)} {tr("of")} {leaderboard.length}
+              </span>
+              <button type="button" className="arn-page-btn" onClick={() => setLbPage(Math.min(lbTotalPages - 1, lbCurrentPage + 1))}
+                disabled={lbCurrentPage >= lbTotalPages - 1} aria-label={tr("Next page")}>›</button>
             </div>
-            <div style={{
-              fontSize: '18px',
-              fontWeight: '600',
-              color: chess.turn() === 'w' ? 'var(--color-text)' : 'var(--color-text-muted)',
-            }}>
-              {chess.turn() === 'w' ? 'White' : 'Black'} {tr("to move")}
-            </div>
-          </div>
           )}
 
-          {/* Time + Score sit SIDE BY SIDE on mobile, stacked on desktop.
-              order 2 puts them BELOW the Skip button on mobile. */}
-          <div style={{
-            ...styles.statsFlyer,
-            ...(isMobileLayout ? { display: 'flex', flexDirection: 'row', gap: '10px', order: 2, padding: '14px' } : null),
-          }}>
-            <div style={{
-              ...styles.timerTile,
-              ...(isMobileLayout ? { flex: '1 1 0', minWidth: 0, padding: '14px 10px' } : null),
-            }}>
-              <div style={styles.timer}>
-                {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
-              </div>
-              <div style={styles.timerLabel}>{tr("Time Left")}</div>
-            </div>
-            {!isAdminView && (
-            <div style={{
-              ...styles.scoreTile,
-              ...(isMobileLayout ? { flex: '1 1 0', minWidth: 0, padding: '14px 10px' } : null),
-            }}>
-              <div style={styles.score}>{score}</div>
-              <div style={styles.scoreLabel}>{tr("Score")}</div>
-            </div>
-            )}
-          </div>
-
-          {/* SKIP PUZZLE — under the Score card on desktop; on mobile order 1
-              puts it directly below the board, above Time + Score. */}
-          {!isAdminView && (
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            marginTop: 0,
-            ...(isMobileLayout ? { order: 1 } : null),
-          }}>
-            <button
-              onClick={async () => {
-                try {
-                  // Send skip via socket for faster response
-                  if (socket && socket.connected) {
-                    socket.emit('submitArenaMove', {
-                      roomId,
-                      move: 'SKIP',
-                      userId: user?.id || user?._id
-                    });
-                  } else {
-                    // Fallback to HTTP - submit wrong move to skip
-                    await api.post(`/api/arena/progress/${roomId}`, {
-                      move: 'SKIP'
-                    });
-                  }
-                  // Advance the LOCAL puzzle index (ref + state) before fetching,
-                  // exactly like a wrong move does. Without this the queue
-                  // fast-path re-renders the SAME puzzle and skip appears to do
-                  // nothing / repeat the current puzzle.
-                  setTimeout(() => {
-                    currentPuzzleIndexRef.current += 1;
-                    setCurrentPuzzleIndex(prev => prev + 1);
-                    fetchCurrentPuzzle();
-                  }, 300);
-                } catch (err) {
-                }
-              }}
-              style={{
-                background: 'rgba(23, 23, 23, 0.8)',
-                backdropFilter: 'blur(10px)',
-                color: 'var(--color-danger)',
-                border: '1px solid var(--color-danger-a30)',
-                padding: '12px 24px',
-                borderRadius: 'var(--radius-lg)',
-                fontSize: '14px',
-                fontWeight: '600',
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                width: '100%',
-                lineHeight: 1.3,
-                boxShadow: '0 4px 16px var(--color-danger-a20)',
-                transition: 'all 0.3s ease'
-              }}
-              onMouseOver={(e) => {
-                e.target.style.transform = 'translateY(-2px)';
-                e.target.style.boxShadow = '0 8px 24px var(--color-danger-a30)';
-                e.target.style.borderColor = 'rgba(239, 68, 68, 0.5)';
-              }}
-              onMouseOut={(e) => {
-                e.target.style.transform = 'translateY(0)';
-                e.target.style.boxShadow = '0 4px 16px var(--color-danger-a20)';
-                e.target.style.borderColor = 'var(--color-danger-a30)';
-              }}
-            >
-              {tr("⏭️ Skip Puzzle")}
+          {/* Only offered once they've actually navigated away from their own
+              page — otherwise the view is already following them. */}
+          {lbPage !== null && myIndex >= 0 && lbCurrentPage !== myPage && (
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-block" onClick={() => setLbPage(null)}>
+              {tr("Jump to my rank (#")}{myIndex + 1})
             </button>
-          </div>
           )}
+        </aside>
+
+        {/* Whose move — phones only, directly above the board */}
+        {isMobileLayout && (
+          <div className="arn-turn-line" data-side={whiteToMove ? 'white' : 'black'}>
+            {whiteToMove ? tr('White') : tr('Black')} {tr("to move")}
+          </div>
+        )}
+
+        {/* Board — no card around it, so it is the widest thing in the column */}
+        <div className="arn-race-board">
+          <Chessboard
+            key={currentPuzzle?._id}
+            transitionDuration={RACE_MOVE_MS}
+            position={chess.fen()}
+            onDrop={handleMove}
+            orientation={userSide}
+            lastMove={lastMove}
+            isInteractive={true}
+            boardWidth={boardSize}
+            // Nothing is stacked under this board, so it can use nearly the
+            // whole window height (that, not width, caps a square board).
+            desktopHeightRatio={0.99}
+            draggable={true}
+          />
+        </div>
+
+        {/* Puzzle · time · score · skip */}
+        <div className="arn-race-info">
+          {!isMobileLayout && (
+            <div className="ui-card arn-puzzle-card">
+              <div className="arn-puzzle-num">{tr("Puzzle")} {currentPuzzleIndex + 1}</div>
+              <div className="arn-turn" data-side={whiteToMove ? 'white' : 'black'}>
+                {whiteToMove ? tr('White') : tr('Black')} {tr("to move")}
+              </div>
+            </div>
+          )}
+
+          <div className="ui-card arn-clock-card">
+            <div className="arn-clock-tile" data-low={lowTime ? 'true' : 'false'}>
+              <div className="arn-clock">{clock}</div>
+              <div className="arn-label">{tr("Time Left")}</div>
+            </div>
+            <div className="arn-clock-tile">
+              <div className="arn-race-score">{score}</div>
+              <div className="arn-label">{tr("Score")}</div>
+            </div>
+            <div className="arn-clock-tile">
+              <div className="arn-race-rank">
+                {myIndex >= 0 ? <>#{myIndex + 1}<span className="arn-race-rank-of"> / {leaderboard.length}</span></> : '—'}
+              </div>
+              <div className="arn-label">{tr("Your Rank")}</div>
+            </div>
+          </div>
+
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-block arn-skip" onClick={skipPuzzle}>
+            {tr("⏭️ Skip Puzzle")}
+          </button>
         </div>
       </div>
-
     </div>
   );
 }

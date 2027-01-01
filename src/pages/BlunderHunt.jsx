@@ -12,12 +12,13 @@
 //
 // The engine is deliberately NOT rendered until the game is graded, so it can
 // never be used as a hint. Same rule HealthyMix follows.
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import api from '../api';
 import Chessboard from '../components/Chessboard';
 import EnginePanel from '../components/EnginePanel';
-import './BlunderHunt.css';
+import '../css/blunder-hunt.css';
 import { t as tr } from '../i18n/LanguageContext';
 
 const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -55,21 +56,34 @@ export default function BlunderHunt() {
   // Board size follows the viewport so the board stays the anchor of the
   // layout without pushing the page into scroll. Purely presentational.
   const [boardWidth, setBoardWidth] = useState(560);
+  const wrapRef = useRef(null);
+  const showingPlayer = !!level;
   useEffect(() => {
     const fit = () => {
       const w = window.innerWidth;
       const h = window.innerHeight;
-      // Board is the anchor of the page, so give it as much room as the
-      // viewport allows: ~440px reserved for the right column, and only 110px
-      // of vertical chrome — the title bar moved into the right column, so the
-      // left column is the board plus its playback bar and nothing else.
-      const byWidth = w > 1080 ? Math.min(760, w - 440) : Math.min(620, w - 40);
-      setBoardWidth(Math.max(300, Math.min(byWidth, h - 110)));
+      // Width comes from the page area itself (window minus the sidebar), not
+      // the whole window, or the board outgrows its column and spills over the
+      // right column. The board also draws a coordinate gutter on top of its
+      // width (see coordinateGutter), so solve for a board whose width PLUS
+      // gutter fits:  b + 0.0275·b + 2 = room.
+      const el = wrapRef.current;
+      const pad = el ? parseFloat(getComputedStyle(el).paddingLeft) + parseFloat(getComputedStyle(el).paddingRight) : 32;
+      const cw = (el?.clientWidth || w) - pad;
+      const FRAME = 24;            // .bh-board-wrap padding + border, plus 2px slack
+      const RIGHT = 340 + 20;      // right column minimum + grid gap
+      // Stacked layout (≤1080): the frame is capped at 560px wide (CSS).
+      const room = w > 1080 ? cw - RIGHT - FRAME : Math.min(560, cw) - FRAME;
+      const byWidth = Math.floor((room - 2) / 1.0275);
+      const byHeight = Math.floor((h - 112) / 1.0275);
+      setBoardWidth(Math.max(260, Math.min(760, byWidth, byHeight)));
     };
     fit();
     window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, []);
+    const ro = typeof ResizeObserver !== 'undefined' && wrapRef.current ? new ResizeObserver(fit) : null;
+    if (ro) ro.observe(wrapRef.current);
+    return () => { window.removeEventListener('resize', fit); ro?.disconnect(); };
+  }, [showingPlayer]);
 
   const game = games[gi] || null;
   const graded = !!result;
@@ -206,24 +220,24 @@ export default function BlunderHunt() {
   // ── LEVEL PICKER ──
   if (!level) {
     return (
-      <div className="bh-page">
-        <div className="bh-header">
-          <div className="bh-head-main">
+      <div className="ui-page bh-page">
+       <div className="bh-wrap" ref={wrapRef}>
+        <header className="bh-head">
+          <Link to="/puzzles-hub" className="ui-btn ui-btn-ghost ui-btn-sm bh-back-link">{tr("← Back to Puzzles")}</Link>
           <h1 className="bh-title">{tr("🔎 Find the Blunder")}</h1>
           <p className="bh-sub">
             Real master games with real mistakes. Step through the game, spot the losing
             move, and see what should have been played instead.
           </p>
-          </div>
-        </div>
+        </header>
 
-        {levels === null && <div className="bh-empty">{tr("Loading levels…")}</div>}
-        {levels?.length === 0 && <div className="bh-empty">{tr("No games available yet.")}</div>}
+        {levels === null && <div className="ui-card bh-state">{tr("Loading levels…")}</div>}
+        {levels?.length === 0 && <div className="ui-card bh-state">{tr("No games available yet.")}</div>}
 
         <div className="bh-levels">
           {(levels || []).map(lv => (
-            <button key={lv.tag} type="button" className="bh-level" onClick={() => openLevel(lv)}>
-              <span className="bh-level-icon">{LEVEL_ICON[lv.tag] || '♟️'}</span>
+            <button key={lv.tag} type="button" className="ui-card bh-level" onClick={() => openLevel(lv)}>
+              <span className="bh-level-icon">{LEVEL_ICON[lv.tag] || '🎯'}</span>
               <span className="bh-level-body">
                 <span className="bh-level-name">{lv.label}</span>
                 <span className="bh-level-meta">
@@ -237,26 +251,28 @@ export default function BlunderHunt() {
             </button>
           ))}
         </div>
+       </div>
       </div>
     );
   }
 
   // ── PLAYER ──
   return (
-    <div className="bh-page">
+    <div className="ui-page bh-page">
+     <div className="bh-wrap" ref={wrapRef}>
       {/* Single-line bar. This used to be a tall card with the level on one row
           and "Game N of M · White vs Black" wrapped underneath, which took more
           vertical space than it earned and pushed the board down. Everything
           now sits on one row, with the game title free to shrink. */}
-      {loading && <div className="bh-empty">{tr("Loading games…")}</div>}
+      {loading && <div className="ui-card bh-state">{tr("Loading games…")}</div>}
       {/* The title bar (with its ← button) lives inside the right column, which
           only renders when there IS a game — so the empty state needs its own
           way back, or the user is stranded on this level. */}
       {!loading && !game && (
-        <div className="bh-empty">
+        <div className="ui-card bh-state">
           {tr("No games in this level yet.")}
-          <div style={{ marginTop: 14 }}>
-            <button type="button" className="bh-back" onClick={() => { setLevel(null); setGames([]); }}>
+          <div className="bh-state-actions">
+            <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => { setLevel(null); setGames([]); }}>
               {tr("← Back to levels")}
             </button>
           </div>
@@ -269,7 +285,7 @@ export default function BlunderHunt() {
           <div className="bh-left">
             {/* Pieces are locked until the game is graded — the board is for
                 reading the game, not playing it, while the hunt is on. */}
-            <div className="bh-board-wrap">
+            <div className="ui-card bh-board-wrap">
               <Chessboard
                 position={displayFen}
                 onDrop={onDrop}
@@ -278,16 +294,16 @@ export default function BlunderHunt() {
               />
             </div>
 
-            <div className="bh-nav">
-              <button type="button" onClick={() => goTo(0)} disabled={ply === 0}>⏮</button>
-              <button type="button" onClick={() => goTo(ply - 1)} disabled={ply === 0}>◀</button>
+            <div className="ui-card bh-nav">
+              <button type="button" className="bh-nav-btn" onClick={() => goTo(0)} disabled={ply === 0} aria-label={tr("First move")}>⏮</button>
+              <button type="button" className="bh-nav-btn" onClick={() => goTo(ply - 1)} disabled={ply === 0} aria-label={tr("Previous move")}>◀</button>
               <span className="bh-ply">
                 {line.length > 0
                   ? tr("analysis +{length}", { length: line.length })
                   : `${ply} / ${maxPly}${ply > 0 ? ` · ${parsed.sans[ply - 1]}` : ''}`}
               </span>
-              <button type="button" onClick={() => goTo(ply + 1)} disabled={ply >= maxPly}>▶</button>
-              <button type="button" onClick={() => goTo(maxPly)} disabled={ply >= maxPly}>⏭</button>
+              <button type="button" className="bh-nav-btn" onClick={() => goTo(ply + 1)} disabled={ply >= maxPly} aria-label={tr("Next move")}>▶</button>
+              <button type="button" className="bh-nav-btn" onClick={() => goTo(maxPly)} disabled={ply >= maxPly} aria-label={tr("Last move")}>⏭</button>
               <span className="bh-keys" title={tr("Arrow keys step through the game")}>← →</span>
             </div>
 
@@ -313,16 +329,16 @@ export default function BlunderHunt() {
             {/* Title bar lives in the RIGHT column, not spanning the page. The
                 left column is now nothing but the board and its playback bar,
                 so the board reads as the single focus of the page. */}
-            <div className="bh-header bh-header--row">
-              <button type="button" className="bh-back" onClick={() => { setLevel(null); setGames([]); }}>
+            <div className="ui-card bh-bar">
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm bh-back" onClick={() => { setLevel(null); setGames([]); }} aria-label={tr("← Back to levels")}>
                 ←
               </button>
-              <h1 className="bh-title">🔎 {level.label}</h1>
-              <span className="bh-head-count">{gi + 1}/{games.length}</span>
-              {game.title && <span className="bh-head-game">{game.title}</span>}
+              <h1 className="bh-bar-title">🔎 {level.label}</h1>
+              <span className="bh-count">{gi + 1}/{games.length}</span>
+              {game.title && <span className="bh-game">{game.title}</span>}
             </div>
 
-            <div className="bh-moves">
+            <div className="ui-card bh-moves">
               {parsed.sans.map((san, i) => {
                 const b = blunderPlies.get(i);
                 const isWhite = i % 2 === 0;
@@ -343,13 +359,13 @@ export default function BlunderHunt() {
             </div>
 
             {!graded ? (
-              <div className="bh-answers">
+              <div className="ui-card bh-panel">
                 {/* Naming the side is the point of the side migration: every
                     game now records ONE player's blunders, so asking the
                     student to scan both was asking for work with no answer.
                     `side` is absent only on legacy rows, where the old wording
                     still applies. */}
-                <div className="bh-answers-label">
+                <div className="bh-label">
                   {game.side ? (
                     <>
                       {tr("Find")} <strong>{game.side === 'w' ? "White's" : "Black's"}</strong>{' '}
@@ -383,7 +399,7 @@ export default function BlunderHunt() {
                 {err && <div className="bh-err">{err}</div>}
                 <button
                   type="button"
-                  className="bh-submit"
+                  className="ui-btn ui-btn-primary bh-submit"
                   onClick={submit}
                   disabled={submitting || answers.every(a => !a.trim())}
                 >
@@ -391,7 +407,7 @@ export default function BlunderHunt() {
                 </button>
               </div>
             ) : (
-              <div className="bh-result">
+              <div className="ui-card bh-panel">
                 <div className={`bh-result-head ${result.passed ? 'ok' : 'no'}`}>
                   {result.passed ? tr('🎉 Correct!') : tr('🔍 Not quite')}
                   <span className="bh-result-score">
@@ -401,7 +417,7 @@ export default function BlunderHunt() {
                 {result.xpAwarded > 0 && (
                   <div className="bh-xp">+{result.xpAwarded} {tr("XP")}</div>
                 )}
-                <div className="bh-answers-label">{tr("The blunders")}</div>
+                <div className="bh-label">{tr("The blunders")}</div>
                 {result.blunders.map((b, i) => (
                   <div key={i} className="bh-reveal">
                     <span className="bh-reveal-move">{b.moveNumber}. {b.move}</span>
@@ -411,7 +427,7 @@ export default function BlunderHunt() {
                 ))}
                 <button
                   type="button"
-                  className="bh-submit"
+                  className="ui-btn ui-btn-primary bh-submit"
                   onClick={nextGame}
                   disabled={gi >= games.length - 1}
                 >
@@ -422,6 +438,7 @@ export default function BlunderHunt() {
           </div>
         </div>
       )}
+     </div>
     </div>
   );
 }

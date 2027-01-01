@@ -817,7 +817,7 @@ export default function HomePage() {
             <div className="hp-deep-row" id="hpDeep">
               {COACH_DEEP_LINKS.map(f => (
                 <Link key={f.slug} to={f.slug} className="hp-deep-link">
-                  <span aria-hidden="true">{f.icon}</span>{f.title}
+                  <span aria-hidden="true">{f.icon}</span>{tr(f.title)}
                 </Link>
               ))}
             </div>

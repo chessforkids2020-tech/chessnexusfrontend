@@ -1,0 +1,147 @@
+/* css/coach-schedule.css — Coach class schedule (pages/coach/CoachSchedulePage.jsx)
+ *
+ * Modern theme: css/ui.css primitives plus the `csc-` classes below. The page no
+ * longer uses CoachDashboard.css or the mcp-cal-* calendar from MyCoachPortal.css.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes csc-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* Same top treatment as the dashboard. Portrait phones/tablets keep room for the ☰. */
+.csc.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.csc-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.csc-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+/* ── top ── */
+.csc-top { @apply flex flex-col gap-1; }
+.csc-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.csc-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.csc-sub { @apply m-0 text-small text-fg-muted; }
+
+.csc-msg { @apply flex items-center justify-between gap-3; }
+.csc-msg-x {
+  @apply grid size-7 shrink-0 cursor-pointer place-items-center rounded-md border-0 bg-transparent font-sans text-small text-current opacity-70
+         transition-opacity hover:opacity-100;
+}
+
+/* ── cards ── */
+.csc-card {
+  @apply flex min-w-0 flex-col gap-3.5 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5 motion-safe:animate-[csc-rise_0.4s_ease-out_both];
+}
+.csc-card[data-editing] { @apply border-accent/50; }
+.csc-card-head { @apply flex flex-wrap items-center justify-between gap-2; }
+.csc-h2 { @apply m-0 flex min-w-0 flex-1 items-center gap-2.5 text-subheading font-bold text-fg; }
+.csc-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[15px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.csc-count {
+  @apply ml-auto rounded-full bg-raised px-2 py-0.5 text-caption font-semibold tracking-normal text-fg-subtle tabular-nums;
+}
+.csc-hint { @apply m-0 text-small text-fg-muted; }
+.csc-muted { @apply text-caption tracking-normal text-fg-subtle; }
+.csc-empty { @apply py-8; }
+
+/* form + list side by side on desktop */
+.csc-layout { @apply grid grid-cols-1 items-start gap-5 tablet:gap-6 desktop:grid-cols-2; }
+
+/* ── monthly calendar ── */
+.csc-cal { @apply flex flex-col gap-3; }
+.csc-cal-head { @apply flex items-center justify-between gap-2; }
+.csc-cal-title { @apply text-body font-bold text-fg; }
+.csc-cal-nav {
+  @apply grid size-9 cursor-pointer place-items-center rounded-lg border border-edge bg-transparent font-sans text-[18px] leading-none text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:bg-raised hover:text-fg;
+}
+.csc-cal-grid { @apply grid grid-cols-7 gap-1 tablet:gap-1.5; }
+.csc-cal-dow { @apply pb-1 text-center text-caption font-semibold uppercase tracking-wide text-fg-subtle; }
+.csc-cal-cell {
+  @apply flex min-h-14 min-w-0 flex-col gap-0.5 overflow-hidden rounded-lg border border-edge bg-canvas/40 p-1 tablet:min-h-20 tablet:p-1.5;
+}
+.csc-cal-cell[data-empty] { @apply border-transparent bg-transparent; }
+.csc-cal-cell[data-kind="class"] { @apply border-accent/40 bg-accent/8; }
+.csc-cal-cell[data-kind="holiday"] { @apply border-warning/40 bg-warning/8; }
+.csc-cal-cell[data-today] { box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb) / 0.8); }
+.csc-cal-date { @apply text-caption font-semibold tracking-normal text-fg-muted tabular-nums; }
+.csc-cal-cell[data-today] .csc-cal-date { @apply text-accent; }
+.csc-cal-tag {
+  @apply truncate rounded px-1 text-[10px] font-semibold leading-4 text-accent bg-accent/12 tabular-nums tablet:text-[11px];
+}
+.csc-cal-tag[data-kind="holiday"] { @apply bg-warning/15 text-warning; }
+/* phones: a class is a thin accent bar (the time would only truncate); the time shows from tablet up */
+.csc-cal-tag:not([data-kind]) { @apply h-1 rounded-full bg-accent/70 p-0 text-[0px] leading-none tablet:h-auto tablet:rounded tablet:bg-accent/12 tablet:px-1 tablet:text-[11px] tablet:leading-4; }
+/* phones: too narrow for the holiday name; the emoji + colour say enough */
+.csc-cal-tag-text { @apply hidden tablet:inline; }
+.csc-cal-more { @apply hidden text-[10px] font-semibold text-fg-subtle tablet:block; }
+.csc-cal-legend { @apply flex flex-wrap items-center gap-x-4 gap-y-1 text-caption tracking-normal text-fg-subtle; }
+.csc-legend-item { @apply inline-flex items-center gap-1.5; }
+.csc-swatch { @apply inline-block size-3 rounded border; }
+.csc-swatch[data-kind="class"] { @apply border-accent/50 bg-accent/20; }
+.csc-swatch[data-kind="holiday"] { @apply border-warning/50 bg-warning/20; }
+
+/* ── add / edit form ── */
+.csc-form { @apply flex flex-col gap-3.5; }
+.csc-two { @apply grid grid-cols-1 gap-3.5 sm:grid-cols-2; }
+.csc-tz-hint { @apply -mt-2; }
+.csc-days { @apply grid grid-cols-7 gap-1.5; }
+.csc-day {
+  @apply min-h-9 min-w-0 cursor-pointer rounded-lg border border-edge bg-transparent px-1 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:text-fg;
+}
+.csc-day[aria-pressed="true"] { @apply border-accent bg-accent text-on-accent hover:text-on-accent; }
+.csc-submit { @apply self-start; }
+
+/* ── class cards ── */
+.csc-slots { @apply flex flex-col gap-2.5; }
+.csc-slot {
+  @apply flex flex-col gap-1.5 rounded-xl border border-edge bg-canvas/40 p-3 transition-[border-color,opacity] duration-150
+         hover:border-edge-strong tablet:p-3.5;
+}
+.csc-slot[data-inactive] { @apply opacity-55; }
+.csc-slot[data-editing] { @apply border-accent/60 bg-accent/5; }
+.csc-slot-head { @apply flex items-start justify-between gap-3; }
+.csc-slot-name { @apply min-w-0 text-body font-bold text-fg; }
+.csc-slot-dur {
+  @apply shrink-0 rounded-full bg-raised px-2 py-0.5 text-caption font-semibold tracking-normal text-fg-subtle tabular-nums;
+}
+.csc-slot-when { @apply flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-small; }
+.csc-slot-days { @apply font-medium text-fg-muted; }
+.csc-slot-time { @apply font-bold text-accent tabular-nums; }
+.csc-abroad { @apply mt-1 flex flex-col gap-1 rounded-lg border border-edge bg-raised/50 px-3 py-2 text-caption tracking-normal; }
+.csc-abroad-head { @apply text-fg-subtle; }
+.csc-abroad-row { @apply text-fg-muted; }
+.csc-abroad-when { @apply font-semibold text-fg; }
+.csc-slot-tools { @apply mt-1 flex flex-wrap gap-2; }
+.ui-btn.csc-danger { @apply text-danger hover:bg-danger/10 hover:text-danger; }
+
+/* ── holidays ── */
+.csc-seg { @apply inline-flex self-start rounded-xl border border-edge bg-canvas/40 p-1; }
+.csc-seg-btn {
+  @apply min-h-8 cursor-pointer rounded-lg border-0 bg-transparent px-3.5 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:text-fg;
+}
+.csc-seg-btn[aria-pressed="true"] { @apply bg-accent text-on-accent hover:text-on-accent; }
+
+.csc-hol-form { @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-[auto_minmax(0,1fr)_auto]; }
+.csc-hol-form[data-mode="range"] { @apply sm:grid-cols-2 desktop:grid-cols-[auto_auto_minmax(0,1fr)_auto]; }
+.csc-hol-form[data-mode="range"] .csc-hol-reason { @apply sm:col-span-2 desktop:col-span-1; }
+.csc-hol-submit { @apply justify-self-start; }
+.csc-hol-form[data-mode="range"] .csc-hol-submit { @apply sm:col-span-2 desktop:col-span-1; }
+.csc-hol-empty { @apply text-fg-subtle; }
+
+.csc-hols { @apply flex flex-wrap gap-2; }
+.csc-hol {
+  @apply inline-flex max-w-full items-center gap-2 rounded-full border border-warning/35 bg-warning/8 py-1 pl-3 pr-1 text-small;
+}
+.csc-hol-date { @apply shrink-0 font-semibold text-fg; }
+.csc-hol-label { @apply truncate text-fg-muted; }
+.csc-hol-x {
+  @apply grid size-6 shrink-0 cursor-pointer place-items-center rounded-full border-0 bg-transparent font-sans text-caption text-fg-subtle
+         transition-colors duration-150 hover:bg-danger/15 hover:text-danger;
+}

@@ -141,7 +141,7 @@ export default function ChessPuzzlesPage() {
           puzzle of the day or a structured 7-day challenge, you train on real
           patterns from elite games and watch your rating climb.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/puzzles-hub" className="mkt-btn mkt-btn-primary">
             {tr("Open the Puzzle Hub")}
           </Link>

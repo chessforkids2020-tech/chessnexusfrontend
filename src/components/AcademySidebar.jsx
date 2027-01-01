@@ -1,20 +1,42 @@
 // components/AcademySidebar.jsx
-// Dedicated sidebar for the academy area (/academy/*). Mirrors CoachSidebar's
-// look. Shown to the academy owner. A "just manage" owner (usesCoachingTools =
-// false) sees ONLY this — the coach sidebar/tools are hidden for them.
+// Dedicated sidebar for the academy area (/academy/*). Built on the same
+// css/sidebar.css as the coach and main sidebars (rail / drawer / themes), so it
+// looks and behaves the same. Shown to the academy owner. A "just manage" owner
+// (usesCoachingTools = false) sees ONLY this — the coach sidebar/tools are hidden
+// for them.
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../api';
 import CoachSidebar from './CoachSidebar';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/sidebar.css';
+import '../css/coach-sidebar.css';
+import '../css/academy-sidebar.css';
+
+// Line icons, same stroke as the coach sidebar.
+const line = (children) => (
+  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {children}
+  </svg>
+);
+const I = {
+  overview:   line(<><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></>),
+  coaches:    line(<><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></>),
+  activities: line(<><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/></>),
+  billing:    line(<><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></>),
+  payments:   line(<><path d="M6 2h12v20l-3-2-3 2-3-2-3 2V2z"/><path d="M9 7h6M9 11h6M9 15h4"/></>),
+  settings:   line(<><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></>),
+  coach:      line(<><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></>),
+  back:       line(<><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></>),
+};
 
 const NAV = [
-  { icon: '📊', label: tr('Overview'),   path: '/academy/overview' },
-  { icon: '👨‍🏫', label: tr('Coaches'),   path: '/academy/coaches' },
-  { icon: '🎯', label: tr('Activities'), path: '/academy/activities' },
-  { icon: '💳', label: tr('Billing'),    path: '/academy/billing' },
-  { icon: '🧾', label: tr('Payments'),   path: '/academy/payments' },
-  { icon: '⚙️', label: tr('Settings'),   path: '/academy/settings' },
+  { icon: I.overview,   label: tr('Overview'),   path: '/academy/overview' },
+  { icon: I.coaches,    label: tr('Coaches'),    path: '/academy/coaches' },
+  { icon: I.activities, label: tr('Activities'), path: '/academy/activities' },
+  { icon: I.billing,    label: tr('Billing'),    path: '/academy/billing' },
+  { icon: I.payments,   label: tr('Payments'),   path: '/academy/payments' },
+  { icon: I.settings,   label: tr('Settings'),   path: '/academy/settings' },
 ];
 
 export default function AcademySidebar({ onNavigate }) {
@@ -23,6 +45,29 @@ export default function AcademySidebar({ onNavigate }) {
   const [me, setMe] = useState(undefined); // undefined = loading, null = no academy
   const [pending, setPending] = useState(0);
 
+  // Rail state — same rules as CoachSidebar / the main Sidebar. On phones
+  // UserLayout mounts this inside its drawer (onNavigate given) → open.
+  const [isExpanded, setIsExpanded] = useState(!!onNavigate);
+  const [isMobile, setIsMobile] = useState(false);
+  const [isLandscape, setIsLandscape] = useState(false);
+  useEffect(() => {
+    const check = () => {
+      const mobile = window.innerWidth <= 1024;
+      const landscape = window.innerHeight < window.innerWidth && window.innerWidth <= 1024;
+      setIsMobile(mobile);
+      setIsLandscape(landscape);
+      if (landscape || !mobile) setIsExpanded(false);
+    };
+    check();
+    window.addEventListener('resize', check);
+    window.addEventListener('orientationchange', check);
+    return () => { window.removeEventListener('resize', check); window.removeEventListener('orientationchange', check); };
+  }, []);
+  const drawer = isMobile && !isLandscape && !!onNavigate;
+  const collapsed = (isMobile || isLandscape) && !isExpanded && !drawer;
+  const overlay = (isMobile || isLandscape) && (isExpanded || drawer);
+  const showLabels = !collapsed;
+
   useEffect(() => {
     let alive = true;
     api.get('/api/academy/me').then(r => { if (alive) setMe(r.data || null); }).catch(() => { if (alive) setMe(null); });
@@ -30,7 +75,13 @@ export default function AcademySidebar({ onNavigate }) {
     return () => { alive = false; };
   }, []);
 
-  const go = (path) => { navigate(path); if (onNavigate) onNavigate(); };
+  const leave = (path) => {
+    navigate(path);
+    if (isMobile || isLandscape) setIsExpanded(false);
+    if (onNavigate) onNavigate();
+  };
+  // A collapsed rail's first tap expands it; once open, items navigate.
+  const go = (path) => { if (collapsed) setIsExpanded(true); else leave(path); };
   const isActive = (path) => location.pathname === path || location.pathname.startsWith(path + '/');
   const usesCoachingTools = me?.usesCoachingTools !== false;
 
@@ -43,98 +94,71 @@ export default function AcademySidebar({ onNavigate }) {
   if (me !== undefined && !isOwner) return <CoachSidebar onNavigate={onNavigate} />;
 
   return (
-    <div style={styles.sidebar}>
-      <div style={styles.content}>
-        <div style={styles.brand} onClick={() => go('/academy/overview')} title={tr("ChessNexus Academy")}>
-          <span style={styles.brandText}>{tr("ChessNexus")}</span>
-          <span style={styles.brandSub}>{tr("Academy")}</span>
-        </div>
+    <aside
+      className={`sb csb asb${collapsed ? ' is-rail' : ''}${overlay ? ' is-overlay' : ''}`}
+      aria-label={tr('Academy navigation')}
+    >
+      <div className="sb-inner">
+        {overlay && (
+          <button
+            type="button"
+            className="sb-close"
+            onClick={() => { setIsExpanded(false); if (onNavigate) onNavigate(); }}
+            title={tr('Collapse sidebar')}
+            aria-label={tr('Collapse sidebar')}
+          >
+            ✕
+          </button>
+        )}
 
-        <div style={styles.separator} />
+        <button type="button" className="sb-brand csb-brand" onClick={() => go('/academy/overview')} title={tr("ChessNexus Academy")}>
+          <img src="/logo.png" alt="Chess Nexus" className="sb-brand-logo" width="88" height="76" />
+          {showLabels && <span className="csb-tag">{tr('Academy')}</span>}
+        </button>
+        <div className="sb-rule" aria-hidden="true" />
 
-        <nav style={styles.navMenu}>
+        <nav className="sb-nav">
           {isOwner && NAV.map(item => {
-            const active = isActive(item.path);
             const badge = item.path === '/academy/coaches' && pending > 0 ? pending : null;
             return (
-              <div
+              <button
                 key={item.path}
-                style={active ? styles.navItemActive : styles.navItem}
+                type="button"
+                className="sb-item"
+                aria-current={isActive(item.path) ? 'page' : undefined}
                 onClick={() => go(item.path)}
-                onMouseEnter={(e) => { if (!active) { e.currentTarget.style.background = 'var(--color-accent-a12)'; e.currentTarget.style.color = 'var(--color-accent)'; } }}
-                onMouseLeave={(e) => { if (!active) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--color-text)'; } }}
+                title={badge ? tr('{label} — {n} waiting', { label: item.label, n: badge }) : item.label}
               >
-                <span style={styles.navIcon}>{item.icon}</span>
-                <span style={styles.navLabel}>{item.label}</span>
-                {badge != null && <span style={styles.badge}>{badge}</span>}
-              </div>
+                <span className="sb-icon asb-icon" aria-hidden="true">
+                  {item.icon}
+                  {badge != null && <span className="sb-badge is-warning">{badge}</span>}
+                </span>
+                {showLabels && <span className="sb-label">{item.label}</span>}
+              </button>
             );
           })}
         </nav>
 
-        <div style={styles.footer}>
-          <div style={styles.separator} />
+        <div className="sb-foot">
           {/* A "coach too" owner can hop to their coach workspace; a manage-only
               owner sees "Back to app" instead. */}
-          <div style={styles.footerCard}>
-            {!isOwner ? null : usesCoachingTools ? (
-              <div style={styles.footerHalf} onClick={() => go('/coach/dashboard')}>{tr("🎓 Coach tools")}</div>
-            ) : (
-              <div style={styles.footerHalf} onClick={() => go('/dashboard')}>{tr("← Back to app")}</div>
-            )}
-          </div>
+          {isOwner && (
+            <div className="sb-dock csb-dock">
+              {usesCoachingTools ? (
+                <button type="button" className="csb-back" onClick={() => leave('/coach/dashboard')} title={tr('Coach tools')}>
+                  {I.coach}
+                  {showLabels && <span>{tr('Coach tools')}</span>}
+                </button>
+              ) : (
+                <button type="button" className="csb-back" onClick={() => leave('/dashboard')} title={tr('Back to the main app')}>
+                  {I.back}
+                  {showLabels && <span>{tr('Main app')}</span>}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </aside>
   );
 }
-
-const baseItem = {
-  display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 12px',
-  borderRadius: 'var(--radius-md)', color: 'var(--color-text)', cursor: 'pointer', fontSize: '13px',
-  fontWeight: 500, fontFamily: "'Poppins', sans-serif",
-  whiteSpace: 'nowrap', overflow: 'hidden', background: 'transparent',
-  border: '1px solid transparent',
-};
-
-const styles = {
-  sidebar: {
-    // Same themed rail as the main Sidebar — see the note there on why a flat
-    // background reads as "the sidebar never changes".
-    width: 'var(--sidebar-w)', background: 'var(--sidebar-surface)', position: 'fixed',
-    top: 0, left: 0, height: '100vh', boxShadow: '2px 0 20px var(--color-black-a50)',
-    zIndex: 100, display: 'flex', flexDirection: 'column',
-    fontFamily: "'Poppins', sans-serif", borderRight: '1px solid var(--color-white-a04)',
-    backdropFilter: 'blur(10px)',
-  },
-  content: { display: 'flex', flexDirection: 'column', height: '100%', padding: '20px 0', position: 'relative' },
-  brand: { display: 'flex', flexDirection: 'column', alignItems: 'flex-start', padding: '0 14px 4px', cursor: 'pointer', lineHeight: 1.1 },
-  brandText: {
-    fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: '15px', fontWeight: 600, letterSpacing: '0.5px',
-    background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-    WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent',
-  },
-  brandSub: {
-    fontFamily: "'Georgia', 'Times New Roman', serif", fontSize: '26px', fontWeight: 700, letterSpacing: '1px', fontStyle: 'italic',
-    background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-    WebkitBackgroundClip: 'text', backgroundClip: 'text', WebkitTextFillColor: 'transparent', marginTop: '-2px',
-  },
-  separator: { height: '1px', margin: '8px 12px', background: 'linear-gradient(90deg, transparent, var(--color-accent-a30), transparent)' },
-  navMenu: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 10px', flex: 1, overflowY: 'auto' },
-  navItem: baseItem,
-  navItemActive: {
-    ...baseItem, color: 'var(--color-accent)', fontWeight: 600,
-    background: 'var(--color-accent-a15)', border: '1px solid var(--color-accent-a30)',
-    boxShadow: '0 4px 12px var(--color-accent-a20)',
-  },
-  navIcon: { fontSize: '17px', flexShrink: 0, width: '20px', textAlign: 'center' },
-  navLabel: { flex: 1, fontWeight: 600 },
-  badge: { background: 'var(--color-warning)', color: '#04211d', fontSize: 10, fontWeight: 800, borderRadius: 'var(--radius-pill)', padding: '1px 6px', minWidth: 16, textAlign: 'center' },
-  footer: { display: 'flex', flexDirection: 'column', gap: '6px', padding: '0 10px', paddingBottom: '4px' },
-  footerCard: { display: 'flex', alignItems: 'stretch', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', overflow: 'hidden' },
-  footerHalf: {
-    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px',
-    padding: '9px 4px', cursor: 'pointer', color: 'rgba(226,232,240,0.82)',
-    fontSize: '12px', fontWeight: 600, fontFamily: "'Poppins', sans-serif", whiteSpace: 'nowrap',
-  },
-};

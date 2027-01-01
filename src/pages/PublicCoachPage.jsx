@@ -26,7 +26,7 @@ import api, { resolveApiAssetUrl } from '../api';
 // api.chessnexus.in), so every such image must be resolved against the API base
 // or it 404s as a broken-image icon on the live site.
 import SEO from '../components/SEO';
-import './PublicCoachPage.css';
+import '../css/coach-profile.css';
 import { t as tr } from '../i18n/LanguageContext';
 import { formatRate } from '../utils/currencies';
 
@@ -36,13 +36,15 @@ function initials(name) {
   return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
 }
 
-// Below this width the achievements text and the photo column stack, so no
-// photos go in the side column — a 200px-wide photo beside a 200px-wide
-// paragraph helps neither.
-const SIDE_BY_SIDE_MIN_PX = 860;
+// Whether the main column is wide enough to put photos beside the
+// achievements text — a 200px-wide photo beside a 200px-wide paragraph helps
+// neither. From 1025px the page gains a sticky side column, so the main
+// column is only wide enough again from 1280px; between 760 and 1024 the
+// page is one wide column.
+const wideEnoughForSidePhotos = w => w >= 1280 || (w >= 760 && w < 1025);
 // Height one side-column photo occupies: the image at its 4:3 ratio in a 200px
 // column (150px), plus the gap. Used to work out how many fit beside the text.
-// Kept in sync with .pc-ach-photos in PublicCoachPage.css.
+// Kept in sync with .pcp-ach-photos in css/coach-profile.css.
 const PHOTO_SLOT_PX = 162;
 
 export default function PublicCoachPage() {
@@ -57,7 +59,7 @@ export default function PublicCoachPage() {
   const achTextRef = useRef(null);
   const [achHeight, setAchHeight] = useState(0);
   const [sideBySide, setSideBySide] = useState(
-    typeof window !== 'undefined' ? window.innerWidth >= SIDE_BY_SIDE_MIN_PX : false
+    typeof window !== 'undefined' ? wideEnoughForSidePhotos(window.innerWidth) : false
   );
 
   // Escape closes the lightbox — a modal that only closes by mouse is a trap
@@ -85,7 +87,7 @@ export default function PublicCoachPage() {
   }, [state.coach]);
 
   useEffect(() => {
-    const onResize = () => setSideBySide(window.innerWidth >= SIDE_BY_SIDE_MIN_PX);
+    const onResize = () => setSideBySide(wideEnoughForSidePhotos(window.innerWidth));
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -113,17 +115,23 @@ export default function PublicCoachPage() {
   }, [code]);
 
   if (state.loading) {
-    return <div className="pc-page"><div className="pc-muted">{tr("Loading…")}</div></div>;
+    return (
+      <div className="ui-theme ui-page pcp-page">
+        <div className="pcp-loading" role="status" aria-label={tr("Loading…")}><span className="ui-spinner" /></div>
+      </div>
+    );
   }
 
   if (state.error) {
     return (
-      <div className="pc-page">
-        <div className="pc-empty">
-          <div className="pc-empty-ic" aria-hidden="true">🎓</div>
-          <h1>{tr("Coach page not available")}</h1>
-          <p>{state.error}</p>
-          <Link to="/coaches" className="pc-btn">{tr("Browse all coaches")}</Link>
+      <div className="ui-theme ui-page pcp-page">
+        <div className="ui-container ui-container-narrow">
+          <div className="ui-empty pcp-missing">
+            <div className="ui-empty-icon" aria-hidden="true">🎓</div>
+            <h1 className="ui-empty-title">{tr("Coach page not available")}</h1>
+            <p className="ui-text-small">{state.error}</p>
+            <Link to="/coaches" className="ui-btn ui-btn-primary">{tr("Browse all coaches")}</Link>
+          </div>
         </div>
       </div>
     );
@@ -198,8 +206,31 @@ export default function PublicCoachPage() {
   // images they would point at nothing.
   const canScrollGallery = restPhotos.length > 3;
 
+  const firstName = c.name.split(' ')[0];
+  const ratings = [
+    c.ratings.fide && { k: 'fide', label: tr('FIDE'), v: c.ratings.fide },
+    c.ratings.lichess && { k: 'lichess', label: tr('Lichess'), v: c.ratings.lichess },
+    c.ratings.chesscom && { k: 'chesscom', label: tr('Chess.com'), v: c.ratings.chesscom },
+  ].filter(Boolean);
+  // Photo button + caption, used beside the achievements and in the gallery.
+  const photo = (img, cls) => (
+    <figure key={img.id || img.url} className={cls}>
+      <button
+        type="button"
+        className="pcp-gal-btn"
+        /* Index into the FULL gallery, not a slice — the lightbox pages
+           through every photo, including the ones beside the achievements. */
+        onClick={() => setLightbox(gallery.indexOf(img))}
+        aria-label={img.caption || tr('Open photo')}
+      >
+        <img src={resolveApiAssetUrl(img.url)} alt={img.caption || ''} loading="lazy" />
+      </button>
+      {img.caption && <figcaption>{img.caption}</figcaption>}
+    </figure>
+  );
+
   return (
-    <div className="pc-page">
+    <div className="ui-theme ui-page pcp-page">
       <SEO
         title={tr("{v0}{name} — chess coach on Chess Nexus", { v0: c.title ? c.title + ' ' : '', name: c.name })}
         description={
@@ -210,301 +241,235 @@ export default function PublicCoachPage() {
         canonical={`/coaches/${c.code}`}
       />
 
-      {/* ── Header ─────────────────────────────────────────────────────── */}
-      <header className="pc-head">
-        <div className="pc-photo">
-          {c.photo ? <img src={resolveApiAssetUrl(c.photo)} alt="" /> : <span>{initials(c.name)}</span>}
+      <div className="ui-container">
+        <Link to="/coaches" className="pcp-back">{tr("← All coaches")}</Link>
+
+        <div className="pcp-layout">
+          {/* ── Main column ─────────────────────────────────────────────── */}
+          <div className="pcp-main">
+            {/* Player card. One inner child per .ui-card: Tactical paints every
+                direct child of a card. */}
+            <header className="ui-card pcp-hero">
+              <div className="pcp-hero-in">
+                <div className="pcp-photo-wrap">
+                  <div className="pcp-photo">
+                    {c.photo ? <img src={resolveApiAssetUrl(c.photo)} alt="" /> : <span>{initials(c.name)}</span>}
+                  </div>
+                  {c.verified && (
+                    <span className="pcp-verified" title={tr("Verified by the Nexus team")} aria-label={tr("Verified coach")}>✓</span>
+                  )}
+                </div>
+
+                <div className="pcp-id">
+                  <h1 className="ui-page-title pcp-name">
+                    {/* FIDE title first, then the Nexus title (NC / NS / NX), then
+                        the name — the same order <PlayerName> uses everywhere. */}
+                    {c.title && <span className="pcp-title">{c.title}</span>}
+                    {c.nexusTitle && (
+                      // The global .nexus-title style, so the badge matches every
+                      // list rendered by <PlayerName>.
+                      <span
+                        className="nexus-title"
+                        title={c.nexusTitle === 'NC'
+                          ? 'Nexus Coach — helps ChessNexus grow'
+                          : c.nexusTitle === 'NX'
+                            ? 'Nexus Expert — supports ChessNexus'
+                            : 'Nexus Supporter — supports ChessNexus'}
+                      >{c.nexusTitle}</span>
+                    )}
+                    <span className="pcp-name-text">{c.name}</span>
+                  </h1>
+
+                  {c.specialization && <p className="pcp-tagline">{c.specialization}</p>}
+
+                  <div className="pcp-badges">
+                    {c.acceptingStudents
+                      ? <span className="ui-badge ui-badge-success">{tr("● Taking new students")}</span>
+                      : <span className="ui-badge ui-badge-danger">{tr("Not taking students right now")}</span>}
+                    {c.isAcademy && <span className="ui-badge ui-badge-accent">{tr("🏫 Academy")}</span>}
+                  </div>
+                </div>
+
+                {/* Stats strip: ratings as FACTS plus years teaching. Each tile
+                    only when the coach supplied it. */}
+                {(ratings.length > 0 || c.experienceYears != null) && (
+                  <div className="pcp-stats">
+                    {ratings.map(r => (
+                      <div key={r.k} className="pcp-stat">
+                        <span className="pcp-stat-v">{r.v}</span>
+                        <span className="pcp-stat-l">{r.label}</span>
+                      </div>
+                    ))}
+                    {c.experienceYears != null && (
+                      <div className="pcp-stat">
+                        <span className="pcp-stat-v">{c.experienceYears}</span>
+                        <span className="pcp-stat-l">{c.experienceYears === 1 ? 'year teaching' : 'years teaching'}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </header>
+
+            {/* The coach's own words, with THEIR formatting. Sanitised on save
+                (backend/helpers/coachRichText.js), never at render time. */}
+            {c.bio && (
+              <section className="ui-card pcp-section">
+                <div className="pcp-section-in">
+                  <h2 className="ui-card-title pcp-h2">{tr("About")} {firstName}</h2>
+                  <CoachProse html={c.bio} />
+                </div>
+              </section>
+            )}
+
+            {/* Achievements, with photos alongside: a column of photos as tall
+                as the text; whatever does not fit continues in the gallery. */}
+            {(c.achievements || asidePhotos.length > 0) && (
+              <section className="ui-card pcp-section">
+                <div className="pcp-section-in">
+                  <h2 className="ui-card-title pcp-h2">{tr("Achievements")}</h2>
+                  <div className={asidePhotos.length > 0 ? 'pcp-ach-split' : ''}>
+                    {c.achievements && (
+                      <div className="pcp-ach-text" ref={achTextRef}>
+                        <CoachProse html={c.achievements} />
+                      </div>
+                    )}
+                    {asidePhotos.length > 0 && (
+                      <aside className="pcp-ach-photos" aria-label={tr("Photos")}>
+                        {asidePhotos.map(img => photo(img, 'pcp-ach-photo'))}
+                      </aside>
+                    )}
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* Gallery: up to 10 images scroll in ONE row with arrows; 11 or
+                more wrap into TWO rows that scroll together. */}
+            {restPhotos.length > 0 && (
+              <section className="ui-card pcp-section">
+                <div className="pcp-section-in">
+                  <div className="pcp-gal-head">
+                    <h2 className="ui-card-title pcp-h2">{asidePhotos.length > 0 ? tr('More photos') : tr('Gallery')}</h2>
+                    {canScrollGallery && (
+                      <div className="pcp-gal-navs">
+                        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm pcp-gal-nav"
+                                onClick={() => scrollGallery('left')} aria-label={tr("Scroll gallery left")}>‹</button>
+                        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm pcp-gal-nav"
+                                onClick={() => scrollGallery('right')} aria-label={tr("Scroll gallery right")}>›</button>
+                      </div>
+                    )}
+                  </div>
+                  <div className={`pcp-gal-track${restPhotos.length > 10 ? ' pcp-gal-two-rows' : ''}`} ref={galleryRef}>
+                    {restPhotos.map(img => photo(img, 'pcp-gal-item'))}
+                  </div>
+                </div>
+              </section>
+            )}
+          </div>
+
+          {/* ── Side column: join + details + links (sticky on desktop) ──── */}
+          <aside className="pcp-side">
+            <section className="ui-card pcp-join" data-open={c.acceptingStudents ? 'yes' : 'no'}>
+              <div className="pcp-join-in">
+                {c.acceptingStudents ? (
+                  <>
+                    <h2 className="ui-card-title pcp-h2">{tr("Learn with")} {firstName}</h2>
+                    <p className="ui-text-small pcp-join-text">
+                      {tr("Send a request to join.")} {firstName} {tr("decides who joins")}
+                      {' '}their roster — you will hear back either way.
+                    </p>
+                    <Link to={`/join-coach/${c.code}`} className="ui-btn ui-btn-primary ui-btn-lg pcp-join-btn">
+                      {tr("Ask to join as a student")}
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <h2 className="ui-card-title pcp-h2">{tr("Not taking students right now")}</h2>
+                    <p className="ui-text-small pcp-join-text">{tr("This coach's roster is full. Have a look at the other coaches on Chess Nexus.")}</p>
+                    <Link to="/coaches" className="ui-btn ui-btn-secondary pcp-join-btn">{tr("Browse all coaches")}</Link>
+                  </>
+                )}
+
+                {/* Labelled rows: scan the left edge for the fact you want.
+                    Each row is dropped when the coach left it blank. */}
+                <dl className="pcp-rows">
+                  {rate && (
+                    <div className="pcp-row">
+                      <dt>{tr("Rate")}</dt>
+                      {/* The unit travels with the number — see `rate` above. */}
+                      <dd className="pcp-rate">{rate}</dd>
+                    </div>
+                  )}
+                  {c.languages.length > 0 && (
+                    <div className="pcp-row">
+                      <dt>{tr("Languages")}</dt>
+                      <dd>{c.languages.join(', ')}</dd>
+                    </div>
+                  )}
+                  {c.teaches.length > 0 && (
+                    <div className="pcp-row">
+                      <dt>{tr("Levels")}</dt>
+                      <dd>{c.teaches.map(t => LEVEL_LABEL[t] || t).join(' · ')}</dd>
+                    </div>
+                  )}
+                  {c.country && (
+                    <div className="pcp-row">
+                      <dt>{tr("Location")}</dt>
+                      <dd>{c.country}</dd>
+                    </div>
+                  )}
+                  {(c.isAcademy && c.academyName) && (
+                    <div className="pcp-row">
+                      <dt>{tr("Academy")}</dt>
+                      <dd>{c.academyName}</dd>
+                    </div>
+                  )}
+                  {years && (
+                    <div className="pcp-row">
+                      <dt>{tr("On Chess Nexus since")}</dt>
+                      <dd>{years}</dd>
+                    </div>
+                  )}
+                </dl>
+
+                {/* ONE strip for every outbound link, chess accounts first. */}
+                {profileLinks.length > 0 && (
+                  <div className="pcp-links-block">
+                    <p className="pcp-links-label">{tr("Find me on")}</p>
+                    <div className="pcp-links" aria-label={tr("Coach profiles and links")}>
+                      {profileLinks.map(pl => (
+                        <a key={pl.k} className="pcp-link" href={pl.href} title={pl.title}
+                           target="_blank" rel="noopener noreferrer nofollow">
+                          <span aria-hidden="true">{pl.icon}</span> {pl.label}
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+          </aside>
         </div>
-
-        <div className="pc-head-tx">
-          <h1 className="pc-name">
-            {/* FIDE title first, then the Nexus title (NC / NS / NX), then the
-                name — the same order <PlayerName> uses everywhere else, so a
-                coach reads as "NC Sara" here too. */}
-            {c.title && <span className="pc-title">{c.title}</span>}
-            {c.nexusTitle && (
-              // Reuses the global .nexus-title style so the badge looks the same
-              // here as it does in every list rendered by <PlayerName>.
-              <span
-                className="nexus-title"
-                title={c.nexusTitle === 'NC'
-                  ? 'Nexus Coach — helps ChessNexus grow'
-                  : c.nexusTitle === 'NX'
-                    ? 'Nexus Expert — supports ChessNexus'
-                    : 'Nexus Supporter — supports ChessNexus'}
-              >{c.nexusTitle}</span>
-            )}
-            {c.name}
-            {c.verified && <span className="pc-verified" title={tr("Verified by the Nexus team")}>✓</span>}
-          </h1>
-
-          {/* The coach's one-liner, directly under the name. */}
-          {c.specialization && <p className="pc-tagline">{c.specialization}</p>}
-
-          {/* Labelled rows, so a visitor scans down the left edge for the fact
-              they want instead of parsing a run of badges. Each row is dropped
-              entirely when the coach left it blank. */}
-          <dl className="pc-rows">
-            {c.country && (
-              <div className="pc-row">
-                <dt>{tr("Location")}</dt>
-                <dd>{c.country}</dd>
-              </div>
-            )}
-
-            {c.languages.length > 0 && (
-              <div className="pc-row">
-                <dt>{tr("Languages")}</dt>
-                <dd>{c.languages.join(', ')}</dd>
-              </div>
-            )}
-
-            {/* Ratings stay here as FACTS. The profile LINKS that used to be
-                welded to them now live in one strip below, so a coach who gave a
-                handle but no rating is no longer invisible. */}
-            {(c.ratings.fide || c.ratings.lichess || c.ratings.chesscom) && (
-              <div className="pc-row">
-                <dt>{tr("Rating")}</dt>
-                <dd className="pc-rate-line">
-                  {c.ratings.fide && <span className="pc-hr"><span className="pc-hr-l">{tr("FIDE")}</span> <strong>{c.ratings.fide}</strong></span>}
-                  {c.ratings.lichess && <span className="pc-hr"><span className="pc-hr-l">{tr("Lichess")}</span> <strong>{c.ratings.lichess}</strong></span>}
-                  {c.ratings.chesscom && <span className="pc-hr"><span className="pc-hr-l">{tr("Chess.com")}</span> <strong>{c.ratings.chesscom}</strong></span>}
-                </dd>
-              </div>
-            )}
-
-            {/* The unit is part of `rate`, not appended here: a monthly figure
-                with "/ hour" hardcoded after it would misprice the coach on
-                their own public page. */}
-            {rate && (
-              <div className="pc-row">
-                <dt>{tr("Rate")}</dt>
-                <dd>{rate}</dd>
-              </div>
-            )}
-
-            {(c.isAcademy && c.academyName) && (
-              <div className="pc-row">
-                <dt>{tr("Academy")}</dt>
-                <dd>{c.academyName}</dd>
-              </div>
-            )}
-
-            {c.experienceYears != null && (
-              <div className="pc-row">
-                <dt>{tr("Teaching")}</dt>
-                <dd>{c.experienceYears} {c.experienceYears === 1 ? 'year' : 'years'}</dd>
-              </div>
-            )}
-          </dl>
-
-          {/* No bio preview here on purpose: the full text sits in the "About"
-              section just below, and repeating its opening lines at the top
-              only pushes that section further down the page. The preview lives
-              on the DIRECTORY card, where the full bio is not available. */}
-          <div className="pc-badges">
-            {c.acceptingStudents
-              ? <span className="pc-badge pc-badge-open">{tr("● Taking new students")}</span>
-              : <span className="pc-badge pc-badge-full">{tr("Not taking students right now")}</span>}
-            {years && <span className="pc-badge">On Chess Nexus since {years}</span>}
-          </div>
-
-          {/* ── Profile links ──────────────────────────────────────────────
-              ONE strip for every outbound link, sitting under the coach's photo
-              and name and directly above their About text.
-
-              These were previously split in two — chess accounts hidden inside
-              the "Rating" row, socials in a separate "Links" row further down —
-              which buried them among location/languages/rate and made the chess
-              ones vanish entirely for a coach who gave a handle but no rating.
-              They are all the same kind of thing to a visitor ("where else can I
-              see this coach?"), so they belong together, above the fold. */}
-          {profileLinks.length > 0 && (
-            <div className="pc-links" aria-label={tr("Coach profiles and links")}>
-              {profileLinks.map(pl => (
-                <a key={pl.k} className="pc-link-chip" href={pl.href} title={pl.title}
-                   target="_blank" rel="noopener noreferrer nofollow">
-                  <span aria-hidden="true">{pl.icon}</span> {pl.label}
-                </a>
-              ))}
-            </div>
-          )}
-        </div>
-      </header>
-
-      {/* ── The long read ──────────────────────────────────────────────── */}
-      {/* The coach's own words, rendered with THEIR formatting — headings,
-          bold and lists they added in the editor. Sanitised on save (see
-          backend/helpers/coachRichText.js), never at render time. */}
-      {c.bio && (
-        <section className="pc-section">
-          <h2>{tr("About")} {c.name.split(' ')[0]}</h2>
-          <CoachProse html={c.bio} />
-        </section>
-      )}
-
-      {/* ── Achievements, with photos alongside ────────────────────────────
-          The prose column stops at a readable measure (~65 characters), which
-          left the entire right half of the card empty on a wide screen. The
-          gallery fills it: a column of photos beside the text, as tall as the
-          text is. Anything that does not fit continues in the Gallery section
-          below, so no photo is lost and neither column is padded out. */}
-      {(c.achievements || asidePhotos.length > 0) && (
-        <section className="pc-section">
-          <h2>{tr("Achievements")}</h2>
-          <div className={asidePhotos.length > 0 ? 'pc-ach-split' : ''}>
-            {c.achievements && (
-              <div className="pc-ach-text" ref={achTextRef}>
-                <CoachProse html={c.achievements} />
-              </div>
-            )}
-
-            {asidePhotos.length > 0 && (
-              <aside className="pc-ach-photos" aria-label={tr("Photos")}>
-                {asidePhotos.map((img) => (
-                  <figure key={img.id || img.url} className="pc-ach-photo">
-                    <button
-                      type="button"
-                      className="pc-gal-btn"
-                      onClick={() => setLightbox(gallery.indexOf(img))}
-                      aria-label={img.caption || tr('Open photo')}
-                    >
-                      <img src={resolveApiAssetUrl(img.url)} alt={img.caption || ''} loading="lazy" />
-                    </button>
-                    {img.caption && <figcaption>{img.caption}</figcaption>}
-                  </figure>
-                ))}
-              </aside>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ── Gallery ────────────────────────────────────────────────────────
-          Whatever did not fit beside the achievements. Up to 10 images scroll
-          horizontally in ONE row with arrow controls; 11 or more wrap into TWO
-          rows that scroll together. A grid was deliberately avoided — it makes
-          a coach with four photos look empty and one with twenty look like a
-          contact sheet. */}
-      {restPhotos.length > 0 && (
-        <section className="pc-section">
-          <h2>{asidePhotos.length > 0 ? tr('More photos') : tr('Gallery')}</h2>
-          <div className="pc-gal-wrap">
-            {canScrollGallery && (
-              <button
-                type="button"
-                className="pc-gal-nav pc-gal-nav-l"
-                onClick={() => scrollGallery('left')}
-                aria-label={tr("Scroll gallery left")}
-              >‹</button>
-            )}
-
-            <div
-              className={`pc-gal-track${restPhotos.length > 10 ? ' pc-gal-two-rows' : ''}`}
-              ref={galleryRef}
-            >
-              {restPhotos.map((img) => (
-                <figure key={img.id || img.url} className="pc-gal-item">
-                  <button
-                    type="button"
-                    className="pc-gal-btn"
-                    /* Index into the FULL gallery, not this slice — the
-                       lightbox pages through every photo, including the ones
-                       shown beside the achievements. */
-                    onClick={() => setLightbox(gallery.indexOf(img))}
-                    aria-label={img.caption || tr('Open photo')}
-                  >
-                    <img src={resolveApiAssetUrl(img.url)} alt={img.caption || ''} loading="lazy" />
-                  </button>
-                  {img.caption && <figcaption>{img.caption}</figcaption>}
-                </figure>
-              ))}
-            </div>
-
-            {canScrollGallery && (
-              <button
-                type="button"
-                className="pc-gal-nav pc-gal-nav-r"
-                onClick={() => scrollGallery('right')}
-                aria-label={tr("Scroll gallery right")}
-              >›</button>
-            )}
-          </div>
-        </section>
-      )}
+      </div>
 
       {/* Full-size view. Closes on backdrop click or Escape. */}
       {lightbox !== null && gallery[lightbox] && (
         <div
-          className="pc-lightbox"
+          className="pcp-lightbox"
           onClick={() => setLightbox(null)}
           role="dialog"
           aria-modal="true"
           aria-label={tr("Gallery image")}
         >
-          <button
-            type="button"
-            className="pc-lightbox-close"
-            onClick={() => setLightbox(null)}
-            aria-label={tr("Close")}
-          >✕</button>
-          <figure className="pc-lightbox-fig" onClick={(e) => e.stopPropagation()}>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-icon pcp-lightbox-close"
+                  onClick={() => setLightbox(null)} aria-label={tr("Close")}>✕</button>
+          <figure className="pcp-lightbox-fig" onClick={(e) => e.stopPropagation()}>
             <img src={resolveApiAssetUrl(gallery[lightbox].url)} alt={gallery[lightbox].caption || ''} />
-            {gallery[lightbox].caption && (
-              <figcaption>{gallery[lightbox].caption}</figcaption>
-            )}
+            {gallery[lightbox].caption && <figcaption>{gallery[lightbox].caption}</figcaption>}
           </figure>
         </div>
       )}
-
-      {/* ── At a glance ────────────────────────────────────────────────── */}
-      {(c.languages.length > 0 || c.teaches.length > 0) && (
-        <section className="pc-section">
-          <h2>{tr("Teaching")}</h2>
-          <div className="pc-facts">
-            {c.languages.length > 0 && (
-              <div className="pc-fact">
-                <span className="pc-fact-k">{tr("Languages")}</span>
-                <span className="pc-fact-v">{c.languages.join(' · ')}</span>
-              </div>
-            )}
-            {c.teaches.length > 0 && (
-              <div className="pc-fact">
-                <span className="pc-fact-k">{tr("Levels")}</span>
-                <span className="pc-fact-v">
-                  {c.teaches.map(t => LEVEL_LABEL[t] || t).join(' · ')}
-                </span>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ── Ask to join ────────────────────────────────────────────────── */}
-      <section className="pc-cta">
-        {c.acceptingStudents ? (
-          <>
-            <h2>{tr("Learn with")} {c.name.split(' ')[0]}</h2>
-            <p>
-              {tr("Send a request to join.")} {c.name.split(' ')[0]} {tr("decides who joins")}
-              their roster — you will hear back either way.
-            </p>
-            <Link to={`/join-coach/${c.code}`} className="pc-btn pc-btn-primary">
-              {tr("Ask to join as a student")}
-            </Link>
-          </>
-        ) : (
-          <>
-            <h2>{tr("Not taking students right now")}</h2>
-            <p>{tr("This coach's roster is full. Have a look at the other coaches on Chess Nexus.")}</p>
-            <Link to="/coaches" className="pc-btn">{tr("Browse all coaches")}</Link>
-          </>
-        )}
-      </section>
-
-      <div className="pc-foot">
-        <Link to="/coaches">{tr("← All coaches")}</Link>
-      </div>
     </div>
   );
 }

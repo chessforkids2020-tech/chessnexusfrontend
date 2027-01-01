@@ -1,0 +1,134 @@
+/* css/blunder-hunt.css — Find the Blunder (pages/BlunderHunt.jsx) in the
+ * theme system. Built on the shared .ui-card / .ui-btn components, so all 5
+ * themes style it.
+ *
+ *   level picker:  back · title · sub  →  level cards (2 → 1 columns)
+ *   player:        board + playback bar (+ Stockfish once graded)  |
+ *                  title bar · move list · answers / result
+ *
+ * Only key things stand out (current move, blunders, results); labels and
+ * secondary text stay grey. (The old pages/BlunderHunt.css is no longer
+ * imported.)
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.bh-page {
+  @apply relative min-h-dvh overflow-x-clip pt-2 pb-24 text-fg desktop:-mt-5 desktop:pt-0 desktop:pb-12 max-desktop:pt-12
+         bg-[radial-gradient(ellipse_at_15%_0%,rgb(var(--accent-rgb)/0.10),transparent_55%),radial-gradient(ellipse_at_90%_100%,rgb(var(--warning-rgb)/0.05),transparent_60%)];
+}
+.bh-wrap { @apply relative mx-auto flex w-full max-w-[1560px] flex-col gap-5 px-3 tablet:px-5 desktop:px-6; }
+
+/* ── Level picker ──────────────────────────────────────────────────────── */
+.bh-head { @apply flex flex-col items-start gap-1; }
+.bh-page .ui-btn.bh-back-link { @apply -ml-2 mb-1 text-fg-muted hover:text-accent; }
+.bh-title { @apply m-0 text-heading font-extrabold leading-tight text-fg tablet:text-title; }
+.bh-sub { @apply m-0 max-w-[720px] text-body text-fg-muted; }
+
+.bh-page .ui-card.bh-state { @apply p-6 text-center text-small text-fg-muted; }
+.bh-state-actions { @apply mt-3.5; }
+
+.bh-levels { @apply grid max-w-[880px] grid-cols-1 gap-3 tablet:grid-cols-2; }
+.bh-page .ui-card.bh-level {
+  @apply flex w-full cursor-pointer items-center gap-3.5 p-4 text-left font-[inherit] text-fg
+         transition-[transform,box-shadow,border-color] duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_26px_rgb(var(--accent-rgb)/0.18)];
+}
+.bh-level-icon {
+  @apply grid size-11 shrink-0 place-items-center rounded-lg border border-accent/30 bg-accent/10 text-[22px] leading-none;
+}
+.bh-level-body { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+.bh-level-name { @apply text-subheading font-bold leading-snug text-fg; }
+.bh-level-meta { @apply text-caption text-fg-muted; }
+.bh-level-progress { @apply text-caption font-bold text-success; }
+.bh-level-arrow { @apply mr-6 text-subheading text-fg-subtle transition-[color,transform] duration-150; }
+.bh-level:hover .bh-level-arrow { @apply translate-x-0.5 text-accent; }
+
+/* ── Player layout ─────────────────────────────────────────────────────── */
+.bh-body { @apply grid grid-cols-[minmax(0,auto)_minmax(340px,1fr)] items-start gap-5; }
+.bh-left { @apply flex min-w-0 flex-col gap-3; }
+.bh-right { @apply sticky top-3 flex min-w-0 flex-col gap-3; }
+
+/* Board frame */
+.bh-page .ui-card.bh-board-wrap { @apply p-2.5 leading-[0]; }
+
+/* Playback bar under the board */
+.bh-page .ui-card.bh-nav { @apply flex items-center gap-1.5 px-2.5 py-2; }
+.bh-nav-btn {
+  @apply grid h-8 min-w-[38px] cursor-pointer place-items-center rounded-md border border-edge bg-raised/60 text-small text-fg
+         transition-colors enabled:hover:border-accent/45 enabled:hover:text-accent disabled:cursor-default disabled:opacity-30;
+}
+.bh-ply { @apply ml-auto font-mono text-caption font-semibold tabular-nums text-fg-muted; }
+/* Tells the user the arrow keys work, without a paragraph of instructions. */
+.bh-keys { @apply rounded-sm border border-edge px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-fg-subtle; }
+
+.bh-hint { @apply rounded-lg border border-edge bg-raised/40 px-3 py-2 text-caption leading-relaxed text-fg-muted; }
+
+/* ── Title bar (right column) ─────────────────────────────────────────── */
+.bh-page .ui-card.bh-bar { @apply flex flex-nowrap items-center gap-2.5 py-2 pl-2.5 pr-12; }
+.bh-page .ui-btn.bh-back { @apply shrink-0; }
+.bh-bar-title { @apply m-0 shrink-0 truncate text-small font-extrabold text-fg; }
+/* Position in the level, e.g. 3/48 */
+.bh-count { @apply shrink-0 rounded-full border border-edge bg-raised/60 px-2 py-0.5 font-mono text-caption font-bold tabular-nums text-fg-muted; }
+/* The players. Shrinks with an ellipsis rather than wrapping. */
+.bh-game { @apply min-w-0 flex-1 truncate text-caption text-fg-muted; }
+
+/* ── Move list ─────────────────────────────────────────────────────────── */
+.bh-page .ui-card.bh-moves {
+  @apply flex max-h-[min(38vh,320px)] flex-wrap content-start items-baseline gap-x-[3px] gap-y-0.5 overflow-y-auto p-3 [scrollbar-width:thin];
+}
+.bh-movenum { @apply ml-1.5 font-mono text-caption font-medium text-fg-subtle; }
+.bh-move {
+  @apply cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-0.5 font-mono text-small font-semibold text-fg transition-colors hover:bg-raised;
+}
+.bh-move.on { @apply bg-accent font-extrabold text-on-accent hover:bg-accent; }
+.bh-move.blunder { @apply font-extrabold text-danger; }
+.bh-move.blunder.on { @apply bg-danger text-white; }
+
+/* ── Answers / result ─────────────────────────────────────────────────── */
+.bh-page .ui-card.bh-panel { @apply flex flex-col gap-2.5 p-3.5; }
+.bh-label { @apply pr-8 text-caption font-bold uppercase leading-relaxed tracking-wider text-fg-subtle; }
+.bh-label strong { @apply text-fg; }
+
+/* A move is 3-5 characters, so small boxes in a grid: 3 across on desktop,
+   2 when the column narrows, 1 on phones. */
+.bh-inputs { @apply grid max-w-[420px] grid-cols-3 gap-2 max-[1180px]:max-w-[300px] max-[1180px]:grid-cols-2 max-[620px]:max-w-none max-[620px]:grid-cols-1; }
+.bh-input-wrap {
+  @apply flex items-center gap-2 rounded-lg border border-edge-strong bg-canvas/60 px-2.5
+         transition-[border-color,box-shadow] focus-within:border-accent/60 focus-within:shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.15)];
+}
+.bh-input-n { @apply shrink-0 font-mono text-caption font-bold text-fg-subtle; }
+.bh-input {
+  @apply min-w-0 flex-1 border-0 bg-transparent py-2 font-mono text-input font-semibold text-fg outline-none placeholder:font-medium placeholder:text-fg-subtle;
+}
+.bh-err { @apply text-small text-danger; }
+.bh-page .ui-btn.bh-submit { @apply mt-0.5 min-w-[160px] self-start max-[620px]:self-stretch; }
+
+.bh-result-head { @apply flex items-center justify-between gap-2.5 pr-8 text-subheading font-extrabold; }
+.bh-result-head.ok { @apply text-success; }
+.bh-result-head.no { @apply text-warning; }
+.bh-result-score { @apply font-mono text-caption font-semibold text-fg-muted; }
+.bh-xp { @apply self-start rounded-full border border-success/35 bg-success/10 px-3 py-0.5 text-caption font-extrabold tracking-wide text-success; }
+.bh-reveal { @apply rounded-lg border border-l-2 border-edge border-l-danger bg-canvas/50 px-3 py-2; }
+.bh-reveal-move { @apply font-mono text-small font-extrabold text-danger; }
+.bh-reveal-better { @apply ml-2 font-mono text-small font-extrabold text-success; }
+.bh-reveal-why { @apply mt-1 text-caption leading-relaxed text-fg-muted; }
+
+/* ── Responsive ────────────────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  .bh-body { @apply grid-cols-1; }
+  .bh-right { @apply static; }
+  .bh-left { @apply items-center; }
+  .bh-page .ui-card.bh-board-wrap,
+  .bh-page .ui-card.bh-nav,
+  .bh-hint { @apply w-full max-w-[560px]; }
+}
+@media (max-width: 640px) {
+  .bh-page .ui-card.bh-moves { @apply max-h-[220px]; }
+  .bh-keys { @apply hidden; }
+}
+
+/* Ronin hangs a red ribbon at the top-right of every card (right: 28px);
+   keep the move list and the playback keys clear of it. */
+[data-theme="ronin"] .bh-page .ui-card.bh-moves { @apply pr-11; }
+[data-theme="ronin"] .bh-keys { @apply mr-6; }

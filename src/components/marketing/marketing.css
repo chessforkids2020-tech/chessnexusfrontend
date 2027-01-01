@@ -1,753 +1,493 @@
-/* Shared styles for public SEO feature/about pages.
-   Reuses the app's dark glass-morphism theme tokens. */
+/* components/marketing/marketing.css — PUBLIC FEATURE PAGES
+ *
+ * Shared by /features, the 26 feature pages built on FeaturePageLayout, the
+ * AudienceSplit block and the Careers page. The class names (mkt-*) are kept
+ * from the old Obsidian Glass version because ~25 pages use them in their
+ * bodies; only the look changed.
+ *
+ * Modern theme: colours come from the active app theme (accent, panel, edge…),
+ * so the pages follow Quest / Neon / Arcade… like the rest of the app. Display
+ * headings use the skin's font (--skin-display). Nothing here hard-codes cyan.
+ *
+ * Legacy globals still apply (no Tailwind preflight): `h1 { 3.2em }`,
+ * `a:hover { color }` and `button:hover { border-color }`. Every heading sets
+ * its own size and margin, and every button/link restates its hover colours.
+ */
 
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800&display=swap');
+@reference "../../styles/tailwind.css";
+
+/* ── Page shell ────────────────────────────────────────────────────────── */
 
 .mkt-page {
-  --mkt-cyan: #06b6d4;
-  --mkt-emerald: #10b981;
-  --mkt-amber: #f59e0b;
-  --mkt-violet: #8b5cf6;
-  --mkt-bg: #0a0a0a;
-  --mkt-card: rgba(20, 25, 35, 0.6);
-  --mkt-border: rgba(255, 255, 255, 0.08);
-
-  position: relative;
-  min-height: 100vh;
-  background: var(--mkt-bg);
-  color: rgba(255, 255, 255, 0.87);
-  font-family: 'Poppins', system-ui, sans-serif;
-  overflow-x: hidden;
+  @apply relative isolate w-full font-sans text-body text-fg antialiased;
 }
-
-/* Ambient glow background */
+/* Ambient glow in the theme's accents, behind the hero */
 .mkt-page::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
+  content: "";
+  @apply pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px];
   background:
-    radial-gradient(circle at 15% 10%, rgba(6, 182, 212, 0.10), transparent 45%),
-    radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.08), transparent 45%),
-    radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.08), transparent 50%);
-  z-index: 0;
+    radial-gradient(ellipse 60% 50% at 50% 0%, rgb(var(--accent-rgb) / 0.14), transparent 70%),
+    radial-gradient(circle at 88% 18%, rgb(var(--accent-2-rgb) / 0.08), transparent 45%);
 }
 
+/* Centred column: 16 / 24 / 32px gutters, 1080px wide. Small top padding
+   (16 / 20 / 20px). No extra room for the floating ☰ on phones: the hero is
+   centred and starts with its icon/logo, which sits clear of the ☰ at the
+   top-left, so the page needn't start lower to avoid it. */
 .mkt-inner {
-  position: relative;
-  z-index: 1;
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 48px 20px 64px;
+  @apply mx-auto w-full max-w-[1080px] px-4 pt-4 pb-14 tablet:px-6 tablet:pt-5 desktop:px-8 desktop:pt-5 desktop:pb-20;
 }
 
-/* ---------- Hero ---------- */
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+
 .mkt-hero {
-  text-align: center;
-  padding: 40px 16px 24px;
+  @apply mx-auto flex max-w-[820px] flex-col items-center gap-4 pt-0 pb-4 text-center tablet:pb-8;
 }
 
 .mkt-hero-icon {
-  font-size: 64px;
-  line-height: 1;
-  filter: drop-shadow(0 0 24px rgba(6, 182, 212, 0.45));
+  @apply flex size-20 items-center justify-center rounded-2xl border border-accent/35 bg-accent/10 text-[42px] leading-none
+         tablet:size-24 tablet:text-5xl;
+  box-shadow: 0 0 0 6px rgb(var(--accent-rgb) / 0.06), 0 0 48px rgb(var(--accent-rgb) / 0.25);
 }
 
 .mkt-hero-logo {
-  height: 84px;
-  width: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 0 26px rgba(6, 182, 212, 0.4));
-}
-
-@media (max-width: 768px) {
-  .mkt-hero-logo { height: 64px; }
+  @apply h-16 w-auto object-contain tablet:h-20;
+  filter: drop-shadow(0 0 26px rgb(var(--accent-rgb) / 0.4));
 }
 
 .mkt-hero h1 {
-  font-family: 'Orbitron', 'Poppins', sans-serif;
-  font-weight: 800;
-  font-size: clamp(30px, 5vw, 48px);
-  letter-spacing: 0.5px;
-  margin: 18px 0 12px;
-  background: linear-gradient(135deg, #ffffff 0%, #67e8f9 60%, #10b981 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  @apply m-0 text-balance text-[clamp(28px,5.2vw,48px)] font-extrabold leading-[1.12] tracking-[-0.01em] text-fg;
+  font-family: var(--skin-display, inherit);
 }
-
-/* Coach pages: "Your Chess Academy. Your Rules. ₹0" — the free-for-coaches headline. */
-.mkt-coach-tagline {
-  display: inline-block;
-  margin: 20px auto 4px;
-  padding: 12px 26px;
-  border-radius: 18px;
-  font-family: 'Orbitron', 'Poppins', sans-serif;
-  font-weight: 800;
-  font-size: clamp(20px, 3.6vw, 34px);
-  line-height: 1.35;
-  letter-spacing: 0.4px;
-  color: #ffffff;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(16, 185, 129, 0.10));
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  box-shadow: 0 0 34px rgba(245, 158, 11, 0.18);
-}
-/* "Your Rules. ₹0" stays together so ₹0 never drops onto a line alone. */
-.mkt-coach-tagline-nowrap { white-space: nowrap; }
-.mkt-coach-tagline-zero {
-  display: inline-block;
-  margin-left: 10px;
-  padding: 0 14px;
-  border-radius: 14px;
-  font-size: 1.08em;
-  color: #04121a;
-  background: linear-gradient(135deg, #fbbf24, #f59e0b);
-  box-shadow: 0 8px 26px rgba(245, 158, 11, 0.45);
-  transform: rotate(-3deg);
-}
-@media (max-width: 480px) {
-  .mkt-coach-tagline { padding: 10px 14px; }
+/* Press Start 2P is very wide: same weight, smaller size */
+[data-theme="arcade"] .mkt-hero h1 {
+  @apply text-[clamp(18px,3.4vw,30px)] leading-[1.4];
 }
 
 .mkt-hero-sub {
-  max-width: 720px;
-  margin: 0 auto;
-  font-size: clamp(15px, 2.2vw, 18px);
-  line-height: 1.65;
-  color: rgba(255, 255, 255, 0.7);
+  @apply m-0 max-w-[62ch] text-[clamp(15px,2vw,18px)] leading-relaxed text-balance text-fg-muted;
 }
 
+/* "100% Free · No Ads" — a success pill */
 .mkt-free-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  padding: 8px 18px;
-  border-radius: var(--radius-pill);
-  font-weight: 700;
-  font-size: 14px;
-  color: #d1fae5;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  @apply inline-flex items-center gap-2 rounded-full border border-success/35 bg-success/10 px-4 py-1.5
+         text-small font-semibold text-success;
 }
 
-/* ---------- CTA buttons ---------- */
+.mkt-free-coaches {
+  @apply m-0 max-w-[60ch] text-small font-medium text-balance text-fg-muted;
+}
+
+/* Coach pages: "Your Chess Academy. Your Rules. ₹0" */
+.mkt-coach-tagline {
+  @apply m-0 inline-block rounded-2xl border border-warning/45 px-5 py-3 text-[clamp(19px,3.4vw,32px)]
+         font-extrabold leading-snug text-fg tablet:px-7;
+  font-family: var(--skin-display, inherit);
+  background: linear-gradient(135deg, rgb(var(--warning-rgb) / 0.14), rgb(var(--accent-rgb) / 0.08));
+  box-shadow: 0 0 34px rgb(var(--warning-rgb) / 0.16);
+}
+[data-theme="arcade"] .mkt-coach-tagline {
+  @apply text-[clamp(14px,2.6vw,22px)];
+}
+/* "Your Rules. ₹0" stays together so ₹0 never drops onto a line alone */
+.mkt-coach-tagline-nowrap {
+  @apply whitespace-nowrap;
+}
+.mkt-coach-tagline-zero {
+  @apply ml-2.5 inline-block -rotate-3 rounded-xl bg-warning px-3.5 text-[1.08em] text-on-accent;
+  box-shadow: 0 8px 26px rgb(var(--warning-rgb) / 0.4);
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+
 .mkt-cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  justify-content: center;
-  margin-top: 28px;
+  @apply mt-2 flex flex-wrap justify-center gap-3;
+}
+/* Phones: buttons fill the row, so they are easy to tap */
+.mkt-cta-row > .mkt-btn {
+  @apply max-sm:flex-1 max-sm:basis-full;
 }
 
 .mkt-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 13px 26px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-lg);
-  font-family: inherit;
-  font-weight: 700;
-  font-size: 15px;
-  text-decoration: none;
-  background: none;
-  cursor: pointer;
-  -webkit-appearance: none;
-  appearance: none;
-  transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+  @apply m-0 inline-flex h-12 cursor-pointer select-none items-center justify-center gap-2 whitespace-nowrap
+         rounded-md border border-transparent px-6 font-sans text-[15px] font-semibold leading-none no-underline
+         transition-[background-color,border-color,color,filter,transform] duration-150
+         active:translate-y-px
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
 }
-
-/* button element used as a card CTA link */
-button.mkt-card-cta {
-  border: none;
-  background: none;
-  font-family: inherit;
-  padding: 0;
-  cursor: pointer;
-}
-
-.mkt-btn-primary {
-  color: #04201f;
-  background: linear-gradient(135deg, #06b6d4 0%, #10b981 100%);
-  box-shadow: 0 10px 28px rgba(6, 182, 212, 0.35);
-}
-
+.mkt-btn-primary,
 .mkt-btn-primary:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 16px 36px rgba(6, 182, 212, 0.5);
+  @apply bg-accent text-on-accent;
 }
-
-.mkt-btn-ghost {
-  color: #67e8f9;
-  background: rgba(6, 182, 212, 0.08);
-  border: 1px solid rgba(6, 182, 212, 0.3);
+.mkt-btn-primary {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 10px 28px rgb(var(--accent-rgb) / 0.28);
 }
-
+.mkt-btn-primary:hover {
+  @apply border-transparent brightness-110;
+}
+.mkt-btn-ghost,
 .mkt-btn-ghost:hover {
-  transform: translateY(-3px);
-  background: rgba(6, 182, 212, 0.16);
-  border-color: rgba(6, 182, 212, 0.5);
+  @apply text-fg;
+}
+.mkt-btn-ghost {
+  @apply border-edge-strong bg-raised/70;
+}
+.mkt-btn-ghost:hover {
+  @apply border-accent/50 bg-accent/10;
 }
 
-/* ---------- Sections ---------- */
+/* Text link with an arrow: "Learn more →" */
+.mkt-card-cta,
+.mkt-card-cta:hover {
+  @apply text-accent;
+}
+.mkt-card-cta {
+  @apply mt-3 inline-flex items-center gap-1 text-small font-semibold no-underline;
+}
+.mkt-card-cta:hover {
+  @apply underline underline-offset-4;
+}
+button.mkt-card-cta {
+  @apply cursor-pointer border-0 bg-transparent p-0 font-sans;
+}
+
+/* ── Sections ──────────────────────────────────────────────────────────── */
+
 .mkt-section {
-  margin-top: 56px;
+  @apply mt-12 scroll-mt-20 tablet:mt-16;
 }
 
-.mkt-section h2 {
-  font-family: 'Orbitron', 'Poppins', sans-serif;
-  font-weight: 700;
-  font-size: clamp(22px, 3.5vw, 30px);
-  margin: 0 0 8px;
-  color: #ffffff;
-  letter-spacing: 0.3px;
+/* Section titles get a short accent bar above them — the page's rhythm */
+.mkt-section > h2,
+.mkt-split-text > h2,
+.mkt-explore > h2 {
+  @apply m-0 mb-2 text-balance text-[clamp(22px,3.2vw,30px)] font-bold leading-tight text-fg;
+  font-family: var(--skin-display, inherit);
+}
+.mkt-section > h2::before,
+.mkt-explore > h2::before {
+  content: "";
+  @apply mb-3 block h-1 w-10 rounded-full;
+  background: linear-gradient(90deg, rgb(var(--accent-rgb)), rgb(var(--accent-2-rgb)));
+}
+:is([data-theme="arcade"], [data-theme="ronin"]) :is(.mkt-section > h2, .mkt-split-text > h2, .mkt-explore > h2) {
+  font-family: inherit;
 }
 
 .mkt-section-lead {
-  color: rgba(255, 255, 255, 0.6);
-  font-size: 15px;
-  line-height: 1.6;
-  max-width: 760px;
-  margin: 0 0 22px;
+  @apply m-0 mb-6 max-w-[68ch] text-body leading-relaxed text-pretty text-fg-muted;
+}
+.mkt-p {
+  @apply m-0 mb-4 max-w-[68ch] text-body leading-relaxed text-pretty text-fg-muted;
+}
+.mkt-muted {
+  @apply text-small text-fg-subtle;
+}
+.mkt-h3 {
+  @apply m-0 mt-7 mb-3 text-subheading font-semibold text-accent;
 }
 
-/* ---------- Cards ---------- */
-.mkt-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 18px;
+/* CTA sections end a page: a centred panel */
+.mkt-cta-section {
+  @apply rounded-xl border border-accent/25 px-5 py-8 text-center tablet:px-8 tablet:py-10;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.10), rgb(var(--accent-2-rgb) / 0.05) 70%);
+}
+.mkt-cta-section > h2::before {
+  @apply mx-auto;
+}
+.mkt-cta-section .mkt-section-lead,
+.mkt-cta-section .mkt-p {
+  @apply mx-auto;
+}
+.mkt-cta-section .mkt-cta-row {
+  @apply justify-center;
+}
+/* Left-aligned button row (after a left-aligned paragraph) */
+.mkt-cta-row.mkt-cta-row-start {
+  @apply justify-start;
 }
 
-.mkt-card {
-  display: block;
-  text-decoration: none;
-  color: inherit;
-  padding: 22px;
-  border-radius: var(--radius-xl);
-  background: var(--mkt-card);
-  border: 1px solid var(--mkt-border);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+/* ── Feature list: icon + title + text ─────────────────────────────────── */
+
+.mkt-featurelist {
+  @apply m-0 my-5 grid list-none gap-3 p-0;
+}
+/* Directly in a section (full width): tiles, 2 across from tablet */
+.mkt-section > .mkt-featurelist {
+  @apply tablet:grid-cols-2;
+}
+.mkt-featurelist > li {
+  @apply flex items-start gap-3.5 rounded-lg border border-edge bg-panel/70 p-4
+         transition-colors duration-150 hover:border-accent/30;
+}
+.mkt-feat-ic {
+  @apply flex size-10 shrink-0 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-lg leading-none;
+}
+.mkt-feat-tx {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.mkt-feat-tx > strong {
+  @apply block text-small font-semibold text-fg tablet:text-[15px];
+}
+.mkt-feat-tx > span {
+  @apply block text-small leading-relaxed text-fg-muted;
 }
 
-a.mkt-card:hover {
-  transform: translateY(-4px);
-  border-color: rgba(6, 182, 212, 0.4);
-  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.6);
-}
+/* ── Image / text split ────────────────────────────────────────────────── */
 
-.mkt-card-icon {
-  font-size: 34px;
-  line-height: 1;
-  filter: drop-shadow(0 0 16px rgba(6, 182, 212, 0.4));
-}
-
-.mkt-card h3 {
-  font-weight: 700;
-  font-size: 18px;
-  margin: 12px 0 6px;
-  color: #ffffff;
-}
-
-.mkt-card p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.65);
-}
-
-.mkt-card-cta {
-  display: inline-block;
-  margin-top: 12px;
-  font-size: 13px;
-  font-weight: 700;
-  color: #67e8f9;
-}
-
-/* ---------- Image / text split (feature showcase, alternating sides) ---------- */
 .mkt-split {
-  display: flex;
-  align-items: center;
-  gap: 48px;
-  margin-top: 22px;
+  @apply mt-5 flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-10 desktop:gap-12;
 }
-
 .mkt-split-reverse {
-  flex-direction: row-reverse;
+  @apply sm:flex-row-reverse;
 }
-
 .mkt-split-media {
-  flex: 0 0 auto;
-  width: min(38%, 260px);
-  display: flex;
-  justify-content: center;
+  @apply relative flex w-1/2 max-w-[220px] shrink-0 justify-center sm:sticky sm:top-6 sm:w-[min(36%,260px)] sm:max-w-none;
 }
-
+/* The artwork sits on a soft accent glow */
+.mkt-split-media::before {
+  content: "";
+  @apply pointer-events-none absolute inset-[10%] -z-10 rounded-full bg-accent/20 blur-3xl;
+}
 .mkt-split-media img {
-  width: 100%;
-  height: auto;
-  max-width: 220px;
-  filter: drop-shadow(0 12px 32px rgba(6, 182, 212, 0.25));
+  @apply h-auto w-full max-w-[220px];
+  filter: drop-shadow(0 12px 32px rgb(0 0 0 / 0.45));
 }
-
 .mkt-split-text {
-  flex: 1 1 auto;
-  min-width: 0;
+  @apply min-w-0 flex-1;
+}
+.mkt-split-text > h3 {
+  @apply m-0 mb-2.5 text-heading text-fg;
+}
+.mkt-split-text > p {
+  @apply m-0 text-body leading-relaxed text-pretty text-fg-muted;
 }
 
-.mkt-split-text h3 {
-  font-weight: 700;
-  font-size: 20px;
-  margin: 0 0 10px;
-  color: #ffffff;
+/* ── Cards (Explore more) ──────────────────────────────────────────────── */
+
+.mkt-grid {
+  @apply grid grid-cols-1 gap-3 sm:grid-cols-2 tablet:gap-4 desktop:grid-cols-3;
+}
+.mkt-card,
+.mkt-card:hover {
+  @apply text-inherit no-underline;
+}
+.mkt-card {
+  @apply relative flex flex-col gap-1 overflow-hidden rounded-xl border border-edge bg-panel p-5
+         transition-[border-color,transform,background-color] duration-150;
+}
+a.mkt-card:hover {
+  @apply -translate-y-0.5 border-accent/45 bg-raised/50;
+}
+a.mkt-card:focus-visible {
+  @apply outline-2 outline-offset-2 outline-accent;
+}
+.mkt-card-icon {
+  @apply mb-2 flex size-11 items-center justify-center rounded-lg border border-accent/30 bg-accent/10 text-[22px] leading-none;
+}
+.mkt-card h3 {
+  @apply m-0 text-subheading font-semibold text-fg;
+}
+.mkt-card p {
+  @apply m-0 text-small leading-relaxed text-fg-muted;
+}
+/* The card's own "Learn more →" sits at the bottom, whatever the text length */
+.mkt-card > .mkt-card-cta {
+  @apply mt-auto pt-3;
+}
+a.mkt-card:hover .mkt-card-cta {
+  @apply underline underline-offset-4;
 }
 
-.mkt-split-text p {
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.7;
-  color: rgba(255, 255, 255, 0.68);
-}
+/* ── Callout ───────────────────────────────────────────────────────────── */
 
-.mkt-split-text .mkt-card-cta {
-  display: inline-block;
-  margin-top: 14px;
-}
-
-@media (max-width: 640px) {
-  .mkt-split,
-  .mkt-split-reverse {
-    flex-direction: column;
-    text-align: center;
-    gap: 20px;
-  }
-  .mkt-split-media { width: 60%; }
-}
-
-/* ---------- Schedule / recurring-event callout ---------- */
 .mkt-callout {
-  margin-top: 52px;
-  display: flex;
-  gap: 18px;
-  align-items: flex-start;
-  padding: 24px 26px;
-  border-radius: var(--radius-xl);
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.10), rgba(16, 185, 129, 0.06));
-  border: 1px solid rgba(6, 182, 212, 0.28);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  @apply mt-12 flex flex-col gap-3 rounded-xl border border-accent/30 p-5 tablet:mt-16 tablet:flex-row tablet:gap-5 tablet:p-7;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.10), rgb(var(--accent-2-rgb) / 0.05) 70%);
 }
-
 .mkt-callout-icon {
-  font-size: 34px;
-  line-height: 1;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 16px rgba(6, 182, 212, 0.45));
+  @apply flex size-12 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-2xl leading-none;
 }
-
 .mkt-callout h2 {
-  font-family: 'Orbitron', 'Poppins', sans-serif;
-  font-weight: 700;
-  font-size: clamp(19px, 3vw, 24px);
-  margin: 2px 0 8px;
-  color: #ffffff;
+  @apply m-0 mb-2 text-[clamp(19px,2.6vw,23px)] font-bold leading-snug text-fg;
+  font-family: var(--skin-display, inherit);
 }
-
+:is([data-theme="arcade"], [data-theme="ronin"]) .mkt-callout h2 {
+  font-family: inherit;
+}
 .mkt-callout p {
-  margin: 0;
-  font-size: 14.5px;
-  line-height: 1.65;
-  color: rgba(255, 255, 255, 0.72);
+  @apply m-0 text-body leading-relaxed text-pretty text-fg-muted;
 }
 
-@media (max-width: 768px) {
-  .mkt-callout { flex-direction: column; gap: 10px; padding: 20px; }
-}
+/* ── Audience split: one coach vs academy ──────────────────────────────── */
+/* Two products, two colours, so the split reads at a glance: the theme accent
+   for one coach, accent-2 for an academy. */
 
-/* ---------- Audience split: solo coach vs academy ----------
-   Used on the coach and academy pricing/feature pages so a visitor immediately
-   sees which of the TWO products they want. The two cards are deliberately
-   different colours (cyan = one coach, violet = academy) so the split reads at a
-   glance instead of looking like one long price list. */
 .mkt-audience {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 18px;
-  margin: 26px 0 8px;
+  @apply my-6 grid grid-cols-1 gap-4 sm:grid-cols-2;
 }
-
 .mkt-aud {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 24px 24px 22px;
-  border-radius: var(--radius-xl);
-  background: var(--mkt-card);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
-  text-decoration: none;
-  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  --aud: var(--accent-rgb);
+  @apply flex flex-col gap-2.5 rounded-xl border p-5 tablet:p-6;
+  border-color: rgb(var(--aud) / 0.35);
+  background: linear-gradient(135deg, rgb(var(--aud) / 0.12), rgb(var(--aud) / 0.03) 70%);
 }
-/* No :hover lift on the card any more. The whole card used to be a <Link>, and
-   the lift was its only clue — an invisible one, since nothing said "click me".
-   The card is now inert and carries an explicit .mkt-aud-btn instead. */
-
-/* ONE COACH — cyan */
-.mkt-aud-solo {
-  background: linear-gradient(135deg, rgba(6, 182, 212, 0.12), rgba(6, 182, 212, 0.04));
-  border-color: rgba(6, 182, 212, 0.32);
-}
-
-/* ACADEMY — violet, so it never reads as "the same thing but bigger" */
 .mkt-aud-academy {
-  background: linear-gradient(135deg, rgba(167, 139, 250, 0.14), rgba(139, 92, 246, 0.05));
-  border-color: rgba(167, 139, 250, 0.34);
+  --aud: var(--accent-2-rgb);
 }
-
-/* The explicit call to action. Sits at the foot of the card, below the price. */
-.mkt-aud-btn {
-  align-self: flex-start;
-  margin-top: 14px;
-  padding: 10px 18px;
-  border-radius: var(--radius-md);
-  font-size: 13.5px;
-  font-weight: 700;
-  text-decoration: none;
-  transition: filter 0.16s ease, transform 0.1s ease;
+.mkt-aud-icon {
+  @apply text-[34px] leading-none;
 }
-.mkt-aud-btn:hover { filter: brightness(1.1); }
-.mkt-aud-btn:active { transform: translateY(1px); }
-.mkt-aud-solo .mkt-aud-btn {
-  background: linear-gradient(135deg, #06b6d4, #0891b2);
-  color: #04211d;
-}
-.mkt-aud-academy .mkt-aud-btn {
-  background: linear-gradient(135deg, #a78bfa, #8b5cf6);
-  color: #1a1033;
-}
-
 .mkt-aud-badge {
-  align-self: flex-start;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.4px;
-  text-transform: uppercase;
-  padding: 4px 11px;
-  border-radius: var(--radius-pill);
-  border: 1px solid currentColor;
+  @apply self-start rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold uppercase tracking-[0.12em];
+  color: rgb(var(--aud));
+  border-color: rgb(var(--aud) / 0.6);
 }
-.mkt-aud-solo .mkt-aud-badge { color: #67e8f9; }
-.mkt-aud-academy .mkt-aud-badge { color: #c4b5fd; }
-
-.mkt-aud-icon { font-size: 34px; line-height: 1; }
-
 .mkt-aud h3 {
-  font-family: 'Orbitron', 'Poppins', sans-serif;
-  font-size: clamp(18px, 2.4vw, 22px);
-  font-weight: 700;
-  margin: 0;
-  color: #fff;
+  @apply m-0 text-heading text-fg;
+  font-family: var(--skin-display, inherit);
 }
-
+:is([data-theme="arcade"], [data-theme="ronin"]) .mkt-aud h3 {
+  font-family: inherit;
+}
 .mkt-aud-for {
-  font-size: 13px;
-  font-weight: 700;
-  color: rgba(255, 255, 255, 0.9);
-  margin: 0;
+  @apply m-0 text-small font-semibold text-fg;
 }
-
 .mkt-aud p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.72);
+  @apply m-0 text-small leading-relaxed text-fg-muted;
 }
-
 .mkt-aud ul {
-  margin: 2px 0 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 5px;
+  @apply m-0 mt-1 grid list-none gap-1.5 p-0;
 }
 .mkt-aud li {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: rgba(255, 255, 255, 0.78);
+  @apply relative pl-6 text-small leading-normal text-fg-muted;
 }
-
+.mkt-aud li::before {
+  content: "✓";
+  @apply absolute top-0 left-0 font-bold;
+  color: rgb(var(--aud));
+}
 .mkt-aud-price {
-  margin-top: auto;
-  padding-top: 12px;
-  font-size: 14px;
-  font-weight: 700;
-  color: #fff;
+  @apply mt-auto border-t border-edge pt-3 text-subheading font-bold text-fg;
 }
 .mkt-aud-price span {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: rgba(255, 255, 255, 0.6);
-  margin-top: 2px;
+  @apply mt-0.5 block text-small font-normal text-fg-muted;
+}
+.mkt-aud-btn,
+.mkt-aud-btn:hover {
+  @apply text-on-accent;
+}
+.mkt-aud-btn {
+  @apply mt-3 inline-flex h-10 items-center self-start rounded-md px-4 text-small font-semibold no-underline
+         transition-[filter,transform] duration-150 hover:brightness-110 active:translate-y-px;
+  background: rgb(var(--aud));
 }
 
-/* ---------- FAQ ---------- */
+/* ── FAQ ───────────────────────────────────────────────────────────────── */
+
 .mkt-faq {
-  display: grid;
-  gap: 14px;
+  @apply grid gap-3 tablet:grid-cols-2;
 }
-
 .mkt-faq-item {
-  padding: 18px 20px;
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--mkt-border);
+  @apply rounded-lg border border-edge bg-panel/70 p-4 tablet:p-5;
 }
-
 .mkt-faq-item h3 {
-  margin: 0 0 6px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #67e8f9;
+  @apply m-0 mb-2 flex gap-2 text-[15px] font-semibold leading-snug text-fg;
 }
-
+.mkt-faq-item h3::before {
+  content: "Q";
+  @apply mt-px flex size-5 shrink-0 items-center justify-center rounded-sm bg-accent/15 text-[11px] font-extrabold text-accent;
+}
 .mkt-faq-item p {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.65;
-  color: rgba(255, 255, 255, 0.7);
+  @apply m-0 text-small leading-relaxed text-fg-muted tablet:pl-7;
 }
 
-/* ---------- Coach guide: numbered steps, prose, plan table ---------- */
+/* ── Numbered steps (coach guide) ──────────────────────────────────────── */
+
 .mkt-steps {
   counter-reset: mkt-step;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 12px;
+  @apply m-0 grid list-none gap-3 p-0;
 }
-.mkt-steps li {
+.mkt-steps > li {
   counter-increment: mkt-step;
-  position: relative;
-  padding: 14px 18px 14px 52px;
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--mkt-border);
+  @apply relative rounded-lg border border-edge bg-panel/70 py-3.5 pr-4 pl-14;
 }
-.mkt-steps li::before {
+.mkt-steps > li::before {
   content: counter(mkt-step);
-  position: absolute;
-  left: 16px;
-  top: 14px;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-circle);
-  display: grid;
-  place-items: center;
-  font-size: 13px;
-  font-weight: 800;
-  color: #04211d;
-  background: linear-gradient(135deg, #06b6d4, #10b981);
+  @apply absolute top-3.5 left-4 flex size-7 items-center justify-center rounded-full bg-accent text-small font-extrabold text-on-accent;
 }
-.mkt-steps li strong { display: block; font-size: 15px; margin-bottom: 3px; }
-.mkt-steps li span { font-size: 14px; line-height: 1.65; color: rgba(255, 255, 255, 0.7); }
-
-.mkt-h3 {
-  margin: 26px 0 12px;
-  font-size: 17px;
-  font-weight: 700;
-  color: #67e8f9;
+.mkt-steps li strong {
+  @apply mb-1 block text-[15px] font-semibold text-fg;
 }
-.mkt-muted { color: rgba(255, 255, 255, 0.55); font-size: 13.5px; }
+.mkt-steps li span {
+  @apply text-small leading-relaxed text-fg-muted;
+}
 
-/* Plan comparison table — scrolls on narrow screens instead of overflowing. */
-.mkt-table-wrap { overflow-x: auto; }
+/* ── Table (scrolls on narrow screens) ─────────────────────────────────── */
+
+.mkt-table-wrap {
+  @apply overflow-x-auto rounded-lg border border-edge bg-panel/60;
+}
 .mkt-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  min-width: 460px;
+  @apply w-full min-w-[460px] border-collapse text-small;
 }
 .mkt-table th,
 .mkt-table td {
-  padding: 11px 14px;
-  text-align: left;
-  border-bottom: 1px solid var(--mkt-border);
+  @apply border-b border-edge px-4 py-3 text-left;
 }
 .mkt-table th {
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #67e8f9;
-  background: rgba(255, 255, 255, 0.03);
+  @apply bg-raised/60 text-caption font-bold uppercase tracking-[0.06em] text-accent;
 }
-.mkt-table td { color: rgba(255, 255, 255, 0.78); }
-.mkt-table tr:last-child td { border-bottom: none; }
-
-.mkt-cta-section { text-align: center; }
-
-/* ---------- Explore-more block ---------- */
-.mkt-explore {
-  margin-top: 64px;
-  padding-top: 32px;
-  border-top: 1px solid var(--mkt-border);
+.mkt-table td {
+  @apply text-fg-muted;
+}
+.mkt-table tr:last-child td {
+  @apply border-b-0;
 }
 
-@media (max-width: 768px) {
-  .mkt-inner { padding: 28px 16px 48px; }
-  .mkt-section { margin-top: 40px; }
-}
+/* ── Free for every coach (on every feature page) ──────────────────────── */
 
-/* ---------- Legal / long-form documents (Privacy Policy, Terms) ---------- */
-.mkt-legal {
-  max-width: 820px;
-  margin: 24px auto 0;
-  color: rgba(255, 255, 255, 0.82);
-  font-size: 15.5px;
-  line-height: 1.75;
-}
-
-.mkt-legal section { margin-top: 30px; }
-
-.mkt-legal h2 {
-  font-family: 'Poppins', sans-serif;
-  font-weight: 700;
-  font-size: 21px;
-  color: #67e8f9;
-  margin: 0 0 12px;
-}
-
-.mkt-legal h3 {
-  font-family: 'Poppins', sans-serif;
-  font-weight: 600;
-  font-size: 16.5px;
-  color: #e2e8f0;
-  margin: 20px 0 8px;
-}
-
-.mkt-legal p { margin: 0 0 12px; }
-
-.mkt-legal ul {
-  margin: 0 0 12px;
-  padding-left: 22px;
-}
-
-.mkt-legal li { margin-bottom: 8px; }
-
-.mkt-legal a {
-  color: #34d399;
-  text-decoration: underline;
-}
-
-.mkt-legal-back {
-  margin-top: 40px;
-  padding-top: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.mkt-legal-back a {
-  color: #67e8f9;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-@media (max-width: 768px) {
-  .mkt-legal { font-size: 14.5px; }
-  .mkt-legal h2 { font-size: 19px; }
-}
-
-/* ---------- Feature list (scannable icon + title + desc rows) ---------- */
-/* Replaces dense marketing paragraphs so each capability is easy to skim. */
-.mkt-featurelist {
-  list-style: none;
-  margin: 18px 0 22px;
-  padding: 0;
-  display: grid;
-  gap: 14px;
-}
-.mkt-featurelist li {
-  display: flex;
-  align-items: flex-start;
-  gap: 13px;
-}
-.mkt-feat-ic {
-  flex: none;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  font-size: 19px;
-  border-radius: var(--radius-lg);
-  background: rgba(6, 182, 212, 0.1);
-  border: 1px solid rgba(6, 182, 212, 0.28);
-}
-.mkt-feat-tx { min-width: 0; }
-.mkt-feat-tx strong {
-  display: block;
-  color: #f1f5f9;
-  font-size: 15.5px;
-  font-weight: 600;
-  margin-bottom: 2px;
-}
-.mkt-feat-tx span {
-  display: block;
-  color: rgba(226, 232, 240, 0.62);
-  font-size: 14px;
-  line-height: 1.55;
-}
-
-/* Compact "what you get" chip row — a quick at-a-glance summary. */
-.mkt-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 6px 0 18px;
-}
-.mkt-chip {
-  font-size: 13px;
-  font-weight: 600;
-  color: #67e8f9;
-  background: rgba(6, 182, 212, 0.08);
-  border: 1px solid rgba(6, 182, 212, 0.24);
-  border-radius: var(--radius-pill);
-  padding: 6px 13px;
-}
-
-/* Free-for-all-coaches line + box on every feature page (coach/academy free promo) */
-.mkt-free-coaches {
-  margin: 12px auto 0;
-  max-width: 640px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--color-text);
-  opacity: 0.92;
-}
 .mkt-free-coaches-box {
-  border: 1px solid rgba(16, 185, 129, 0.35);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.10), rgba(6, 182, 212, 0.05));
-  border-radius: var(--radius-lg, 16px);
-  padding: 22px 24px;
+  @apply rounded-xl border border-success/35 p-5 tablet:p-7;
+  background: linear-gradient(135deg, rgb(var(--success-rgb) / 0.10), rgb(var(--accent-rgb) / 0.04) 70%);
 }
-.mkt-free-coaches-box h2 { margin-top: 0; }
+.mkt-free-coaches-box > h2::before {
+  background: rgb(var(--success-rgb));
+}
 .mkt-free-coaches-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-  margin: 10px 0 16px;
+  @apply my-4 grid grid-cols-1 gap-3 sm:grid-cols-2;
 }
 .mkt-free-coaches-grid > div {
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.04);
+  @apply flex flex-col gap-1.5 rounded-lg border border-edge bg-panel/70 p-4;
 }
-.mkt-free-coaches-grid strong { font-size: 16px; color: var(--color-text); }
-.mkt-free-coaches-grid span { font-size: 14px; line-height: 1.5; color: var(--color-text-muted, #9aa4ad); }
-@media (max-width: 600px) {
-  .mkt-free-coaches { font-size: 13.5px; }
-  .mkt-free-coaches-box { padding: 16px 14px; }
+.mkt-free-coaches-grid strong {
+  @apply text-subheading font-semibold text-fg;
 }
+.mkt-free-coaches-grid span {
+  @apply text-small leading-relaxed text-fg-muted;
+}
+.mkt-free-coaches-box .mkt-cta-row {
+  @apply justify-start;
+}
+
+/* ── Explore more ──────────────────────────────────────────────────────── */
+
+.mkt-explore {
+  @apply mt-14 border-t border-edge pt-10 tablet:mt-20 tablet:pt-12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mkt-btn,
+  .mkt-card,
+  .mkt-aud-btn {
+    @apply transition-none;
+  }
+  a.mkt-card:hover {
+    @apply translate-y-0;
+  }
+}
+
+
+/* Spacing variants used by the academy pricing page */
+.mkt-featurelist.mkt-featurelist-spaced { @apply mt-[22px]; }
+.mkt-p.mkt-p-note { @apply mt-2.5 text-[13px] opacity-75; }

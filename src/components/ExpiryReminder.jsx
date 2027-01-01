@@ -12,6 +12,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/expiry-reminder.css';
 
 export default function ExpiryReminder({ daysRemaining, what = 'plan', to, ctaLabel = 'Renew now' }) {
   if (daysRemaining == null || daysRemaining > 15 || daysRemaining < 0) return null;
@@ -19,22 +20,11 @@ export default function ExpiryReminder({ daysRemaining, what = 'plan', to, ctaLa
   const dayText = daysRemaining === 0 ? tr('today') : tr("in {daysRemaining} day{v1}", { daysRemaining: daysRemaining, v1: daysRemaining === 1 ? '' : 's' });
 
   return (
-    <div style={{
-      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap',
-      padding: '10px 16px', marginBottom: 16, borderRadius: 'var(--radius-lg)',
-      background: urgent ? 'var(--color-danger-a12)' : 'var(--color-warning-a12)',
-      border: `1px solid ${urgent ? 'var(--color-danger-a30)' : 'var(--color-warning-a30)'}`,
-    }}>
-      <span style={{ fontSize: 13.5, fontWeight: 600, color: urgent ? 'var(--color-danger)' : 'var(--color-warning)' }}>
+    <div className="xr" data-urgent={urgent ? 'true' : undefined} role="status">
+      <span className="xr-text">
         {urgent ? '⏰' : '🔔'} {tr("Your")} {what} {tr("expires")} {dayText}{tr(". Renew to keep your access without interruption.")}
       </span>
-      {to && (
-        <Link to={to} style={{
-          fontSize: 12.5, fontWeight: 700, textDecoration: 'none', whiteSpace: 'nowrap',
-          color: '#04211d', background: urgent ? 'var(--color-danger)' : 'var(--color-warning)',
-          borderRadius: 'var(--radius-md)', padding: '6px 14px',
-        }}>{ctaLabel}</Link>
-      )}
+      {to && <Link to={to} className="xr-cta">{ctaLabel}</Link>}
     </div>
   );
 }

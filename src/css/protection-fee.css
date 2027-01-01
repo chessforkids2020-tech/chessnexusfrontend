@@ -1,0 +1,34 @@
+/* css/protection-fee.css — components/ProtectionFeeCard.jsx
+ *
+ * The one-time coach verification fee card. Colours come from the theme
+ * tokens, so it matches whichever of the five themes the coach is using.
+ * Callers add: pfc-flush (no bottom margin, for flex/gap layouts) or
+ * pfc-tight (small bottom margin).
+ */
+@reference "../styles/tailwind.css";
+
+.pfc {
+  @apply mb-4 rounded-2xl border border-accent/35 px-4 py-4 text-left text-fg tablet:px-5;
+  background: linear-gradient(135deg, rgb(var(--accent-rgb) / 0.12), rgb(var(--accent-2-rgb) / 0.05));
+}
+.pfc.pfc-flush { @apply mb-0; }
+.pfc.pfc-tight { @apply mb-2.5; }
+
+.pfc-title { @apply mb-1.5 text-body font-bold text-fg; }
+.pfc-text  { @apply text-small leading-relaxed text-fg-muted; }
+
+.pfc-btn {
+  @apply mt-3 inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-accent px-5
+         font-sans text-sm font-bold text-on-accent transition-[filter,transform] duration-150
+         hover:-translate-y-px hover:brightness-110 disabled:cursor-wait disabled:opacity-60;
+}
+
+.pfc-msg { @apply mt-2 text-small; }
+.pfc-msg[data-tone="success"] { @apply text-success; }
+.pfc-msg[data-tone="danger"]  { @apply text-danger; }
+
+/* paid: a one-line receipt */
+.pfc.pfc-ok {
+  @apply border-success/35 bg-success/10 px-3.5 py-2.5 text-small text-fg-muted;
+}
+.pfc-ok-title { @apply font-semibold text-fg; }

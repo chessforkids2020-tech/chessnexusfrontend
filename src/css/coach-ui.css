@@ -1,0 +1,22 @@
+/* css/coach-ui.css — small pieces shared by the coach workspace.
+ * Imported by every component that uses them (CoachDashboard,
+ * CoachNotificationBell, CoachHelpMenu), so they work on whichever coach or
+ * academy page loads first.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Round icon button (bell, help, profile) — same look as the sidebar's dock. */
+.cui-icon-btn {
+  @apply relative m-0 grid size-10 shrink-0 cursor-pointer place-items-center rounded-full border border-accent/30 bg-black/40 p-0
+         text-accent/85 no-underline
+         transition-[color,background-color,border-color,box-shadow] duration-200;
+  font-size: inherit;
+}
+.cui-icon-btn svg { @apply size-[18px]; }
+.cui-icon-btn:hover,
+.cui-icon-btn[data-on="true"] {
+  @apply border-accent/70 bg-accent/15 text-accent;
+  box-shadow: 0 0 12px rgb(var(--accent-rgb) / 0.35);
+}
+.cui-icon-btn:focus-visible { @apply outline-2 outline-offset-2 outline-accent; }

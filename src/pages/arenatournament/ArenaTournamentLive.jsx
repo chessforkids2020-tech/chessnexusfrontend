@@ -9,7 +9,8 @@ import TournamentChat from '../../components/TournamentChat';
 import { AuthContext } from '../../contexts/AuthContext';
 import { playArenaSound } from '../../utils/arenaSound';
 import useArenaBoardSize from './useArenaBoardSize';
-import './ArenaTournamentLive.css';
+import '../../css/arena.css';
+import '../../css/arena-live.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // ── Chess960 castling helpers ─────────────────────────────────────────────────
@@ -61,33 +62,13 @@ function applyCastle960(fen, kingFrom, rookFrom, isKingside) {
   return `${piecePart} ${turn} - - ${half} ${full}`;
 }
 
+// Crown tiers: colours come from css/arena.css ([data-tier]); only the emoji
+// and label live here.
 const CROWN_TIERS = {
-  gold:     { emoji: '👑', color: 'var(--color-warning)', bg: 'var(--color-warning-a12)', border: 'rgba(245,158,11,0.5)', glow: '0 0 8px rgba(245,158,11,0.6)', shadow: '0 0 8px rgba(245,158,11,0.7)', label: tr('Gold Crown') },
-  platinum: { emoji: '👑', color: 'var(--color-text)', bg: 'rgba(226,232,240,0.12)', border: 'var(--color-text-faint)', glow: '0 0 10px var(--color-text-faint)', shadow: '0 0 10px var(--color-text)', label: tr('Platinum Crown') },
-  gem:      { emoji: '💎', color: 'var(--color-accent-2)', bg: 'var(--color-accent-2-a15)', border: 'rgba(96,165,250,0.5)', glow: '0 0 10px rgba(96,165,250,0.6)', shadow: '0 0 12px rgba(96,165,250,0.8)', label: tr('Gem Crown') },
+  gold:     { emoji: '👑', label: tr('Gold Crown') },
+  platinum: { emoji: '👑', label: tr('Platinum Crown') },
+  gem:      { emoji: '💎', label: tr('Gem Crown') },
 };
-const getCrownStyle = (tier) => CROWN_TIERS[tier] || null;
-
-function CrownBadge({ tier }) {
-  const c = CROWN_TIERS[tier];
-  if (!c) return null;
-  return (
-    <span
-      title={tr("{label} — Opponents earn +4 pts for beating you", { label: c.label })}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: '3px',
-        padding: '2px 6px', borderRadius: 'var(--radius-pill)',
-        background: c.bg, border: `1px solid ${c.border}`,
-        boxShadow: c.glow, color: c.color,
-        fontSize: '11px', fontWeight: '700', lineHeight: 1,
-        verticalAlign: 'middle', flexShrink: 0,
-        userSelect: 'none'
-      }}
-    >
-      {c.emoji}
-    </span>
-  );
-}
 
 export default function ArenaTournamentLive() {
   const { tournamentId } = useParams();
@@ -115,7 +96,7 @@ export default function ArenaTournamentLive() {
   const [comebackSurgeToast, setComebackSurgeToast] = useState(null); // null | 'fired' | 'ready'
   const [crownToast, setCrownToast] = useState(null); // null | 'gold' | 'platinum' | 'gem'
   const [carryBonusToast, setCarryBonusToast] = useState(0);
-  const [carryExpiredToast, setCarryExpiredToast] = useState(false);
+  const [carryExpiredToast] = useState(false); // nothing sets it yet
   // The chess COLUMN, measured directly. Sizing the board from window.innerWidth
   // ignored the fact that the board sits in a 1fr middle column between two 0.7fr
   // panels, so on a wide screen the board grew past its column and slid under the
@@ -509,7 +490,7 @@ export default function ArenaTournamentLive() {
               setBlackTimeRemaining(data.blackTimeRemaining);
               premoveFired = true;
             }
-          } catch (e) { /* premove was illegal against new position — fall through */ }
+          } catch { /* premove was illegal against new position — fall through */ }
         }
 
         if (premoveFired) return;
@@ -1044,6 +1025,21 @@ export default function ArenaTournamentLive() {
     active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   }, [totalPlies, reviewPly]);
 
+  // Leaderboard: keep YOUR row in view. It scrolls to you when the page opens
+  // and whenever your rank changes; in between the player can scroll the list
+  // anywhere and it stays put (score updates that don't move you don't jump it).
+  // Only the list scrolls — never the page.
+  const lbScrollRef = useRef(null);
+  const myLbIndex = leaderboard.findIndex(p => p.userId === myParticipant?.userId);
+  useEffect(() => {
+    const box = lbScrollRef.current;
+    if (!box || myLbIndex < 0) return;
+    const row = box.querySelector('.at-live-lrow[data-me="true"]');
+    if (!row) return;
+    const offset = row.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+    box.scrollTo({ top: Math.max(0, offset - (box.clientHeight - row.offsetHeight) / 2), behavior: 'smooth' });
+  }, [myLbIndex, loading]);
+
   // A new live move arrived (gameState changed) → snap back to live so the player
   // never sits on an old position while it's their turn.
   useEffect(() => { setReviewPly(null); }, [gameState]);
@@ -1196,200 +1192,95 @@ export default function ArenaTournamentLive() {
 
   if (loading) {
     return (
-      <div style={{
-        minHeight: '100vh',
-        background: 'var(--color-bg)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontFamily: 'Inter, Arial, sans-serif',
-        position: 'relative',
-        overflow: 'hidden'
-      }}>
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'radial-gradient(circle at 20% 50%, var(--color-accent-a12) 0%, transparent 50%), radial-gradient(circle at 80% 80%, var(--color-accent-2-a12) 0%, transparent 50%)',
-          pointerEvents: 'none',
-          zIndex: 0
-        }} />
-        
-        <div style={{ 
-          color: 'var(--color-text)', 
-          fontSize: '24px', 
-          fontWeight: '600',
-          position: 'relative',
-          zIndex: 1,
-          textAlign: 'center',
-          background: 'var(--color-surface)',
-          padding: '40px',
-          borderRadius: 'var(--radius-2xl)',
-          border: '1px solid var(--color-white-a04)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          boxShadow: '0 20px 40px var(--color-black-a50)'
-        }}>
-          <div style={{ fontSize: '48px', marginBottom: '20px', color: 'var(--color-accent)' }}>⚡</div>
-          {tr("Loading tournament...")}
+      <div className="at-live-page ar-page">
+        <div className="ar-state">
+          <span className="ui-spinner" />
+          <div>{tr("Loading tournament...")}</div>
         </div>
       </div>
     );
   }
 
-  // Tournament clock + "your stats / bonuses / info / teams". Phones/tablets show
-  // them in the panel under the board; desktop shows them in the left column
-  // above the leaderboard, so the panel beside the board is just the game.
-  const timerBlock = (
-    <>
-    {/* Time section — hidden on mobile/tablet (shown in mobile banner instead) */}
-    {/* NOTE: layout (display/align/justify/gap) lives in the CSS class,
-        NOT here. An inline `display: flex` beats any class rule, media
-        query included, so the "hide on tablet/mobile" rule in
-        ArenaTournamentLive.css could never take effect — which is why
-        this desktop timer went on showing BELOW the board while the
-        mobile banner showed above it, giving two Time Remaining panels
-        on a phone. Keep display out of this style object. */}
-    <div className="at-live-right-timer" style={{
-      background: 'var(--color-warning-a12)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '8px 16px',
-      textAlign: 'center',
-      border: '1px solid var(--color-warning-a20)',
-      backdropFilter: 'blur(5px)',
-      WebkitBackdropFilter: 'blur(5px)',
-    }}>
-      <div style={{ 
-        color: 'var(--color-warning)', 
-        fontSize: '12px', 
-        fontWeight: '600',
-        textTransform: 'uppercase',
-        letterSpacing: '1px',
-        whiteSpace: 'nowrap'
-      }}>
-        {tr("Time Remaining")}
-      </div>
-      <div style={{ 
-        color: 'var(--color-warning)', 
-        fontSize: '22px', 
-        fontWeight: '800', 
-        fontFamily: 'monospace',
-        textShadow: '0 0 12px rgba(251, 191, 36, 0.5)'
-      }}>
-        {timeRemaining || '0:00:00'}
-      </div>
-    </div>
+  const isTeam = tournament?.tournamentType === 'team_battle';
+  const myRank = myParticipant
+    ? (() => { const r = leaderboard.findIndex(p => p.userId === myParticipant.userId) + 1; return r > 0 ? `#${r}` : '—'; })()
+    : '—';
 
-    </>
+  // Tournament clock + "your stats / teams". Phones/tablets show them in the
+  // panel under the board; desktop shows them in the left column above the
+  // leaderboard, so the panel beside the board is just the game.
+  // (Layout — including "hide on tablet/mobile" — lives in css/arena-live.css,
+  // never inline: an inline display would beat the media queries.)
+  const timerBlock = (
+    <div className="at-live-right-timer">
+      <div className="at-live-timer-label">{tr("Time Remaining")}</div>
+      <div className="at-live-timer-value">{timeRemaining || '0:00:00'}</div>
+    </div>
   );
   const tourneyBlocks = (
     <>
-    {/* YOUR STATS — below action buttons */}
-    <div className="at-live-stats" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
-      <h3 className="at-live-stats-title" style={{
-        fontSize: '14px',
-        fontWeight: '700',
-        color: 'var(--color-text)',
-        marginBottom: '12px',
-        background: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        backgroundClip: 'text'
-      }}>
-        {tr("Your Stats")}
-      </h3>
-      {tournament?.tournamentType === 'team_battle' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 20px', width: '100%' }}>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Score")}</div>
-            <div style={{ fontSize: '28px', fontWeight: '800', color: 'var(--color-accent)', lineHeight: 1 }}>
-              {myParticipant ? myParticipant.score : '0'}
+      <div className="ui-card at-live-stats">
+        <h3 className="at-live-stats-title">{tr("Your Stats")}</h3>
+        {isTeam ? (
+          <div className="at-live-stats-grid" data-team="true">
+            <div className="at-live-stat" data-tone="accent">
+              <div className="at-live-stat-label">{tr("Score")}</div>
+              <div className="at-live-stat-value">{myParticipant ? myParticipant.score : '0'}</div>
+            </div>
+            <div className="at-live-stat" data-tone="fg">
+              <div className="at-live-stat-label">{tr("Games")}</div>
+              <div className="at-live-stat-value">{myParticipant ? myParticipant.gamesPlayed : '0'}</div>
             </div>
           </div>
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Games")}</div>
-            <div style={{ fontSize: '28px', fontWeight: '800', color: 'var(--color-text)', lineHeight: 1 }}>
-              {myParticipant ? myParticipant.gamesPlayed : '0'}
+        ) : (
+          <div className="at-live-stats-grid">
+            <div className="at-live-stat" data-tone="accent">
+              <div className="at-live-stat-label">{tr("Score")}</div>
+              <div className="at-live-stat-value">{myParticipant ? myParticipant.score : '0'}</div>
+            </div>
+            <div className="at-live-stat" data-tone="warning">
+              <div className="at-live-stat-label">{tr("Rank")}</div>
+              <div className="at-live-stat-value">{myRank}</div>
+            </div>
+            <div className="at-live-stat" data-tone="success">
+              <div className="at-live-stat-label">{tr("Wins")}</div>
+              <div className="at-live-stat-value">{myParticipant ? (myParticipant.wins ?? 0) : '0'}</div>
+            </div>
+            <div className="at-live-stat" data-tone="danger">
+              <div className="at-live-stat-label">{tr("Losses")}</div>
+              <div className="at-live-stat-value">{myParticipant ? (myParticipant.losses ?? 0) : '0'}</div>
             </div>
           </div>
-        </div>
-      ) : (
-        <div className="at-live-stats-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px 12px', width: '100%' }}>
-          <div style={{ textAlign: 'center', background: 'var(--color-accent-a08)', borderRadius: 'var(--radius-md)', padding: '10px 4px' }}>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Score")}</div>
-            <div style={{ fontSize: '26px', fontWeight: '800', color: 'var(--color-accent)', lineHeight: 1 }}>
-              {myParticipant ? myParticipant.score : '0'}
-            </div>
+        )}
+      </div>
+
+      {/* Team scores (team battle only) */}
+      {isTeam && teamLeaderboard.length > 0 && (
+        <div className="ui-card at-live-card at-live-teams">
+          <div className="at-live-card-head">
+            <h3 className="at-live-card-title">{tr("⚔️ Teams")}</h3>
+            <span className="ar-muted">{teamLeaderboard.length} {tr("teams")}</span>
           </div>
-          <div style={{ textAlign: 'center', background: 'var(--color-white-a04)', borderRadius: 'var(--radius-md)', padding: '10px 4px' }}>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Rank")}</div>
-            <div style={{ fontSize: '26px', fontWeight: '800', color: 'var(--color-warning)', lineHeight: 1 }}>
-              {myParticipant
-                ? (() => { const r = leaderboard.findIndex(p => p.userId === myParticipant.userId) + 1; return r > 0 ? `#${r}` : '—'; })()
-                : '—'}
-            </div>
+          <div className="at-live-trow at-live-row-head">
+            <span>{tr("Rank")}</span><span>{tr("Team")}</span><span className="ar-right">{tr("Score")}</span>
           </div>
-          <div style={{ textAlign: 'center', background: 'var(--color-success-a12)', borderRadius: 'var(--radius-md)', padding: '10px 4px' }}>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Wins")}</div>
-            <div style={{ fontSize: '26px', fontWeight: '800', color: 'var(--color-success)', lineHeight: 1 }}>
-              {myParticipant ? (myParticipant.wins ?? 0) : '0'}
-            </div>
-          </div>
-          <div style={{ textAlign: 'center', background: 'var(--color-danger-a12)', borderRadius: 'var(--radius-md)', padding: '10px 4px' }}>
-            <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.07em', fontWeight: '600' }}>{tr("Losses")}</div>
-            <div style={{ fontSize: '26px', fontWeight: '800', color: 'var(--color-danger)', lineHeight: 1 }}>
-              {myParticipant ? (myParticipant.losses ?? 0) : '0'}
-            </div>
-          </div>
+          {teamLeaderboard.map((team, i) => {
+            const isMyTeam = myParticipant?.teamId === team.teamId;
+            return (
+              /* team colour is data: passed as --team */
+              <div key={team.teamId} className="at-live-trow" style={{ '--team': team.color }} data-mine={isMyTeam ? 'true' : undefined}>
+                <span className="at-live-trank">{['🥇', '🥈', '🥉'][i] || `#${i + 1}`}</span>
+                <span className="ar-player">
+                  <span className="ar-team-dot" />
+                  <span className="ar-name at-live-tname">{team.teamName}</span>
+                  {isMyTeam && <span className="ar-team-chip">{tr("You")}</span>}
+                </span>
+                <span className="at-live-tscore">{team.totalScore}</span>
+              </div>
+            );
+          })}
         </div>
       )}
-    </div>
-
-    {/* (The "Active Bonuses" strip was removed from the live room: the
-        bonuses still count, they just are not listed here.) */}
-
-    {/* (The "♟ Standard · N online" card was removed: the online count
-        already shows on the leaderboard dots, and a marathon's phase in the
-        full-width banner at the top.) */}
-
-    {/* The "🏆 Leaderboard (n)" collapse button used to sit here. It was
-        removed because it never worked: its state only ever toggled the
-        button's own arrow — no element carried the .at-live-lb-body class
-        the collapse CSS targeted — so the leaderboard below stayed open
-        either way, and the control read as broken. The leaderboard is
-        always visible; it does not need a toggle above it. */}
-    {/* Team Score Cards — right panel (team_battle only) */}
-    {tournament?.tournamentType === 'team_battle' && teamLeaderboard.length > 0 && (
-      <div style={{ background: 'var(--color-black-a35)', borderRadius: 'var(--radius-xl)', border: '1px solid var(--color-white-a04)', backdropFilter: 'blur(5px)', WebkitBackdropFilter: 'blur(5px)', overflow: 'hidden' }}>
-        <div style={{ padding: '8px 12px', borderBottom: '1px solid var(--color-white-a04)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <h3 style={{ fontSize: '15px', fontWeight: '700', margin: 0, background: 'linear-gradient(135deg, var(--color-accent-2), #ec4899)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>{tr("⚔️ Teams")}</h3>
-          <div style={{ color: 'var(--color-text-muted)', fontSize: '12px', fontWeight: '500' }}>{teamLeaderboard.length} {tr("teams")}</div>
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '44px 1fr 56px', gap: '8px', padding: '5px 12px', borderBottom: '2px solid var(--color-white-a10)' }}>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Rank")}</div>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Team")}</div>
-          <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'right' }}>{tr("Score")}</div>
-        </div>
-        {teamLeaderboard.map((team, i) => {
-          const medals = ['🥇', '🥈', '🥉'];
-          const isMyTeam = myParticipant?.teamId === team.teamId;
-          return (
-            <div key={team.teamId} style={{ display: 'grid', gridTemplateColumns: '44px 1fr 56px', gap: '8px', padding: '8px 12px', borderBottom: '1px solid var(--color-white-a04)', alignItems: 'center', background: isMyTeam ? `${team.color}12` : 'transparent', borderLeft: isMyTeam ? `3px solid ${team.color}` : '3px solid transparent' }}>
-              <div style={{ fontSize: '14px', textAlign: 'center' }}>{medals[i] || `#${i + 1}`}</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                <div style={{ width: '9px', height: '9px', borderRadius: 'var(--radius-circle)', background: team.color, boxShadow: `0 0 6px ${team.color}`, flexShrink: 0 }} />
-                <span style={{ fontSize: '12px', fontWeight: '700', color: isMyTeam ? team.color : 'var(--color-text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{team.teamName}</span>
-                {isMyTeam && <span style={{ fontSize: '9px', fontWeight: '700', color: team.color, background: `${team.color}22`, border: `1px solid ${team.color}55`, borderRadius: 'var(--radius-sm)', padding: '1px 4px', flexShrink: 0 }}>{tr("You")}</span>}
-              </div>
-              <div style={{ fontSize: '15px', fontWeight: '800', color: 'var(--color-success)', textAlign: 'right' }}>{team.totalScore}</div>
-            </div>
-          );
-        })}
-      </div>
-    )}
-
     </>
   );
 
@@ -1420,13 +1311,13 @@ export default function ArenaTournamentLive() {
     const pid = isOpp ? opponentId : String(user?.id || user?._id || '');
     const rating = pid ? liveRatingOf(leaderboard.find(p => String(p.userId) === pid)) : null;
     return (
-      <div className={`at-live-side-player${isOpp ? ' opp' : ' me'}`}>
+      <div className={`ui-card at-live-side-player${isOpp ? ' opp' : ' me'}`}>
         <div className={`at-live-side-clock${running ? ' running' : ''}${running && low ? ' low' : ''}`}>
           {formatTime(secs)}
         </div>
         <div className="at-live-side-name">
           <span className={`at-live-side-dot ${color}`} />
-          <span className="at-live-side-name-text" style={{ color: isOpp ? 'var(--color-text)' : 'var(--color-accent)' }}>
+          <span className="at-live-side-name-text">
             {isOpp ? (opponent || tr('Opponent')) : (user?.displayName || tr('You'))}
           </span>
           {rating != null && <span className="at-live-side-rating">{rating}</span>}
@@ -1435,233 +1326,131 @@ export default function ArenaTournamentLive() {
     );
   };
 
+  // Phones/tablets: a player strip above (opponent) / below (you) the board.
+  const renderRowPlayer = (isOpp) => {
+    const color = isOpp ? (myColor === 'white' ? 'black' : 'white') : myColor;
+    return (
+      <div className="at-live-prow" data-me={isOpp ? undefined : 'true'}>
+        <div className="at-live-pname">
+          <span className="at-live-pname-text">{isOpp ? (opponent || tr('Opponent')) : (user?.displayName || tr('You'))}</span>
+          <span className="at-live-pcolor" data-color={color}>
+            <i />{color === 'white' ? 'White' : 'Black'}
+          </span>
+        </div>
+        <div className="at-live-pclock">⏱ {formatTime(color === 'white' ? whiteTimeRemaining : blackTimeRemaining)}</div>
+      </div>
+    );
+  };
+
+  const drawResponse = (accept) => { socket.emit('respondArenaDraw', { gameId: currentGame, accept }); setDrawOfferState(null); };
+  const firstMoveIsMine = (firstMovePhaseRef.current === 0 && myColor === 'white') ||
+                          (firstMovePhaseRef.current === 1 && myColor === 'black');
+  const crownToastTier = crownToast && CROWN_TIERS[crownToast] ? crownToast : null;
+
   return (
-    <div className="at-live-page">
-      {/* Background gradient effect */}
-      <div className="at-live-bg" />
-
-      {/* Comeback Surge toast */}
-      {comebackSurgeToast === 'fired' && (
-        <div style={{
-          position: 'fixed', top: '24px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9999, background: 'linear-gradient(135deg, #f97316, var(--color-danger))',
-          color: 'var(--color-text)', fontWeight: '800', fontSize: '17px',
-          padding: '14px 28px', borderRadius: 'var(--radius-xl)',
-          boxShadow: '0 8px 32px rgba(249, 115, 22, 0.55)',
-          display: 'flex', alignItems: 'center', gap: '10px',
-          animation: 'fadeInDown 0.3s ease'
-        }}>
-          <span style={{ fontSize: '22px' }}>🔥</span>
-          {tr("COMEBACK SURGE! Win scored")} <span style={{ color: 'var(--color-warning)', margin: '0 4px' }}>{tr("+4 pts")}</span>
-        </div>
-      )}
-
-      {/* Crown bonus toast */}
-      {crownToast && (() => {
-        const cs = getCrownStyle(crownToast);
-        return cs ? (
-          <div style={{
-            position: 'fixed', top: '80px', left: '50%', transform: 'translateX(-50%)',
-            zIndex: 9998, background: 'linear-gradient(135deg, #1e1b4b, #312e81)',
-            color: 'var(--color-text)', fontWeight: '800', fontSize: '17px',
-            padding: '14px 28px', borderRadius: 'var(--radius-xl)',
-            boxShadow: `0 8px 32px var(--color-black-a65), ${cs.shadow}`,
-            display: 'flex', alignItems: 'center', gap: '10px',
-            animation: 'fadeInDown 0.3s ease',
-            border: `1px solid ${cs.color}`
-          }}>
-            <span style={{ fontSize: '22px', filter: `drop-shadow(0 0 6px ${cs.color})` }}>{cs.emoji}</span>
-            {tr("CROWN SLAYER! Beat a")} {cs.label} {tr("holder")}{' '}
-            <span style={{ color: cs.color, margin: '0 4px' }}>{tr("+4 pts")}</span>
+    <div className="at-live-page ar-page">
+      {/* ── Toasts ── */}
+      <div className="ar-toasts" aria-live="polite">
+        {comebackSurgeToast === 'fired' && (
+          <div className="ar-toast" data-tone="orange"><span aria-hidden="true">🔥</span>{tr("COMEBACK SURGE! Win scored")} <b>{tr("+4 pts")}</b></div>
+        )}
+        {crownToastTier && (
+          <div className="ar-toast" data-tone="violet" data-tier={crownToastTier}>
+            <span className="ar-crown-ico" aria-hidden="true">{CROWN_TIERS[crownToastTier].emoji}</span>
+            {tr("CROWN SLAYER! Beat a")} {CROWN_TIERS[crownToastTier].label} {tr("holder")} <b>{tr("+4 pts")}</b>
           </div>
-        ) : null;
-      })()}
+        )}
+        {carryBonusToast > 0 && (
+          <div className="ar-toast" data-tone="violet"><span aria-hidden="true">🎁</span>{tr("Carry Bonus!")} <b>+{carryBonusToast} {tr("pts")}</b> {tr("applied from previous tournament!")}</div>
+        )}
+        {carryExpiredToast && (
+          <div className="ar-toast" data-tone="fg"><span aria-hidden="true">⚠️</span>{tr("Your carry bonus has expired!")}</div>
+        )}
+      </div>
 
-      {/* Carry Bonus Applied Toast */}
-      {carryBonusToast > 0 && (
-        <div style={{
-          position: 'fixed', top: '136px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9997, background: 'linear-gradient(135deg, var(--color-accent-2), #4f46e5)',
-          color: 'var(--color-text)', fontWeight: '800', fontSize: '17px',
-          padding: '14px 28px', borderRadius: 'var(--radius-xl)',
-          boxShadow: '0 8px 32px rgba(124,58,237,0.55)',
-          display: 'flex', alignItems: 'center', gap: '10px',
-          animation: 'fadeInDown 0.3s ease'
-        }}>
-          <span style={{ fontSize: '22px' }}>🎁</span>
-          {tr("Carry Bonus!")} <span style={{ color: '#ddd6fe', margin: '0 4px' }}>+{carryBonusToast} {tr("pts")}</span> {tr("applied from previous tournament!")}
-        </div>
-      )}
-
-      {/* Carry Expired Toast */}
-      {carryExpiredToast && (
-        <div style={{
-          position: 'fixed', top: '136px', left: '50%', transform: 'translateX(-50%)',
-          zIndex: 9997, background: 'linear-gradient(135deg, var(--color-text-faint), #1f2937)',
-          color: 'var(--color-text)', fontWeight: '800', fontSize: '17px',
-          padding: '14px 28px', borderRadius: 'var(--radius-xl)',
-          boxShadow: '0 8px 32px var(--color-black-a50)',
-          display: 'flex', alignItems: 'center', gap: '10px',
-          animation: 'fadeInDown 0.3s ease',
-          border: '1px solid var(--color-white-a10)'
-        }}>
-          <span style={{ fontSize: '22px' }}>⚠️</span>
-          {tr("Your carry bonus has expired!")}
-        </div>
-      )}
-
-      {/* --at-board: the board + its 1px frame. On desktop the board column is
-          exactly this wide and the side panels exactly this tall, so all three
-          columns share one top and bottom (see ArenaTournamentLive.css). */}
+      {/* --at-board: the board + its 1px frame (from the measured board size).
+          On desktop the board column is exactly this wide and the side panels
+          exactly this tall, so all three columns share one top and bottom. */}
       <div className="at-live-grid" style={{ '--at-board': `${boardWidth + 2}px` }}>
-        {/* MOBILE-ONLY timer banner — shows above chessboard on small screens */}
+        {/* Phones/tablets: tournament clock above the board */}
         <div className="at-live-mobile-timer">
           <span className="at-live-mobile-timer-label">{tr("⏰ Time Remaining")}</span>
           <span className="at-live-mobile-timer-value">{timeRemaining || '0:00:00'}</span>
         </div>
 
-        {/* Marathon phase banner — spans full width when active */}
+        {/* Marathon phase banner — full width */}
         {tournament?.tournamentType === 'bullet_blitz_marathon' && (
-          <div style={{
-            gridColumn: '1 / -1',
-            padding: '10px 20px',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            background: marathonPhasePending
-              ? 'var(--color-warning-a12)'
-              : marathonPhase === 1
-                ? 'var(--color-accent-a12)'
-                : 'var(--color-danger-a12)',
-            border: `1px solid ${marathonPhasePending ? 'var(--color-warning-a30)' : marathonPhase === 1 ? 'var(--color-accent-a40)' : 'var(--color-danger-a20)'}`,
-            marginBottom: '4px'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '18px' }}>
-                {marathonPhasePending ? '⏳' : marathonPhase === 1 ? '⚡' : '🔫'}
-              </span>
+          <div className="at-live-phase" data-tone={marathonPhasePending ? 'warning' : marathonPhase === 1 ? 'accent' : 'danger'}>
+            <div className="at-live-phase-main">
+              <span className="at-live-phase-ico" aria-hidden="true">{marathonPhasePending ? '⏳' : marathonPhase === 1 ? '⚡' : '🔫'}</span>
               <div>
-                <div style={{ fontSize: '13px', fontWeight: '700', color: marathonPhasePending ? 'var(--color-warning)' : marathonPhase === 1 ? 'var(--color-accent)' : 'var(--color-danger)' }}>
+                <div className="at-live-phase-title">
                   {marathonPhasePending
                     ? 'Phase Transition — Finish Your Game!'
                     : marathonPhase === 1
                       ? 'BLITZ PHASE  ·  3+2'
                       : 'BULLET PHASE  ·  2+1'}
                 </div>
-                {marathonPhaseBanner && (
-                  <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginTop: '1px' }}>{marathonPhaseBanner}</div>
-                )}
+                {marathonPhaseBanner && <div className="ar-muted">{marathonPhaseBanner}</div>}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '16px', fontSize: '11px', color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
-              <span style={{ color: marathonPhase === 0 && !marathonPhasePending ? 'var(--color-danger)' : 'var(--color-text-faint)', fontWeight: marathonPhase === 0 ? '700' : '400' }}>{tr("Phase 1 (45m): 2+1")}</span>
+            <div className="at-live-phase-steps">
+              <span data-tone="danger" data-on={marathonPhase === 0 && !marathonPhasePending ? 'true' : undefined}>{tr("Phase 1 (45m): 2+1")}</span>
               <span>→</span>
-              <span style={{ color: marathonPhase === 1 ? 'var(--color-accent)' : 'var(--color-text-faint)', fontWeight: marathonPhase === 1 ? '700' : '400' }}>{tr("Phase 2 (45m): 3+2")}</span>
+              <span data-tone="accent" data-on={marathonPhase === 1 ? 'true' : undefined}>{tr("Phase 2 (45m): 3+2")}</span>
             </div>
           </div>
         )}
 
-        {/* LEFT CARD — Individual Leaderboard (grid-area: chat). On desktop the
-            tournament clock, your stats and the tournament info sit above it. */}
+        {/* LEFT — leaderboard (grid-area: chat). Desktop: clock + stats above it. */}
         <div className="at-live-chat">
           {isDesktop && <div className="at-live-left-info">{timerBlock}{tourneyBlocks}</div>}
-          <div className="at-live-chat-inner" style={{ padding: 0, borderRadius: 'var(--radius-xl)', overflow: 'hidden' }}>
-            {/* Individual Leaderboard header */}
-            <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--color-white-a07)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ fontSize: '17px', fontWeight: '700', margin: 0, background: 'linear-gradient(135deg, var(--color-accent), var(--color-accent-2))', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text' }}>
-                {tr("🏆 Leaderboard")}
-              </h3>
-              <div style={{ color: 'var(--color-text-muted)', fontSize: '12px', fontWeight: '500' }}>{leaderboard.length} {tr("players")}</div>
+          <div className="ui-card at-live-chat-inner">
+            <div className="at-live-card-head">
+              <h3 className="at-live-card-title">{tr("🏆 Leaderboard")}</h3>
+              <span className="ar-muted">{leaderboard.length} {tr("players")}</span>
             </div>
-
-            {/* Column headers */}
-            <div style={{ display: 'grid', gridTemplateColumns: '28px 1fr 52px', gap: '8px', padding: '5px 12px', borderBottom: '2px solid var(--color-white-a10)' }}>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Rank")}</div>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Player")}</div>
-              <div style={{ fontSize: '11px', fontWeight: '700', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'right' }}>{tr("Score")}</div>
+            <div className="at-live-lrow at-live-row-head">
+              <span>{tr("Rank")}</span><span>{tr("Player")}</span><span className="ar-right">{tr("Score")}</span>
             </div>
-
-            {/* Leaderboard rows */}
-            <div className="at-live-lb-scroll">
+            <div className="at-live-lb-scroll" ref={lbScrollRef}>
               {leaderboard.map((p, index) => {
-                const crown = CROWN_TIERS[p.crownTierAtJoin];
+                const tier = CROWN_TIERS[p.crownTierAtJoin] ? p.crownTierAtJoin : undefined;
                 const isMe = p.userId === myParticipant?.userId;
+                // ONE rating, matching the lobby: the rating they joined with
+                // (the phase's rating in a marathon), moved by every game played
+                // here — tournamentRating starts at 1200 for everyone, so its
+                // drift from 1200 is the net change. ▲/▼ shows the direction.
+                // Chess960 has no rating.
+                let rating = null;
+                if (tournament?.tournamentType !== 'chess960') {
+                  const isMarathon = tournament?.tournamentType === 'bullet_blitz_marathon';
+                  const inBlitzPhase = isMarathon && (tournament?.currentPhase ?? 0) >= 1;
+                  const shown = isMarathon ? (inBlitzPhase ? p.blitzRatingAtJoin : p.bulletRatingAtJoin) : p.ratingAtJoin;
+                  if (shown != null) {
+                    const net = Math.round((p.tournamentRating ?? 1200) - 1200);
+                    const label = isMarathon ? (inBlitzPhase ? 'Blitz rating when joined' : 'Bullet rating when joined') : 'Rating when joined';
+                    rating = { live: shown + net, net, title: `${label}: ${shown}` };
+                  }
+                }
                 return (
-                  <div
-                    key={p._id}
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '28px 1fr 52px',
-                      gap: '8px',
-                      padding: '5px 10px',
-                      background: isMe ? 'var(--color-accent-a15)' : crown ? crown.bg : index % 2 === 0 ? 'var(--color-white-a04)' : 'transparent',
-                      borderRadius: 'var(--radius-sm)',
-                      marginTop: '1px',
-                      border: isMe ? '1px solid var(--color-accent)' : crown ? `1px solid ${crown.border}` : '1px solid var(--color-white-a04)',
-                      boxShadow: crown && !isMe ? crown.glow : 'none',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                      <div style={{ width: '16px', height: '16px', borderRadius: 'var(--radius-circle)', background: index < 3 ? 'linear-gradient(135deg, var(--color-warning), var(--color-warning))' : 'linear-gradient(135deg, var(--color-text-faint), var(--color-text-faint))', display: 'flex', alignItems: 'center', justifyContent: 'center', color: index < 3 ? 'var(--color-bg)' : 'var(--color-text)', fontWeight: '800', fontSize: '9px', flexShrink: 0 }}>
-                        {index + 1}
-                      </div>
-                    </div>
-                    <div style={{ fontWeight: '600', color: 'var(--color-text)', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {onlineUserIds.includes(p.userId) && <span style={{ width: '6px', height: '6px', borderRadius: 'var(--radius-circle)', background: 'var(--color-success)', display: 'inline-block', boxShadow: '0 0 4px var(--color-success)', flexShrink: 0 }} title={tr("Online")} />}
-                      {crown && <span title={`${crown.label}`} style={{ fontSize: '13px', flexShrink: 0, filter: `drop-shadow(${crown.glow})` }}>{crown.emoji}</span>}
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1, minWidth: 0, color: crown?.color || 'var(--color-text)', fontWeight: crown ? '700' : '600', textShadow: crown ? `0 0 8px ${crown.color}88` : 'none' }}><PlayerName displayName={p.displayName} username={p.username} userId={p.userId} /></span>
-                      {/* Chess960 has no rating — show only display name + points. */}
-                      {tournament?.tournamentType !== 'chess960' && (() => {
-                        // ONE rating, matching the lobby exactly.
-                        //
-                        // This row used to print TWO numbers side by side —
-                        // "1179 (1224 +15)" — the player's real rating followed by
-                        // a separate per-tournament Elo that starts at 1200 for
-                        // everyone and drifts as games are played. Two different
-                        // rating systems in one line is unreadable: nobody could
-                        // tell which number was "their" rating, and in a marathon
-                        // it looked like the page was showing every rating a
-                        // player has rather than the one for the format in play.
-                        //
-                        // The per-tournament Elo is still what the arena pairs and
-                        // ranks on, but that is internal machinery — the SCORE
-                        // column is what a player reads to see how they are doing.
-                        // A marathon shows the phase's rating (Bullet in phase 1,
-                        // Blitz from phase 2), which is the rating of the game
-                        // actually being played.
-                        const isMarathon = tournament?.tournamentType === 'bullet_blitz_marathon';
-                        const inBlitzPhase = isMarathon && (tournament?.currentPhase ?? 0) >= 1;
-                        const shown = isMarathon
-                          ? (inBlitzPhase ? p.blitzRatingAtJoin : p.bulletRatingAtJoin)
-                          : p.ratingAtJoin;
-                        if (shown == null) return null;
-                        const label = isMarathon
-                          ? (inBlitzPhase ? 'Blitz rating when joined' : 'Bullet rating when joined')
-                          : 'Rating when joined';
-                        // Live rating: the rating they joined with, moved by every
-                        // game they have played here (tournamentRating starts at 1200
-                        // for everyone, so its drift from 1200 is the net change).
-                        // Green/red with an arrow shows the direction; no +12 figures.
-                        const net = Math.round((p.tournamentRating ?? 1200) - 1200);
-                        const live = shown + net;
-                        const color = net > 0 ? 'var(--color-success)' : net < 0 ? 'var(--color-danger)' : 'var(--color-text-muted)';
-                        return (
-                          <span
-                            title={`${label}: ${shown}`}
-                            style={{ fontSize: '10px', fontWeight: '700', color, flexShrink: 0, fontVariantNumeric: 'tabular-nums' }}
-                          >
-                            {live}{net > 0 ? '▲' : net < 0 ? '▼' : ''}
-                          </span>
-                        );
-                      })()}
-                      {p.earlyBirdBonus && <span title={tr("Early Bird: +3 pts")} style={{ fontSize: '11px', flexShrink: 0 }}>🐦</span>}
-                      {p.carryBonusApplied > 0 && <span title={tr("Carry Bonus: +{carryBonusApplied} pts", { carryBonusApplied: p.carryBonusApplied })} style={{ fontSize: '11px', flexShrink: 0 }}>🎁</span>}
-                      {p.comebackSurgeActive && <span title={tr("Comeback Surge ready!")} style={{ fontSize: '11px', flexShrink: 0 }}>⚡</span>}
-                      {isMe && <span style={{ color: 'var(--color-accent)', fontSize: '10px', fontWeight: '500', background: 'var(--color-accent-a30)', padding: '1px 4px', borderRadius: 'var(--radius-sm)', flexShrink: 0 }}>{tr("You")}</span>}
-                    </div>
-                    <div style={{ fontWeight: '800', color: crown ? crown.color : 'var(--color-accent)', fontSize: '13px', textAlign: 'right', display: 'flex', alignItems: 'center', justifyContent: 'flex-end' }}>{p.score}</div>
+                  <div key={p._id} className="at-live-lrow" data-me={isMe ? 'true' : undefined} data-tier={tier}>
+                    <span className="at-live-lrank" data-top={index < 3 ? 'true' : undefined}>{index + 1}</span>
+                    <span className="ar-player at-live-lname">
+                      {onlineUserIds.includes(p.userId) && <span className="ar-online" title={tr("Online")} />}
+                      {tier && <span className="ar-crown-ico" title={CROWN_TIERS[tier].label}>{CROWN_TIERS[tier].emoji}</span>}
+                      <span className="ar-name ar-grow" data-tier={tier}><PlayerName displayName={p.displayName} username={p.username} userId={p.userId} /></span>
+                      {rating && (
+                        <span className="at-live-lrating" title={rating.title} data-dir={rating.net > 0 ? 'up' : rating.net < 0 ? 'down' : undefined}>
+                          {rating.live}{rating.net > 0 ? '▲' : rating.net < 0 ? '▼' : ''}
+                        </span>
+                      )}
+                      {p.earlyBirdBonus && <span title={tr("Early Bird: +3 pts")}>🐦</span>}
+                      {p.carryBonusApplied > 0 && <span title={tr("Carry Bonus: +{carryBonusApplied} pts", { carryBonusApplied: p.carryBonusApplied })}>🎁</span>}
+                      {p.comebackSurgeActive && <span title={tr("Comeback Surge ready!")}>⚡</span>}
+                      {isMe && <span className="ar-you">{tr("You")}</span>}
+                    </span>
+                    <span className="at-live-lscore">{p.score}</span>
                   </div>
                 );
               })}
@@ -1669,50 +1458,24 @@ export default function ArenaTournamentLive() {
           </div>
         </div>
 
-        {/* Floating Chat button + overlay. On desktop during a game the chat
+        {/* Floating chat button + overlay. On desktop during a game the chat
             button lives in the game panel's action row instead — floating
             bottom-right it sat on top of your clock. */}
-        {!(isDesktop && currentGame && gameState) && <button
-          className="at-live-chat-fab"
-          onClick={() => setChatOpen(v => !v)}
-          title={chatOpen ? tr('Close chat') : tr('Open chat')}
-        >
-          {chatOpen ? '✕' : '💬'}
-          {/* Label hidden on mobile (see .at-live-chat-fab-label) so the button
-              is a small circle there rather than a wide pill. */}
-          {!chatOpen && <span className="at-live-chat-fab-label" style={{ fontSize: '13px', fontWeight: '700' }}>{"Chat"}</span>}
-          {!chatOpen && unreadChat > 0 && (
-            <span className="at-live-chat-fab-badge" style={{
-              position: 'absolute',
-              top: '-6px',
-              right: '-6px',
-              background: 'var(--color-danger)',
-              color: 'var(--color-text)',
-              borderRadius: 'var(--radius-circle)',
-              fontSize: '11px',
-              fontWeight: '700',
-              minWidth: '18px',
-              height: '18px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              lineHeight: 1,
-              padding: '0 3px',
-              boxShadow: '0 0 0 2px #0b1220',
-            }}>
-              {unreadChat > 99 ? '99+' : unreadChat}
-            </span>
-          )}
-        </button>}
+        {!(isDesktop && currentGame && gameState) && (
+          <button type="button" className="at-live-chat-fab" onClick={() => setChatOpen(v => !v)} title={chatOpen ? tr('Close chat') : tr('Open chat')}>
+            {chatOpen ? '✕' : '💬'}
+            {/* Label hidden on phones (small circle there). */}
+            {!chatOpen && <span className="at-live-chat-fab-label">{"Chat"}</span>}
+            {!chatOpen && unreadChat > 0 && <span className="at-live-chat-fab-badge">{unreadChat > 99 ? '99+' : unreadChat}</span>}
+          </button>
+        )}
 
         {chatOpen && (
-          <div className="at-live-chat-overlay">
-            {/* Its own close bar: the panel can cover the button that opened
-                it (on desktop that is the 💬 in the game panel's action row),
-                so closing must never depend on reaching that button. */}
+          <div className="ui-card at-live-chat-overlay">
+            {/* Its own close bar: the panel can cover the button that opened it. */}
             <div className="at-live-chat-overlay-head">
               <span>💬 {tr("Chat")}</span>
-              <button onClick={() => setChatOpen(false)} title={tr("Close chat")} aria-label={tr("Close chat")}>✕</button>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" onClick={() => setChatOpen(false)} title={tr("Close chat")} aria-label={tr("Close chat")}>✕</button>
             </div>
             <div className="at-live-chat-overlay-body">
               <TournamentChat tournamentId={tournamentId} hideHeader />
@@ -1723,141 +1486,19 @@ export default function ArenaTournamentLive() {
         {/* CHESS — grid-area: chess (col 2 on desktop) */}
         <div className="at-live-chess" ref={chessColRef}>
           {currentGame && gameState ? (
-            <div style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center'
-            }}>
-              {/* First-move 60s countdown banner (desktop: in the game panel) */}
+            <div className="at-live-play">
+              {/* First-move 60s countdown (desktop: in the game panel) */}
               {!isDesktop && firstMoveCountdown !== null && (
-                <div style={{
-                  width: '100%',
-                  maxWidth: `${boardWidth}px`,
-                  marginBottom: '8px',
-                  padding: '10px 16px',
-                  borderRadius: 'var(--radius-md)',
-                  background: firstMovePhaseRef.current === 0
-                    ? (myColor === 'white' ? 'var(--color-danger-a12)' : 'var(--color-warning-a12)')
-                    : (myColor === 'black' ? 'var(--color-danger-a12)' : 'var(--color-warning-a12)'),
-                  border: firstMovePhaseRef.current === 0
-                    ? (myColor === 'white' ? '1px solid var(--color-danger-a30)' : '1px solid var(--color-warning-a30)')
-                    : (myColor === 'black' ? '1px solid var(--color-danger-a30)' : '1px solid var(--color-warning-a30)'),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px'
-                }}>
-                  <span style={{
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    color: (() => {
-                      const isMyTurn = (firstMovePhaseRef.current === 0 && myColor === 'white') ||
-                                       (firstMovePhaseRef.current === 1 && myColor === 'black');
-                      return isMyTurn ? 'var(--color-danger)' : 'var(--color-warning)';
-                    })()
-                  }}>
-                    {(() => {
-                      const isMyTurn = (firstMovePhaseRef.current === 0 && myColor === 'white') ||
-                                       (firstMovePhaseRef.current === 1 && myColor === 'black');
-                      return isMyTurn
-                        ? `⚠️ Make your first move or you forfeit!`
-                        : `⏳ Opponent must make their first move`;
-                    })()}
-                  </span>
-                  <span style={{
-                    fontSize: '15px',
-                    fontWeight: '800',
-                    fontFamily: 'monospace',
-                    color: firstMoveCountdown <= 10 ? 'var(--color-danger)' : 'var(--color-text)',
-                    minWidth: '32px',
-                    textAlign: 'right'
-                  }}>
-                    {firstMoveCountdown}s
-                  </span>
+                <div className="at-live-alert" data-tone={firstMoveIsMine ? 'danger' : 'warning'}>
+                  <span>{firstMoveIsMine ? `⚠️ Make your first move or you forfeit!` : `⏳ Opponent must make their first move`}</span>
+                  <strong data-low={firstMoveCountdown <= 10 ? 'true' : undefined}>{firstMoveCountdown}s</strong>
                 </div>
               )}
-              {/* Opponent Info - Above Chessboard (phones/tablets; desktop shows
-                  it in the game panel beside the board) */}
-              {!isDesktop && <div style={{
-                width: '100%',
-                maxWidth: `${boardWidth}px`,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '8px',
-                padding: '0 16px'
-              }}>
-                {/* Opponent Name with Color */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}>
-                  <span style={{
-                    color: 'var(--color-text)',
-                    fontSize: '14px',
-                    fontWeight: '600'
-                  }}>
-                    {opponent || tr('Opponent')}
-                  </span>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: myColor === 'white' ? 'var(--color-black-a35)' : 'var(--color-white-a10)',
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: myColor === 'white' ? '1px solid var(--color-white-a10)' : '1px solid var(--color-white-a20)'
-                  }}>
-                    <div style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: 'var(--radius-circle)',
-                      background: myColor === 'white' ? 'var(--color-bg)' : 'var(--color-text)',
-                      border: myColor === 'white' ? '1px solid var(--color-text)' : '1px solid var(--color-text-faint)'
-                    }} />
-                    <span style={{
-                      fontSize: '11px',
-                      color: 'var(--color-text)',
-                      fontWeight: '600'
-                    }}>
-                      {myColor === 'white' ? 'Black' : 'White'}
-                    </span>
-                  </div>
-                </div>
-                {/* Opponent Time */}
-                <div style={{
-                  background: 'var(--color-black-a65)',
-                  color: 'var(--color-text)',
-                  padding: '4px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  border: '1px solid var(--color-white-a10)',
-                  fontFamily: 'monospace'
-                }}>
-                  ⏱ {formatTime(myColor === 'white' ? blackTimeRemaining : whiteTimeRemaining)}
-                </div>
-              </div>}
 
-              {/* Chessboard */}
-              <div style={{
-                marginBottom: isDesktop ? 0 : '8px',
-                width: '100%',
-                maxWidth: `${boardWidth}px`,
-                background: 'var(--color-black-a20)',
-                borderRadius: 'var(--radius-xl)',
-                padding: '0',
-                border: '1px solid var(--color-white-a04)',
-                backdropFilter: 'blur(5px)',
-                WebkitBackdropFilter: 'blur(5px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                position: 'relative'
-              }}>
+              {/* Opponent above the board (phones/tablets) */}
+              {!isDesktop && renderRowPlayer(true)}
+
+              <div className="at-live-board">
                 <Chessboard
                   allowAutoQueen
                   position={displayFen}
@@ -1879,115 +1520,33 @@ export default function ArenaTournamentLive() {
                   playerColor={myColor}
                   extraLegalMoves={reviewing ? [] : chess960ExtraMoves}
                   onPremoveChange={(p) => { chessboardPremoveRef.current = p; }}
-                  boardStyle={{
-                    borderRadius: 'var(--radius-md)',
-                    boxShadow: '0 8px 32px var(--color-black-a50)'
-                  }}
                 />
               </div>
 
-              {/* My Info - Below Chessboard (phones/tablets only, as above) */}
-              {!isDesktop && <div style={{
-                width: '100%',
-                maxWidth: `${boardWidth}px`,
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: '8px',
-                padding: '0 16px'
-              }}>
-                {/* My Name with Color */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}>
-                  <span style={{
-                    color: 'var(--color-accent)',
-                    fontSize: '14px',
-                    fontWeight: '600'
-                  }}>
-                    {user?.displayName || tr('You')}
-                  </span>
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    background: myColor === 'white' ? 'var(--color-white-a10)' : 'var(--color-black-a35)',
-                    padding: '2px 8px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: myColor === 'white' ? '1px solid var(--color-white-a20)' : '1px solid var(--color-white-a10)'
-                  }}>
-                    <div style={{
-                      width: '10px',
-                      height: '10px',
-                      borderRadius: 'var(--radius-circle)',
-                      background: myColor === 'white' ? 'var(--color-text)' : 'var(--color-bg)',
-                      border: myColor === 'white' ? '1px solid var(--color-text-faint)' : '1px solid var(--color-text)'
-                    }} />
-                    <span style={{
-                      fontSize: '11px',
-                      color: 'var(--color-accent)',
-                      fontWeight: '600'
-                    }}>
-                      {myColor === 'white' ? 'White' : 'Black'}
-                    </span>
-                  </div>
-                </div>
-                {/* My Time */}
-                <div style={{
-                  background: 'var(--color-accent-a20)',
-                  color: 'var(--color-accent)',
-                  padding: '4px 12px',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '14px',
-                  fontWeight: '600',
-                  border: '1px solid var(--color-accent-a30)',
-                  fontFamily: 'monospace'
-                }}>
-                  ⏱ {formatTime(myColor === 'white' ? whiteTimeRemaining : blackTimeRemaining)}
-                </div>
-              </div>}
+              {/* You below the board (phones/tablets) */}
+              {!isDesktop && renderRowPlayer(false)}
 
-              {/* Team Score Bar — hidden */}
-              
-              {/* Draw offer banners (desktop: in the game panel) */}
+              {/* Draw offers (desktop: in the game panel) */}
               {!isDesktop && drawOfferState === 'incoming' && (
-                <div style={{ width: '100%', maxWidth: `${boardWidth}px`, marginBottom: '8px', padding: '12px 16px', borderRadius: 'var(--radius-lg)', background: 'var(--color-success-a12)', border: '1px solid var(--color-success-a30)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-success)' }}>{tr("🤝 Opponent offers a draw")}</span>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => { socket.emit('respondArenaDraw', { gameId: currentGame, accept: true }); setDrawOfferState(null); }} style={{ padding: '6px 14px', background: 'var(--color-success-a20)', color: 'var(--color-success)', border: '1px solid var(--color-success-a30)', borderRadius: 'var(--radius-md)', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}>{tr("Accept")}</button>
-                    <button onClick={() => { socket.emit('respondArenaDraw', { gameId: currentGame, accept: false }); setDrawOfferState(null); }} style={{ padding: '6px 14px', background: 'var(--color-danger-a12)', color: 'var(--color-danger)', border: '1px solid var(--color-danger-a30)', borderRadius: 'var(--radius-md)', fontSize: '13px', fontWeight: '700', cursor: 'pointer' }}>{tr("Decline")}</button>
-                  </div>
+                <div className="at-live-alert" data-tone="success">
+                  <span>{tr("🤝 Opponent offers a draw")}</span>
+                  <span className="at-live-alert-btns">
+                    <button type="button" className="ui-btn ui-btn-sm ar-tone-btn" data-tone="success" onClick={() => drawResponse(true)}>{tr("Accept")}</button>
+                    <button type="button" className="ui-btn ui-btn-sm ar-tone-btn" data-tone="danger" onClick={() => drawResponse(false)}>{tr("Decline")}</button>
+                  </span>
                 </div>
               )}
               {!isDesktop && drawOfferState === 'sent' && (
-                <div style={{ width: '100%', maxWidth: `${boardWidth}px`, marginBottom: '8px', padding: '10px 16px', borderRadius: 'var(--radius-md)', background: 'var(--color-warning-a12)', border: '1px solid var(--color-warning-a30)', textAlign: 'center', fontSize: '13px', fontWeight: '600', color: 'var(--color-warning)' }}>{tr("⏳ Draw offer sent — waiting for opponent...")}</div>
+                <div className="at-live-alert" data-tone="warning" data-center="true">{tr("⏳ Draw offer sent — waiting for opponent...")}</div>
               )}
             </div>
           ) : (
-            <div style={{
-              textAlign: 'center',
-              padding: '60px 20px',
-              color: 'var(--color-text-muted)',
-              width: '100%'
-            }}>
-              <div style={{ marginBottom: '20px' }}>
-                <img 
-                  src="/logo- no name.png" 
-                  alt={tr("ChessNexus Logo")} 
-                  style={{ width: '80px', height: '80px', objectFit: 'contain' }}
-                />
-              </div>
-              <h3 style={{ 
-                fontSize: '28px', 
-                marginBottom: '16px', 
-                color: isPaused ? 'var(--color-warning)' : 'var(--color-text)',
-                fontWeight: '700'
-              }}>
+            <div className="at-live-wait">
+              <img src="/logo- no name.png" alt={tr("ChessNexus Logo")} className="at-live-wait-logo" />
+              <h3 className="at-live-wait-title" data-paused={isPaused ? 'true' : undefined}>
                 {isPaused ? tr('⏸ Paused') : waitingForPairing ? tr('Searching for opponent...') : tr('Finding opponent...')}
               </h3>
-              <p style={{ fontSize: '16px', maxWidth: '400px', margin: '0 auto 30px auto' }}>
+              <p className="at-live-wait-text">
                 {isPaused
                   ? 'You are paused. Click Resume to get paired automatically.'
                   : waitingForPairing
@@ -1996,94 +1555,15 @@ export default function ArenaTournamentLive() {
                       ? 'Auto-pairing is active'
                       : 'Pairing has been disabled. Tournament is ending soon.'}
               </p>
-              <div style={{ display: 'flex', gap: '16px', justifyContent: 'center' }}>
+              <div className="at-live-wait-actions">
                 {myParticipant && pairingEnabled && (
                   isPaused ? (
-                    <button
-                      onClick={handleResume}
-                      style={{
-                        padding: '14px 28px',
-                        background: 'var(--color-success-a12)',
-                        color: 'var(--color-success)',
-                        border: '1px solid var(--color-success-a30)',
-                        borderRadius: 'var(--radius-lg)',
-                        fontSize: '16px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        backdropFilter: 'blur(10px)',
-                        WebkitBackdropFilter: 'blur(10px)'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'var(--color-success-a30)';
-                        e.currentTarget.style.boxShadow = '0 8px 24px var(--color-success-a30)';
-                        e.currentTarget.style.transform = 'translateY(-2px)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'var(--color-success-a12)';
-                        e.currentTarget.style.boxShadow = 'none';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                      }}
-                    >
-                      {tr("▶ Resume")}
-                    </button>
+                    <button type="button" className="ui-btn ui-btn-lg ar-tone-btn" data-tone="success" onClick={handleResume}>{tr("▶ Resume")}</button>
                   ) : (
-                    <button
-                      onClick={handlePause}
-                      style={{
-                        padding: '14px 28px',
-                        background: 'var(--color-warning-a12)',
-                        color: 'var(--color-warning)',
-                        border: '1px solid var(--color-warning-a30)',
-                        borderRadius: 'var(--radius-lg)',
-                        fontSize: '16px',
-                        fontWeight: '700',
-                        cursor: 'pointer',
-                        transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                        backdropFilter: 'blur(10px)',
-                        WebkitBackdropFilter: 'blur(10px)'
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.background = 'var(--color-warning-a20)';
-                        e.currentTarget.style.boxShadow = '0 8px 24px var(--color-warning-a20)';
-                        e.currentTarget.style.transform = 'translateY(-2px)';
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.background = 'var(--color-warning-a12)';
-                        e.currentTarget.style.boxShadow = 'none';
-                        e.currentTarget.style.transform = 'translateY(0)';
-                      }}
-                    >
-                      {tr("⏸ Pause")}
-                    </button>
+                    <button type="button" className="ui-btn ui-btn-lg ar-tone-btn" data-tone="warning" onClick={handlePause}>{tr("⏸ Pause")}</button>
                   )
                 )}
-                <button
-                  onClick={() => navigate(`/arenatournament/lobby/${tournamentId}`)}
-                  style={{
-                    padding: '14px 28px',
-                    background: 'var(--color-accent-a15)',
-                    color: 'var(--color-accent)',
-                    border: '1px solid var(--color-accent-a30)',
-                    borderRadius: 'var(--radius-lg)',
-                    fontSize: '16px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = 'var(--color-accent-a20)';
-                    e.currentTarget.style.boxShadow = '0 12px 40px var(--color-accent-a30)';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = 'var(--color-accent-a15)';
-                    e.currentTarget.style.boxShadow = 'none';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                  }}
-                >
+                <button type="button" className="ui-btn ui-btn-lg ui-btn-secondary" onClick={() => navigate(`/arenatournament/lobby/${tournamentId}`)}>
                   {tr("← Back to Lobby")}
                 </button>
               </div>
@@ -2099,22 +1579,18 @@ export default function ArenaTournamentLive() {
           {/* DESKTOP game panel, lichess style: opponent (clock + name) at the
               top, then the alerts, controls and moves, you at the bottom. */}
           {isDesktop && currentGame && gameState && renderSidePlayer(true)}
-          {isDesktop && currentGame && gameState && firstMoveCountdown !== null && (() => {
-            const myTurn = (firstMovePhaseRef.current === 0 && myColor === 'white') ||
-                           (firstMovePhaseRef.current === 1 && myColor === 'black');
-            return (
-              <div className={`at-live-side-alert ${myTurn ? 'danger' : 'warning'}`}>
-                <span>{myTurn ? tr('⚠️ Make your first move or you forfeit!') : tr('⏳ Opponent must make their first move')}</span>
-                <strong>{firstMoveCountdown}s</strong>
-              </div>
-            );
-          })()}
+          {isDesktop && currentGame && gameState && firstMoveCountdown !== null && (
+            <div className={`at-live-side-alert ${firstMoveIsMine ? 'danger' : 'warning'}`}>
+              <span>{firstMoveIsMine ? tr('⚠️ Make your first move or you forfeit!') : tr('⏳ Opponent must make their first move')}</span>
+              <strong>{firstMoveCountdown}s</strong>
+            </div>
+          )}
           {isDesktop && currentGame && gameState && drawOfferState === 'incoming' && (
             <div className="at-live-side-alert success">
               <span>{tr("🤝 Opponent offers a draw")}</span>
-              <span style={{ display: 'flex', gap: 6 }}>
-                <button onClick={() => { socket.emit('respondArenaDraw', { gameId: currentGame, accept: true }); setDrawOfferState(null); }} className="at-live-side-alert-btn ok">{tr("Accept")}</button>
-                <button onClick={() => { socket.emit('respondArenaDraw', { gameId: currentGame, accept: false }); setDrawOfferState(null); }} className="at-live-side-alert-btn no">{tr("Decline")}</button>
+              <span className="at-live-alert-btns">
+                <button type="button" onClick={() => drawResponse(true)} className="at-live-side-alert-btn ok">{tr("Accept")}</button>
+                <button type="button" onClick={() => drawResponse(false)} className="at-live-side-alert-btn no">{tr("Decline")}</button>
               </span>
             </div>
           )}
@@ -2125,80 +1601,48 @@ export default function ArenaTournamentLive() {
             <div className="at-live-side-waiting">{tr("Your next game will appear here.")}</div>
           )}
 
-          {/* Action Buttons — below Time Remaining, only during active game */}
+          {/* Action buttons — only during a game. Order: Back, Pause, Draw, Resign, Chat.
+              Phones: they stretch to fill the row; desktop: 40px icon buttons. */}
           {currentGame && gameState && (
-            <div style={{ marginTop: isDesktop ? 0 : '12px', display: 'flex', flexDirection: 'column', gap: '8px', flexShrink: 0 }}>
-              {/* On mobile these stretch to fill the row (see .at-live-actions
-                  in the stylesheet); on desktop they stay 40px icon buttons. */}
-              {/* Order: Back, Pause, Draw, Resign, Chat. */}
-              <div className="at-live-actions" style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                {/* Back to Lobby — a word, not an arrow: an arrow read as "undo move". */}
-                <button onClick={() => navigate(`/arenatournament/lobby/${tournamentId}`)} title={tr("Back to Lobby")}
-                  style={{ minWidth: '40px', height: '40px', padding: '0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-white-a04)', color: 'var(--color-text-muted)', border: '1px solid var(--color-white-a10)', borderRadius: 'var(--radius-md)', fontSize: '13px', fontWeight: 700, cursor: 'pointer' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-accent-a15)'; e.currentTarget.style.color = 'var(--color-accent)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'var(--color-white-a04)'; e.currentTarget.style.color = 'var(--color-text-muted)'; }}
-                >{tr("Back")}</button>
-                {/* Pause/Resume next game toggle */}
-                <button
-                  onClick={isPaused ? handleResume : handlePause}
-                  title={isPaused ? tr('Resume auto-pairing for next game') : tr('Pause auto-pairing after this game')}
-                  style={{ width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: isPaused ? 'var(--color-warning-a20)' : 'rgba(107,114,128,0.15)', color: isPaused ? 'var(--color-warning)' : 'var(--color-text-muted)', border: `1px solid ${isPaused ? 'var(--color-warning-a30)' : 'rgba(107,114,128,0.25)'}`, borderRadius: 'var(--radius-md)', fontSize: '16px', cursor: 'pointer' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = isPaused ? 'var(--color-warning-a30)' : 'rgba(107,114,128,0.28)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = isPaused ? 'var(--color-warning-a20)' : 'rgba(107,114,128,0.15)'; }}
-                >{isPaused ? '▶' : '⏸'}</button>
-                {/* Offer Draw */}
-                {drawOfferState !== 'sent' && drawOfferState !== 'incoming' && (
-                  <button onClick={() => { socket.emit('offerArenaDraw', { gameId: currentGame }); }} title={tr("Offer Draw")} style={{ width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-success-a12)', color: 'var(--color-success)', border: '1px solid var(--color-success-a20)', borderRadius: 'var(--radius-md)', fontSize: '20px', cursor: 'pointer' }}>🤝</button>
-                )}
-                {/* Resign */}
-                <button onClick={handleResign} title={tr("Resign")}
-                  style={{ width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-danger-a12)', color: 'var(--color-danger)', border: '1px solid var(--color-danger-a30)', borderRadius: 'var(--radius-md)', fontSize: '18px', cursor: 'pointer' }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'var(--color-danger-a30)'; e.currentTarget.style.boxShadow = '0 0 14px var(--color-danger-a30)'; }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'var(--color-danger-a12)'; e.currentTarget.style.boxShadow = 'none'; }}
-                >🏳️</button>
-                {/* Desktop: chat toggle (replaces the floating button there). */}
-                {isDesktop && (
-                  <button onClick={() => setChatOpen(v => !v)} title={chatOpen ? tr('Close chat') : tr('Open chat')}
-                    style={{ position: 'relative', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: chatOpen ? 'var(--color-accent-a30)' : 'var(--color-accent-a15)', color: 'var(--color-accent)', border: '1px solid var(--color-accent-a40)', borderRadius: 'var(--radius-md)', fontSize: '18px', cursor: 'pointer' }}
-                  >
-                    {chatOpen ? '✕' : '💬'}
-                    {!chatOpen && unreadChat > 0 && (
-                      <span style={{ position: 'absolute', top: '-6px', right: '-6px', background: 'var(--color-danger)', color: 'var(--color-text)', borderRadius: 'var(--radius-circle)', fontSize: '10px', fontWeight: '700', minWidth: '16px', height: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '0 3px' }}>
-                        {unreadChat > 99 ? '99+' : unreadChat}
-                      </span>
-                    )}
-                  </button>
-                )}
-              </div>
+            <div className="at-live-actions">
+              {/* Back to Lobby — a word, not an arrow: an arrow read as "undo move". */}
+              <button type="button" className="at-live-act" data-word="true" onClick={() => navigate(`/arenatournament/lobby/${tournamentId}`)} title={tr("Back to Lobby")}>{tr("Back")}</button>
+              <button
+                type="button"
+                className="at-live-act"
+                data-tone={isPaused ? 'warning' : undefined}
+                onClick={isPaused ? handleResume : handlePause}
+                title={isPaused ? tr('Resume auto-pairing for next game') : tr('Pause auto-pairing after this game')}
+              >{isPaused ? '▶' : '⏸'}</button>
+              {drawOfferState !== 'sent' && drawOfferState !== 'incoming' && (
+                <button type="button" className="at-live-act" data-tone="success" onClick={() => { socket.emit('offerArenaDraw', { gameId: currentGame }); }} title={tr("Offer Draw")}>🤝</button>
+              )}
+              <button type="button" className="at-live-act" data-tone="danger" onClick={handleResign} title={tr("Resign")}>🏳️</button>
+              {/* Desktop: chat toggle (replaces the floating button there). */}
+              {isDesktop && (
+                <button type="button" className="at-live-act" data-tone="accent" data-on={chatOpen ? 'true' : undefined} onClick={() => setChatOpen(v => !v)} title={chatOpen ? tr('Close chat') : tr('Open chat')}>
+                  {chatOpen ? '✕' : '💬'}
+                  {!chatOpen && unreadChat > 0 && <span className="at-live-chat-fab-badge">{unreadChat > 99 ? '99+' : unreadChat}</span>}
+                </button>
+              )}
             </div>
           )}
 
           {/* MOVES — notation + review controls. Purely local; stepping back/forward
               never affects the live game (a new move snaps back to live). */}
           {currentGame && gameState && totalPlies > 0 && (
-            <div className="at-live-moves-card" style={{
-              marginTop: isDesktop ? 0 : '12px', background: 'var(--color-black-a35)',
-              border: '1px solid var(--color-white-a07)', borderRadius: 'var(--radius-lg)', padding: '10px',
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.5px', color: 'var(--color-text-muted)', textTransform: 'uppercase' }}>{tr("Moves")}</span>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: reviewing ? 'var(--color-warning)' : 'var(--color-success)' }}>
+            <div className="ui-card at-live-moves-card">
+              <div className="at-live-moves-head">
+                <span className="at-live-stat-label">{tr("Moves")}</span>
+                <span className="at-live-moves-state" data-review={reviewing ? 'true' : undefined}>
                   {reviewing ? `${reviewPly}/${totalPlies}` : tr('● Live')}
                 </span>
               </div>
 
-              {/* Notation — click a move to jump.
-                  Desktop keeps the paired-column table (it sits in a narrow
-                  sidebar, where columns read well). On mobile the same rows are
-                  laid out INLINE — "1. e4 e5  2. Nf3 Nf6 …" flowing and
-                  wrapping — because one move-pair per line turns into a tall
-                  scroller on a phone for very little information. The switch is
-                  CSS-only (.at-live-moves), so there is one source of truth for
-                  the move data and no second render path to keep in sync. */}
-              {/* maxHeight/overflow live in the stylesheet, not here: mobile
-                  turns this into a single sideways-scrolling line, and an
-                  inline overflow/height would beat the media query. */}
-              <div ref={movesStripRef} className="at-live-moves" style={{ fontSize: '13px', lineHeight: 1.5 }}>
+              {/* Notation — click a move to jump. Desktop: a paired-column table;
+                  phones: one sideways-scrolling line. The switch is CSS-only
+                  (.at-live-moves), so there is one render path for the moves. */}
+              <div ref={movesStripRef} className="at-live-moves">
                 {(() => {
                   const sans = reviewPositions.sans || [];
                   // Each ply's color from the FEN BEFORE it (fens[i] is before sans[i]).
@@ -2208,20 +1652,14 @@ export default function ArenaTournamentLive() {
                   }));
                   const activePly = reviewing ? reviewPly : totalPlies;
                   const cell = (it) => it == null
-                    // Placeholder for the missing half of a pair. It keeps the
-                    // desktop table's columns aligned; inline on mobile it
-                    // would read as a stray "…" mid-sentence, so it is hidden
-                    // there (see .at-live-move-gap in the stylesheet).
-                    ? <span className="at-live-move-gap" style={{ color: 'var(--color-text-faint)' }}>…</span>
+                    // Placeholder for the missing half of a pair (keeps the desktop
+                    // columns aligned; hidden on phones).
+                    ? <span className="at-live-move-gap">…</span>
                     : <span
+                        className="at-live-move"
                         onClick={() => setReviewPly(it.ply >= totalPlies ? null : it.ply)}
                         // Marks the move the auto-scroll should keep in view.
                         data-active-move={it.ply === activePly ? '1' : undefined}
-                        style={{
-                          cursor: 'pointer', padding: '1px 5px', borderRadius: 'var(--radius-sm)', fontWeight: 600,
-                          background: it.ply === activePly ? 'var(--color-accent-2)' : 'transparent',
-                          color: it.ply === activePly ? 'var(--color-text)' : 'var(--color-text)',
-                        }}
                       >{it.san}</span>;
                   // Group into rows keyed by move number (white then black).
                   const rows = [];
@@ -2238,9 +1676,6 @@ export default function ArenaTournamentLive() {
                       idx += 1;
                     }
                   }
-                  // No inline `display` on the row: the mobile rule flips these
-                  // from a grid to inline flow, and an inline style would win
-                  // over the media query and keep the stacked layout.
                   return rows.map(r => (
                     <div key={r.no} className="at-live-move-row">
                       <span className="at-live-move-no">{r.no}.</span>
@@ -2252,17 +1687,15 @@ export default function ArenaTournamentLive() {
               </div>
 
               {/* Compact review controls. */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px', marginTop: '8px' }}>
+              <div className="at-live-review">
                 {(() => {
-                  const b = { background: 'var(--color-white-a07)', border: '1px solid var(--color-white-a13)', color: 'var(--color-text)', borderRadius: 'var(--radius-sm)', padding: '3px 9px', cursor: 'pointer', fontSize: '13px' };
-                  const bd = { ...b, opacity: 0.35, cursor: 'default' };
                   const atStart = reviewing && reviewPly <= 0;
                   return (
                     <>
-                      <button style={atStart ? bd : b} onClick={goReviewStart} disabled={atStart} title={tr("First (↑)")}>⏮</button>
-                      <button style={atStart ? bd : b} onClick={goReviewBack} disabled={atStart} title={tr("Back (←)")}>◀</button>
-                      <button style={!reviewing ? bd : b} onClick={goReviewFwd} disabled={!reviewing} title={tr("Forward (→)")}>▶</button>
-                      <button style={!reviewing ? bd : b} onClick={goReviewLive} disabled={!reviewing} title={tr("Live (↓)")}>⏭</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goReviewStart} disabled={atStart} title={tr("First (↑)")}>⏮</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goReviewBack} disabled={atStart} title={tr("Back (←)")}>◀</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goReviewFwd} disabled={!reviewing} title={tr("Forward (→)")}>▶</button>
+                      <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={goReviewLive} disabled={!reviewing} title={tr("Live (↓)")}>⏭</button>
                     </>
                   );
                 })()}
@@ -2272,23 +1705,10 @@ export default function ArenaTournamentLive() {
 
           {!isDesktop && tourneyBlocks}
 
-          {/* Paused count indicator */}
+          {/* Paused players */}
           {pausedCount > 0 && (
-            <div style={{
-              marginTop: '8px',
-              padding: '8px 14px',
-              borderRadius: 'var(--radius-md)',
-              background: 'var(--color-warning-a12)',
-              border: '1px solid var(--color-warning-a20)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px'
-            }}>
-              <span style={{ fontSize: '14px' }}>⏸</span>
-              <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-warning)' }}>
-                {pausedCount} {tr("player")}{pausedCount !== 1 ? 's' : ''} {tr("paused")}
-              </span>
+            <div className="ar-note at-live-paused" data-tone="warning">
+              ⏸ {pausedCount} {tr("player")}{pausedCount !== 1 ? 's' : ''} {tr("paused")}
             </div>
           )}
 
@@ -2297,133 +1717,31 @@ export default function ArenaTournamentLive() {
         </div>
       </div>
 
-      <style>{`
-        @keyframes pulse {
-          0% {
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-          }
-          70% {
-            box-shadow: 0 0 0 6px rgba(16, 185, 129, 0);
-          }
-          100% {
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-          }
-        }
-        @keyframes slideInUp {
-          from {
-            transform: translateY(100px);
-            opacity: 0;
-          }
-          to {
-            transform: translateY(0);
-            opacity: 1;
-          }
-        }
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateX(-50%) translateY(-16px); }
-          to   { opacity: 1; transform: translateX(-50%) translateY(0); }
-        }
-      `}</style>
-
-      {/* Game End Popup */}
+      {/* ── Game end popup ── */}
       {showGameEndPopup && gameEndData && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'var(--color-black-a65)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          animation: 'fadeIn 0.3s ease-out'
-        }}>
-          <div style={{
-            background: 'linear-gradient(145deg, var(--color-surface-2), var(--color-bg))',
-            padding: '40px',
-            borderRadius: 'var(--radius-2xl)',
-            border: '1px solid var(--color-white-a10)',
-            boxShadow: '0 25px 50px -12px var(--color-black-a50), 0 0 20px var(--color-accent-a12)',
-            textAlign: 'center',
-            maxWidth: '500px',
-            width: '90%',
-            animation: 'slideInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1)'
-          }}>
-            <h2 style={{
-              fontSize: '32px',
-              fontWeight: '800',
-              marginBottom: '24px',
-              color: 'var(--color-text)',
-              background: 'linear-gradient(to right, var(--color-text), var(--color-text-muted))',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent'
-            }}>
-              {gameEndData.result === 'draw' ? 'Game Drawn!' : 'Game Over'}
-            </h2>
+        <div className="ar-modal-backdrop at-live-end-backdrop">
+          <div className="ui-card at-live-end" role="dialog" aria-modal="true">
+            <h2 className="at-live-end-title">{gameEndData.result === 'draw' ? 'Game Drawn!' : 'Game Over'}</h2>
 
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '20px',
-              marginBottom: '30px'
-            }}>
-              <div style={{ flex: 1 }}>
-                <div style={{
-                  fontSize: '20px',
-                  fontWeight: '700',
-                  color: gameEndData.winner === 'white' ? 'var(--color-warning)' : 'var(--color-text)',
-                  marginBottom: '8px',
-                  textShadow: gameEndData.winner === 'white' ? '0 0 10px var(--color-warning-a30)' : 'none'
-                }}>
-                  <PlayerName displayName={gameEndData.whitePlayerDisplayName} username={gameEndData.whitePlayerUsername} />
-                </div>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>{tr("White")}</div>
+            <div className="at-live-end-vs">
+              <div className="at-live-end-side" data-win={gameEndData.winner === 'white' ? 'true' : undefined}>
+                <div className="at-live-end-name"><PlayerName displayName={gameEndData.whitePlayerDisplayName} username={gameEndData.whitePlayerUsername} /></div>
+                <div className="ar-muted">{tr("White")}</div>
               </div>
-
-              <div style={{
-                fontSize: '24px',
-                fontWeight: '900',
-                color: 'var(--color-text-faint)'
-              }}>
-                {gameEndData.result === 'draw' ? '=' : 'VS'}
-              </div>
-
-              <div style={{ flex: 1 }}>
-                <div style={{
-                  fontSize: '20px',
-                  fontWeight: '700',
-                  color: gameEndData.winner === 'black' ? 'var(--color-warning)' : 'var(--color-text)',
-                  marginBottom: '8px',
-                  textShadow: gameEndData.winner === 'black' ? '0 0 10px var(--color-warning-a30)' : 'none'
-                }}>
-                  <PlayerName displayName={gameEndData.blackPlayerDisplayName} username={gameEndData.blackPlayerUsername} />
-                </div>
-                <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>{tr("Black")}</div>
+              <div className="at-live-end-mid">{gameEndData.result === 'draw' ? '=' : 'VS'}</div>
+              <div className="at-live-end-side" data-win={gameEndData.winner === 'black' ? 'true' : undefined}>
+                <div className="at-live-end-name"><PlayerName displayName={gameEndData.blackPlayerDisplayName} username={gameEndData.blackPlayerUsername} /></div>
+                <div className="ar-muted">{tr("Black")}</div>
               </div>
             </div>
 
-            <div style={{
-              padding: '16px',
-              background: 'var(--color-white-a04)',
-              marginBottom: '24px',
-              border: '1px solid var(--color-white-a04)'
-            }}>
-              <div style={{
-                fontSize: '18px',
-                fontWeight: '600',
-                color: 'var(--color-accent)',
-                marginBottom: '4px'
-              }}>
-                {gameEndData.result === 'white_won' ? <><PlayerName displayName={gameEndData.whitePlayerDisplayName} username={gameEndData.whitePlayerUsername} /> {tr("Won!")}</> : 
-                 gameEndData.result === 'black_won' ? <><PlayerName displayName={gameEndData.blackPlayerDisplayName} username={gameEndData.blackPlayerUsername} /> {tr("Won!")}</> : 
+            <div className="at-live-end-result">
+              <div className="at-live-end-winner">
+                {gameEndData.result === 'white_won' ? <><PlayerName displayName={gameEndData.whitePlayerDisplayName} username={gameEndData.whitePlayerUsername} /> {tr("Won!")}</> :
+                 gameEndData.result === 'black_won' ? <><PlayerName displayName={gameEndData.blackPlayerDisplayName} username={gameEndData.blackPlayerUsername} /> {tr("Won!")}</> :
                  'Draw!'}
               </div>
-              <div style={{ color: 'var(--color-text-faint)', fontSize: '14px', textTransform: 'capitalize' }}>
+              <div className="at-live-end-reason">
                 {gameEndData.reason === 'no_first_move_white'
                   ? 'Forfeit — White did not make the first move in time'
                   : gameEndData.reason === 'no_first_move_black'
@@ -2443,55 +1761,32 @@ export default function ArenaTournamentLive() {
               const bonus = isWinner ? (gameEndData.streakBonus || 0) : 0;
               if (!isWinner || !myStreak) return null;
               return (
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '10px', marginBottom: '16px' }}>
-                  <div style={{ padding: '8px 18px', borderRadius: 'var(--radius-lg)', background: 'var(--color-warning-a12)', border: '1px solid var(--color-warning-a30)', color: 'var(--color-warning)', fontWeight: '700', fontSize: '14px' }}>
-                    🔥 {myStreak}{tr("-game win streak!")}
-                    {bonus > 0 && <span style={{ marginLeft: '8px', color: 'var(--color-success)' }}>+{bonus} bonus pts</span>}
-                    {(gameEndData.comebackBonus || 0) > 0 && (
-                      <span style={{ marginLeft: '8px', color: '#f97316', fontWeight: '800' }}>{tr("⚡ COMEBACK SURGE! +4 pts")}</span>
-                    )}
-                  </div>
+                <div className="ar-note at-live-end-streak" data-tone="warning">
+                  🔥 {myStreak}{tr("-game win streak!")}
+                  {bonus > 0 && <span className="ar-win"> +{bonus} bonus pts</span>}
+                  {(gameEndData.comebackBonus || 0) > 0 && <span className="at-live-end-surge"> {tr("⚡ COMEBACK SURGE! +4 pts")}</span>}
                 </div>
               );
             })()}
 
-            {/* Auto-pairing status in popup */}
+            {/* Auto-pairing status */}
             {myParticipant && pairingEnabled && (
-              <div style={{ marginBottom: '16px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
-                {isPaused ? (
-                  <div style={{ color: 'var(--color-warning)', fontSize: '13px', fontWeight: '600' }}>{tr("⏸ Paused — click Resume to get paired")}</div>
-                ) : (
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: '13px', fontWeight: '500' }}>{tr("⚡ Finding next opponent automatically...")}</div>
-                )}
-                <div style={{ display: 'flex', gap: '12px' }}>
+              <div className="at-live-end-pairing">
+                {isPaused
+                  ? <div className="at-live-end-paused">{tr("⏸ Paused — click Resume to get paired")}</div>
+                  : <div className="ar-muted">{tr("⚡ Finding next opponent automatically...")}</div>}
+                <div className="at-live-end-btns">
                   {isPaused ? (
-                    <button
-                      onClick={() => { setShowGameEndPopup(false); setGameEndData(null); handleResume(); }}
-                      style={{ padding: '10px 24px', background: 'var(--color-success-a20)', color: 'var(--color-success)', border: '1px solid var(--color-success-a30)', borderRadius: 'var(--radius-md)', fontWeight: '700', fontSize: '14px', cursor: 'pointer' }}
-                    >
-                      {tr("▶ Resume")}
-                    </button>
+                    <button type="button" className="ui-btn ar-tone-btn" data-tone="success" onClick={() => { setShowGameEndPopup(false); setGameEndData(null); handleResume(); }}>{tr("▶ Resume")}</button>
                   ) : (
-                    <button
-                      onClick={() => { setShowGameEndPopup(false); setGameEndData(null); handlePause(); }}
-                      style={{ padding: '10px 24px', background: 'var(--color-warning-a12)', color: 'var(--color-warning)', border: '1px solid var(--color-warning-a30)', borderRadius: 'var(--radius-md)', fontWeight: '700', fontSize: '14px', cursor: 'pointer' }}
-                    >
-                      {tr("⏸ Pause")}
-                    </button>
+                    <button type="button" className="ui-btn ar-tone-btn" data-tone="warning" onClick={() => { setShowGameEndPopup(false); setGameEndData(null); handlePause(); }}>{tr("⏸ Pause")}</button>
                   )}
-                  <button
-                    onClick={() => { setShowGameEndPopup(false); setGameEndData(null); }}
-                    style={{ padding: '10px 24px', background: 'rgba(107,114,128,0.18)', color: 'var(--color-text-muted)', border: '1px solid rgba(107,114,128,0.25)', borderRadius: 'var(--radius-md)', fontWeight: '600', fontSize: '14px', cursor: 'pointer' }}
-                  >
-                    {tr("Close")}
-                  </button>
+                  <button type="button" className="ui-btn ui-btn-secondary" onClick={() => { setShowGameEndPopup(false); setGameEndData(null); }}>{tr("Close")}</button>
                 </div>
               </div>
             )}
 
-            <div style={{ color: 'var(--color-text-muted)', fontSize: '12px', fontWeight: '500' }}>
-              {tr("Returning to lobby in 7 seconds...")}
-            </div>
+            <div className="ar-muted">{tr("Returning to lobby in 7 seconds...")}</div>
           </div>
         </div>
       )}

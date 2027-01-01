@@ -1,0 +1,89 @@
+/* css/coach-library.css — Coach library (pages/coach/CoachLibrary.jsx)
+ *
+ * Modern theme: css/ui.css primitives plus the `clib-` classes below. The
+ * "Create a pack" dialog reuses the assignment form classes (`cas-` in
+ * css/coach-assignments.css) so it matches the Create assignment dialog.
+ * Replaces the page's old CoachDashboard.css / CoachAssignments.css styling.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes clib-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes clib-sweep { 0%, 60% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(400%) skewX(-20deg); } }
+
+.clib.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.clib-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.clib-state { @apply flex items-center justify-center gap-3 py-24 text-body text-fg-muted; }
+
+/* ── top ── */
+.clib-top { @apply flex min-w-0 flex-col gap-1; }
+.clib-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.clib-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.clib-sub { @apply m-0 text-small text-fg-muted; }
+
+.ui-tablist.clib-tabs { @apply mb-0 tablet:mb-0; }
+.clib-tabn {
+  @apply ml-1.5 rounded-full bg-raised px-1.5 py-px text-[11px] font-bold text-fg-subtle tabular-nums;
+}
+.ui-tabitem[aria-selected="true"] .clib-tabn { @apply bg-accent/15 text-accent; }
+
+/* bar above each list: count + main action */
+.clib-bar { @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between; }
+.clib-count { @apply text-small text-fg-muted; }
+.clib-count strong { @apply font-semibold text-fg tabular-nums; }
+.clib-btn-main {
+  @apply relative m-0 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border-0 px-5
+         font-sans text-sm font-extrabold whitespace-nowrap text-on-accent no-underline shadow-pop tablet:h-10
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)))]
+         transition-[transform,box-shadow,opacity] duration-200
+         hover:-translate-y-0.5 hover:border-0 hover:text-on-accent hover:shadow-[0_10px_26px_rgb(var(--accent-rgb)/0.4)]
+         disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
+}
+.clib-btn-main::after {
+  @apply pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[150%] skew-x-[-20deg] content-['']
+         bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.4),transparent)]
+         motion-safe:animate-[clib-sweep_3.4s_ease-in-out_1.5s_infinite];
+}
+.clib-btn-main:disabled::after { @apply hidden; }
+
+/* empty state */
+.clib-empty {
+  @apply m-0 rounded-2xl border border-dashed border-edge px-5 py-10 text-center text-small leading-relaxed text-fg-muted;
+}
+.clib-empty strong { @apply font-semibold text-fg; }
+
+/* ── item cards ── */
+.clib-grid { @apply grid grid-cols-1 gap-3.5 sm:grid-cols-2 desktop:grid-cols-3; }
+.clib-card {
+  @apply flex min-w-0 flex-col gap-2.5 rounded-2xl border border-edge bg-panel p-4 shadow-card transition-colors duration-150
+         hover:border-edge-strong motion-safe:animate-[clib-rise_0.4s_ease-out_both];
+}
+.clib-card-top { @apply flex items-start gap-3; }
+.clib-card-icon {
+  @apply grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-[17px];
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.clib-card-text { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+.clib-card-title { @apply m-0 text-body font-bold break-words text-fg; }
+.clib-card-meta { @apply text-caption text-fg-subtle; }
+.clib-card-desc { @apply m-0 text-small text-fg-muted; }
+.clib-card-pill {
+  @apply shrink-0 rounded-full border border-accent/30 bg-accent/10 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-accent;
+}
+.clib-card-actions { @apply mt-auto flex flex-wrap gap-2 pt-1; }
+.clib-card-actions > .ui-btn { @apply flex-1 sm:flex-none; }
+.ui-btn.clib-danger { @apply text-danger hover:bg-danger/10 hover:text-danger; }
+.clib-locked {
+  @apply mt-auto rounded-lg border border-warning/25 bg-warning/8 px-3 py-2 text-caption text-fg-muted;
+}
+.clib-locked a { @apply font-semibold; }
+
+/* pack dialog bits not covered by the cas- form classes */
+.clib-modal-sub { @apply m-0 text-small text-fg-muted; }
+.clib-free-note { @apply m-0 text-caption text-fg-subtle; }
+.clib-sr { @apply sr-only; }

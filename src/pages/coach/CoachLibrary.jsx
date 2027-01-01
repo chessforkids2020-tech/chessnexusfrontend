@@ -6,11 +6,15 @@
 //   • Blunder library  — read-only admin-authored blunder sets (free + premium)
 // "Reuse" navigates to the relevant create page prefilled (via router state).
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import InlineBoardEditor from '../../components/PositionEditor/InlineBoardEditor';
-import './CoachDashboard.css';
-import './CoachAssignments.css'; // shared form + .ca-link-add styles for the pack builder
+import '../../css/coach-assignments.css'; // the pack dialog reuses the assignment form (cas-) classes
+import '../../css/coach-library.css';
+
+// Translation keys that start with an emoji show it in an icon tile instead.
+const noEmoji = (s) => s.replace(/^(?:\p{Extended_Pictographic}|\p{Emoji_Presentation})(?:\uFE0F|\u200D\p{Extended_Pictographic})*\s*/u, '');
 
 export default function CoachLibrary() {
   const navigate = useNavigate();
@@ -60,31 +64,36 @@ export default function CoachLibrary() {
     catch (err) { setError(err.response?.data?.message || tr('Delete failed.')); }
   };
 
-  if (loading) return <div className="coach-loading">{tr("Loading library…")}</div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page clib">
+      <div className="ui-container clib-wrap">{children}</div>
+    </section>
+  );
+
+  if (loading) return frame(<div className="clib-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading library…")}</div>);
 
   const TABS = [
-    { id: 'templates', label: `📝 Assignment templates${templates.length ? ` (${templates.length})` : ''}` },
-    { id: 'courses', label: `📚 Courses${courses.length ? ` (${courses.length})` : ''}` },
-    { id: 'blunder', label: `🔎 Blunder library${library.length ? ` (${library.length})` : ''}` },
+    { id: 'templates', label: 'Assignment templates', n: templates.length },
+    { id: 'courses', label: 'Courses', n: courses.length },
+    { id: 'blunder', label: 'Blunder library', n: library.length },
   ];
 
   const typeLabel = (t) => t === 'custom' ? 'Find the blunders' : t === 'fen_solution' ? 'Play vs Stockfish' : t;
+  const typeIcon = (t) => t === 'custom' ? '🔎' : t === 'fen_solution' ? '🤖' : '📝';
 
-  return (
-    <div className="coach-dash coach-dash--library">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("📖 Coach Library")}</h1>
-          <p className="coach-dash-sub">{tr("Build assignments and courses once — reuse them any time. Everything reusable lives here.")}</p>
-        </div>
-      </div>
+  return frame(
+    <>
+      <header className="clib-top">
+        <h1 className="clib-h1"><span className="clib-h1-icon" aria-hidden="true">📖</span>{noEmoji(tr("📖 Coach Library"))}</h1>
+        <p className="clib-sub">{tr("Build assignments and courses once — reuse them any time. Everything reusable lives here.")}</p>
+      </header>
 
-      {error && <div className="coach-error">⚠️ {error}</div>}
+      {error && <div className="ui-alert ui-alert-error" role="alert">⚠️ {error}</div>}
 
-      <div className="coach-act-tabs">
+      <div className="ui-tablist clib-tabs" role="tablist" aria-label={tr("Library sections")}>
         {TABS.map(t => (
-          <button key={t.id} className={`coach-act-tab ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
-            {t.label}
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="ui-tabitem" onClick={() => setTab(t.id)}>
+            {t.label}{t.n ? <span className="clib-tabn">{t.n}</span> : null}
           </button>
         ))}
       </div>
@@ -92,27 +101,32 @@ export default function CoachLibrary() {
       {/* ── Assignment templates ── */}
       {tab === 'templates' && (
         <>
-          <div className="coach-lib-bar">
-            <span className="coach-dash-sub">{templates.length}/{templateMax} {tr("saved")}</span>
-            <button className="btn-primary" onClick={() => setShowPack(true)} disabled={templates.length >= templateMax}>
+          <div className="clib-bar">
+            <span className="clib-count"><strong>{templates.length}/{templateMax}</strong> {tr("saved")}</span>
+            <button type="button" className="clib-btn-main" onClick={() => setShowPack(true)} disabled={templates.length >= templateMax}>
               {tr("+ Create a pack")}
             </button>
           </div>
           {templates.length === 0 ? (
-            <div className="coach-empty">
-              {tr("No packs yet. Click")} <strong>{tr("Create a pack")}</strong> {tr("to build a “find the blunders” or “play vs Stockfish” set with a title —")}
+            <p className="clib-empty">
+              {tr("No packs yet. Click")} <strong>{tr("Create a pack")}</strong> {tr("to build a “find the blunders” or “play vs Stockfish” set with a title —")}{' '}
               then reuse it any time you create an assignment.
-            </div>
+            </p>
           ) : (
-            <div className="coach-students-grid">
+            <div className="clib-grid">
               {templates.map(t => (
-                <div key={t._id} className="coach-student-card">
-                  <div className="coach-student-name">{t.title}</div>
-                  <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>{typeLabel(t.assignmentType)}</div>
-                  {t.description && <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)', marginBottom: 10 }}>{t.description}</div>}
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button className="btn-primary" onClick={() => reuseTemplate(t)}>{tr("Reuse")}</button>
-                    <button className="btn-ghost" onClick={() => del(`/api/coach/assignment-templates/${t._id}`, () => setTemplates(v => v.filter(x => x._id !== t._id)))}>{tr("Delete")}</button>
+                <div key={t._id} className="clib-card">
+                  <div className="clib-card-top">
+                    <span className="clib-card-icon" aria-hidden="true">{typeIcon(t.assignmentType)}</span>
+                    <div className="clib-card-text">
+                      <h3 className="clib-card-title">{t.title}</h3>
+                      <span className="clib-card-meta">{typeLabel(t.assignmentType)}</span>
+                    </div>
+                  </div>
+                  {t.description && <p className="clib-card-desc">{t.description}</p>}
+                  <div className="clib-card-actions">
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => reuseTemplate(t)}>{tr("Reuse")}</button>
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost clib-danger" onClick={() => del(`/api/coach/assignment-templates/${t._id}`, () => setTemplates(v => v.filter(x => x._id !== t._id)))}>{tr("Delete")}</button>
                   </div>
                 </div>
               ))}
@@ -124,21 +138,28 @@ export default function CoachLibrary() {
       {/* ── Courses ── */}
       {tab === 'courses' && (
         <>
-          <div className="coach-lib-bar">
-            <span className="coach-dash-sub">{courses.length} {tr("course")}{courses.length === 1 ? '' : 's'}</span>
-            <Link to="/coach/courses" className="btn-primary">{tr("+ Build a course")}</Link>
+          <div className="clib-bar">
+            <span className="clib-count"><strong>{courses.length}</strong> {tr("course")}{courses.length === 1 ? '' : 's'}</span>
+            <Link to="/coach/courses" className="clib-btn-main">{tr("+ Build a course")}</Link>
           </div>
           {courses.length === 0 ? (
-            <div className="coach-empty">{tr("No courses yet. Head to the")} <strong>{tr("Course Builder")}</strong> {tr("to create one.")}</div>
+            <p className="clib-empty">{tr("No courses yet. Head to the")} <strong>{tr("Course Builder")}</strong> {tr("to create one.")}</p>
           ) : (
-            <div className="coach-students-grid">
+            <div className="clib-grid">
               {courses.map(c => (
-                <div key={c._id} className="coach-student-card">
-                  <div className="coach-student-name">{c.title}</div>
-                  <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>
-                    {(c.lessonCount ?? (c.lessons || []).length)} {tr("lessons ·")} {c.enrollmentCount || 0} {tr("enrolled")}
+                <div key={c._id} className="clib-card">
+                  <div className="clib-card-top">
+                    <span className="clib-card-icon" aria-hidden="true">📚</span>
+                    <div className="clib-card-text">
+                      <h3 className="clib-card-title">{c.title}</h3>
+                      <span className="clib-card-meta">
+                        {(c.lessonCount ?? (c.lessons || []).length)} {tr("lessons ·")} {c.enrollmentCount || 0} {tr("enrolled")}
+                      </span>
+                    </div>
                   </div>
-                  <Link to="/coach/courses" className="btn-primary" style={{ display: 'inline-block' }}>{tr("Open / reuse")}</Link>
+                  <div className="clib-card-actions">
+                    <Link to="/coach/courses" className="ui-btn ui-btn-sm ui-btn-secondary">{tr("Open / reuse")}</Link>
+                  </div>
                 </div>
               ))}
             </div>
@@ -149,21 +170,29 @@ export default function CoachLibrary() {
       {/* ── Admin blunder library ── */}
       {tab === 'blunder' && (
         library.length === 0 ? (
-          <div className="coach-empty">{tr("No built-in blunder sets available yet.")}</div>
+          <p className="clib-empty">{tr("No built-in blunder sets available yet.")}</p>
         ) : (
-          <div className="coach-students-grid">
+          <div className="clib-grid">
             {library.map(item => (
-              <div key={item._id} className="coach-student-card">
-                <div className="coach-student-name">{item.title}{item.premium ? ' 💎' : ''}</div>
-                <div style={{ fontSize: 13, color: '#a78bfa', margin: '6px 0' }}>
-                  {item.gameCount || (item.games || []).length} {tr("games ·")} {item.blunderCount || 0} {tr("blunders")}
+              <div key={item._id} className="clib-card">
+                <div className="clib-card-top">
+                  <span className="clib-card-icon" aria-hidden="true">🔎</span>
+                  <div className="clib-card-text">
+                    <h3 className="clib-card-title">{item.title}</h3>
+                    <span className="clib-card-meta">
+                      {item.gameCount || (item.games || []).length} {tr("games ·")} {item.blunderCount || 0} {tr("blunders")}
+                    </span>
+                  </div>
+                  {item.premium && <span className="clib-card-pill">💎 Premium</span>}
                 </div>
                 {item.locked ? (
-                  <div style={{ fontSize: 12, color: 'rgba(226,232,240,0.6)' }}>
-                    {tr("🔒 Premium —")} <Link to="/coach/subscription">{tr("subscribe")}</Link> {tr("to use.")}
+                  <div className="clib-locked">
+                    {tr("🔒 Premium —")} <Link to="/coach/subscription" className="ui-link">{tr("subscribe")}</Link> {tr("to use.")}
                   </div>
                 ) : (
-                  <button className="btn-primary" onClick={() => reuseBlunderSet(item)}>{tr("Reuse")}</button>
+                  <div className="clib-card-actions">
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => reuseBlunderSet(item)}>{tr("Reuse")}</button>
+                  </div>
                 )}
               </div>
             ))}
@@ -178,7 +207,7 @@ export default function CoachLibrary() {
           onSaved={() => { setShowPack(false); load(); }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -244,123 +273,143 @@ function PackBuilderModal({ subscribed, onClose, onSaved }) {
     } finally { setSaving(false); }
   };
 
-  return (
-    <div className="coach-modal-overlay" onClick={onClose}>
-      <div className="coach-modal" onClick={e => e.stopPropagation()} style={{ maxWidth: 720 }}>
-        <h2 style={{ marginTop: 0 }}>{tr("📦 Create a reusable pack")}</h2>
-        <p className="coach-dash-sub" style={{ marginTop: -4 }}>
-          {tr("Build it once with a title. It’s saved to your library and ready to pick when you create an assignment.")}
-        </p>
-        {err && <div className="coach-error">⚠️ {err}</div>}
+  const PACK_TYPES = [
+    { id: 'custom', label: noEmoji(tr("🔎 Find the blunders")), hint: 'Students spot the mistakes in real games' },
+    { id: 'fen_solution', label: tr("Play vs Stockfish"), hint: 'Students play set positions against the engine' },
+  ];
 
-        <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
-          <button className={type === 'custom' ? 'btn-primary' : 'btn-ghost'} onClick={() => setType('custom')}>{tr("🔎 Find the blunders")}</button>
-          <button className={type === 'fen_solution' ? 'btn-primary' : 'btn-ghost'} onClick={() => setType('fen_solution')}>{tr("♟ Play vs Stockfish")}</button>
+  // Rendered on <body> so the site footer can't paint over it (the page sits in
+  // a lower stacking context than the footer).
+  return createPortal(
+    <div className="cas-overlay ui-theme" onClick={onClose}>
+      <div className="cas-modal" role="dialog" aria-modal="true" aria-labelledby="clib-pack-title" onClick={e => e.stopPropagation()}>
+        <div className="cas-modal-head">
+          <h2 id="clib-pack-title" className="cas-modal-title">{noEmoji(tr("📦 Create a reusable pack"))}</h2>
+          <button type="button" className="cas-x" onClick={onClose} aria-label={tr("Close")}>✕</button>
         </div>
 
-        <label className="field"><span>{tr("Pack title *")}</span>
-          <input value={title} onChange={e => setTitle(e.target.value)} placeholder={tr("e.g. Opening blunders — week 1")} />
-        </label>
-        <label className="field"><span>{tr("Description (optional)")}</span>
-          <input value={description} onChange={e => setDescription(e.target.value)} placeholder={tr("Shown to you only")} />
-        </label>
+        <div className="cas-form">
+          <p className="clib-modal-sub">
+            {tr("Build it once with a title. It’s saved to your library and ready to pick when you create an assignment.")}
+          </p>
+          {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
 
-        {type === 'custom' && (
-          <div style={{ marginTop: 8 }}>
-            <label className="field" style={{ maxWidth: 260 }}><span>{tr("Blunders the student must find")}</span>
-              <input type="number" min="1" value={findTarget} onChange={e => setFindTarget(e.target.value)} />
-            </label>
-            {games.map((g, gi) => (
-              <div key={gi} className="coach-pack-block">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <strong>{tr("Game")} {gi + 1}</strong>
-                  {games.length > 1 && <button className="btn-ghost" onClick={() => removeGame(gi)}>{tr("Remove")}</button>}
-                </div>
-                <label className="field"><span>{tr("PGN *")}</span>
-                  <textarea rows={3} value={g.pgn} onChange={e => setGamePgn(gi, e.target.value)} placeholder={tr("1. e4 e5 2. Nf3 …")} />
-                </label>
-                {g.blunders.map((b, bi) => (
-                  <div key={bi} style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-                    <input style={{ flex: 1, minWidth: 90 }} value={b.move} onChange={e => setBlunder(gi, bi, 'move', e.target.value)} placeholder={tr("Blunder move (e.g. Qh5)")} />
-                    <input style={{ flex: 1, minWidth: 90 }} value={b.betterMove} onChange={e => setBlunder(gi, bi, 'betterMove', e.target.value)} placeholder={tr("Better move (optional)")} />
-                    <input style={{ flex: 2, minWidth: 120 }} value={b.explanation} onChange={e => setBlunder(gi, bi, 'explanation', e.target.value)} placeholder={tr("Why (optional)")} />
-                    {g.blunders.length > 1 && <button className="btn-ghost" onClick={() => removeBlunder(gi, bi)}>✕</button>}
-                  </div>
-                ))}
-                <button className="ca-link-add" onClick={() => addBlunder(gi)}>{tr("+ Add blunder")}</button>
-              </div>
+          <div className="cas-types" role="radiogroup" aria-label={tr("Pack type")}>
+            {PACK_TYPES.map(t => (
+              <label key={t.id} className="cas-type" data-active={type === t.id ? '1' : undefined}>
+                <input type="radio" name="clib-ptype" className="cas-type-input" checked={type === t.id} onChange={() => setType(t.id)} />
+                <span className="cas-type-label">{t.id === 'custom' ? '🔎' : '🤖'} {t.label}</span>
+                <span className="cas-type-hint">{t.hint}</span>
+              </label>
             ))}
-            {subscribed || games.length < FREE_MAX_BLUNDER_GAMES ? (
-              <button className="ca-link-add" onClick={addGame}>{tr("+ Add another game")}</button>
-            ) : (
-              <p className="coach-dash-sub" style={{ fontSize: 12 }}>{tr("Free plan allows up to")} {FREE_MAX_BLUNDER_GAMES} {tr("games per pack.")} <Link to="/coach/subscription">{tr("Subscribe")}</Link> {tr("to add more.")}</p>
-            )}
           </div>
-        )}
 
-        {type === 'fen_solution' && (
-          <div style={{ marginTop: 8 }}>
-            <label className="field" style={{ maxWidth: 320 }}><span>{tr("Move tolerance")}</span>
-              <select value={tolerance} onChange={e => setTolerance(e.target.value)}>
-                <option value={40}>{tr("Strict (40cp)")}</option>
-                <option value={80}>{tr("Normal (80cp)")}</option>
-                <option value={150}>{tr("Lenient (150cp)")}</option>
-              </select>
+          <div className="cas-row">
+            <label className="ui-field cas-grow"><span className="ui-label">{tr("Pack title *")}</span>
+              <input className="ui-input" value={title} onChange={e => setTitle(e.target.value)} placeholder={tr("e.g. Opening blunders — week 1")} />
             </label>
-            {positions.map((p, i) => (
-              <div key={i} className="coach-pack-block">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-                  <strong>{tr("Position")} {i + 1}</strong>
-                  {positions.length > 1 && <button className="btn-ghost" onClick={() => removePos(i)}>{tr("Remove")}</button>}
-                </div>
-                <label className="field"><span>{tr("FEN *")}</span>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-                    <input style={{ flex: 1 }} value={p.fen} onChange={e => setPos(i, 'fen', e.target.value)} placeholder={tr("r1bqkb1r/pppp1ppp/… w KQkq - 0 1")} />
-                    <button
-                      type="button"
-                      onClick={() => setFenEditorOpen(fenEditorOpen === i ? null : i)}
-                      title={tr("Set up the position on a board instead of typing a FEN")}
-                      style={{
-                        whiteSpace: 'nowrap', padding: '0 14px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 13, fontWeight: 600,
-                        background: fenEditorOpen === i ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.15)',
-                        border: `1px solid ${fenEditorOpen === i ? 'rgba(239,68,68,0.4)' : 'rgba(99,102,241,0.4)'}`,
-                        color: fenEditorOpen === i ? '#f87171' : '#a5b4fc',
-                      }}
-                    >
-                      {fenEditorOpen === i ? '✕ Close editor' : '🎨 Board editor'}
-                    </button>
-                  </div>
-                </label>
-                {fenEditorOpen === i && (
-                  <InlineBoardEditor
-                    initialFen={p.fen}
-                    onApply={fen => { setPos(i, 'fen', fen); setFenEditorOpen(null); }}
-                    onCancel={() => setFenEditorOpen(null)}
-                  />
-                )}
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <label className="field" style={{ flex: 1, minWidth: 120 }}><span>{tr("Good moves required")}</span>
-                    <input type="number" min="1" max="12" value={p.userMoveCount} onChange={e => setPos(i, 'userMoveCount', e.target.value)} />
-                  </label>
-                  <label className="field" style={{ flex: 2, minWidth: 140 }}><span>{tr("Label (optional)")}</span>
-                    <input value={p.tag} onChange={e => setPos(i, 'tag', e.target.value)} placeholder={tr("e.g. Win the queen")} />
-                  </label>
-                </div>
-                <label className="field"><span>{tr("Solution line (optional — your reference)")}</span>
-                  <input value={p.solution} onChange={e => setPos(i, 'solution', e.target.value)} placeholder={tr("e.g. Nxf7+ Rxf7 Qxc3")} />
-                </label>
-              </div>
-            ))}
-            <button className="ca-link-add" onClick={addPos}>{tr("+ Add another position")}</button>
+            <label className="ui-field cas-grow"><span className="ui-label">{tr("Description (optional)")}</span>
+              <input className="ui-input" value={description} onChange={e => setDescription(e.target.value)} placeholder={tr("Shown to you only")} />
+            </label>
           </div>
-        )}
 
-        <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
-          <button className="btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save pack'}</button>
-          <button className="btn-ghost" onClick={onClose} disabled={saving}>{tr("Cancel")}</button>
+          {type === 'custom' && (
+            <div className="cas-box">
+              <label className="ui-field cas-medium"><span className="ui-label">{tr("Blunders the student must find")}</span>
+                <input className="ui-input" type="number" min="1" value={findTarget} onChange={e => setFindTarget(e.target.value)} />
+              </label>
+              {games.map((g, gi) => (
+                <div key={gi} className="cas-sub-card">
+                  <div className="cas-sub-head">
+                    <span className="cas-sublabel">{tr("Game")} {gi + 1}</span>
+                    {games.length > 1 && <button type="button" className="cas-link-danger" onClick={() => removeGame(gi)}>{tr("Remove")}</button>}
+                  </div>
+                  <label className="ui-field"><span className="ui-label">{tr("PGN *")}</span>
+                    <textarea className="ui-textarea cas-mono" rows={3} value={g.pgn} onChange={e => setGamePgn(gi, e.target.value)} placeholder={tr("1. e4 e5 2. Nf3 …")} />
+                  </label>
+                  {g.blunders.map((b, bi) => (
+                    <div key={bi} className="cas-blunder">
+                      <input className="ui-input" aria-label={tr("Blunder move (e.g. Qh5)")} value={b.move} onChange={e => setBlunder(gi, bi, 'move', e.target.value)} placeholder={tr("Blunder move (e.g. Qh5)")} />
+                      <input className="ui-input" aria-label={tr("Better move (optional)")} value={b.betterMove} onChange={e => setBlunder(gi, bi, 'betterMove', e.target.value)} placeholder={tr("Better move (optional)")} />
+                      <input className="ui-input" aria-label={tr("Why (optional)")} value={b.explanation} onChange={e => setBlunder(gi, bi, 'explanation', e.target.value)} placeholder={tr("Why (optional)")} />
+                      {g.blunders.length > 1
+                        ? <button type="button" className="cas-icon-x" onClick={() => removeBlunder(gi, bi)} aria-label={tr("Remove")}>✕</button>
+                        : <span aria-hidden="true" />}
+                    </div>
+                  ))}
+                  <button type="button" className="cas-link-add" onClick={() => addBlunder(gi)}>{tr("+ Add blunder")}</button>
+                </div>
+              ))}
+              {subscribed || games.length < FREE_MAX_BLUNDER_GAMES ? (
+                <button type="button" className="cas-link-add" onClick={addGame}>{tr("+ Add another game")}</button>
+              ) : (
+                <p className="clib-free-note">{tr("Free plan allows up to")} {FREE_MAX_BLUNDER_GAMES} {tr("games per pack.")} <Link to="/coach/subscription" className="ui-link">{tr("Subscribe")}</Link> {tr("to add more.")}</p>
+              )}
+            </div>
+          )}
+
+          {type === 'fen_solution' && (
+            <div className="cas-box">
+              <label className="ui-field cas-medium"><span className="ui-label">{tr("Move tolerance")}</span>
+                <select className="ui-select" value={tolerance} onChange={e => setTolerance(e.target.value)}>
+                  <option value={40}>{tr("Strict (40cp)")}</option>
+                  <option value={80}>{tr("Normal (80cp)")}</option>
+                  <option value={150}>{tr("Lenient (150cp)")}</option>
+                </select>
+              </label>
+              {positions.map((p, i) => (
+                <div key={i} className="cas-sub-card">
+                  <div className="cas-sub-head">
+                    <span className="cas-sublabel">{tr("Position")} {i + 1}</span>
+                    {positions.length > 1 && <button type="button" className="cas-link-danger" onClick={() => removePos(i)}>{tr("Remove")}</button>}
+                  </div>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor={`clib-fen-${i}`}>{tr("FEN *")}</label>
+                    <div className="cas-fen-row">
+                      <input id={`clib-fen-${i}`} className="ui-input cas-mono cas-grow" value={p.fen} onChange={e => setPos(i, 'fen', e.target.value)} placeholder={tr("r1bqkb1r/pppp1ppp/… w KQkq - 0 1")} />
+                      <button
+                        type="button"
+                        className="cas-editor-btn"
+                        data-open={fenEditorOpen === i ? '' : undefined}
+                        onClick={() => setFenEditorOpen(fenEditorOpen === i ? null : i)}
+                        title={tr("Set up the position on a board instead of typing a FEN")}
+                      >
+                        {fenEditorOpen === i ? '✕ Close editor' : '🎨 Board editor'}
+                      </button>
+                    </div>
+                  </div>
+                  {fenEditorOpen === i && (
+                    <InlineBoardEditor
+                      initialFen={p.fen}
+                      onApply={fen => { setPos(i, 'fen', fen); setFenEditorOpen(null); }}
+                      onCancel={() => setFenEditorOpen(null)}
+                    />
+                  )}
+                  <div className="cas-row">
+                    <label className="ui-field cas-grow"><span className="ui-label">{tr("Good moves required")}</span>
+                      <input className="ui-input" type="number" min="1" max="12" value={p.userMoveCount} onChange={e => setPos(i, 'userMoveCount', e.target.value)} />
+                    </label>
+                    <label className="ui-field cas-grow-2"><span className="ui-label">{tr("Label (optional)")}</span>
+                      <input className="ui-input" value={p.tag} onChange={e => setPos(i, 'tag', e.target.value)} placeholder={tr("e.g. Win the queen")} />
+                    </label>
+                  </div>
+                  <label className="ui-field"><span className="ui-label">{tr("Solution line (optional — your reference)")}</span>
+                    <input className="ui-input cas-mono" value={p.solution} onChange={e => setPos(i, 'solution', e.target.value)} placeholder={tr("e.g. Nxf7+ Rxf7 Qxc3")} />
+                  </label>
+                </div>
+              ))}
+              <button type="button" className="cas-link-add" onClick={addPos}>{tr("+ Add another position")}</button>
+            </div>
+          )}
+
+          <div className="cas-modal-actions">
+            <button type="button" className="ui-btn ui-btn-ghost" onClick={onClose} disabled={saving}>{tr("Cancel")}</button>
+            <button type="button" className="ui-btn ui-btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save pack'}</button>
+          </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

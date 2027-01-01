@@ -1,0 +1,229 @@
+/* css/profile-panel.css — Settings → Profile tab
+ *
+ * Used by components/ProfilePanel.jsx and the two cards it renders below the
+ * details (FideTitleCard, CoachPromptCard). Shared pieces (card, input,
+ * button, badge, alert) come from css/ui.css; this file only lays them out.
+ * ui.css loads AFTER this file, so any rule that changes a ui- class doubles
+ * the class (see the LOAD ORDER note in ui.css).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Cards of the tab, one under the other */
+.pp-stack {
+  @apply flex flex-col gap-4 tablet:gap-5;
+}
+
+/* ── Identity card ─────────────────────────────────────────────────────── */
+
+.ui-card.pp-identity {
+  @apply relative overflow-hidden;
+}
+/* Soft accent glow behind the avatar — the "player card" feel */
+.ui-card.pp-identity::before {
+  content: "";
+  @apply pointer-events-none absolute -top-24 -left-16 size-64 rounded-full bg-accent/15 blur-3xl;
+}
+
+.pp-identity-body {
+  @apply relative grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-3 p-5
+         tablet:grid-cols-[auto_1fr_auto] tablet:gap-x-5 tablet:p-6;
+}
+
+.pp-avatar {
+  @apply size-[72px] shrink-0 overflow-hidden rounded-full border-2 border-accent/60 bg-raised
+         shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.12)];
+}
+
+.pp-identity-text {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.pp-name {
+  @apply m-0 truncate text-heading text-fg;
+  font-family: var(--skin-display, inherit);
+}
+/* Ronin's brush script and Arcade's pixel font are too loud at this size */
+:is([data-theme="ronin"], [data-theme="arcade"]) .pp-name {
+  font-family: inherit;
+}
+.pp-handle {
+  @apply m-0 truncate font-mono text-small text-fg-muted;
+}
+.pp-badges {
+  @apply mt-1 flex flex-wrap gap-1.5;
+}
+
+/* Phones: the button gets its own full-width line under the name */
+.pp-avatar-link {
+  @apply col-span-2 w-full tablet:col-span-1 tablet:w-auto;
+}
+
+/* ── Detail rows ───────────────────────────────────────────────────────── */
+
+.pp-group + .pp-group {
+  @apply mt-6 tablet:mt-8;
+}
+.pp-group-title {
+  @apply m-0 mb-2 text-caption font-bold uppercase tracking-[0.14em] text-accent;
+}
+
+.pp-rows {
+  @apply m-0 list-none overflow-hidden rounded-lg border border-edge p-0;
+}
+
+.pp-row {
+  @apply flex items-start gap-3 border-t border-edge bg-canvas/40 px-4 py-3.5 tablet:px-5;
+}
+.pp-row:first-child {
+  @apply border-t-0;
+}
+
+/* Phones: label above value. Tablet+: label in a fixed column on the left. */
+.pp-row-main {
+  @apply grid min-w-0 flex-1 grid-cols-1 gap-1
+         tablet:grid-cols-[180px_1fr] tablet:gap-x-4 tablet:gap-y-1.5;
+}
+.pp-row-label {
+  @apply flex items-center gap-2 self-start text-small font-medium text-fg-muted tablet:min-h-8;
+}
+.pp-row-icon {
+  @apply inline-flex w-5 justify-center text-base;
+}
+.pp-row-value {
+  @apply min-w-0 tablet:flex tablet:min-h-8 tablet:items-center;
+}
+/* Hint, message and an open editor line up under the value column */
+.pp-row-hint,
+.pp-msg {
+  @apply tablet:col-start-2;
+}
+.ui-alert.pp-msg {
+  @apply mt-1 py-2;
+}
+
+.pp-row-action {
+  @apply shrink-0;
+}
+
+.pp-value {
+  @apply text-body font-semibold text-fg;
+}
+.pp-mono {
+  @apply font-mono;
+}
+.pp-break {
+  @apply break-all;
+}
+.pp-dots {
+  @apply tracking-[0.2em];
+}
+.pp-empty {
+  @apply font-normal text-fg-subtle italic;
+}
+.pp-country {
+  @apply inline-flex items-center gap-2;
+}
+.pp-flag {
+  @apply inline-block rounded-[2px] align-middle shadow-[0_0_0_1px_rgb(0_0_0/0.35)];
+}
+
+.pp-bio {
+  @apply m-0 max-w-[60ch] whitespace-pre-wrap text-body text-pretty text-fg;
+}
+.pp-bio.pp-empty {
+  @apply text-fg-subtle;
+}
+
+/* Inline editor */
+.pp-edit {
+  @apply flex w-full flex-col gap-2.5;
+}
+.pp-edit-actions {
+  @apply flex flex-wrap items-center justify-end gap-2;
+}
+.pp-count {
+  @apply mr-auto tabular-nums;
+}
+.ui-textarea.pp-bio-input {
+  @apply min-h-[104px];
+}
+.pp-pw-grid {
+  @apply grid grid-cols-1 gap-3 desktop:grid-cols-3;
+}
+
+.pp-guest-text {
+  @apply max-w-[44ch] text-balance;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   FIDE TITLE CARD (components/FideTitleCard.jsx)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.ui-card.fide-card {
+  @apply border-warning/30 bg-[linear-gradient(135deg,rgb(var(--warning-rgb)/0.09),transparent_60%)];
+}
+.fide-head {
+  @apply flex items-start gap-3.5;
+}
+.fide-icon {
+  @apply flex size-11 shrink-0 items-center justify-center rounded-lg border border-warning/30 bg-warning/10 text-2xl;
+}
+.fide-head-text {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.fide-title {
+  @apply m-0 text-subheading font-semibold text-warning;
+}
+.fide-form {
+  @apply mt-5 flex flex-col gap-4;
+}
+.fide-grid {
+  @apply grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.4fr_0.8fr];
+}
+/* Native file input dressed to match the text inputs */
+.ui-input.fide-file {
+  @apply h-auto cursor-pointer py-2 text-small text-fg-muted
+         file:mr-3 file:cursor-pointer file:rounded-sm file:border-0 file:bg-raised
+         file:px-3 file:py-1.5 file:font-sans file:text-small file:font-semibold file:text-fg;
+}
+.fide-actions {
+  @apply flex sm:justify-start;
+}
+.fide-actions > .ui-btn {
+  @apply w-full sm:w-auto;
+}
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   COACH PROMPT CARD (components/CoachPromptCard.jsx)
+   ════════════════════════════════════════════════════════════════════════ */
+
+.ui-card.coachp-card {
+  @apply relative overflow-hidden border-accent/30
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)/0.10),rgb(var(--accent-2-rgb)/0.05)_70%)];
+}
+.coachp-body {
+  @apply flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center tablet:p-6;
+}
+.coachp-icon {
+  @apply flex size-12 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-[26px];
+}
+.coachp-text {
+  @apply flex min-w-0 flex-1 flex-col gap-1 pr-8 sm:pr-0;
+}
+.coachp-title {
+  @apply m-0 text-subheading font-semibold text-fg;
+}
+.coachp-body > .ui-btn {
+  @apply w-full shrink-0 sm:w-auto;
+}
+.ui-btn.coachp-dismiss {
+  @apply absolute top-2 right-2 size-9 rounded-full p-0 text-lg leading-none text-fg-subtle tablet:size-8;
+}
+.coachp-title-gradient {
+  @apply text-gradient-accent;
+}
+.coachp-free {
+  @apply font-semibold text-warning;
+}

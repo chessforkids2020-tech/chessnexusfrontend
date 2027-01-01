@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../api';
 import socket from '../../socket';
 import { useAuth } from '../../contexts/AuthContext';
@@ -37,6 +38,31 @@ export default function CoachChatFab() {
   const openRef = useRef(false);
 
   useEffect(() => { openRef.current = open; }, [open]);
+
+  // Same as the mobile ☰ (UserLayout): slide away while scrolling DOWN so it
+  // never sits on the content being read, come back on scroll up / near the top.
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame) return;                       // one check per frame
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const y = window.scrollY;
+        const delta = y - last;
+        if (Math.abs(delta) < 6) return;       // ignore jitter / rubber-band
+        if (y < 60) setHidden(false);          // near the top: always visible
+        else setHidden(delta > 0);             // down = hide, up = show
+        last = y;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, []);
 
   // Someone on the page asked us to open (see openCoachChat above).
   useEffect(() => {
@@ -90,8 +116,14 @@ export default function CoachChatFab() {
 
   return (
     <>
+      {/* Room at the end of the page, so the button never covers the last row. */}
+      <div className="ccfab-spacer" aria-hidden="true" />
+      {/* Portal to <body>: inside the page's stacking context the site footer
+          painted over the button on phones, whatever its z-index. */}
+      {createPortal(<>
       <button
-        className="ccfab"
+        className={`ui-theme ccfab${hidden ? " is-hidden" : ""}`}
+        tabIndex={hidden ? -1 : undefined}
         onClick={() => { setOpenThreadId(null); setOpen(true); }}
         aria-label={tr("Messages")}
         title={tr("Message students")}
@@ -102,7 +134,7 @@ export default function CoachChatFab() {
       </button>
 
       {open && (
-        <div className="ccfab-overlay" onClick={e => { if (e.target === e.currentTarget) closePopup(); }}>
+        <div className="ui-theme ccfab-overlay" onClick={e => { if (e.target === e.currentTarget) closePopup(); }}>
           <div className="ccfab-popup">
             <button className="ccfab-close" onClick={closePopup} aria-label={tr("Close")}>✕</button>
             <div className="ccfab-popup-body">
@@ -111,6 +143,7 @@ export default function CoachChatFab() {
           </div>
         </div>
       )}
+      </>, document.body)}
     </>
   );
 }

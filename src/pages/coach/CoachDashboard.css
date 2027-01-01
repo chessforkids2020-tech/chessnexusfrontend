@@ -1095,10 +1095,3 @@
   .coach-dash.coach-dash--compact .coach-dash-header .btn-ghost,
   .coach-dash.coach-dash--compact .coach-dash-header .btn-primary { padding: 6px 12px; font-size: 12.5px; }
 }
-
-/* "On break" badge in Your students (paused by this coach). */
-.coach-dash .cst-tag.cst-tag--break {
-  color: #fcd34d;
-  background: rgba(245, 158, 11, 0.12);
-  border-color: rgba(245, 158, 11, 0.35);
-}

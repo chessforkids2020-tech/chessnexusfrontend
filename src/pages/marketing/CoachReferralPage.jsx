@@ -109,7 +109,7 @@ export default function CoachReferralPage() {
           {tr("coach in $. Credit covers up to")} <strong>{MAX_DISCOUNT_PCT}%</strong> {tr("of your")}
           own subscription, so the coaches you bring in help pay for your own coaching.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/coach/onboarding" className="mkt-btn mkt-btn-primary">{tr("Start coaching free")}</Link>
         </div>
       </section>

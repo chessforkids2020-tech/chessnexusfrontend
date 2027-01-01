@@ -9,9 +9,7 @@ import ProtectionFeeCard from '../../components/ProtectionFeeCard';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import { t as tr } from '../../i18n/LanguageContext';
-import './CourseBuilder.css';   // shared cb-card / cb-input / cb-icon-btn
-import './CoachDashboard.css';  // coach-dash page + compact header + tabs
-import './MyMeetingsPage.css';
+import '../../css/coach-classroom.css';
 
 // Meeting lengths a coach may pick. 0 = UNLIMITED (runs until the coach ends
 // it) and is offered only on plans with unlimited classes a day — matching the
@@ -21,7 +19,7 @@ const DURATIONS = [10, 20, 30, 40, 60, 120];
 
 // ── Crisp line icons (replace the emoji — the main "modern SaaS" upgrade) ──────
 const Ic = ({ d, size = 18, sw = 1.7 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" style={{ display: 'block', flex: 'none' }}>
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="ccl-ic" aria-hidden="true">
     <path d={d} stroke="currentColor" strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
@@ -145,29 +143,38 @@ export default function MyMeetingsPage() {
   // once we've confirmed the state (never during load), and never to admins.
   if (!privileged && hostState === 'pending') {
     return (
-      <div className="coach-dash coach-dash--compact mm-page">
-        <div className="mm-pending" data-tour="live-pending">
-          <div className="mm-pending-icon"><IconVideo size={30} /></div>
-          <h1>{tr("Verification in progress")}</h1>
-          <p>
-            {tr("Please")} <b>{tr("wait for the Nexus team to verify you")}</b>.
-            Once verified, you can start your live classroom.
-          </p>
-          <p className="mm-pending-small">{tr("Thanks for your patience! 🙏")}</p>
-          <div className="mm-pending-hint">
-            {tr("💡 Meanwhile, you can set up your courses, assignments, batches and schedule — everything’s ready for your first class.")}
+      <section className="ui-theme ui-page ccl">
+        <div className="ui-container ui-container-medium ccl-wrap">
+          <div className="ccl-pending" data-tour="live-pending">
+            <div className="ccl-pending-icon"><IconVideo size={30} /></div>
+            <h1 className="ccl-pending-title">{tr("Verification in progress")}</h1>
+            <p className="ccl-pending-text">
+              {tr("Please")} <b className="ccl-strong">{tr("wait for the Nexus team to verify you")}</b>.
+              Once verified, you can start your live classroom.
+            </p>
+            <p className="ccl-pending-small">{tr("Thanks for your patience! 🙏")}</p>
+            <div className="ccl-pending-hint">
+              {tr("💡 Meanwhile, you can set up your courses, assignments, batches and schedule — everything’s ready for your first class.")}
+            </div>
           </div>
         </div>
-      </div>
+      </section>
     );
   }
 
   // Confirmed not a coach at all → generic message.
   if (!privileged && hostState === 'no') {
     return (
-      <div className="coach-dash coach-dash--compact mm-page">
-        <div className="coach-empty">{tr("This area is only available to coaches.")}</div>
-      </div>
+      <section className="ui-theme ui-page ccl">
+        <div className="ui-container ui-container-medium ccl-wrap">
+          <div className="ccl-card">
+            <div className="ui-empty ccl-empty">
+              <div className="ui-empty-icon" aria-hidden="true">🎥</div>
+              <div className="ui-empty-title">{tr("This area is only available to coaches.")}</div>
+            </div>
+          </div>
+        </div>
+      </section>
     );
   }
 
@@ -176,139 +183,141 @@ export default function MyMeetingsPage() {
   // Header line: "Unlimited classrooms · Unlimited duration · Unlimited students
   // per meeting" — or the plan's real caps when it has them.
   const planLine = limits ? [
-    unlimited ? tr('Unlimited classrooms') : tr('{n} classes a day', { n: limits.limitToday }),
+    unlimited ? tr('Unlimited classrooms') : limits.limitToday === 1 ? tr('1 class a day') : tr('{n} classes a day', { n: limits.limitToday }),
     canPickUnlimited ? tr('Unlimited duration') : tr('Up to {n} min per class', { n: limits.durationMin }),
     limits.maxStudents === -1 ? tr('Unlimited students per meeting') : tr('Up to {n} students per meeting', { n: limits.maxStudents }),
   ].join(' · ') : '';
 
   return (
-    // Same building blocks as the other coach pages: coach-dash page + compact
-    // header card, the Library's tabs and the Batches page's cards / inputs /
-    // buttons.
-    <div className="coach-dash coach-dash--compact mm-page">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("🎥 Live Classroom")}</h1>
+    <section className="ui-theme ui-page ccl">
+      <div className="ui-container ui-container-medium ccl-wrap">
+        <header className="ccl-top">
+          <h1 className="ccl-h1">
+            <span className="ccl-h1-icon" aria-hidden="true">🎥</span>
+            {tr("🎥 Live Classroom").replace(/^🎥\s*/u, '')}
+          </h1>
           {/* The plan in one line, instead of a separate number bar. */}
-          <p className="coach-dash-sub">
+          <p className="ccl-sub">
             {limits ? planLine : tr("Your live classrooms.")}
           </p>
-        </div>
-      </div>
+        </header>
 
-      {/* One-time protection fee — required before starting any live class. */}
-      <ProtectionFeeCard key={protKey} style={{ marginBottom: 16 }} />
+        {/* One-time protection fee — required before starting any live class. */}
+        <ProtectionFeeCard key={protKey} className="pfc-flush" />
 
-      {/* ── TABS ── Classroom meeting vs Trial classroom. Deliberately NOT a
-          second sidebar item: a trial is the same live room with the roster
-          check removed, and splitting them in the nav implied two products. */}
-      <div className="coach-act-tabs" role="tablist">
-        <button role="tab" aria-selected={tab === 'meeting'}
-          className={`coach-act-tab ${tab === 'meeting' ? 'active' : ''}`}
-          onClick={() => setTab('meeting')}>
-          {tr("Classroom meeting")}
-        </button>
-        <button role="tab" aria-selected={tab === 'trial'}
-          className={`coach-act-tab ${tab === 'trial' ? 'active' : ''}`}
-          onClick={() => setTab('trial')}>
-          {tr("Trial classroom")}
-        </button>
-      </div>
-
-      {tab === 'meeting' && (<>
-        {/* Shown only when it stops being a statistic and becomes a blocker. */}
-        {limits && !unlimited && atDailyLimit && (
-          <div className="mm-limit">
-            <span className="mm-limit-text">
-              <IconLock size={16} /> {tr("You’ve used today’s live class (")}{limits.usedToday}/{limits.limitToday}{tr("). Resets at midnight IST.")}
-            </span>
-            <a href="/coach/subscription">{tr("Get more →")}</a>
-          </div>
-        )}
-
-        {/* ── Create ── */}
-        <div className="cb-card" data-tour="live-create">
-          <h3>{tr("➕ New meeting")}</h3>
-          <div className="mm-create-row">
-            <label className="mm-field mm-field--title">
-              <span>{tr("Title")}</span>
-              <input className="cb-input" value={title} maxLength={100} placeholder={tr("e.g. Beginner Batch — Tuesday")}
-                onChange={e => setTitle(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter' && !creating) create(); }} />
-            </label>
-            <label className="mm-field mm-field--dur">
-              <span>{tr("Duration")}</span>
-              <select className="cb-select" value={duration} onChange={e => setDuration(Number(e.target.value))}>
-                {allowedDurations.map(d => <option key={d} value={d}>{d} min</option>)}
-                {canPickUnlimited && <option value={UNLIMITED}>{tr("Unlimited")}</option>}
-              </select>
-            </label>
-            <button className="btn-primary mm-btn" disabled={creating} onClick={create}>
-              {creating ? tr('Creating…') : tr('Create meeting')}
-            </button>
-          </div>
-          {limits && !canPickUnlimited && (
-            <p className="cb-muted mm-upsell">
-              💡 {tr("Longer classes (up to 120 minutes, or no time limit) and unlimited students in the room come with the")}{' '}
-              <a href="/coach/subscription">{tr("Pro and Coach")}</a> {tr("plans.")}
-            </p>
-          )}
-          {msg && <div className="cb-error mm-msg">{msg}</div>}
+        {/* ── TABS ── Classroom meeting vs Trial classroom. Deliberately NOT a
+            second sidebar item: a trial is the same live room with the roster
+            check removed, and splitting them in the nav implied two products. */}
+        <div className="ui-tablist ccl-tabs" role="tablist" aria-label={tr("Live Classroom")}>
+          <button type="button" role="tab" aria-selected={tab === 'meeting'} className="ui-tabitem"
+            onClick={() => setTab('meeting')}>
+            {tr("Classroom meeting")}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'trial'} className="ui-tabitem"
+            onClick={() => setTab('trial')}>
+            {tr("Trial classroom")}
+          </button>
         </div>
 
-        {/* ── List ── */}
-        <div className="cb-card">
-          <h3 className="mm-list-head">
-            {tr("Your meetings")}
-            {meetings.length > 0 && <span className="mm-count">{meetings.length}</span>}
-          </h3>
-
-          {loading ? (
-            <div className="mm-skeletons">{[0, 1].map(i => <div key={i} className="mm-skeleton" />)}</div>
-          ) : meetings.length === 0 ? (
-            <p className="cb-muted">{tr("Create one above — you’ll get a link to share with your batch.")}</p>
-          ) : (
-            <div className="mm-list">
-              {meetings.map(m => (
-                <div key={m.id} className="mm-meeting">
-                  <div className="mm-meeting-top">
-                    <div className="mm-meeting-lead">
-                      <div className="mm-meeting-avatar"><IconVideo size={18} /></div>
-                      <div className="mm-meeting-info">
-                        <div className="mm-meeting-name">{m.title || 'Untitled meeting'}</div>
-                        <div className="mm-meeting-meta">
-                          <span className="mm-pill"><IconClock size={13} />{m.durationMinutes > 0 ? tr("{durationMinutes} min", { durationMinutes: m.durationMinutes }) : 'Unlimited'}</span>
-                          {limits && (
-                            <span className="mm-pill"><IconUsers size={13} />
-                              {limits.maxStudents === -1 ? 'Unlimited students' : tr("up to {maxStudents} students (+ coach)", { maxStudents: limits.maxStudents })}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="mm-meeting-actions">
-                      <button className="btn-primary mm-btn" onClick={() => start(m.id)}><IconPlay size={14} />{tr("Start class")}</button>
-                      <button className="btn-ghost mm-btn" onClick={() => copy(buildJoinLink(m.joinCode), m.id)}>
-                        {copied === m.id ? <><IconCheck size={14} />{tr("Copied")}</> : <><IconCopy size={14} />{tr("Copy link")}</>}
-                      </button>
-                      <button className="cb-icon-btn mm-del" title={tr("Deactivate meeting")} onClick={() => remove(m.id)}><IconTrash size={15} /></button>
-                    </div>
-                  </div>
-                  <div className="mm-link-row">
-                    <span className="mm-link-label"><IconLink size={13} />{tr("Share link")}</span>
-                    <code className="mm-link">{buildJoinLink(m.joinCode)}</code>
-                  </div>
-                </div>
-              ))}
+        {tab === 'meeting' && (<>
+          {/* Shown only when it stops being a statistic and becomes a blocker. */}
+          {limits && !unlimited && atDailyLimit && (
+            <div className="ccl-limit">
+              <span className="ccl-limit-text">
+                <IconLock size={16} /> {tr("You’ve used today’s live class (")}{limits.usedToday}/{limits.limitToday}{tr("). Resets at midnight IST.")}
+              </span>
+              <a className="ui-link ccl-limit-link" href="/coach/subscription">{tr("Get more →")}</a>
             </div>
           )}
-        </div>
-      </>)}
 
-      {/* ── TRIAL CLASSROOM ── the same panel, rendered inside this page so a
-          trial is plainly a kind of classroom rather than a separate product.
-          It carries its own "?" explainer. */}
-      {tab === 'trial' && <TrialClassesPanel embedded />}
-    </div>
+          {/* ── Create ── */}
+          <div className="ccl-card" data-tour="live-create">
+            <h3 className="ccl-h2"><span className="ccl-h-icon"><IconPlus size={16} /></span>{tr("➕ New meeting").replace(/^➕\s*/u, '')}</h3>
+            <div className="ccl-create-row">
+              <div className="ui-field ccl-grow">
+                <label className="ui-label" htmlFor="ccl-title">{tr("Title")}</label>
+                <input id="ccl-title" className="ui-input" value={title} maxLength={100} placeholder={tr("e.g. Beginner Batch — Tuesday")}
+                  onChange={e => setTitle(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter' && !creating) create(); }} />
+              </div>
+              <div className="ui-field ccl-dur">
+                <label className="ui-label" htmlFor="ccl-dur">{tr("Duration")}</label>
+                <select id="ccl-dur" className="ui-select" value={duration} onChange={e => setDuration(Number(e.target.value))}>
+                  {allowedDurations.map(d => <option key={d} value={d}>{d} min</option>)}
+                  {canPickUnlimited && <option value={UNLIMITED}>{tr("Unlimited")}</option>}
+                </select>
+              </div>
+              <button type="button" className="ccl-btn-main" disabled={creating} onClick={create}>
+                <IconPlus size={16} />{creating ? tr('Creating…') : tr('Create meeting')}
+              </button>
+            </div>
+            {limits && !canPickUnlimited && (
+              <p className="ccl-hint">
+                💡 {tr("Longer classes (up to 120 minutes, or no time limit) and unlimited students in the room come with the")}{' '}
+                <a className="ui-link" href="/coach/subscription">{tr("Pro and Coach")}</a> {tr("plans.")}
+              </p>
+            )}
+            {msg && <div className="ui-alert ui-alert-error">{msg}</div>}
+          </div>
+
+          {/* ── List ── */}
+          <div className="ccl-card">
+            <h3 className="ccl-h2">
+              <span className="ccl-h-icon"><IconVideo size={16} /></span>
+              {tr("Your meetings")}
+              {meetings.length > 0 && <span className="ccl-count">{meetings.length}</span>}
+            </h3>
+
+            {loading ? (
+              <div className="ccl-skeletons">{[0, 1].map(i => <div key={i} className="ccl-skeleton" />)}</div>
+            ) : meetings.length === 0 ? (
+              <div className="ui-empty ccl-empty">
+                <div className="ui-empty-icon" aria-hidden="true">🎥</div>
+                <div className="ui-empty-title">{tr("Create one above — you’ll get a link to share with your batch.")}</div>
+              </div>
+            ) : (
+              <div className="ccl-list">
+                {meetings.map(m => (
+                  <div key={m.id} className="ccl-meeting">
+                    <div className="ccl-meeting-top">
+                      <div className="ccl-meeting-lead">
+                        <div className="ccl-meeting-avatar"><IconVideo size={18} /></div>
+                        <div className="ccl-meeting-info">
+                          <div className="ccl-meeting-name">{m.title || 'Untitled meeting'}</div>
+                          <div className="ccl-meeting-meta">
+                            <span className="ccl-pill"><IconClock size={13} />{m.durationMinutes > 0 ? tr("{durationMinutes} min", { durationMinutes: m.durationMinutes }) : 'Unlimited'}</span>
+                            {limits && (
+                              <span className="ccl-pill"><IconUsers size={13} />
+                                {limits.maxStudents === -1 ? 'Unlimited students' : tr("up to {maxStudents} students (+ coach)", { maxStudents: limits.maxStudents })}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="ccl-meeting-actions">
+                        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => start(m.id)}><IconPlay size={14} />{tr("Start class")}</button>
+                        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm ccl-copy" data-copied={copied === m.id ? '1' : undefined} onClick={() => copy(buildJoinLink(m.joinCode), m.id)}>
+                          {copied === m.id ? <><IconCheck size={14} />{tr("Copied")}</> : <><IconCopy size={14} />{tr("Copy link")}</>}
+                        </button>
+                        <button type="button" className="ccl-del" title={tr("Deactivate meeting")} aria-label={tr("Deactivate meeting")} onClick={() => remove(m.id)}><IconTrash size={15} /></button>
+                      </div>
+                    </div>
+                    <div className="ccl-link-row">
+                      <span className="ccl-link-label"><IconLink size={13} />{tr("Share link")}</span>
+                      <code className="ccl-link">{buildJoinLink(m.joinCode)}</code>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </>)}
+
+        {/* ── TRIAL CLASSROOM ── the same panel, rendered inside this page so a
+            trial is plainly a kind of classroom rather than a separate product.
+            It carries its own "?" explainer. */}
+        {tab === 'trial' && <TrialClassesPanel embedded />}
+      </div>
+    </section>
   );
 }

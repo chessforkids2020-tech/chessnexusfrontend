@@ -1,0 +1,168 @@
+@reference "../styles/tailwind.css";
+
+/* Members page — only what the shared .ui-* components don't cover.
+   (Replaces an inline <style> block whose unscoped .mkt-* rules leaked onto
+   other marketing pages while this one was mounted.) */
+
+/* Long label: on phones it can wrap (Quest sets badges in wide capitals),
+   so it gets soft corners and balanced lines instead of a stretched pill. */
+.ui-badge.mem-free {
+  @apply m-0 mt-1 rounded-lg px-3.5 py-1 text-center text-small text-balance sm:rounded-full;
+}
+
+/* Jump links under the header */
+.mem-jumps {
+  @apply mb-6 flex flex-wrap justify-center gap-2 tablet:mb-8;
+}
+.mem-jump {
+  @apply inline-flex min-h-9 items-center rounded-full border border-edge bg-panel px-4 text-small font-semibold
+         text-fg-muted no-underline transition-colors duration-150
+         hover:border-accent/50 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+/* Jumped-to section must clear the fixed phone menu button. */
+.mem-section {
+  @apply scroll-mt-20;
+}
+.mem-stack {
+  @apply gap-5 tablet:gap-6;
+}
+
+.ui-section-title.mem-section-title {
+  @apply mb-3 flex items-center gap-3;
+}
+.mem-section-icon {
+  @apply flex size-10 shrink-0 items-center justify-center rounded-lg border border-accent/25 bg-accent/10 text-xl;
+}
+.mem-lead {
+  @apply m-0 mb-4 max-w-[68ch] text-fg-muted;
+}
+.mem-lead strong,
+.mem-example {
+  @apply font-semibold text-fg;
+}
+
+
+/* ── Perk list: two columns from tablet ───────────────────────────────── */
+
+.mem-perks {
+  @apply m-0 mt-5 grid list-none grid-cols-1 gap-2 p-0 tablet:grid-cols-2 tablet:gap-3;
+}
+.mem-perk {
+  @apply flex items-start gap-3.5 rounded-lg border border-edge bg-canvas/40 p-3.5 transition-colors duration-150
+         hover:border-edge-strong;
+}
+.mem-perk-icon {
+  @apply flex size-10 shrink-0 items-center justify-center rounded-md bg-raised text-xl;
+}
+.mem-perk-text {
+  @apply flex min-w-0 flex-col gap-1;
+}
+.mem-perk-title {
+  @apply m-0 text-small font-semibold text-fg;
+}
+.mem-perk-text .ui-text-small {
+  @apply leading-relaxed;
+}
+
+
+/* ── Coaches headline ─────────────────────────────────────────────────── */
+
+.mem-coach-hero {
+  @apply m-0 mb-3 text-[clamp(24px,4vw,34px)] leading-tight font-extrabold text-gradient-accent;
+}
+.mem-coach-nowrap {
+  @apply whitespace-nowrap;
+}
+.mem-coach-zero {
+  @apply ml-2 inline-block -rotate-3 rounded-[10px] bg-warning px-2.5 text-[0.9em] text-canvas shadow-[0_8px_22px_rgb(var(--warning-rgb)/0.3)];
+  -webkit-text-fill-color: currentColor;
+}
+
+
+/* ── Nexus title cards ────────────────────────────────────────────────
+   Each title keeps its own colour so the three are told apart at a glance.
+   NC is gold on purpose: it is the one that cannot be bought, so it should
+   not look like another price tier. These colours are meaning, not theme. */
+
+.nx-titles {
+  @apply m-0 my-5 grid list-none grid-cols-1 gap-3 p-0 tablet:grid-cols-3;
+}
+.nx-card {
+  @apply flex flex-col rounded-lg border bg-canvas/40 p-4;
+}
+.nx-ns { border-color: rgb(6 182 212 / 0.4); }
+.nx-nx { border-color: rgb(139 92 246 / 0.45); }
+.nx-nc {
+  border-color: rgb(245 158 11 / 0.55);
+  background: linear-gradient(180deg, rgb(245 158 11 / 0.1), transparent);
+}
+.nx-card-top {
+  @apply mb-3 flex items-start gap-3;
+}
+.nx-code {
+  @apply inline-flex h-10 min-w-12 shrink-0 items-center justify-center rounded-md bg-black/35 px-2.5 text-[17px] font-black tracking-[0.04em];
+}
+.nx-ns .nx-code { color: #67e8f9; }
+.nx-nx .nx-code { color: #c4b5fd; }
+.nx-nc .nx-code { color: #fcd34d; }
+.nx-name {
+  @apply m-0 text-body font-extrabold text-fg;
+}
+/* The role label states what the title RECOGNISES — a small descriptor,
+   not sales copy. */
+.nx-role {
+  @apply m-0 mt-0.5 text-[11px] font-extrabold uppercase tracking-[0.08em] text-fg-muted;
+}
+.nx-desc {
+  @apply m-0 mb-4 flex-1 text-small leading-relaxed text-fg-muted;
+}
+/* How the title is obtained (where a price used to sit). */
+.nx-how {
+  @apply m-0 flex items-start gap-1.5 border-t border-edge pt-3 text-caption font-semibold leading-snug text-fg-muted;
+}
+.nx-nc .nx-how { color: #fcd34d; }
+
+.mem-sub {
+  @apply m-0 mt-7 mb-1 text-subheading font-bold text-fg;
+}
+.mem-sub-lead {
+  @apply m-0 text-fg-muted;
+}
+
+.mem-notes {
+  @apply my-5 flex flex-col gap-3 rounded-lg border border-edge bg-canvas/40 p-4 tablet:p-5;
+}
+.mem-notes p {
+  @apply m-0 text-small leading-relaxed text-fg-muted;
+}
+.mem-notes b {
+  @apply font-semibold text-fg;
+}
+
+/* Buttons: full width stacked on phones, a row from sm. */
+.mem-cta-row {
+  @apply flex flex-col gap-2.5 sm:flex-row sm:flex-wrap;
+}
+.mem-cta-row > .ui-btn {
+  @apply w-full sm:w-auto;
+}
+
+
+/* ── Closing callout ──────────────────────────────────────────────────── */
+
+.ui-card.mem-callout {
+  @apply border-accent/35 bg-accent/5;
+}
+.mem-callout-body {
+  @apply flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-5;
+}
+.mem-callout-icon {
+  @apply flex size-14 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-3xl;
+}
+.mem-callout-text {
+  @apply flex min-w-0 flex-col gap-3;
+}
+.mem-callout-text .ui-text {
+  @apply m-0 text-fg-muted;
+}

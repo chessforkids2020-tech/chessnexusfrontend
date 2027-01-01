@@ -1,0 +1,118 @@
+/* css/join-coach.css — a student opens their coach's invite link
+ * (/join-coach/:code, pages/JoinCoachPage.jsx).
+ *
+ * One centred card on the shared theme components (css/ui.css: .ui-page,
+ * .ui-card, .ui-textarea, .ui-btn, .ui-alert …), so every theme skins it.
+ * Prefix `jc-`. Replaces pages/JoinCoachPage.css, no longer imported.
+ *
+ * The page has no app sidebar, so the card is centred in the window.
+ */
+
+@reference "../styles/tailwind.css";
+
+.ui-page.jc-page {
+  @apply grid min-h-dvh place-items-center bg-canvas py-8 tablet:py-12 max-desktop:portrait:pt-8;
+}
+.jc-card-in {
+  @apply flex flex-col gap-5 p-6 tablet:p-8;
+}
+.jc-loading {
+  @apply flex justify-center py-16 text-accent;
+}
+.jc-loading > .ui-spinner {
+  @apply size-8 border-[3px];
+}
+
+
+/* ── Coach ─────────────────────────────────────────────────────────────── */
+.jc-coach {
+  @apply flex flex-col items-center gap-2 text-center;
+}
+.jc-photo-wrap {
+  @apply relative mb-2 size-24 tablet:size-28;
+}
+.jc-photo {
+  @apply grid size-full place-items-center overflow-hidden rounded-2xl border-2 border-[rgb(var(--accent-rgb)/0.55)]
+         bg-panel bg-[linear-gradient(rgb(var(--accent-rgb)/0.16),rgb(var(--accent-rgb)/0.16))]
+         text-3xl font-extrabold text-accent shadow-[0_0_0_6px_rgb(var(--accent-rgb)/0.08),0_12px_30px_rgb(0_0_0/0.35)];
+}
+.jc-photo img {
+  @apply size-full object-cover;
+}
+.jc-tick {
+  @apply absolute -bottom-1.5 -right-1.5 grid size-8 place-items-center rounded-full border-[3px] border-panel
+         bg-success text-sm font-extrabold text-black;
+}
+.ui-page-title.jc-name {
+  @apply text-heading tablet:text-title;
+}
+.jc-academy {
+  @apply m-0 text-small font-semibold text-fg-muted;
+}
+
+
+/* ── Steps: send → coach reviews → you join ────────────────────────────── */
+.jc-steps {
+  @apply m-0 grid list-none grid-cols-3 gap-2 p-0;
+}
+.jc-step {
+  @apply relative flex flex-col items-center gap-1.5 text-center;
+}
+/* connector line to the next step */
+.jc-step:not(:last-child)::after {
+  @apply absolute left-[calc(50%+18px)] right-[calc(-50%+18px)] top-[15px] h-0.5 rounded-full bg-edge content-[''];
+}
+.jc-step.is-done:not(:last-child)::after {
+  @apply bg-success;
+}
+.jc-step-n {
+  @apply grid size-8 place-items-center rounded-full border-2 border-edge bg-raised text-caption font-extrabold text-fg-subtle;
+}
+.jc-step.is-now .jc-step-n {
+  @apply border-accent bg-accent/15 text-accent shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.12)];
+}
+.jc-step.is-done .jc-step-n {
+  @apply border-success bg-success text-black;
+}
+.jc-step-l {
+  @apply text-caption font-semibold leading-tight text-fg-subtle;
+}
+.jc-step.is-now .jc-step-l {
+  @apply text-fg;
+}
+
+
+/* ── States & form ─────────────────────────────────────────────────────── */
+.jc-state {
+  @apply flex flex-col items-center gap-3 text-center;
+}
+.jc-icon {
+  @apply text-5xl leading-none;
+}
+.jc-title {
+  @apply m-0;
+}
+.jc-sub {
+  @apply m-0 text-fg-muted;
+}
+.jc-alert {
+  @apply w-full text-left;
+}
+.jc-form {
+  @apply flex flex-col gap-4;
+}
+.ui-textarea.jc-note {
+  @apply min-h-[120px] resize-y;
+}
+.jc-note-foot {
+  @apply flex items-start justify-between gap-3;
+}
+.jc-count {
+  @apply shrink-0 text-caption tabular-nums text-fg-subtle;
+}
+.jc-count.is-near {
+  @apply text-warning;
+}
+.ui-btn.jc-later {
+  @apply self-center;
+}

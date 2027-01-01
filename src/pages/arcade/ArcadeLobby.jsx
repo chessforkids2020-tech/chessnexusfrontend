@@ -1,22 +1,21 @@
 // FILE: src/pages/arcade/ArcadeLobby.jsx
 // Route: /arcade/lobby?game=ttt|bingo
-// Obsidian glass design with clickable buttons only
+// Choose how to play (Quick Match / Play with Friend / Join), join by code,
+// and the waiting room for a joined room. Theme system styles
+// (css/arcade-choose.css, shared with ArcadeChoose): no inline styles.
 
 import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { io } from "socket.io-client";
-import {
-  T, PageWrap, GlassCard, GradHeading, Btn, ErrorBanner, SectionLabel,
-  SOCKET_URL,
-  SIDEBAR_OFFSET,
-} from "./arcadeTheme";
+import { SOCKET_URL } from "./arcadeTheme";
 import Sidebar from "../../components/Sidebar";
 import { useAuth } from "../../contexts/AuthContext";
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/arcade-choose.css';
 
 const GAME_META = {
-  ttt:   { icon: "⚔️", label: tr("Tic-Tac-Toe"),  route: "/arcade/ttt", color: "#f43f5e" },
-  bingo: { icon: "🎯", label: tr("Chess Bingo"),   route: "/arcade/bingo", color: "var(--color-accent)" },
+  ttt:   { icon: "⚔️", label: tr("Tic-Tac-Toe"),  route: "/arcade/ttt" },
+  bingo: { icon: "🎯", label: tr("Chess Bingo"),   route: "/arcade/bingo" },
 };
 
 export default function ArcadeLobby() {
@@ -46,7 +45,6 @@ export default function ArcadeLobby() {
   const [readyCount, setReadyCount] = useState(0);
   const [iAmReady, setIAmReady]   = useState(false);
   const [copied, setCopied] = useState(false);
-  const [hoveredOption, setHoveredOption] = useState(null);
 
   useEffect(() => {
     // Connecting to arcade socket (URL hidden for security)
@@ -186,870 +184,168 @@ export default function ArcadeLobby() {
 
   const handleCopyCode = (e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(roomInfo.roomCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    // Only say "Copied!" when it really was (the browser can refuse access).
+    Promise.resolve(navigator.clipboard?.writeText(roomInfo.roomCode))
+      .then(() => { if (!navigator.clipboard) throw new Error('no clipboard'); setCopied(true); setTimeout(() => setCopied(false), 2000); })
+      .catch(() => {});
   };
 
+  const OPTIONS = [
+    { id: 'quick',  icon: '🎲', title: tr("Quick Match"),        desc: tr("Get paired with a random opponent instantly. Pick your board size first."), cta: tr("Play"),   primary: true,  onClick: (e) => goToSizePicker("matchmaking", e) },
+    { id: 'create', icon: '🏠', title: tr("Play with Friend"),   desc: tr("Create a private room, pick your board size, then share the code."),        cta: tr("Create"), primary: false, onClick: (e) => goToSizePicker("create", e) },
+    { id: 'join',   icon: '🔗', title: tr("Join Friend's Room"), desc: tr("Have a room code? Enter it here to join your friend's game."),               cta: tr("Join"),   primary: false, onClick: () => setScreen("join") },
+  ];
+
   return (
-    <div className="arc-shell" style={{
-      background: "radial-gradient(circle at 50% 50%, #1a1f2e 0%, #0f1219 100%)",
-      position: "relative",
-      overflow: "hidden"
-    }}>
-      {/* Obsidian glass overlay */}
-      <div style={{
-        position: "absolute",
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: "radial-gradient(circle at 30% 40%, var(--color-white-a04) 0%, transparent 60%)",
-        pointerEvents: "none"
-      }} />
-
+    <div className="ac-shell">
       <Sidebar />
-      <div className="arc-content" style={{
-        position: "relative",
-        zIndex: 1
-      }}>
-        <PageWrap maxWidth={720} style={{ padding: "40px 30px" }}>
+      <main className="ui-page ac-page">
+        <div className="ac-wrap">
 
-          {/* Header with game icon */}
-          <div style={{
-            background: "rgba(20, 25, 35, 0.6)",
-            backdropFilter: "blur(20px)",
-            border: "1px solid var(--color-white-a04)",
-            borderRadius: 'var(--radius-2xl)',
-            padding: "32px 28px",
-            marginBottom: 28,
-            textAlign: "center",
-            position: "relative",
-            overflow: "hidden"
-          }}>
-            {/* Shine effect */}
-            <div style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: "1px",
-              background: "linear-gradient(90deg, transparent, var(--color-white-a20), transparent)"
-            }} />
-
-            <h1 style={{
-              fontSize: "clamp(24px, 5vw, 32px)",
-              fontWeight: 800,
-              margin: "0 0 8px",
-              background: `linear-gradient(135deg, var(--color-text) 0%, ${meta.color} 100%)`,
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              letterSpacing: "-0.02em"
-            }}>
+          {/* Header */}
+          <header className="ui-card ac-head">
+            <h1 className="ac-title">
+              <span className="ac-title-icon" aria-hidden="true">{meta.icon}</span>
               {meta.label}
             </h1>
+            <p className="ac-sub">{tr("Choose how you want to play")}</p>
+          </header>
 
-            <p style={{
-              color: "var(--color-text-muted)",
-              fontSize: 15,
-              margin: 0,
-              maxWidth: 400,
-              marginLeft: "auto",
-              marginRight: "auto"
-            }}>
-              {tr("Choose how you want to play")}
-            </p>
-          </div>
-
-          <ErrorBanner message={error} onClose={() => setError("")} />
-
-          {/* ══ HOME: pick mode ══ */}
-          {screen === "home" && (
-            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-
-              {/* Quick Match */}
-              <div
-                onMouseEnter={() => setHoveredOption("quick")}
-                onMouseLeave={() => setHoveredOption(null)}
-                style={{
-                  position: "relative",
-                  transition: "transform 0.2s ease",
-                  transform: hoveredOption === "quick" ? "translateY(-2px)" : "none"
-                }}
-              >
-                <div className="arc-lobby-option" style={{
-                  background: "rgba(20, 25, 35, 0.6)",
-                  backdropFilter: "blur(20px)",
-                  border: hoveredOption === "quick" 
-                    ? `1px solid ${meta.color}40`
-                    : "1px solid var(--color-white-a04)",
-                  borderRadius: 'var(--radius-2xl)',
-                  position: "relative",
-                  overflow: "hidden",
-                  transition: "all 0.2s ease",
-                  cursor: "default"
-                }}>
-                  {/* Hover glow */}
-                  {hoveredOption === "quick" && (
-                    <div style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      background: `radial-gradient(circle at 50% 50%, ${meta.color}10, transparent 70%)`,
-                      pointerEvents: "none"
-                    }} />
-                  )}
-
-                  {/* Icon */}
-                  <div className="arc-lobby-option-icon" style={{
-                    fontSize: 56,
-                    flexShrink: 0,
-                    filter: hoveredOption === "quick" ? `drop-shadow(0 0 15px ${meta.color})` : "none",
-                    transition: "filter 0.2s ease"
-                  }}>
-                    🎲
-                  </div>
-
-                  {/* Content */}
-                  <div className="arc-lobby-option-text" style={{ flex: 1 }}>
-                    <h3 className="arc-lobby-option-title" style={{
-                      color: "var(--color-text)",
-                      fontSize: 20,
-                      fontWeight: 700,
-                      margin: "0 0 6px"
-                    }}>
-                      {tr("Quick Match")}
-                    </h3>
-                    <p className="arc-lobby-desc" style={{
-                      color: "var(--color-text-muted)",
-                      fontSize: 14,
-                      margin: 0,
-                      lineHeight: 1.5
-                    }}>
-                      {tr("Get paired with a random opponent instantly. Pick your board size first.")}
-                    </p>
-                  </div>
-
-                  {/* Play button - ONLY CLICKABLE ELEMENT */}
-                  <button
-                    className="arc-lobby-cta"
-                    onClick={(e) => goToSizePicker("matchmaking", e)}
-                    style={{
-                      background: `linear-gradient(135deg, ${meta.color} 0%, ${
-                        gameType === "ttt" ? "#fb7185" : "var(--color-accent-2)"
-                      } 100%)`,
-                      border: "none",
-                      borderRadius: 'var(--radius-2xl)',
-                      padding: "14px 28px",
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: "var(--color-text)",
-                      cursor: "pointer",
-                      boxShadow: hoveredOption === "quick" 
-                        ? `0 10px 20px -5px ${meta.color}80, 0 0 0 1px var(--color-white-a20) inset`
-                        : `0 5px 15px -5px ${meta.color}40, 0 0 0 1px var(--color-white-a10) inset`,
-                      transition: "all 0.2s ease",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexShrink: 0
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "scale(1.05)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "scale(1)";
-                    }}
-                  >
-                    <span>{tr("Play")}</span>
-                    <span style={{ fontSize: 18 }}>→</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Play with Friend */}
-              <div
-                onMouseEnter={() => setHoveredOption("create")}
-                onMouseLeave={() => setHoveredOption(null)}
-                style={{
-                  position: "relative",
-                  transition: "transform 0.2s ease",
-                  transform: hoveredOption === "create" ? "translateY(-2px)" : "none"
-                }}
-              >
-                {/* The class was missing here, so this card alone kept the
-                    desktop row layout on mobile — its title wrapped to three
-                    lines and the button overflowed. */}
-                <div className="arc-lobby-option" style={{
-                  background: "rgba(20, 25, 35, 0.6)",
-                  backdropFilter: "blur(20px)",
-                  border: hoveredOption === "create" 
-                    ? `1px solid ${meta.color}40`
-                    : "1px solid var(--color-white-a04)",
-                  borderRadius: 'var(--radius-2xl)',
-                  padding: "28px 32px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 24,
-                  position: "relative",
-                  overflow: "hidden",
-                  transition: "all 0.2s ease",
-                  cursor: "default"
-                }}>
-                  {/* Hover glow */}
-                  {hoveredOption === "create" && (
-                    <div style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      background: `radial-gradient(circle at 50% 50%, ${meta.color}10, transparent 70%)`,
-                      pointerEvents: "none"
-                    }} />
-                  )}
-
-                  {/* Icon */}
-                  <div className="arc-lobby-option-icon" style={{
-                    fontSize: 56,
-                    flexShrink: 0,
-                    filter: hoveredOption === "create" ? `drop-shadow(0 0 15px ${meta.color})` : "none",
-                    transition: "filter 0.2s ease"
-                  }}>
-                    🏠
-                  </div>
-
-                  {/* Content */}
-                  <div className="arc-lobby-option-text" style={{ flex: 1 }}>
-                    <h3 className="arc-lobby-option-title" style={{
-                      color: "var(--color-text)",
-                      fontSize: 20,
-                      fontWeight: 700,
-                      margin: "0 0 6px"
-                    }}>
-                      {tr("Play with Friend")}
-                    </h3>
-                    <p className="arc-lobby-desc" style={{
-                      color: "var(--color-text-muted)",
-                      fontSize: 14,
-                      margin: 0,
-                      lineHeight: 1.5
-                    }}>
-                      {tr("Create a private room, pick your board size, then share the code.")}
-                    </p>
-                  </div>
-
-                  {/* Create button - ONLY CLICKABLE ELEMENT */}
-                  <button
-                    className="arc-lobby-cta"
-                    onClick={(e) => goToSizePicker("create", e)}
-                    style={{
-                      background: "var(--color-white-a04)",
-                      border: hoveredOption === "create" 
-                        ? `1px solid ${meta.color}60`
-                        : "1px solid var(--color-white-a10)",
-                      borderRadius: 'var(--radius-2xl)',
-                      padding: "14px 28px",
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: hoveredOption === "create" ? meta.color : "var(--color-text-muted)",
-                      cursor: "pointer",
-                      transition: "all 0.2s ease",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexShrink: 0
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "scale(1.05)";
-                      e.currentTarget.style.background = "var(--color-white-a07)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "scale(1)";
-                      e.currentTarget.style.background = "var(--color-white-a04)";
-                    }}
-                  >
-                    <span>{tr("Create")}</span>
-                    <span style={{ fontSize: 18 }}>→</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Join with code */}
-              <div
-                onMouseEnter={() => setHoveredOption("join")}
-                onMouseLeave={() => setHoveredOption(null)}
-                style={{
-                  position: "relative",
-                  transition: "transform 0.2s ease",
-                  transform: hoveredOption === "join" ? "translateY(-2px)" : "none"
-                }}
-              >
-                <div className="arc-lobby-option" style={{
-                  background: "rgba(20, 25, 35, 0.6)",
-                  backdropFilter: "blur(20px)",
-                  border: hoveredOption === "join" 
-                    ? `1px solid ${meta.color}40`
-                    : "1px solid var(--color-white-a04)",
-                  borderRadius: 'var(--radius-2xl)',
-                  position: "relative",
-                  overflow: "hidden",
-                  transition: "all 0.2s ease",
-                  cursor: "default"
-                }}>
-                  {/* Hover glow */}
-                  {hoveredOption === "join" && (
-                    <div style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      background: `radial-gradient(circle at 50% 50%, ${meta.color}10, transparent 70%)`,
-                      pointerEvents: "none"
-                    }} />
-                  )}
-
-                  {/* Icon */}
-                  <div className="arc-lobby-option-icon" style={{
-                    fontSize: 56,
-                    flexShrink: 0,
-                    filter: hoveredOption === "join" ? `drop-shadow(0 0 15px ${meta.color})` : "none",
-                    transition: "filter 0.2s ease"
-                  }}>
-                    🔗
-                  </div>
-
-                  {/* Content */}
-                  <div className="arc-lobby-option-text" style={{ flex: 1 }}>
-                    <h3 className="arc-lobby-option-title" style={{
-                      color: "var(--color-text)",
-                      fontSize: 20,
-                      fontWeight: 700,
-                      margin: "0 0 6px"
-                    }}>
-                      {tr("Join Friend's Room")}
-                    </h3>
-                    <p className="arc-lobby-desc" style={{
-                      color: "var(--color-text-muted)",
-                      fontSize: 14,
-                      margin: 0,
-                      lineHeight: 1.5
-                    }}>
-                      {tr("Have a room code? Enter it here to join your friend's game.")}
-                    </p>
-                  </div>
-
-                  {/* Join button - ONLY CLICKABLE ELEMENT */}
-                  <button
-                    className="arc-lobby-cta"
-                    onClick={() => setScreen("join")}
-                    style={{
-                      background: "var(--color-white-a04)",
-                      border: hoveredOption === "join" 
-                        ? `1px solid ${meta.color}60`
-                        : "1px solid var(--color-white-a10)",
-                      borderRadius: 'var(--radius-2xl)',
-                      padding: "14px 28px",
-                      fontSize: 15,
-                      fontWeight: 600,
-                      color: hoveredOption === "join" ? meta.color : "var(--color-text-muted)",
-                      cursor: "pointer",
-                      transition: "all 0.2s ease",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 8,
-                      flexShrink: 0
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.transform = "scale(1.05)";
-                      e.currentTarget.style.background = "var(--color-white-a07)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.transform = "scale(1)";
-                      e.currentTarget.style.background = "var(--color-white-a04)";
-                    }}
-                  >
-                    <span>{tr("Join")}</span>
-                    <span style={{ fontSize: 18 }}>→</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Back button */}
-              <button
-                onClick={handleBackToGames}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--color-text-faint)",
-                  fontSize: 14,
-                  cursor: "pointer",
-                  padding: "16px",
-                  marginTop: 8,
-                  transition: "color 0.2s ease",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.color = "var(--color-text-muted)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.color = "var(--color-text-faint)";
-                }}
-              >
-                <span>←</span>
-                <span>{tr("Back to Games")}</span>
-              </button>
+          {error && (
+            <div className="ac-error" role="alert">
+              <span>{error}</span>
+              <button type="button" className="ac-error-close" onClick={() => setError("")} aria-label={tr("Close")}>×</button>
             </div>
           )}
 
-          {/* ══ JOIN: enter code ══ */}
-          {screen === "join" && (
-            <div style={{
-              background: "rgba(20, 25, 35, 0.6)",
-              backdropFilter: "blur(20px)",
-              border: "1px solid var(--color-white-a04)",
-              borderRadius: 'var(--radius-2xl)',
-              padding: 40,
-              textAlign: "center"
-            }}>
-              <div style={{ fontSize: 64, marginBottom: 16 }}>🔗</div>
-              
-              <h2 style={{
-                fontSize: 24,
-                fontWeight: 700,
-                margin: "0 0 8px",
-                background: `linear-gradient(135deg, var(--color-text) 0%, ${meta.color} 100%)`,
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent"
-              }}>
-                {tr("Enter Room Code")}
-              </h2>
-              
-              <p style={{ color: "var(--color-text-muted)", fontSize: 14, marginBottom: 28 }}>
-                {tr("Your friend's 6-character code")}
-              </p>
+          {/* ══ HOME: how to play ══ */}
+          {screen === "home" && (
+            <>
+              <div className="ac-options">
+                {OPTIONS.map(o => (
+                  <div key={o.id} className="ui-card ac-option">
+                    <div className="ac-option-icon" aria-hidden="true">{o.icon}</div>
+                    <div className="ac-option-text">
+                      <h2 className="ac-option-title">{o.title}</h2>
+                      <p className="ac-option-desc">{o.desc}</p>
+                    </div>
+                    <button type="button" className={`ui-btn ${o.primary ? 'ui-btn-primary' : 'ui-btn-secondary'} ac-option-btn`} onClick={o.onClick}>
+                      <span>{o.cta}</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <div className="ac-leave">
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={handleBackToGames}>
+                  <span aria-hidden="true">←</span>
+                  <span>{tr("Back to Games")}</span>
+                </button>
+              </div>
+            </>
+          )}
 
+          {/* ══ JOIN BY CODE ══ */}
+          {screen === "join" && (
+            <section className="ui-card ac-join">
+              <div className="ac-join-icon" aria-hidden="true">🔗</div>
+              <h2 className="ac-search-title">{tr("Enter Room Code")}</h2>
+              <p className="ac-search-hint">{tr("Your friend's 6-character code")}</p>
               <input
+                className={`ac-code-input${joinCode.length === 6 ? ' full' : ''}`}
                 value={joinCode}
                 onChange={e => setJoinCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                 onKeyDown={e => e.key === "Enter" && handleJoinRoom()}
                 placeholder="A3F9C2"
                 maxLength={6}
                 autoFocus
-                style={{
-                  width: "100%",
-                  padding: "20px 24px",
-                  marginBottom: 24,
-                  boxSizing: "border-box",
-                  background: "var(--color-black-a35)",
-                  border: `1px solid ${joinCode.length === 6 ? meta.color : "var(--color-white-a10)"}`,
-                  borderRadius: 'var(--radius-2xl)',
-                  color: "var(--color-text)",
-                  fontSize: 32,
-                  fontWeight: 700,
-                  textAlign: "center",
-                  letterSpacing: 12,
-                  outline: "none",
-                  fontFamily: "monospace",
-                  transition: "all 0.2s ease"
-                }}
+                aria-label={tr("Enter Room Code")}
               />
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 12 }}>
-                <button
-                  onClick={() => setScreen("home")}
-                  style={{
-                    background: "var(--color-white-a04)",
-                    border: "1px solid var(--color-white-a10)",
-                    borderRadius: 'var(--radius-2xl)',
-                    padding: "16px 24px",
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: "var(--color-text-muted)",
-                    cursor: "pointer",
-                    transition: "all 0.2s ease"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "var(--color-white-a07)";
-                    e.currentTarget.style.borderColor = "var(--color-white-a20)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "var(--color-white-a04)";
-                    e.currentTarget.style.borderColor = "var(--color-white-a10)";
-                  }}
-                >
+              <div className="ac-join-actions">
+                <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setScreen("home")}>
                   {tr("← Back")}
                 </button>
-                
-                <button
-                  onClick={handleJoinRoom}
-                  disabled={joinCode.length < 6}
-                  style={{
-                    background: joinCode.length === 6 
-                      ? `linear-gradient(135deg, ${meta.color} 0%, ${
-                          gameType === "ttt" ? "#fb7185" : "var(--color-accent-2)"
-                        } 100%)`
-                      : "var(--color-white-a04)",
-                    border: "none",
-                    borderRadius: 'var(--radius-2xl)',
-                    padding: "16px 24px",
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: joinCode.length === 6 ? "var(--color-text)" : "var(--color-text-faint)",
-                    cursor: joinCode.length === 6 ? "pointer" : "not-allowed",
-                    transition: "all 0.2s ease",
-                    boxShadow: joinCode.length === 6 ? `0 10px 20px -10px ${meta.color}` : "none"
-                  }}
-                  onMouseEnter={(e) => {
-                    if (joinCode.length === 6) {
-                      e.currentTarget.style.transform = "scale(1.02)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (joinCode.length === 6) {
-                      e.currentTarget.style.transform = "scale(1)";
-                    }
-                  }}
-                >
+                <button type="button" className="ui-btn ui-btn-primary" onClick={handleJoinRoom} disabled={joinCode.length < 6}>
                   {tr("Join Room →")}
                 </button>
               </div>
-            </div>
+            </section>
           )}
 
           {/* ══ WAITING ROOM ══ */}
           {screen === "waiting" && roomInfo && (
-            <div style={{
-              background: "rgba(20, 25, 35, 0.6)",
-              backdropFilter: "blur(20px)",
-              border: "1px solid var(--color-white-a04)",
-              borderRadius: 'var(--radius-2xl)',
-              padding: 40,
-              position: "relative",
-              overflow: "hidden"
-            }}>
-              {/* Shine effect */}
-              <div style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                height: "1px",
-                background: "linear-gradient(90deg, transparent, var(--color-white-a20), transparent)"
-              }} />
-
-              {/* Room header */}
-              <div style={{ textAlign: "center", marginBottom: 32 }}>
-                <div style={{ fontSize: 48, marginBottom: 16 }}>🏰</div>
-                <h2 style={{
-                  fontSize: 28,
-                  fontWeight: 700,
-                  margin: "0 0 8px",
-                  background: `linear-gradient(135deg, var(--color-text) 0%, ${meta.color} 100%)`,
-                  WebkitBackgroundClip: "text",
-                  WebkitTextFillColor: "transparent"
-                }}>
-                  {tr("Room")} {roomInfo.roomCode}
-                </h2>
-                <p style={{ color: "var(--color-text-muted)", fontSize: 15 }}>
-                  {meta.label} • {roomInfo.boardSize}×{roomInfo.boardSize}
-                </p>
+            <section className="ui-card ac-room">
+              <div className="ac-room-head">
+                <div className="ac-room-icon" aria-hidden="true">🏰</div>
+                <h2 className="ac-room-title">{tr("Room")} {roomInfo.roomCode}</h2>
+                <p className="ac-room-line">{meta.label} • {roomInfo.boardSize}×{roomInfo.boardSize}</p>
               </div>
 
-              {/* Share code section - for room creator/joiner */}
               {roomInfo.playerNum && (
-                <div style={{
-                  background: `${meta.color}08`,
-                  border: `1px solid ${meta.color}20`,
-                  borderRadius: 'var(--radius-2xl)',
-                  padding: "20px",
-                  marginBottom: 32,
-                  textAlign: "center"
-                }}>
-                  <p style={{
-                    color: "var(--color-text-muted)",
-                    fontSize: 12,
-                    margin: "0 0 12px",
-                    textTransform: "uppercase",
-                    letterSpacing: "1px"
-                  }}>
-                    {tr("Room Code")}
-                  </p>
-                  <div style={{
-                    fontSize: 42,
-                    fontWeight: 800,
-                    letterSpacing: 12,
-                    color: meta.color,
-                    marginBottom: 16,
-                    textShadow: `0 0 20px ${meta.color}50`
-                  }}>
-                    {roomInfo.roomCode}
-                  </div>
-                  <button
-                    onClick={handleCopyCode}
-                    style={{
-                      background: copied ? "var(--color-success-a12)" : `${meta.color}15`,
-                      border: copied ? "1px solid var(--color-success-a30)" : `1px solid ${meta.color}30`,
-                      borderRadius: 'var(--radius-2xl)',
-                      padding: "12px 24px",
-                      color: copied ? "var(--color-success)" : meta.color,
-                      fontSize: 14,
-                      fontWeight: 600,
-                      cursor: "pointer",
-                      transition: "all 0.2s ease",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 8
-                    }}
-                    onMouseEnter={(e) => {
-                      if (!copied) {
-                        e.currentTarget.style.background = `${meta.color}25`;
-                        e.currentTarget.style.borderColor = `${meta.color}50`;
-                      }
-                    }}
-                    onMouseLeave={(e) => {
-                      if (!copied) {
-                        e.currentTarget.style.background = `${meta.color}15`;
-                        e.currentTarget.style.borderColor = `${meta.color}30`;
-                      }
-                    }}
-                  >
-                    {copied ? (
-                      <>
-                        <span>✓</span>
-                        <span>{tr("Copied!")}</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>📋</span>
-                        <span>{tr("Copy Code")}</span>
-                      </>
-                    )}
+                <div className="ac-share">
+                  <p className="ac-share-label">{tr("Room Code")}</p>
+                  <div className="ac-code">{roomInfo.roomCode}</div>
+                  <button type="button" className={`ui-btn ui-btn-secondary ac-copy${copied ? ' copied' : ''}`} onClick={handleCopyCode}>
+                    {copied
+                      ? <><span aria-hidden="true">✓</span><span>{tr("Copied!")}</span></>
+                      : <><span aria-hidden="true">📋</span><span>{tr("Copy Code")}</span></>}
                   </button>
                 </div>
               )}
 
-              {/* Players grid */}
-              <div style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: 20,
-                marginBottom: 32
-              }}>
+              <div className="ac-players">
                 {[1, 2].map(num => {
                   const player = roomInfo.players?.find(p => p.playerNum === num);
                   const isMe = num === roomInfo.playerNum;
                   const isReady = readyCount >= num;
-
                   return (
-                    <div
-                      key={num}
-                      style={{
-                        background: player
-                          ? "linear-gradient(145deg, var(--color-accent-2-a12), rgba(16,185,129,0.02))"
-                          : "var(--color-white-a04)",
-                        border: player
-                          ? isReady
-                            ? "1px solid var(--color-success-a30)"
-                            : "1px solid var(--color-success-a12)"
-                          : "1px solid var(--color-white-a04)",
-                        borderRadius: 'var(--radius-2xl)',
-                        padding: "24px 16px",
-                        textAlign: "center",
-                        position: "relative",
-                        overflow: "hidden"
-                      }}
-                    >
-                      {/* Player icon */}
-                      <div style={{
-                        fontSize: 40,
-                        marginBottom: 12,
-                        filter: player ? "drop-shadow(0 0 10px var(--color-success-a30))" : "none",
-                        opacity: player ? 1 : 0.3
-                      }}>
+                    <div key={num} className={`ac-player${player ? ' filled' : ''}${player && isReady ? ' ready' : ''}`}>
+                      <div className="ac-player-icon" aria-hidden="true">
                         {gameType === "ttt" ? (num === 1 ? "✕" : "○") : (num === 1 ? "🎯" : "⭐")}
                       </div>
-
-                      {/* Player name */}
-                      <div style={{
-                        color: player ? "var(--color-text)" : "var(--color-text-faint)",
-                        fontWeight: 600,
-                        fontSize: 16,
-                        marginBottom: 4
-                      }}>
+                      <div className="ac-player-name">
                         {player ? (player.displayName || player.username) : tr("Waiting for player...")}
                       </div>
-
-                      {/* Player tag */}
-                      <div style={{
-                        color: isMe ? "var(--color-text-muted)" : "var(--color-text-faint)",
-                        fontSize: 12,
-                        marginBottom: 8
-                      }}>
-                        {isMe ? tr("You") : tr("Player {num}", { num: num })}
-                      </div>
-
-                      {/* Ready status */}
-                      {player && isReady && (
-                        <div style={{
-                          position: "absolute",
-                          top: 12,
-                          right: 12,
-                          background: "var(--color-success)",
-                          borderRadius: 'var(--radius-2xl)',
-                          padding: "4px 8px",
-                          fontSize: 10,
-                          fontWeight: 600,
-                          color: "var(--color-text)"
-                        }}>
-                          {tr("✓ READY")}
-                        </div>
-                      )}
-
-                      {/* Loading animation for empty slot */}
-                      {!player && (
-                        <div style={{
-                          width: 30,
-                          height: 30,
-                          margin: "10px auto 0",
-                          border: "2px solid var(--color-white-a10)",
-                          borderTopColor: meta.color,
-                          borderRadius: "50%",
-                          animation: "spin 1s linear infinite"
-                        }} />
-                      )}
+                      <div className="ac-player-tag">{isMe ? tr("You") : tr("Player {num}", { num })}</div>
+                      {player && isReady && <div className="ac-ready-badge">{tr("✓ READY")}</div>}
+                      {!player && <div className="ac-spinner" aria-hidden="true" />}
                     </div>
                   );
                 })}
               </div>
 
-              {/* Ready button section */}
               {roomInfo.players?.length === 2 ? (
-                <div style={{ textAlign: "center" }}>
+                <div className="ac-ready">
                   {!iAmReady ? (
-                    <button
-                      onClick={handleReady}
-                      style={{
-                        background: "linear-gradient(135deg, var(--color-accent-2) 0%, var(--color-accent-2) 100%)",
-                        border: "none",
-                        borderRadius: 'var(--radius-2xl)',
-                        padding: "18px 32px",
-                        fontSize: 16,
-                        fontWeight: 600,
-                        color: "var(--color-text)",
-                        cursor: "pointer",
-                        boxShadow: "0 10px 25px -5px var(--color-success-a30), 0 0 0 1px var(--color-white-a10) inset",
-                        transition: "all 0.2s ease",
-                        width: "100%",
-                        maxWidth: 300,
-                        margin: "0 auto 12px",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        gap: 8
-                      }}
-                      onMouseEnter={(e) => {
-                        e.currentTarget.style.transform = "scale(1.02)";
-                        e.currentTarget.style.boxShadow = "0 15px 30px -5px rgba(16,185,129,0.7), 0 0 0 1px var(--color-white-a20) inset";
-                      }}
-                      onMouseLeave={(e) => {
-                        e.currentTarget.style.transform = "scale(1)";
-                        e.currentTarget.style.boxShadow = "0 10px 25px -5px var(--color-success-a30), 0 0 0 1px var(--color-white-a10) inset";
-                      }}
-                    >
-                      <span>✅</span>
+                    <button type="button" className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block ac-ready-btn" onClick={handleReady}>
+                      <span aria-hidden="true">✅</span>
                       <span>{tr("I'm Ready!")}</span>
                     </button>
                   ) : (
-                    <div style={{ marginBottom: 12 }}>
-                      <div style={{
-                        color: "var(--color-success)",
-                        fontWeight: 600,
-                        fontSize: 16,
-                        marginBottom: 8
-                      }}>
-                        {tr("✅ You're ready!")}
-                      </div>
-                      <div style={{
-                        width: "100%",
-                        height: 4,
-                        background: "var(--color-white-a04)",
-                        borderRadius: 2,
-                        overflow: "hidden"
-                      }}>
-                        <div style={{
-                          width: `${(readyCount / 2) * 100}%`,
-                          height: "100%",
-                          background: "linear-gradient(90deg, var(--color-accent-2), var(--color-accent-2))",
-                          borderRadius: 2,
-                          transition: "width 0.3s ease"
-                        }} />
-                      </div>
+                    <div className="ac-ready-done">
+                      <div className="ac-ready-text">{tr("✅ You're ready!")}</div>
+                      <progress className="ac-progress" value={readyCount} max={2} />
                     </div>
                   )}
-                  <p style={{ color: "var(--color-text-faint)", fontSize: 13 }}>
-                    {readyCount}{tr("/2 players ready")}
-                  </p>
+                  <p className="ac-ready-count">{readyCount}{tr("/2 players ready")}</p>
                 </div>
               ) : (
-                <div style={{ textAlign: "center", color: "var(--color-text-muted)", fontSize: 15 }}>
-                  <div style={{ marginBottom: 16 }}>{tr("⏳ Waiting for opponent to join...")}</div>
-                  <div style={{
-                    width: 40,
-                    height: 40,
-                    margin: "0 auto",
-                    border: `2px solid ${meta.color}20`,
-                    borderTopColor: meta.color,
-                    borderRadius: "50%",
-                    animation: "spin 1s linear infinite"
-                  }} />
+                <div className="ac-wait">
+                  <div>{tr("⏳ Waiting for opponent to join...")}</div>
+                  <div className="ac-spinner ac-spinner--lg" aria-hidden="true" />
                 </div>
               )}
 
-              {/* Leave button */}
-              <div style={{ marginTop: 24, textAlign: "center" }}>
-                <button
-                  onClick={handleCancel}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--color-text-faint)",
-                    fontSize: 14,
-                    cursor: "pointer",
-                    padding: "8px 16px",
-                    transition: "color 0.2s ease"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.color = "var(--color-text-muted)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.color = "var(--color-text-faint)";
-                  }}
-                >
+              <div className="ac-leave">
+                <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={handleCancel}>
                   {tr("← Leave Room")}
                 </button>
               </div>
-            </div>
+            </section>
           )}
 
-          <style>{`
-            @keyframes float {
-              0%, 100% { transform: translateY(0); }
-              50% { transform: translateY(-10px); }
-            }
-            @keyframes spin {
-              to { transform: rotate(360deg); }
-            }
-          `}</style>
-
-        </PageWrap>
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

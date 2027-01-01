@@ -26,37 +26,12 @@ export default function StudyPuzzleSidebar() {
   if (isHidden) {
     return (
       <>
-        {/* Mobile Hamburger Menu Button */}
+        {/* Mobile ☰ — the shared .ui-menu-btn (css/ui.css), same as every page */}
         <button
+          type="button"
+          className="ui-menu-btn"
           onClick={() => setIsExpanded(true)}
-          style={{
-            position: 'fixed',
-            top: '20px',
-            right: '20px',
-            zIndex: 1002,
-            background: 'var(--color-bg)',
-            border: '1px solid var(--color-accent-a30)',
-            color: 'var(--color-accent)',
-            fontSize: '24px',
-            width: '44px',
-            height: '44px',
-            borderRadius: 'var(--radius-lg)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            backdropFilter: 'blur(10px)',
-            boxShadow: '0 4px 12px var(--color-black-a35)',
-            transition: 'all 0.3s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'scale(1.1)';
-            e.currentTarget.style.background = 'var(--color-accent-a15)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'scale(1)';
-            e.currentTarget.style.background = 'var(--color-bg)';
-          }}
+          aria-label={tr('Open menu')}
         >
           ☰
         </button>

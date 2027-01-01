@@ -1,0 +1,58 @@
+@reference "../styles/tailwind.css";
+
+/* 3D feature showcase (components/three/FeatureStage3D.jsx): the WebGL view,
+   then the feature's name and line, then one dot per feature. The view's
+   height can be changed per page by a class on .fx-stage. */
+.fx-stage {
+  @apply flex min-w-0 flex-col items-center gap-2;
+}
+.fx-stage-view {
+  @apply relative h-[240px] w-full overflow-hidden rounded-lg tablet:h-[280px] min-[900px]:h-[260px] desktop:h-[290px];
+}
+.fx-stage-gl {
+  @apply block size-full;
+}
+.fx-stage-caption {
+  @apply flex min-h-[52px] flex-col items-center gap-0.5 text-center;
+}
+.fx-stage-title {
+  @apply m-0 animate-[fx-rise_0.45s_ease-out] text-body font-bold text-fg;
+}
+.fx-stage-line {
+  @apply m-0 animate-[fx-rise_0.45s_ease-out_0.08s_both] text-caption text-fg-muted;
+}
+.fx-stage-open {
+  @apply whitespace-nowrap font-bold text-[rgb(var(--accent-rgb))] no-underline hover:underline;
+}
+.fx-stage-dots {
+  @apply flex items-center gap-1.5;
+}
+.fx-stage-dot {
+  @apply h-2 w-2 cursor-pointer rounded-full border-0 bg-fg-subtle/40 p-0 transition-all duration-300
+         hover:bg-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--accent-rgb))];
+}
+.fx-stage-dot.is-on {
+  @apply w-6 bg-[rgb(var(--accent-rgb))];
+}
+@keyframes fx-rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-stage-title, .fx-stage-line { @apply animate-none; }
+}
+
+/* No WebGL: the features as plain tiles. */
+.fx-tiles {
+  @apply m-0 grid list-none grid-cols-2 gap-2.5 p-0 tablet:grid-cols-3 min-[900px]:grid-cols-2;
+}
+.fx-tile {
+  @apply flex min-h-[64px] items-center gap-3 rounded-lg border border-edge bg-raised/60 px-3 py-2.5 text-fg no-underline
+         transition-colors duration-150 hover:border-[rgb(var(--accent-rgb)/0.45)] hover:bg-[rgb(var(--accent-rgb)/0.08)];
+}
+.fx-tile-icon {
+  @apply grid size-9 shrink-0 place-items-center rounded-md bg-[rgb(var(--accent-rgb)/0.14)] text-lg leading-none;
+}
+.fx-tile-label {
+  @apply min-w-0 text-small font-semibold leading-snug text-fg;
+}

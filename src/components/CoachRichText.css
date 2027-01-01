@@ -73,3 +73,6 @@
 .crt .ql-editor ul,
 .crt .ql-editor ol { padding-left: 1.4em; }
 .crt .ql-editor li { margin: 3px 0; }
+
+/* Placeholder while the editor chunk loads: same height, so the form does not jump. */
+.crt-loading { min-height: 140px; }

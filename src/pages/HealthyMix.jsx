@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Chess } from 'chess.js';
 import Chessboard, { coordinateGutter } from '../components/Chessboard';
@@ -9,7 +9,8 @@ import stockfishService from '../services/stockfishService';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api';
 import { trackEvent } from '../lib/analytics';
-import './HealthyMix.css';
+import '../css/healthy-mix.css';
+import { cachedList, fetchList } from '../services/trainingLists';
 import { t as tr } from '../i18n/LanguageContext';
 
 // Depth for the per-square evaluations. Matches GameReplay: one search per
@@ -151,7 +152,7 @@ function MovesPanel({ plies, shownPlyIdx, atLive, navFirst, navPrev, navNext, na
     if (v.startIdx === 0) rows.unshift(renderVariation(v, vIdx));
   });
   return (
-    <div className={`hm-moves ${variant || ''}`}>
+    <div className={`ui-card hm-moves ${variant || ''}`}>
       <div className="hm-moves-head">
         <span className="hm-moves-title">{tr("Moves")}</span>
       </div>
@@ -178,7 +179,63 @@ function turnPrompt(game) {
   return tr("{v0} to move — find the best move.", { v0: game.turn() === 'w' ? 'White' : 'Black' });
 }
 
+// Side-card widths GROW WITH THE ROW, so a big screen (full screen, a wide
+// monitor, or a laptop at 125% zoom) never leaves the board crushing the moves
+// card. Fixed 272/300 widths looked right on a laptop but in full screen the
+// board took everything and the moves card shrank to a strip.
+//   left  = 19% of the row, 272–360px
+//   right = 26% of the row, 300–520px  (the moves list needs the room most)
+// On a normal laptop row (~1240px) that is the old 272 / ~320.
+// The right card may give way to a dragged board, but on a wide row never
+// below 300px.
+const clampPx = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+const layoutWidth = () => {
+  if (typeof document === 'undefined') return 1240;
+  const grid = document.querySelector('.hm-layout');
+  return grid ? grid.clientWidth : window.innerWidth - 32;
+};
+
+// ── Full-screen layout ──────────────────────────────────────────────────────
+// Browser full screen (F11, or the Fullscreen API) on a desktop-width window
+// gets its own layout:
+//   • the a–h / 1–8 labels go INSIDE the board, so no gutter eats board room;
+//   • Stockfish moves into the left column, under the training card (that
+//     column has empty space below it), so it no longer takes height from the
+//     moves list;
+//   • the board gets the height first; the moves card never drops below 360px.
+// F11 does not set document.fullscreenElement, so it is also recognised by
+// the window filling the whole screen. Module level because the sizing
+// helpers here run outside React; the page keeps it in step (see setFull).
+let fsLayout = false;
+const detectFullScreen = () => {
+  if (typeof window === 'undefined' || window.innerWidth <= 960) return false;
+  if (document.fullscreenElement) return true;
+  if (window.matchMedia?.('(display-mode: fullscreen)').matches) return true;
+  const sc = window.screen;
+  return !!sc && window.innerHeight >= sc.height - 2 && window.innerWidth >= sc.width - 2;
+};
+// Share of the window height the board may take. Chessboard caps a desktop
+// board at 0.92 of the height; full screen lets it use all of it (the page's
+// own top/bottom space still applies), since there is no browser bar to save.
+const boardHeightRatio = () => (fsLayout ? 1 : 0.92);
+// Space between the three columns — tight in full screen (matches
+// .hm-page--fs .hm-layout in css/healthy-mix.css).
+const colGap = () => (fsLayout ? 10 : 22);
+// The labels' gutter beside the board — none in full screen (labels inside).
+const boardGutter = (w) => (fsLayout ? 0 : coordinateGutter(w));
+// In full screen the BOARD comes first: the cards start at a modest width
+// (left 272–360, right 360–560) and only the width a height-capped board
+// cannot use widens them further (see the card-width effect).
+const leftComfort = (gw = layoutWidth()) =>
+  (fsLayout ? clampPx(gw * 0.18, 272, 360) : clampPx(gw * 0.19, 272, 360));
+const rightComfort = (gw = layoutWidth()) =>
+  (fsLayout ? clampPx(gw * 0.24, 360, 560) : clampPx(gw * 0.26, 300, 520));
+const rightMin = (gw = layoutWidth()) => (gw >= 1400 ? 300 : 248);
+
 export default function HealthyMix() {
+  // Full-screen layout on/off (see detectFullScreen). Read once here so the
+  // first render already uses the right layout.
+  const [isFull, setIsFull] = useState(() => { fsLayout = detectFullScreen(); return fsLayout; });
   const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -334,11 +391,9 @@ export default function HealthyMix() {
   // "Rating" opens an in-page band popup; the others navigate. Bands are prefetched
   // so the popup opens instantly.
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [ratingBands, setRatingBands] = useState([]);
+  const [ratingBands, setRatingBands] = useState(() => cachedList('bands') || []);
   useEffect(() => {
-    api.get('/api/public/healthymix/rating-bands')
-      .then(res => setRatingBands(res.data.bands || []))
-      .catch(() => {});
+    fetchList('bands').then(setRatingBands).catch(() => {});
   }, []);
   const chooseBand = (b) => {
     setShowRatingModal(false);
@@ -553,9 +608,7 @@ export default function HealthyMix() {
   // Trimmed from 300/330 to give the board more width. Both still hold their
   // content: the left card's mode buttons need ~92px of text each, and the
   // right column's moves list reads fine at 300.
-  const LEFT_COMFORT = 272,  LEFT_MIN = 232;
-  const RIGHT_COMFORT = 300, RIGHT_MIN = 248;
-  const COL_GAP = 22, PAGE_PAD = 32;
+  const PAGE_PAD = 32;
 
   // Just the page's bottom padding. Was 48; the page scrolls vertically, so a
   // generous reserve only cost the board height.
@@ -656,8 +709,8 @@ export default function HealthyMix() {
       : (typeof window !== 'undefined' ? window.innerWidth : 1920) - PAGE_PAD;
     // Only the right card yields (see the squeeze effect), so only its room
     // counts toward how far the board may be dragged.
-    const room = RIGHT_COMFORT - RIGHT_MIN;
-    const free = gridW - LEFT_COMFORT - RIGHT_COMFORT - COL_GAP * 2;
+    const room = rightComfort() - rightMin();
+    const free = gridW - leftComfort() - rightComfort() - colGap() * 2;
     // Deliberately NOT capped by height here. Chessboard clamps its own render
     // to viewport.h * 0.92, and capping the grip there too stopped the drag
     // below the width at which the board even meets the right card — the grip
@@ -677,8 +730,8 @@ export default function HealthyMix() {
     // grow ~170px past what the row could hold.
     const grid = boardColRef.current?.parentElement;
     const gridW = grid ? grid.clientWidth : window.innerWidth - PAGE_PAD;
-    const room = RIGHT_COMFORT - RIGHT_MIN;   // only the right card yields
-    const freeAtComfort = gridW - LEFT_COMFORT - RIGHT_COMFORT - COL_GAP * 2;
+    const room = rightComfort() - rightMin();   // only the right card yields
+    const freeAtComfort = gridW - leftComfort() - rightComfort() - colGap() * 2;
 
     // The board renders at min(requested, viewport.h * 0.92) — Chessboard caps
     // itself by height. The SQUEEZE has to follow the RENDERED size, not the
@@ -728,7 +781,7 @@ export default function HealthyMix() {
     // width from the right card only means the board's left edge never moves and
     // it grows rightwards into the space, which is what "make the board bigger"
     // should look like.
-    const rightGive = Math.min(sideSqueeze, RIGHT_COMFORT - RIGHT_MIN);
+    const rightGive = Math.min(sideSqueeze, rightComfort() - rightMin());
     const root = document.documentElement;
 
     // SIZE THE CARDS TO THE SPACE THE BOARD CANNOT USE.
@@ -753,23 +806,30 @@ export default function HealthyMix() {
     // still while the board is dragged, and still lets them absorb the space a
     // short-but-wide window leaves over.
     const grid = boardColRef.current?.parentElement;
-    let leftW = LEFT_COMFORT;
-    let rightW = RIGHT_COMFORT - rightGive;
+    let leftW = leftComfort();
+    let rightW = rightComfort() - rightGive;
     if (grid && window.innerWidth > 960) {
       const gridW = grid.clientWidth;
       // The largest board this WINDOW can show — height-capped, independent of
       // whatever the user has dragged the board to.
       const top = boardColRef.current?.getBoundingClientRect().top ?? 0;
       const maxBoardHere = Math.min(
-        Math.floor(window.innerHeight * 0.92),
+        Math.floor(window.innerHeight * boardHeightRatio()),
         window.innerHeight - top - VERT_FALLBACK - FRAME_CHROME,
       );
-      const forCards = gridW - maxBoardHere - COL_GAP * 2;
-      if (forCards > LEFT_COMFORT + RIGHT_COMFORT) {
-        // Roughly 46/54 — the moves list benefits from the extra more than the
-        // rating card does.
-        leftW = Math.max(LEFT_COMFORT, Math.min(460, Math.floor(forCards * 0.46)));
-        rightW = Math.max(RIGHT_COMFORT - rightGive, Math.min(520, forCards - leftW));
+      // The a–h / 1–8 labels sit OUTSIDE the board, in the same column, so
+      // they need room too — without it the board ended ~3px from the moves card.
+      const forCards = gridW - maxBoardHere - boardGutter(maxBoardHere) - colGap() * 2;
+      const L = leftComfort(gridW), R = rightComfort(gridW);
+      leftW = L;
+      rightW = R - rightGive;
+      if (forCards > L + R) {
+        // Width the board cannot use (it is square and capped by height):
+        // 30% to the left card, 70% to the right — the moves list and the
+        // prompt benefit from it far more than the rating card does.
+        const extra = forCards - L - R;
+        leftW = Math.min(400, L + Math.floor(extra * 0.3));
+        rightW = Math.max(R - rightGive, Math.min(600, forCards - leftW));
       }
     }
     root.style.setProperty('--hm-left-col', `${leftW}px`);
@@ -791,11 +851,16 @@ export default function HealthyMix() {
 
   // Expose the board height to CSS so the moves card can match it exactly (they line
   // up bottom-to-bottom).
-  useEffect(() => {
+  // Also publishes the board width (--hm-bw), which the board and the strips
+  // under it read from css/healthy-mix.css. A layout effect, so the new width
+  // lands before paint, exactly as the old inline width did.
+  useLayoutEffect(() => {
     // The framed board is the board plus .hm-board-outer's padding/border, so the
     // moves card must match THAT height to line up bottom-to-bottom.
-    document.documentElement.style.setProperty('--hm-board-h', `${boardSize + FRAME_CHROME}px`);
-    return () => document.documentElement.style.removeProperty('--hm-board-h');
+    const root = document.documentElement.style;
+    root.setProperty('--hm-board-h', `${boardSize + FRAME_CHROME}px`);
+    root.setProperty('--hm-bw', `${boardSize}px`);
+    return () => { root.removeProperty('--hm-board-h'); root.removeProperty('--hm-bw'); };
   }, [boardSize]);
 
   // Re-fit the board to the ACTUAL width of its column (measured), so it can never
@@ -870,9 +935,14 @@ export default function HealthyMix() {
         // width, so this cannot feed back the way the column did.
         const grid = el.parentElement;   // .hm-layout
         const gridW = grid ? grid.clientWidth : window.innerWidth - PAGE_PAD;
-        const availComfort = gridW - LEFT_COMFORT - RIGHT_COMFORT - COL_GAP * 2;
-        const gutter = coordinateGutter(Math.max(MIN_BOARD, availComfort));
-        const byHeight = window.innerHeight - top - below - FRAME_CHROME - gutter;
+        const availComfort = gridW - leftComfort() - rightComfort() - colGap() * 2;
+        const gutter = boardGutter(Math.max(MIN_BOARD, availComfort));
+        const byHeight = Math.min(
+          window.innerHeight - top - below - FRAME_CHROME - gutter,
+          // Chessboard draws no bigger than this share of the window, so the
+          // board size (and the strips sized from it) must not ask for more.
+          Math.floor(window.innerHeight * boardHeightRatio()),
+        );
 
         // AUTO-FIT NEVER TOUCHES THE CARDS. It used to take width off them
         // whenever the height budget allowed a bigger board — so the cards
@@ -882,7 +952,10 @@ export default function HealthyMix() {
         // width. Only a deliberate drag past the free width may shrink them
         // (see onBoardResize).
         setSideSqueeze(0);
-        setBoardSize(Math.floor(Math.max(MIN_BOARD, Math.min(MAX_BOARD, availComfort, byHeight))));
+        // The 1–8 labels sit LEFT of the board inside the same column, so the
+        // width bound is the column minus that gutter (and a small breathing
+        // gap), or a width-limited board runs right up against the moves card.
+        setBoardSize(Math.floor(Math.max(MIN_BOARD, Math.min(MAX_BOARD, availComfort - gutter - (fsLayout ? 0 : 8), byHeight))));
       }
     };
     refitRef.current = fit;
@@ -893,6 +966,10 @@ export default function HealthyMix() {
     // user can drag again from there if they want it bigger still.
     const fsTimers = [];
     const resetAndFit = () => {
+      // Entering / leaving full screen switches layout BEFORE anything is
+      // measured, so the fit below already uses the new card widths.
+      fsLayout = detectFullScreen();
+      setIsFull(fsLayout);
       userSizedRef.current = false;
       setSideSqueeze(0);
       setMaxBoardWidth(computeMaxBoard());   // new viewport → new drag ceiling
@@ -1788,62 +1865,42 @@ export default function HealthyMix() {
   }, [squareEvalsOn, puzzleOver, selection, displayFen]);
 
   return (
-    <div className="hm-page">
+    <div className={`hm-page${isFull ? ' hm-page--fs' : ''}`}>
       {/* Coach assignment progress banner - enhanced glass style */}
       {hasAssignment && (
-        <div style={{
-          // Follows the grid, not its own centred 1100px: with the outer
-          // wrapper gone the cards run to the layout's full width, and a
-          // centred banner floated visibly out of line above them.
-          maxWidth: 2400, margin: '0 0 12px', padding: '10px 16px',
-          background: 'rgba(139,92,246,0.08)',
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          border: '1px solid var(--color-accent-2-a15)',
-          borderRadius: 'var(--radius-lg)',
-          color: 'var(--color-accent-2)',
-          fontWeight: 600,
-          fontSize: 14,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 16,
-          boxShadow: '0 4px 20px var(--color-black-a35)'
-        }}>
+        <div className="ui-card hm-assign">
           <span>📋 Coach assignment{assignTarget > 0 ? tr(" · {assignProgress}/{assignTarget} puzzles", { assignProgress: assignProgress, assignTarget: assignTarget }) : ''}</span>
           {assignTarget > 0 && (
-            <div style={{ flex: 1, maxWidth: 240, height: 8, background: 'var(--color-white-a07)', borderRadius: 'var(--radius-pill)', overflow: 'hidden' }}>
-              <div style={{ width: `${Math.min(100, Math.round((assignProgress / assignTarget) * 100))}%`, height: '100%', background: 'linear-gradient(90deg,var(--color-accent-2),var(--color-accent))' }} />
-            </div>
+            <progress className="hm-assign-bar" value={Math.min(assignProgress, assignTarget)} max={assignTarget} />
           )}
         </div>
       )}
 
       {/* Assignment finished popup - glass version */}
       {assignDone && (
-        <div style={{ position: 'fixed', inset: 0, background: 'var(--color-black-a65)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }}>
-          <div style={{ background: 'rgba(20,22,30,0.9)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)', border: '1px solid var(--color-accent-2-a30)', borderRadius: 'var(--radius-2xl)', padding: '32px 36px', textAlign: 'center', maxWidth: 420, width: '90%', boxShadow: '0 24px 64px var(--color-black-a65)' }}>
-            <div style={{ fontSize: 52, marginBottom: 12 }}>🎉</div>
-            <h2 style={{ color: 'var(--color-text)', fontSize: 24, fontWeight: 800, margin: '0 0 8px' }}>{tr("Assignment finished!")}</h2>
-            <p style={{ color: 'var(--color-text-muted)', margin: '0 0 22px' }}>{tr("You completed all")} {assignTarget} {tr("puzzles your coach assigned.")}</p>
-            <div style={{ display: 'flex', gap: 12, justifyContent: 'center', marginBottom: 24 }}>
-              <div style={{ flex: 1, background: 'var(--color-success-a12)', border: '1px solid var(--color-success-a20)', borderRadius: 'var(--radius-lg)', padding: '12px 8px' }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--color-success)' }}>{assignDone.solved}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{tr("SOLVED")}</div>
+        <div className="hm-done-overlay">
+          <div className="ui-card hm-done-card">
+            <div className="hm-done-icon">🎉</div>
+            <h2 className="hm-done-title">{tr("Assignment finished!")}</h2>
+            <p className="hm-done-text">{tr("You completed all")} {assignTarget} {tr("puzzles your coach assigned.")}</p>
+            <div className="hm-done-stats">
+              <div className="hm-done-stat" data-tone="success">
+                <b>{assignDone.solved}</b>
+                <span>{tr("SOLVED")}</span>
               </div>
-              <div style={{ flex: 1, background: 'var(--color-danger-a12)', border: '1px solid var(--color-danger-a20)', borderRadius: 'var(--radius-lg)', padding: '12px 8px' }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--color-danger)' }}>{assignDone.failed}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{tr("FAILED")}</div>
+              <div className="hm-done-stat" data-tone="danger">
+                <b>{assignDone.failed}</b>
+                <span>{tr("FAILED")}</span>
               </div>
-              <div style={{ flex: 1, background: 'rgba(251,191,36,0.08)', border: '1px solid var(--color-warning-a20)', borderRadius: 'var(--radius-lg)', padding: '12px 8px' }}>
-                <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--color-warning)' }}>🔥 {assignDone.maxStreak}</div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>{tr("BEST STREAK")}</div>
+              <div className="hm-done-stat" data-tone="warning">
+                <b>🔥 {assignDone.maxStreak}</b>
+                <span>{tr("BEST STREAK")}</span>
               </div>
             </div>
             <button
+              className="hm-btn hm-btn-primary"
               onClick={submitAssignment}
               disabled={assignSubmitting}
-              style={{ width: '100%', background: 'linear-gradient(135deg,var(--color-accent),var(--color-accent-2))', color: 'var(--color-text)', border: 'none', borderRadius: 'var(--radius-lg)', padding: '13px 0', fontSize: 15, fontWeight: 700, cursor: assignSubmitting ? 'wait' : 'pointer', boxShadow: '0 6px 24px var(--color-accent-a30)' }}
             >
               {assignSubmitting ? tr('Submitting…') : tr('Submit to coach')}
             </button>
@@ -1854,10 +1911,10 @@ export default function HealthyMix() {
       <div className="hm-layout">
 
         {/* ── LEFT: rating + controls ── */}
-        <aside className="hm-side">
+        <aside className="ui-card hm-side">
           <div className="hm-brand">
             <span className="hm-brand-icon">🧩</span>
-            <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="hm-brand-text">
               <div className="hm-brand-title">
                 {hasTheme ? themeLabel
                   : hasPieces ? tr("{piecesParam} Pieces", { piecesParam: piecesParam })
@@ -1888,7 +1945,7 @@ export default function HealthyMix() {
 
           {!hasTheme && hasPieces && (
             <div className="hm-band-badge">
-              ♟️ {piecesParam} {tr("pieces on the board — near your rating")}
+              ♞ {piecesParam} {tr("pieces on the board — near your rating")}
             </div>
           )}
 
@@ -1943,17 +2000,29 @@ export default function HealthyMix() {
             <div className="hm-modes">
               <button className={`hm-mode-btn ${trainingMode === 'healthymix' ? 'hm-mode-on' : ''}`} onClick={() => navigate('/training/healthy-mix')}>{tr("🧩 Healthy Mix")}</button>
               <button className={`hm-mode-btn ${trainingMode === 'themes' ? 'hm-mode-on' : ''}`} onClick={() => navigate('/puzzles/themes')}>{tr("🎯 Themes")}</button>
-              <button className={`hm-mode-btn ${trainingMode === 'pieces' ? 'hm-mode-on' : ''}`} onClick={() => navigate('/puzzles/pieces')}>{tr("♟️ Pieces")}</button>
+              <button className={`hm-mode-btn ${trainingMode === 'pieces' ? 'hm-mode-on' : ''}`} onClick={() => navigate('/puzzles/pieces')}>{tr("♞ Pieces")}</button>
               <button className={`hm-mode-btn ${trainingMode === 'rating' ? 'hm-mode-on' : ''}`} onClick={() => setShowRatingModal(true)}>{tr("📊 Rating")}</button>
             </div>
           </div>
+
+          {/* Full screen: Stockfish lives here, in the left column's spare
+              space, so the moves list on the right keeps its height. */}
+          {puzzleOver && isFull && (
+            <div className="hm-side-engine">
+              <EnginePanel
+                fen={displayFen}
+                enabled={engineOn && !evalBusy}
+                onToggle={() => setEngineOn(v => !v)}
+              />
+            </div>
+          )}
         </aside>
 
         {/* ── MIDDLE: board ── */}
         <main className="hm-board-col" ref={boardColRef}>
-          <div className="hm-board-outer" style={{ width: boardSize + FRAME_CHROME }}>
+          <div className="hm-board-outer">
             <div className="hm-board-stack">
-              <div className="hm-board-wrap" ref={boardWrapRef} style={{ width: boardSize }}>
+              <div className="hm-board-wrap" ref={boardWrapRef}>
             <Chessboard
               position={displayFen}
               orientation={orientation}
@@ -1982,12 +2051,17 @@ export default function HealthyMix() {
               // the squares at small sizes (squareSize * 0.3), which at a
               // full-width phone board is ~14px — large enough to crowd the
               // pieces. 0.72 brings that back to ~10px.
-              coordinateScale={isPhoneBoard ? 0.72 : 1}
+              // Full screen draws the labels inside the squares, where the
+              // default size is large; 0.55 keeps them small in the corner.
+              coordinateScale={isPhoneBoard ? 0.72 : isFull ? 0.55 : 1}
+              // Full screen: labels inside the board, so it gets the gutter too.
+              coordinatesInside={isFull}
+              desktopHeightRatio={isFull ? 1 : 0.92}
             />
             {/* Exhausted overlay */}
             {exhausted && (
               <div className="hm-exhausted-overlay">
-                <div className="hm-exhausted-card">
+                <div className="ui-card hm-exhausted-card">
                   <div className="hm-exhausted-icon">✅</div>
                   <h3 className="hm-exhausted-title">
                     {tr("All")} {exhausted.pieces}{tr("-piece puzzles done!")}
@@ -2012,7 +2086,7 @@ export default function HealthyMix() {
               const good = pct >= 70;
               return (
                 <div className="hm-exhausted-overlay">
-                  <div className="hm-exhausted-card">
+                  <div className="ui-card hm-exhausted-card">
                     <div className="hm-exhausted-icon">{good ? '🎉' : '📈'}</div>
                     <h3 className="hm-exhausted-title">
                       {tr("Redo complete —")} {redoSolved}/{redoTotal} {tr("solved (")}{pct}%)
@@ -2067,7 +2141,7 @@ export default function HealthyMix() {
               Stockfish toggle only appears once the puzzle is over, for the
               same reason. The burger is ALWAYS enabled — it holds navigation,
               not puzzle information. */}
-          <div className="hm-mobilebar" style={{ width: boardSize }}>
+          <div className="hm-mobilebar">
             {/* Identical gating to the Moves card's own arrows — atStart /
                 atLive, nothing else. Back enables as soon as there is a move to
                 step back to, and forward enables once you have stepped back.
@@ -2113,7 +2187,7 @@ export default function HealthyMix() {
               with its edges.
               Width-matched to the board so the row lines up with it exactly. */}
           {puzzleOver && (
-            <div className="hm-boardtools" style={{ width: boardSize }}>
+            <div className="hm-boardtools">
               <button className="hm-boardtool" onClick={retry}>{tr("↻ Retry")}</button>
               <button className="hm-boardtool" onClick={copyFen}>
                 {fenCopied ? tr('✓ Copied') : tr('📋 Copy FEN')}
@@ -2138,7 +2212,7 @@ export default function HealthyMix() {
 
           {/* Session result strip */}
           {sessionHistory.length > 0 && (
-            <div className="hm-history" style={{ width: boardSize }}>
+            <div className="ui-card hm-history">
               <div className="hm-history-head">
                 <span className="hm-history-title">{tr("This session")}</span>
                 <span className="hm-history-count">
@@ -2188,7 +2262,7 @@ export default function HealthyMix() {
               stockfishService is ONE shared worker, so if the panel kept its own
               search going the two would stop() each other and both return
               nothing. The panel resumes the moment the squares finish. */}
-          {puzzleOver && (
+          {puzzleOver && !isFull && (
             <EnginePanel
               fen={displayFen}
               enabled={engineOn && !evalBusy}
@@ -2197,7 +2271,7 @@ export default function HealthyMix() {
           )}
           <MovesPanel {...{ plies, shownPlyIdx, atLive, atStart, navFirst, navPrev, navNext,
                             navLast, goToPly, variations, activeVar, varViewIdx, goToVarPly }} />
-          <div className="hm-controls">
+          <div className="ui-card hm-controls">
             {/* The prompt line, with the HINT as a bulb beside it.
                 A full-width "💡 Hint" button sat in the row of actions below,
                 where it read as a main choice; a student wanting a nudge
@@ -2282,7 +2356,7 @@ export default function HealthyMix() {
           move buttons. */}
       {mobileMenuOpen && (
         <div className="hm-sheet-overlay" onClick={() => setMobileMenuOpen(false)}>
-          <div className="hm-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("Training menu")}>
+          <div className="ui-card hm-sheet" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={tr("Training menu")}>
             <div className="hm-sheet-head">
               <span className="hm-sheet-title">{tr("Training")}</span>
               <button className="hm-sheet-close" onClick={() => setMobileMenuOpen(false)} aria-label={tr("Close")}>×</button>
@@ -2313,7 +2387,7 @@ export default function HealthyMix() {
               <div className="hm-modes">
                 <button className={`hm-mode-btn ${trainingMode === 'healthymix' ? 'hm-mode-on' : ''}`} onClick={() => { setMobileMenuOpen(false); navigate('/training/healthy-mix'); }}>{tr("🧩 Healthy Mix")}</button>
                 <button className={`hm-mode-btn ${trainingMode === 'themes' ? 'hm-mode-on' : ''}`} onClick={() => { setMobileMenuOpen(false); navigate('/puzzles/themes'); }}>{tr("🎯 Themes")}</button>
-                <button className={`hm-mode-btn ${trainingMode === 'pieces' ? 'hm-mode-on' : ''}`} onClick={() => { setMobileMenuOpen(false); navigate('/puzzles/pieces'); }}>{tr("♟️ Pieces")}</button>
+                <button className={`hm-mode-btn ${trainingMode === 'pieces' ? 'hm-mode-on' : ''}`} onClick={() => { setMobileMenuOpen(false); navigate('/puzzles/pieces'); }}>{tr("♞ Pieces")}</button>
                 <button className={`hm-mode-btn ${trainingMode === 'rating' ? 'hm-mode-on' : ''}`} onClick={() => { setMobileMenuOpen(false); setShowRatingModal(true); }}>{tr("📊 Rating")}</button>
               </div>
             </div>
@@ -2348,7 +2422,7 @@ export default function HealthyMix() {
       {/* Rating band picker */}
       {showRatingModal && (
         <div className="hm-modal-overlay" onClick={() => setShowRatingModal(false)}>
-          <div className="hm-modal" onClick={(e) => e.stopPropagation()}>
+          <div className="ui-card hm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="hm-modal-head">
               <div>
                 <h3 className="hm-modal-title">{tr("Choose a Rating Range")}</h3>

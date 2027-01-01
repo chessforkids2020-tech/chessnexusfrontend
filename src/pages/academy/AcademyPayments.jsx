@@ -2,7 +2,8 @@
 // Oversight of the student fee-requests raised by the academy's coaches.
 import React, { useEffect, useState } from 'react';
 import api from '../../api';
-import './AcademyDashboard.css';
+import '../../css/academy.css';
+import { plain } from './academyText';
 import { t as tr } from '../../i18n/LanguageContext';
 
 const curSym = (c) => ({ INR: '₹', USD: '$', EUR: '€', GBP: '£' }[c] || (c || '') + ' ');
@@ -17,15 +18,22 @@ export default function AcademyPayments() {
       .catch(e => setErr(e.response?.data?.message || tr('Could not load payment requests.')));
   }, []);
 
-  if (err) return <div className="acad-wrap"><div className="acad-error">⚠️ {err}</div></div>;
-  if (!rows) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading…")}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-wrap">{children}</div>
+    </section>
+  );
+  const TONE = { approved: 'ok', rejected: 'bad' };
 
-  return (
-    <div className="acad-wrap">
-      <h1 style={{ color: 'var(--color-text)', marginBottom: 6 }}>{tr("🧾 Payment requests")}</h1>
-      <p className="acad-muted" style={{ marginBottom: 18 }}>
-        {tr("Fee requests your coaches have raised to their students. View-only oversight.")}
-      </p>
+  if (err) return frame(<div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>);
+  if (!rows) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>);
+
+  return frame(
+    <>
+      <header className="acad-top-text">
+        <h1 className="acad-h1"><span className="acad-h1-icon" aria-hidden="true">🧾</span>{plain(tr("🧾 Payment requests"))}</h1>
+        <p className="acad-sub">{tr("Fee requests your coaches have raised to their students. View-only oversight.")}</p>
+      </header>
       {rows.length === 0 ? (
         <p className="acad-empty-inline">{tr("No payment requests yet.")}</p>
       ) : (
@@ -35,18 +43,18 @@ export default function AcademyPayments() {
             <tbody>
               {rows.map(r => (
                 <tr key={r.id}>
-                  <td>{r.coachName}</td>
+                  <td className="acad-td-strong">{r.coachName}</td>
                   <td>{r.studentName || '—'}</td>
-                  <td>{curSym(r.currency)}{((r.amount || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
+                  <td className="acad-td-strong acad-td-nowrap">{curSym(r.currency)}{((r.amount || 0) / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}</td>
                   <td>{r.forMonth || '—'}</td>
-                  <td><span className={`acad-role acad-role-${r.status === 'approved' ? 'coach' : r.status === 'rejected' ? 'head' : 'managing'}`}>{r.status}</span></td>
-                  <td className="acad-muted">{new Date(r.createdAt).toLocaleDateString()}</td>
+                  <td><span className="acad-pill acad-pill-cap" data-tone={TONE[r.status] || 'warn'}>{r.status}</span></td>
+                  <td className="acad-td-nowrap">{new Date(r.createdAt).toLocaleDateString()}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-    </div>
+    </>
   );
 }

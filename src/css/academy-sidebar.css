@@ -1,0 +1,11 @@
+/* css/academy-sidebar.css — academy area sidebar (components/AcademySidebar.jsx)
+ *
+ * Everything else comes from css/sidebar.css (.sb-*) and css/coach-sidebar.css
+ * (.csb-brand / .csb-tag / .csb-back), so it matches the coach sidebar exactly.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Pending join requests: a small amber count on the Coaches icon. */
+.asb-icon { @apply relative; }
+.sb-badge.is-warning { @apply bg-warning text-[#231a02]; }

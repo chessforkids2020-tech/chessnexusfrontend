@@ -135,7 +135,7 @@ export default function ImproveAtChessPage() {
           it studies your games, shows you exactly where you're losing points,
           and gives you focused practice to close the gap — all free, no ads.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/dashboard" className="mkt-btn mkt-btn-primary">
             {tr("Open your Nexus Guide")}
           </Link>

@@ -245,7 +245,7 @@ export default function PracticeStreakPage() {
           you claim one: day 10, day 15 and day 20 each unlock another, so a
           long run is never reset as a reward for succeeding.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/dashboard" className="mkt-btn mkt-btn-primary">
             {tr("Start your streak")}
           </Link>

@@ -4,13 +4,21 @@ import socket from '../../socket-jwt';
 import api from '../../api';
 import { useAuth } from '../../contexts/AuthContext';
 import PlayerName from '../../components/PlayerName';
-import './ArenaTournamentLeaderboard.css';
+import '../../css/arena.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
+// Crown tiers: colour comes from css/arena.css ([data-tier]).
 const CROWN_TIERS = {
-  gold:     { emoji: '👑', color: 'var(--color-warning)', bg: 'var(--color-warning-a12)', border: 'rgba(245,158,11,0.5)', glow: '0 0 8px rgba(245,158,11,0.6)', label: tr('Gold Crown') },
-  platinum: { emoji: '👑', color: 'var(--color-text)', bg: 'rgba(226,232,240,0.12)', border: 'var(--color-text-faint)', glow: '0 0 10px var(--color-text-faint)', label: tr('Platinum Crown') },
-  gem:      { emoji: '💎', color: 'var(--color-accent-2)', bg: 'var(--color-accent-2-a15)', border: 'rgba(96,165,250,0.5)', glow: '0 0 10px rgba(96,165,250,0.6)', label: tr('Gem Crown') },
+  gold:     { emoji: '👑', label: tr('Gold Crown') },
+  platinum: { emoji: '👑', label: tr('Platinum Crown') },
+  gem:      { emoji: '💎', label: tr('Gem Crown') },
+};
+const TROPHY = { 1: '/arenatrophies/arenafirst.png', 2: '/arenatrophies/arenasecond.png', 3: '/arenatrophies/arenathird.png' };
+const TROPHY_ALT = { 1: tr('1st Place Trophy'), 2: tr('2nd Place Trophy'), 3: tr('3rd Place Trophy') };
+const TYPE_CHIP = {
+  team_battle: { tone: 'violet', label: tr('⚔️ Team Battle') },
+  chess960: { tone: 'success', label: tr('🎲 Chess960') },
+  bullet_blitz_marathon: { tone: 'warning', label: tr('⚡ Marathon') },
 };
 
 function containsBlockedLink(text) {
@@ -21,21 +29,8 @@ function containsBlockedLink(text) {
 function CrownBadge({ tier, size = 'sm' }) {
   const c = CROWN_TIERS[tier];
   if (!c) return null;
-  const pad = size === 'lg' ? '3px 9px' : '2px 6px';
-  const fs  = size === 'lg' ? '13px' : '11px';
   return (
-    <span
-      title={c.label}
-      style={{
-        display: 'inline-flex', alignItems: 'center', gap: '3px',
-        padding: pad, borderRadius: 'var(--radius-pill)',
-        background: c.bg, border: `1px solid ${c.border}`,
-        boxShadow: c.glow, color: c.color,
-        fontSize: fs, fontWeight: '700', lineHeight: 1,
-        verticalAlign: 'middle', flexShrink: 0,
-        userSelect: 'none'
-      }}
-    >
+    <span className="ar-crown" data-tier={tier} data-size={size} title={c.label}>
       {c.emoji} {c.label}
     </span>
   );
@@ -71,14 +66,15 @@ export default function ArenaTournamentLeaderboard() {
   const [chatMessages, setChatMessages] = useState([]);
   const [newMessage, setNewMessage] = useState('');
   const [mySummary, setMySummary] = useState(null);
+  // Phones/iPad portrait: details + chat open as a bottom sheet instead of
+  // sitting above the trophies. null | 'details' | 'chat'.
+  const [mobilePanel, setMobilePanel] = useState(null);
+  const [seenChat, setSeenChat] = useState(0);
   const chatEndRef = useRef(null);
 
   useEffect(() => {
     
-    if (!socket.connected) {
-      socket.connect();
-    } else {
-    }
+    if (!socket.connected) socket.connect();
 
     loadLeaderboard();
     loadChatMessages();
@@ -104,7 +100,7 @@ export default function ArenaTournamentLeaderboard() {
       loadLeaderboard();
     });
 
-    socket.on('tournamentEnded', (data) => {
+    socket.on('tournamentEnded', () => {
       loadLeaderboard();
       setShowConfetti(true);
       setTimeout(() => setShowConfetti(false), 10000);
@@ -150,7 +146,7 @@ export default function ArenaTournamentLeaderboard() {
       }
       
       setLoading(false);
-    } catch (err) {
+    } catch {
       setError(tr('Failed to load leaderboard'));
       setLoading(false);
     }
@@ -171,7 +167,8 @@ export default function ArenaTournamentLeaderboard() {
           (a, b) => new Date(a.timestamp) - new Date(b.timestamp)
         );
       });
-    } catch (err) {
+    } catch {
+      // chat is optional — keep the page working without it
     }
   };
 
@@ -238,20 +235,23 @@ export default function ArenaTournamentLeaderboard() {
 
   if (loading) {
     return (
-      <div className="tournament-loading">
-        <div className="loading-spinner"></div>
-        <div className="loading-text">{tr("Loading tournament...")}</div>
+      <div className="ui-page ar-page">
+        <div className="ar-state">
+          <span className="ui-spinner" />
+          <div>{tr("Loading tournament...")}</div>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="tournament-error">
-        <div className="error-content">
-          <h2>{tr("Error")}</h2>
-          <p>{error}</p>
-          <button onClick={() => navigate('/arenatournament')} className="error-back-btn">
+      <div className="ui-page ar-page">
+        <div className="ui-empty">
+          <div className="ui-empty-icon">⚠️</div>
+          <h2 className="ui-empty-title">{tr("Error")}</h2>
+          <p className="ar-muted">{error}</p>
+          <button type="button" onClick={() => navigate('/arenatournament')} className="ui-btn ui-btn-secondary">
             {tr("Back to Tournaments")}
           </button>
         </div>
@@ -259,398 +259,339 @@ export default function ArenaTournamentLeaderboard() {
     );
   }
 
+  const meId = String(user?.id || user?._id || '');
+  const isTeam = tournament?.tournamentType === 'team_battle';
+  const typeChip = TYPE_CHIP[tournament?.tournamentType];
+  const finished = tournament?.status === 'finished';
   const topThree = leaderboard.slice(0, 3);
+  const unreadChat = mobilePanel === 'chat' ? 0 : Math.max(0, chatMessages.length - seenChat);
+  const closePanel = () => {
+    if (mobilePanel === 'chat') setSeenChat(chatMessages.length);
+    setMobilePanel(null);
+  };
+
+  // Podium entries (players, or teams for a team battle), drawn 2nd · 1st · 3rd.
+  const podium = (isTeam ? teamLeaderboard.slice(0, 3) : topThree).map((e, i) => ({ e, place: i + 1 }));
+  const podiumOrder = [podium[1], podium[0], podium[2]].filter(Boolean);
+
+  const summaryStats = mySummary ? [
+    { label: tr('Score'), value: mySummary.score, tone: 'accent' },
+    { label: tr('Games'), value: mySummary.gamesPlayed, tone: 'fg' },
+    { label: tr('Wins'), value: mySummary.wins, tone: 'success' },
+    { label: tr('Losses'), value: mySummary.losses, tone: 'danger' },
+    { label: tr('Draws'), value: mySummary.draws, tone: 'warning' },
+    { label: tr('Best Streak'), value: `${mySummary.maxStreak ?? 0}🔥`, tone: 'orange' },
+    { label: tr('Total Moves'), value: mySummary.totalMovesPlayed, tone: 'violet' },
+    { label: tr('Rank'), value: myRank ? `#${myRank}` : '—', tone: 'warning' },
+  ] : [];
 
   return (
-    <div className="tournament-leaderboard-container">
+    <div className="ui-page ar-page">
       {showConfetti && <Confetti />}
-      
-      {/* Back Button */}
-      <button onClick={() => navigate('/arenatournament')} className="back-to-tournaments">
-        {tr("← Back to Tournaments")}
-      </button>
 
-      <div className="tournament-content">
-        {/* Left Side - 30% */}
-        <div className="tournament-left">
-          {/* Tournament Details Card */}
-          <div className="tournament-details-card">
-            <h3 className="details-title">{tr("Tournament Details")}</h3>
-            <div className="detail-item">
-              <span className="detail-label">{tr("Name")}</span>
-              <span className="detail-value">{tournament?.name}</span>
+      <div className="ar-wrap">
+        <div className="ar-layout">
+          {/* Left column on desktop; a bottom sheet on phones / iPad portrait */}
+          {mobilePanel && <button type="button" className="ar-sheet-backdrop" aria-label={tr("Close")} onClick={closePanel} />}
+          <aside className="ar-side" data-panel={mobilePanel || undefined}>
+            <div className="ar-sheet-head">
+              <span>{mobilePanel === 'chat' ? tr("Tournament Chat") : tr("Tournament Details")}</span>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" aria-label={tr("Close")} onClick={closePanel}>✕</button>
             </div>
-            <div className="detail-item">
-              <span className="detail-label">{tr("Status")}</span>
-              <span className={`detail-value status-${tournament?.status}`}>
-                {tournament?.status?.toUpperCase()}
-              </span>
-            </div>
-            {tournament?.endTime && (
-              <div className="detail-item">
-                <span className="detail-label">{tr("Ended")}</span>
-                <span className="detail-value">{formatDate(tournament.endTime)}</span>
-              </div>
-            )}
-            <div className="detail-item">
-              <span className="detail-label">{tr("Participants")}</span>
-              <span className="detail-value">{leaderboard.length}</span>
-            </div>
-            <div className="detail-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-              <span className="detail-label">{tr("Tournament Games")}</span>
-              <button
-                onClick={() => navigate(`/arenatournament/games/${tournamentId}`)}
-                style={{
-                  border: 'none',
-                  borderRadius: 'var(--radius-pill)',
-                  padding: '8px 14px',
-                  background: 'linear-gradient(135deg, var(--color-accent-2), var(--color-accent-2))',
-                  color: 'var(--color-text)',
-                  fontWeight: '700',
-                  cursor: 'pointer'
-                }}
-              >
-                {tr("Show Games")}
-              </button>
-            </div>
-            {tournament?.tournamentType && tournament.tournamentType !== 'standard' && (
-              <div className="detail-item">
-                <span className="detail-label">{tr("Type")}</span>
-                <span className="detail-value">
-                  {tournament.tournamentType === 'team_battle' && <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-2xl)', fontSize: '12px', fontWeight: '700', background: 'rgba(168,85,247,0.15)', color: 'var(--color-accent-2)', border: '1px solid rgba(168,85,247,0.3)' }}>{tr("⚔️ Team Battle")}</span>}
-                  {tournament.tournamentType === 'chess960' && <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-2xl)', fontSize: '12px', fontWeight: '700', background: 'rgba(34,197,94,0.15)', color: 'var(--color-success)', border: '1px solid rgba(34,197,94,0.3)' }}>{tr("🎲 Chess960")}</span>}
-                  {tournament.tournamentType === 'bullet_blitz_marathon' && <span style={{ padding: '3px 10px', borderRadius: 'var(--radius-2xl)', fontSize: '12px', fontWeight: '700', background: 'var(--color-warning-a12)', color: 'var(--color-warning)', border: '1px solid var(--color-warning-a30)' }}>{tr("⚡ Marathon")}</span>}
-                </span>
-              </div>
-            )}
-          </div>
 
-          {/* Chat Card — visible to logged-in users only */}
-          {user ? (
-          <div className="tournament-chat-card">
-            <h3 className="chat-title">{tr("Tournament Chat")}</h3>
-            <div className="chat-messages">
-              {chatMessages.length === 0 ? (
-                <div className="chat-empty">{tr("No messages yet. Start the conversation!")}</div>
-              ) : (
-                chatMessages.map((msg, idx) => (
-                  <div key={String(msg._id) || idx} className="chat-message">
-                    <span className="chat-username">{msg.displayName || msg.username || 'Anonymous'}:</span>
-                    <span className="chat-text">{msg.message}</span>
-                  </div>
-                ))
-              )}
-              <div ref={chatEndRef} />
-            </div>
-            <div className="chat-input-area">
-              <input
-                type="text"
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
-                placeholder={tr("Type a message...")}
-                className="chat-input"
-              />
-              <button onClick={sendMessage} className="chat-send-btn" disabled={!newMessage.trim() || hasBlockedLink}>
-                {tr("Send")}
-              </button>
-            </div>
-            {hasBlockedLink && (
-              <div style={{ color: 'var(--color-danger)', fontSize: '12px', marginTop: '6px' }}>
-                {tr("Links are not allowed in chat messages.")}
-              </div>
-            )}
-          </div>
-          ) : (
-          <div className="tournament-chat-card" style={{ textAlign: 'center', padding: '24px 16px' }}>
-            <div style={{ fontSize: '1.6rem', marginBottom: '8px' }}>💬</div>
-            <div style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem', lineHeight: 1.6 }}>
-              <a href="/login" style={{ color: 'var(--color-warning)', fontWeight: '700' }}>{tr("Log in")}</a> {tr("to join the tournament chat.")}
-            </div>
-          </div>
-          )}
-        </div>
+            <section className="ui-card ar-card ar-details">
+              <h3 className="ar-card-title">{tr("Tournament Details")}</h3>
+              <dl className="ar-dl">
+                <div className="ar-dl-row"><dt>{tr("Name")}</dt><dd>{tournament?.name}</dd></div>
+                <div className="ar-dl-row">
+                  <dt>{tr("Status")}</dt>
+                  <dd><span className={`ui-badge ${finished ? 'ui-badge-success' : 'ui-badge-warning'}`}>{tournament?.status?.toUpperCase()}</span></dd>
+                </div>
+                {tournament?.endTime && (
+                  <div className="ar-dl-row"><dt>{tr("Ended")}</dt><dd>{formatDate(tournament.endTime)}</dd></div>
+                )}
+                <div className="ar-dl-row"><dt>{tr("Participants")}</dt><dd>{leaderboard.length}</dd></div>
+                {typeChip && (
+                  <div className="ar-dl-row"><dt>{tr("Type")}</dt><dd><span className="ar-chip" data-tone={typeChip.tone}>{typeChip.label}</span></dd></div>
+                )}
+                <div className="ar-dl-row">
+                  <dt>{tr("Tournament Games")}</dt>
+                  <dd>
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => navigate(`/arenatournament/games/${tournamentId}`)}>
+                      {tr("Show Games")}
+                    </button>
+                  </dd>
+                </div>
+              </dl>
+            </section>
 
-        {/* Right Side - 70% */}
-        <div className="tournament-right">
-          {/* Tournament Name Header */}
-          <h1 className="tournament-name-header">{tournament?.name}</h1>
-
-          {/* Podium — team trophies for team_battle, individual trophies otherwise */}
-          {tournament?.tournamentType === 'team_battle' ? (
-            <div className="podium-container">
-              {/* Silver — 2nd team */}
-              {teamLeaderboard[1] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenasecond.png" alt={tr("2nd Place Trophy")} style={{ width: '180px', height: '180px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ color: teamLeaderboard[1].color, fontWeight: '800', fontSize: '17px', textShadow: `0 0 12px ${teamLeaderboard[1].color}88` }}>
-                      {teamLeaderboard[1].teamName}
-                    </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{teamLeaderboard[1].memberCount} {tr("players")}</span>
-                  </div>
-                  <div className="trophy-score">{teamLeaderboard[1].totalScore} {tr("pts")}</div>
-                </div>
-              )}
-              {/* Gold — 1st team */}
-              {teamLeaderboard[0] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenafirst.png" alt={tr("1st Place Trophy")} style={{ width: '210px', height: '210px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ color: teamLeaderboard[0].color, fontWeight: '800', fontSize: '20px', textShadow: `0 0 14px ${teamLeaderboard[0].color}88` }}>
-                      {teamLeaderboard[0].teamName}
-                    </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{teamLeaderboard[0].memberCount} {tr("players")}</span>
-                  </div>
-                  <div className="trophy-score">{teamLeaderboard[0].totalScore} {tr("pts")}</div>
-                </div>
-              )}
-              {/* Bronze — 3rd team */}
-              {teamLeaderboard[2] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenathird.png" alt={tr("3rd Place Trophy")} style={{ width: '150px', height: '150px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                    <span style={{ color: teamLeaderboard[2].color, fontWeight: '800', fontSize: '15px', textShadow: `0 0 10px ${teamLeaderboard[2].color}88` }}>
-                      {teamLeaderboard[2].teamName}
-                    </span>
-                    <span style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{teamLeaderboard[2].memberCount} {tr("players")}</span>
-                  </div>
-                  <div className="trophy-score">{teamLeaderboard[2].totalScore} {tr("pts")}</div>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="podium-container">
-              {topThree[1] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenasecond.png" alt={tr("2nd Place Trophy")} style={{ width: '180px', height: '180px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username">
-                    <span style={{ color: CROWN_TIERS[topThree[1].crownTierAtJoin]?.color || 'inherit', fontWeight: CROWN_TIERS[topThree[1].crownTierAtJoin] ? '800' : 'inherit', textShadow: CROWN_TIERS[topThree[1].crownTierAtJoin] ? `0 0 10px ${CROWN_TIERS[topThree[1].crownTierAtJoin].color}66` : 'none' }}><PlayerName displayName={topThree[1].displayName} username={topThree[1].username} userId={topThree[1].userId} /></span>
-                    {String(topThree[1].userId) === String(user?.id || user?._id) && <span className="you-badge-trophy">{tr("You")}</span>}
-                    <div style={{ marginTop: '4px' }}><CrownBadge tier={topThree[1].crownTierAtJoin} size="lg" /></div>
-                  </div>
-                  <div className="trophy-score">{topThree[1].score} {tr("pts")}</div>
-                </div>
-              )}
-              {topThree[0] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenafirst.png" alt={tr("1st Place Trophy")} style={{ width: '210px', height: '210px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username">
-                    <span style={{ color: CROWN_TIERS[topThree[0].crownTierAtJoin]?.color || 'inherit', fontWeight: CROWN_TIERS[topThree[0].crownTierAtJoin] ? '800' : 'inherit', textShadow: CROWN_TIERS[topThree[0].crownTierAtJoin] ? `0 0 10px ${CROWN_TIERS[topThree[0].crownTierAtJoin].color}66` : 'none' }}><PlayerName displayName={topThree[0].displayName} username={topThree[0].username} userId={topThree[0].userId} /></span>
-                    {String(topThree[0].userId) === String(user?.id || user?._id) && <span className="you-badge-trophy">{tr("You")}</span>}
-                    <div style={{ marginTop: '4px' }}><CrownBadge tier={topThree[0].crownTierAtJoin} size="lg" /></div>
-                  </div>
-                  <div className="trophy-score">{topThree[0].score} {tr("pts")}</div>
-                </div>
-              )}
-              {topThree[2] && (
-                <div className="trophy-item">
-                  <div className="trophy-icon">
-                    <img src="/arenatrophies/arenathird.png" alt={tr("3rd Place Trophy")} style={{ width: '150px', height: '150px', objectFit: 'contain' }} />
-                  </div>
-                  <div className="trophy-username">
-                    <span style={{ color: CROWN_TIERS[topThree[2].crownTierAtJoin]?.color || 'inherit', fontWeight: CROWN_TIERS[topThree[2].crownTierAtJoin] ? '800' : 'inherit', textShadow: CROWN_TIERS[topThree[2].crownTierAtJoin] ? `0 0 10px ${CROWN_TIERS[topThree[2].crownTierAtJoin].color}66` : 'none' }}><PlayerName displayName={topThree[2].displayName} username={topThree[2].username} userId={topThree[2].userId} /></span>
-                    {String(topThree[2].userId) === String(user?.id || user?._id) && <span className="you-badge-trophy">{tr("You")}</span>}
-                    <div style={{ marginTop: '4px' }}><CrownBadge tier={topThree[2].crownTierAtJoin} size="lg" /></div>
-                  </div>
-                  <div className="trophy-score">{topThree[2].score} {tr("pts")}</div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Coach assignment submit card — only for students who came here from
-              a coach's "play this tournament" assignment and actually played. */}
-          {assignmentId && mySummary && (
-            <div style={{ marginBottom: '24px', padding: '20px 24px', borderRadius: 'var(--radius-xl)', background: 'linear-gradient(135deg, var(--color-accent-2-a15) 0%, rgba(168,85,247,0.08) 100%)', border: '1px solid var(--color-accent-2-a30)' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--color-accent-2)', marginBottom: '10px' }}>{tr("🏆 Coach Assignment")}</h3>
-              {assignDone ? (
-                <div style={{ color: 'var(--color-success)', fontWeight: '700', fontSize: '15px' }}>
-                  {tr("✓ Assignment submitted to your coach!")}
-                  {assignResult && (
-                    <div style={{ color: 'var(--color-text-muted)', fontWeight: '500', fontSize: '13px', marginTop: '6px' }}>
-                      {assignResult.score} pts · {assignResult.wins}W-{assignResult.losses}L-{assignResult.draws}D · {assignResult.gamesPlayed} games{assignResult.rank > 0 ? tr(" · rank #{rank}", { rank: assignResult.rank }) : ''}
-                      {assignResult.allMet ? tr(' · 🎯 all goals met!') : ''}
-                    </div>
-                  )}
-                </div>
-              ) : tournament?.status === 'finished' ? (
+            <section className="ui-card ar-card ar-chat">
+              <h3 className="ar-card-title">{tr("Tournament Chat")}</h3>
+              {user ? (
                 <>
-                  <div style={{ color: 'var(--color-text-muted)', fontSize: '14px', marginBottom: '12px' }}>
-                    {tr("This tournament has ended. Submit your result to complete the assignment.")}
+                  <div className="ar-chat-list">
+                    {chatMessages.length === 0 ? (
+                      <div className="ar-chat-empty">{tr("No messages yet. Start the conversation!")}</div>
+                    ) : (
+                      chatMessages.map((msg, idx) => (
+                        <div key={String(msg._id) || idx} className="ar-chat-msg">
+                          <span className="ar-chat-who">{msg.displayName || msg.username || 'Anonymous'}:</span>
+                          <span className="ar-chat-text">{msg.message}</span>
+                        </div>
+                      ))
+                    )}
+                    <div ref={chatEndRef} />
                   </div>
-                  <button
-                    onClick={submitAssignment}
-                    disabled={assignSubmitting}
-                    style={{
-                      padding: '12px 22px', borderRadius: 'var(--radius-lg)', border: 'none',
-                      background: assignSubmitting ? 'rgba(107,114,128,0.4)' : 'linear-gradient(135deg, var(--color-accent-2), var(--color-accent-2))',
-                      color: 'var(--color-text)', fontWeight: '700', fontSize: '15px',
-                      cursor: assignSubmitting ? 'not-allowed' : 'pointer'
-                    }}
-                  >
-                    {assignSubmitting ? tr('Submitting…') : tr('✅ Submit assignment to coach')}
-                  </button>
-                  {assignError && <div style={{ color: 'var(--color-danger)', fontSize: '13px', marginTop: '10px' }}>{assignError}</div>}
+                  <div className="ar-chat-form">
+                    <input
+                      type="text"
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                      placeholder={tr("Type a message...")}
+                      className="ui-input"
+                    />
+                    <button type="button" onClick={sendMessage} className="ui-btn ui-btn-primary" disabled={!newMessage.trim() || hasBlockedLink}>
+                      {tr("Send")}
+                    </button>
+                  </div>
+                  {hasBlockedLink && <div className="ar-err">{tr("Links are not allowed in chat messages.")}</div>}
                 </>
               ) : (
-                <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>
-                  {tr("Keep playing! You can submit this assignment from here once the tournament ends.")}
+                <div className="ar-chat-login">
+                  💬 <a href="/login">{tr("Log in")}</a> {tr("to join the tournament chat.")}
                 </div>
               )}
-            </div>
-          )}
+            </section>
+          </aside>
 
-          {/* Personal Summary Card */}
-          {mySummary && (
-            <div style={{ marginBottom: '24px', padding: '20px 24px', borderRadius: 'var(--radius-xl)', background: 'linear-gradient(135deg, var(--color-accent-a08) 0%, var(--color-accent-2-a12) 100%)', border: '1px solid var(--color-accent-a20)' }}>
-              <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--color-accent)', marginBottom: '14px', letterSpacing: '0.5px' }}>{tr("📊 Your Summary —")} {mySummary.tournamentName || tournament?.name}</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
-                {[
-                  { label: tr('Score'), value: mySummary.score, color: 'var(--color-accent)' },
-                  { label: tr('Games'), value: mySummary.gamesPlayed, color: 'var(--color-text)' },
-                  { label: tr('Wins'), value: mySummary.wins, color: 'var(--color-success)' },
-                  { label: tr('Losses'), value: mySummary.losses, color: 'var(--color-danger)' },
-                  { label: tr('Draws'), value: mySummary.draws, color: 'var(--color-warning)' },
-                  { label: tr('Best Streak'), value: mySummary.maxStreak, color: '#f97316', suffix: '🔥' },
-                  { label: tr('Total Moves'), value: mySummary.totalMovesPlayed, color: 'var(--color-accent-2)' },
-                  { label: tr('Rank'), value: myRank ? `#${myRank}` : '—', color: 'var(--color-warning)' }
-                ].map(({ label, value, color, suffix }) => (
-                  <div key={label} style={{ textAlign: 'center', padding: '10px', borderRadius: 'var(--radius-md)', background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a07)' }}>
-                    <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', marginBottom: '4px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{label}</div>
-                    <div style={{ fontSize: '22px', fontWeight: '800', color }}>{value}{suffix || ''}</div>
-                  </div>
-                ))}
+          <main className="ar-main">
+            <header className="ar-head">
+              <p className="ui-eyebrow">🏆 {finished ? tr("Final results") : tr("Standings")}</p>
+              <h1 className="ar-title">{tournament?.name}</h1>
+              <div className="ar-meta">
+                {typeChip && <span className="ar-chip" data-tone={typeChip.tone}>{typeChip.label}</span>}
+                <span>{tr("{n} players", { n: leaderboard.length })}</span>
+                {tournament?.endTime && <><span className="ar-meta-dot">·</span><span>{formatDate(tournament.endTime)}</span></>}
               </div>
-            </div>
-          )}
+            </header>
 
-          {/* Full team standings table (team_battle — shows all teams including 4th+) */}
-          {tournament?.tournamentType === 'team_battle' && teamLeaderboard.length > 0 && (
-            <div className="leaderboard-table-container">
-              <h3 className="team-standings-title">{tr("⚔️ Team — Final Standings")}</h3>
-              <table className="leaderboard-table">
+            {/* Podium — trophies stand on steps: 2nd · 1st · 3rd */}
+            {podiumOrder.length > 0 && (
+              <div>
+                <div className="ar-podium">
+                  {podiumOrder.map(({ e, place }) => (
+                    <div key={place} className="ar-spot" data-place={place}>
+                      <img className="ar-spot-trophy" src={TROPHY[place]} alt={TROPHY_ALT[place]} />
+                      <div className="ar-spot-name">
+                        {isTeam ? (
+                          <>
+                            {/* team colour is data: passed as --team */}
+                            <span className="ar-team ar-name" style={{ '--team': e.color }}>{e.teamName}</span>
+                            <span className="ar-spot-sub">{e.memberCount} {tr("players")}</span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="ar-name" data-tier={CROWN_TIERS[e.crownTierAtJoin] ? e.crownTierAtJoin : undefined}>
+                              <PlayerName displayName={e.displayName} username={e.username} userId={e.userId} />
+                            </span>
+                            {String(e.userId) === meId && <span className="ar-you">{tr("You")}</span>}
+                            <CrownBadge tier={e.crownTierAtJoin} />
+                          </>
+                        )}
+                      </div>
+                      <div className="ar-spot-score">{isTeam ? e.totalScore : e.score} {tr("pts")}</div>
+                      <div className="ar-spot-step">{place}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Phones / iPad portrait: details open in a sheet */}
+            <div className="ar-details-row">
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setMobilePanel('details')}>
+                ℹ️ {tr("Tournament details")}
+              </button>
+            </div>
+
+            {/* Coach assignment — students who came from a coach's assignment */}
+            {assignmentId && mySummary && (
+              <section className="ui-card ar-card ar-assign" data-tone="violet">
+                <h3 className="ar-assign-title">{tr("🏆 Coach Assignment")}</h3>
+                {assignDone ? (
+                  <div className="ar-ok">
+                    {tr("✓ Assignment submitted to your coach!")}
+                    {assignResult && (
+                      <div className="ar-muted">
+                        {assignResult.score} pts · {assignResult.wins}W-{assignResult.losses}L-{assignResult.draws}D · {assignResult.gamesPlayed} games{assignResult.rank > 0 ? tr(" · rank #{rank}", { rank: assignResult.rank }) : ''}
+                        {assignResult.allMet ? tr(' · 🎯 all goals met!') : ''}
+                      </div>
+                    )}
+                  </div>
+                ) : finished ? (
+                  <>
+                    <div className="ar-muted">{tr("This tournament has ended. Submit your result to complete the assignment.")}</div>
+                    <div>
+                      <button type="button" onClick={submitAssignment} disabled={assignSubmitting} className="ui-btn ui-btn-primary">
+                        {assignSubmitting ? tr('Submitting…') : tr('✅ Submit assignment to coach')}
+                      </button>
+                    </div>
+                    {assignError && <div className="ar-err">{assignError}</div>}
+                  </>
+                ) : (
+                  <div className="ar-muted">{tr("Keep playing! You can submit this assignment from here once the tournament ends.")}</div>
+                )}
+              </section>
+            )}
+
+            {/* Your summary */}
+            {mySummary && (
+              <section className="ui-card ar-card">
+                <h3 className="ar-card-title">{tr("📊 Your Summary —")} {mySummary.tournamentName || tournament?.name}</h3>
+                <div className="ar-stats">
+                  {summaryStats.map(({ label, value, tone }) => (
+                    <div key={label} className="ar-stat" data-tone={tone}>
+                      <div className="ar-stat-label">{label}</div>
+                      <div className="ar-stat-value">{value}</div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Team standings (team battle — all teams, 4th and below too) */}
+            {isTeam && teamLeaderboard.length > 0 && (
+              <section className="ui-card ar-table-card">
+                <h3 className="ar-table-title">{tr("⚔️ Team — Final Standings")}</h3>
+                <table className="ar-table">
+                  <thead>
+                    <tr>
+                      <th>#</th>
+                      <th className="ar-left">{tr("Team")}</th>
+                      <th>{tr("Players")}</th>
+                      <th className="ar-right">{tr("Score")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {teamLeaderboard.map((team, i) => (
+                      <tr key={team.teamId}>
+                        <td className="ar-rank">{['🥇', '🥈', '🥉'][i] || i + 1}</td>
+                        <td className="ar-left">
+                          {/* team colour is data: passed as --team */}
+                          <span className="ar-player" style={{ '--team': team.color }}>
+                            <span className="ar-team-dot" />
+                            <span className="ar-team ar-name">{team.teamName}</span>
+                          </span>
+                        </td>
+                        <td className="ar-muted">{team.memberCount}</td>
+                        <td className="ar-right ar-score">{team.totalScore}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </section>
+            )}
+
+            {/* Players */}
+            <section className="ui-card ar-table-card">
+              <table className="ar-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '60px', textAlign: 'center' }}>#</th>
-                    <th>{tr("Team")}</th>
-                    <th style={{ textAlign: 'center' }}>{tr("Players")}</th>
-                    <th style={{ textAlign: 'right' }}>{tr("Score")}</th>
+                    <th>{tr("Rank")}</th>
+                    <th className="ar-left">{tr("Player")}</th>
+                    {isTeam && <th className="ar-extra">{tr("Team")}</th>}
+                    {/* Chess960 has no rating. */}
+                    {tournament?.tournamentType !== 'chess960' && <th>{tr("Rating")}</th>}
+                    <th className="ar-extra">W</th>
+                    <th className="ar-extra">L</th>
+                    <th className="ar-extra">D</th>
+                    <th className="ar-extra">{tr("Games")}</th>
+                    <th className="ar-right">{tr("Score")}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {teamLeaderboard.map((team, i) => {
-                    const medals = ['🥇', '🥈', '🥉'];
+                  {leaderboard.map((participant, index) => {
+                    const rank = index + 1;
+                    const isMe = String(participant.userId) === meId;
+                    const tier = CROWN_TIERS[participant.crownTierAtJoin] ? participant.crownTierAtJoin : undefined;
                     return (
-                      <tr key={team.teamId} className={i === 0 ? 'team-row-first' : ''}>
-                        <td className="rank-cell">{medals[i] || i + 1}</td>
-                        <td className="player-cell">
-                          <div style={{ width: '10px', height: '10px', borderRadius: 'var(--radius-circle)', background: team.color, boxShadow: `0 0 8px ${team.color}`, flexShrink: 0 }} />
-                          <span style={{ fontWeight: '700', color: team.color }}>{team.teamName}</span>
+                      <tr key={participant._id} data-me={isMe ? 'true' : undefined}>
+                        <td className="ar-rank">{getMedalEmoji(rank) || rank}</td>
+                        <td className="ar-left">
+                          <span className="ar-player">
+                            {onlineUserIds.includes(participant.userId) && <span className="ar-online" title={tr("Online")} />}
+                            <span className="ar-name" data-tier={tier}>
+                              <PlayerName displayName={participant.displayName} username={participant.username} userId={participant.userId} />
+                            </span>
+                            {isMe && <span className="ar-you">{tr("You")}</span>}
+                            <CrownBadge tier={participant.crownTierAtJoin} />
+                          </span>
                         </td>
-                        <td style={{ textAlign: 'center', color: 'var(--color-text-muted)', fontSize: '14px' }}>{team.memberCount}</td>
-                        <td className="score-cell" style={{ textAlign: 'right' }}>{team.totalScore}</td>
+                        {isTeam && (
+                          <td className="ar-extra">
+                            {participant.teamColor ? (
+                              /* team colour is data: passed as --team */
+                              <span className="ar-team-chip" style={{ '--team': participant.teamColor }}>
+                                <span className="ar-team-dot" />
+                                {participant.teamName}
+                              </span>
+                            ) : '—'}
+                          </td>
+                        )}
+                        {tournament?.tournamentType !== 'chess960' && (
+                          <td>
+                            {/* Real rating at the end of the tournament + change. Marathon: bullet and blitz. */}
+                            {participant.finalRatings
+                              ? ['bullet', 'blitz'].filter(c => participant.finalRatings[c]?.final != null).map(c => (
+                                  <RatingEnd key={c} label={c === 'bullet' ? tr('Bullet') : tr('Blitz')} r={participant.finalRatings[c]} />
+                                ))
+                              : <RatingEnd r={{ start: participant.startRating, final: participant.finalRating ?? participant.ratingAtJoin, change: participant.ratingChange || 0 }} />}
+                          </td>
+                        )}
+                        <td className="ar-extra ar-win">{participant.wins}</td>
+                        <td className="ar-extra ar-loss">{participant.losses}</td>
+                        <td className="ar-extra ar-draw">{participant.draws}</td>
+                        <td className="ar-extra">{participant.gamesPlayed}</td>
+                        <td className="ar-right ar-score">{participant.score}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
-            </div>
-          )}
-
-          {/* Leaderboard Table */}
-          <div className="leaderboard-table-container">
-            <table className="leaderboard-table">
-              <thead>
-                <tr>
-                  <th>{tr("Rank")}</th>
-                  <th style={{ textAlign: 'left' }}>{tr("Player")}</th>
-                  {tournament?.tournamentType === 'team_battle' && <th>{tr("Team")}</th>}
-                  {/* Chess960 has no rating. */}
-                  {tournament?.tournamentType !== 'chess960' && <th style={{ textAlign: 'center' }}>{tr("Rating")}</th>}
-                  <th>W</th>
-                  <th>L</th>
-                  <th>D</th>
-                  <th>{tr("Games")}</th>
-                  <th style={{ textAlign: 'right' }}>{tr("Score")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {leaderboard.map((participant, index) => {
-                  const rank = index + 1;
-                  const userId = user?.id || user?._id;
-                  const isMe = String(participant.userId) === String(userId);
-                  const medal = getMedalEmoji(rank);
-
-                  return (
-                    <tr key={participant._id} className={isMe ? 'table-row-me' : ''}>
-                      <td className="rank-cell">
-                        {medal || rank}
-                      </td>
-                      <td className="player-cell">
-                        {onlineUserIds.includes(participant.userId) && (
-                          <span className="online-dot-small" title={tr("Online")} />
-                        )}
-                        <span style={{ color: CROWN_TIERS[participant.crownTierAtJoin]?.color || 'inherit', fontWeight: CROWN_TIERS[participant.crownTierAtJoin] ? '700' : 'inherit', textShadow: CROWN_TIERS[participant.crownTierAtJoin] ? `0 0 8px ${CROWN_TIERS[participant.crownTierAtJoin].color}55` : 'none' }}><PlayerName displayName={participant.displayName} username={participant.username} userId={participant.userId} /></span>
-                        {isMe && <span className="you-badge-small">{tr("You")}</span>}
-                        <CrownBadge tier={participant.crownTierAtJoin} />
-                      </td>
-                      {tournament?.tournamentType === 'team_battle' && (
-                        <td style={{ textAlign: 'center' }}>
-                          {participant.teamColor ? (
-                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', padding: '2px 8px', borderRadius: 'var(--radius-lg)', background: `${participant.teamColor}22`, border: `1px solid ${participant.teamColor}55`, fontSize: '12px', fontWeight: '600', color: participant.teamColor, whiteSpace: 'nowrap' }}>
-                              <span style={{ width: '7px', height: '7px', borderRadius: 'var(--radius-circle)', background: participant.teamColor, display: 'inline-block' }} />
-                              {participant.teamName}
-                            </span>
-                          ) : '—'}
-                        </td>
-                      )}
-                      {tournament?.tournamentType !== 'chess960' && (
-                        <td style={{ textAlign: 'center', fontWeight: '700', color: 'var(--color-text-muted)', fontVariantNumeric: 'tabular-nums' }}>{participant.tournamentRating ?? 1200}</td>
-                      )}
-                      <td className="win-cell">{participant.wins}</td>
-                      <td className="loss-cell">{participant.losses}</td>
-                      <td className="draw-cell">{participant.draws}</td>
-                      <td className="games-cell">{participant.gamesPlayed}</td>
-                      <td className="score-cell">{participant.score}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+            </section>
+          </main>
         </div>
       </div>
+
+      {/* Phones / iPad portrait: floating chat button */}
+      {!mobilePanel && (
+        <button type="button" className="ar-chat-fab" aria-label={tr("Tournament Chat")} onClick={() => setMobilePanel('chat')}>
+          💬
+          {unreadChat > 0 && <span className="ar-chat-fab-badge">{unreadChat > 99 ? '99+' : unreadChat}</span>}
+        </button>
+      )}
     </div>
   );
 }
 
+// One "1534 +18" rating line for the result table. Hover shows start → end.
+function RatingEnd({ r, label }) {
+  if (r?.final == null) return <span className="ar-muted">—</span>;
+  const ch = r.change || 0;
+  const tip = r.start != null && r.start !== r.final ? `${label ? label + ': ' : ''}${r.start} → ${r.final}` : label || undefined;
+  return (
+    <span className="ar-rating" title={tip}>
+      {label && <span className="ar-rating-label">{label}</span>}
+      <span className="ar-rating-value">{r.final}</span>
+      <span className="ar-rating-change" data-dir={ch > 0 ? 'up' : ch < 0 ? 'down' : 'same'}>
+        {ch > 0 ? `+${ch}` : ch < 0 ? `−${Math.abs(ch)}` : '±0'}
+      </span>
+    </span>
+  );
+}
 
-
-// Confetti Component
+// Confetti: 27 pieces; positions, colours and timing live in css/arena.css.
 function Confetti() {
-  const confettiCount = 100;
-  const confettiElements = [];
-
-  for (let i = 0; i < confettiCount; i++) {
-    const style = {
-      left: `${Math.random() * 100}%`,
-      animationDelay: `${Math.random() * 3}s`,
-      animationDuration: `${3 + Math.random() * 2}s`,
-      backgroundColor: ['var(--color-accent)', 'var(--color-success)', 'var(--color-accent-2)', 'var(--color-accent-2)', '#ec4899', 'var(--color-warning)'][Math.floor(Math.random() * 6)]
-    };
-    confettiElements.push(<div key={i} className="confetti-piece" style={style} />);
-  }
-
-  return <div className="confetti-container">{confettiElements}</div>;
+  return <div className="ar-confetti" aria-hidden="true">{Array.from({ length: 27 }, (_, i) => <i key={i} />)}</div>;
 }

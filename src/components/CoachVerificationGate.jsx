@@ -79,7 +79,7 @@ export default function CoachVerificationGate({ children }) {
               ? tr("Your academy's 7 days to complete the one-time verification fee are over. Your academy head pays it once for every coach — ask them to pay it from Academy billing. Your students, courses and assignments are all kept, and your students can keep practising.")
               : tr("Your 7 days to complete the one-time verification fee are over. Pay it once to keep using the coach tools — your students, courses and assignments are all kept exactly as they were, and your students can keep practising.")}
           </p>
-          {!academyMember && <ProtectionFeeCard hideText onPaid={load} style={{ textAlign: 'left', marginBottom: 0 }} />}
+          {!academyMember && <ProtectionFeeCard hideText onPaid={load} className="pfc-flush" />}
         </div>
       </div>
     );

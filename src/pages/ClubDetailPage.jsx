@@ -15,7 +15,7 @@ import PlayerName from '../components/PlayerName';
 import CoachRichText from '../components/CoachRichText';
 import CoachProse from '../components/CoachProse';
 import { linkify } from '../utils/linkify';
-import './SocialHubPage.css';
+import '../css/club-detail.css';
 import { t as tr } from '../i18n/LanguageContext';
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
@@ -144,21 +144,19 @@ function ClubChat({ chatId, currentUser }) {
   const hasDisallowedLink = containsDisallowedClubLink(input);
 
   return (
-    <div className="sh-club-chat">
-      <div className="sh-club-chat-header">
-        {tr("💬 Club Chat")}
-        <span className="sh-club-chat-hint">{tr("members only · Enter to send")}</span>
+    <section className="ui-card cdp-chat" aria-label={tr("💬 Club Chat")}>
+      <div className="cdp-chat-head">
+        <h2 className="cdp-card-title">{tr("💬 Club Chat")}</h2>
+        <span className="cdp-chat-hint">{tr("members only · Enter to send")}</span>
       </div>
 
-      <div className="sh-club-chat-messages">
+      <div className="cdp-chat-body" aria-live="polite">
         {loadingHistory ? (
-          <div style={{ textAlign: 'center', padding: '32px 0' }}>
-            <div className="sh-spinner" />
-          </div>
+          <div className="cdp-chat-state" role="status"><span className="ui-spinner" /></div>
         ) : messages.length === 0 ? (
-          <div className="sh-club-chat-empty">
-            <div style={{ fontSize: 32, marginBottom: 8 }}>👋</div>
-            <div>{tr("No messages yet. Say hello!")}</div>
+          <div className="cdp-chat-state">
+            <span className="cdp-chat-state-icon" aria-hidden>👋</span>
+            {tr("No messages yet. Say hello!")}
           </div>
         ) : (
           messages.map((msg, i) => {
@@ -168,20 +166,14 @@ function ClubChat({ chatId, currentUser }) {
             const prevSenderId = i > 0 ? (messages[i-1]?.sender?._id?.toString() || messages[i-1]?.sender?.toString()) : null;
             const showName = !isMe && senderId !== prevSenderId;
             return (
-              <div key={msg._id || i} className={`sh-msg-row${isMe ? ' sh-msg-row-me' : ''}`}>
+              <div key={msg._id || i} className={`cdp-msg${isMe ? ' is-mine' : ''}`}>
                 {!isMe && (
-                  <div className="sh-msg-avatar">
-                    <UserAvatar user={msg.sender} size={28} />
-                  </div>
+                  <span className="cdp-msg-ava"><UserAvatar user={msg.sender} size={28} /></span>
                 )}
-                <div className="sh-msg-bubble-wrap">
-                  {showName && <div className="sh-msg-name">{senderName}</div>}
-                  <div className={`sh-msg-bubble${isMe ? ' sh-msg-bubble-me' : ''}`}>
-                    {linkify(msg.content)}
-                  </div>
-                  <div className={`sh-msg-time${isMe ? ' sh-msg-time-me' : ''}`}>
-                    {fmtTime(msg.createdAt)}
-                  </div>
+                <div className="cdp-msg-wrap">
+                  {showName && <span className="cdp-msg-name">{senderName}</span>}
+                  <div className="cdp-bubble">{linkify(msg.content)}</div>
+                  <span className="cdp-msg-time">{fmtTime(msg.createdAt)}</span>
                 </div>
               </div>
             );
@@ -190,12 +182,13 @@ function ClubChat({ chatId, currentUser }) {
         <div ref={bottomRef} />
       </div>
 
-      <form className="sh-club-chat-input-row" onSubmit={sendMessage}>
+      <form className="cdp-chat-form" onSubmit={sendMessage}>
         <input
           ref={inputRef}
           type="text"
-          className="sh-club-chat-input"
+          className="ui-input"
           placeholder={tr("Type a message…")}
+          aria-label={tr("Message")}
           value={input}
           onChange={e => setInput(e.target.value)}
           onKeyDown={handleKey}
@@ -204,18 +197,17 @@ function ClubChat({ chatId, currentUser }) {
         />
         <button
           type="submit"
-          className="sh-club-chat-send"
+          className="ui-btn ui-btn-primary ui-btn-icon"
+          aria-label={tr("Send")}
           disabled={!input.trim() || sending || hasDisallowedLink}
         >
           {sending ? '…' : '➤'}
         </button>
       </form>
       {hasDisallowedLink && (
-        <div style={{ color: 'var(--color-danger)', fontSize: 12, marginTop: 6 }}>
-          {tr("Only chessnexus.in links are allowed in club chats.")}
-        </div>
+        <p className="cdp-chat-error" role="alert">{tr("Only chessnexus.in links are allowed in club chats.")}</p>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -473,582 +465,467 @@ export default function ClubDetailPage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const openMembers = () => { setMemberSearch(''); setMemberPage(1); setShowMembers(true); };
+
+  // Event status → label + tone (LIVE pulses).
+  const STATUS = {
+    active:    { label: 'LIVE',      tone: 'danger' },
+    lobby:     { label: 'OPEN',      tone: 'success' },
+    scheduled: { label: 'SCHEDULED', tone: 'accent' },
+  };
+
   if (loading) return (
-    <div className="sh-detail-page">
-      <div className="sh-spinner" style={{ margin: '80px auto', display: 'block' }} />
+    <div className="ui-theme ui-page cdp">
+      <div className="cdp-loading" role="status" aria-label={tr("Loading…")}><span className="ui-spinner" /></div>
     </div>
   );
   if (!club) return null;
 
   return (
-    <div className="sh-detail-page">
+    <div className="ui-theme ui-page cdp">
+      <div className="ui-container">
 
-      <button className="sh-back-btn" onClick={() => navigate('/clubs')}>
-        {tr("← Back to Clubs")}
-      </button>
+        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm cdp-back" onClick={() => navigate('/clubs')}>
+          {tr("← Back to Clubs")}
+        </button>
 
-      {/* Header */}
-      <div className="sh-detail-header">
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 4 }}>
-            <h1 className="sh-detail-title" style={{ margin: 0 }}>🏰 {club.name}</h1>
-            {club.isPrivate
-              ? <span className="sh-privacy-badge sh-privacy-private">{tr("🔒 Private")}</span>
-              : <span className="sh-privacy-badge sh-privacy-public">{tr("🌍 Public")}</span>}
-          </div>
-          {club.description && <p className="sh-detail-desc">{club.description}</p>}
-          <span style={{ fontSize: 13, color: 'var(--color-text-faint)' }}>👥 {club.memberCount} {tr("members")}</span>
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-          {!isMember && !club.isPrivate && (
-            <button className="sh-btn-primary" onClick={() => joinByCode()} disabled={joining}>
-              {joining ? tr('Joining…') : tr('+ Join Club')}
-            </button>
-          )}
-          {isMember && !isOwner && (
-            <button className="sh-btn-secondary" onClick={leaveClub} disabled={leaving}>
-              {leaving ? tr('Leaving…') : tr('Leave Club')}
-            </button>
-          )}
-          {isOwner && (
-            <button className="sh-btn-danger" onClick={deleteClub}>{tr("🗑 Delete Club")}</button>
-          )}
-        </div>
-      </div>
-
-      {/* Members strip — a row of faces above the events, Facebook-group style.
-          The full, searchable list is behind "Show all" so a large club does not
-          push the club's own content off the screen. */}
-      {members.length > 0 && (
-        <div className="sh-card sh-club-members-strip">
-          <div className="sh-club-members-strip-head">
-            <div className="sh-section-title" style={{ margin: 0 }}>
-              {tr("Members (")}{club.memberCount})
+        {/* Header */}
+        <div className="cdp-head">
+          <header className="ui-page-header">
+            <p className="ui-eyebrow">{tr("Club")}</p>
+            <div className="cdp-title-row">
+              <h1 className="ui-page-title">{club.name}</h1>
+              {club.isPrivate
+                ? <span className="ui-badge ui-badge-danger">{tr("🔒 Private")}</span>
+                : <span className="ui-badge ui-badge-success">{tr("🌍 Public")}</span>}
             </div>
-            <button
-              type="button"
-              className="sh-btn-secondary sh-club-members-showall"
-              onClick={() => { setMemberSearch(''); setMemberPage(1); setShowMembers(true); }}
-            >
-              {tr("Show all")}
-            </button>
-          </div>
-
-          <div className="sh-club-members-faces">
-            {stripMembers.map((m) => (
-              <button
-                key={m.userId}
-                type="button"
-                className="sh-club-face"
-                title={m.displayName || m.username}
-                onClick={() => { setMemberSearch(''); setMemberPage(1); setShowMembers(true); }}
-              >
-                <UserAvatar user={m} size={40} />
+            {club.description && <p className="ui-page-subtitle">{club.description}</p>}
+          </header>
+          <div className="cdp-head-actions">
+            {!isMember && !club.isPrivate && (
+              <button type="button" className="ui-btn ui-btn-primary" onClick={() => joinByCode()} disabled={joining}>
+                {joining ? tr('Joining…') : tr('+ Join Club')}
               </button>
-            ))}
-            {members.length > STRIP_LIMIT && (
-              <button
-                type="button"
-                className="sh-club-face sh-club-face-more"
-                onClick={() => { setMemberSearch(''); setMemberPage(1); setShowMembers(true); }}
-                title={tr("Show all members")}
-              >
-                +{members.length - STRIP_LIMIT}
+            )}
+            {isMember && !isOwner && (
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={leaveClub} disabled={leaving}>
+                {leaving ? tr('Leaving…') : tr('Leave Club')}
               </button>
+            )}
+            {isOwner && (
+              <button type="button" className="ui-btn ui-btn-danger" onClick={deleteClub}>{tr("🗑 Delete Club")}</button>
             )}
           </div>
         </div>
-      )}
 
-      {isMember && (
-        <div className="sh-card sh-featured-activities-card sh-featured-activities-fullwidth">
-          <div className="sh-section-title">{tr("Featured Club Events")}</div>
-
-          {activitiesLoading ? (
-            <div style={{ textAlign: 'center', padding: '10px 0' }}>
-              <div className="sh-spinner" style={{ margin: '10px auto', width: 28, height: 28, borderWidth: 3 }} />
-            </div>
-          ) : activities.length === 0 ? (
-            <div className="sh-club-activity-empty" style={{ marginTop: 4 }}>
-              {tr("No featured events yet.")}
-            </div>
-          ) : (
-            <div className="sh-featured-rail-wrap">
-              <button
-                type="button"
-                className="sh-featured-nav-btn sh-featured-nav-btn-left"
-                onClick={() => scrollFeatured('left')}
-                disabled={!canScrollLeft}
-                aria-label={tr("Scroll featured events left")}
-              >
-                ←
-              </button>
-
-              <div
-                className="sh-featured-activities-track"
-                ref={featuredTrackRef}
-                onScroll={updateFeaturedScrollState}
-              >
-                {activities.map((activity) => {
-                  const statusLabel = activity.status === 'active'
-                    ? 'LIVE'
-                    : activity.status === 'lobby'
-                      ? 'OPEN'
-                      : activity.status === 'scheduled'
-                        ? 'SCHEDULED'
-                        : 'WAITING';
-
-                  const countdown = activity.countdownTarget
-                    ? formatCountdown(activity.countdownTarget, nowMs)
-                    : null;
-
-                  const featuredCardClass = [
-                    'sh-featured-activity-card',
-                    activity.kind === 'arena_tournament' ? 'sh-featured-activity-tournament' : 'sh-featured-activity-race',
-                    activity.status === 'active' ? 'sh-featured-activity-live' : ''
-                  ].filter(Boolean).join(' ');
-
-                  return (
-                    <button
-                      key={`featured-${activity.id}`}
-                      type="button"
-                      className={featuredCardClass}
-                      onClick={() => navigate(activity.deepLink)}
-                    >
-                      <div className="sh-featured-activity-head">
-                        <span className="sh-featured-activity-icon">
-                          {activity.kind === 'arena_tournament' ? '🏆' : '⚡'}
-                        </span>
-                        <span className={`sh-club-activity-status sh-club-activity-status-${activity.status || 'waiting'}`}>
-                          {statusLabel}
-                        </span>
-                      </div>
-
-                      <div className="sh-featured-activity-title">{activity.title}</div>
-                      <div className="sh-featured-activity-subtitle">{activity.subtitle}</div>
-
-                      {countdown ? (
-                        <div className="sh-featured-activity-countdown">
-                          {activity.countdownType === 'starts_in' ? tr("Starts in {countdown}", { countdown: countdown }) : tr("Ends in {countdown}", { countdown: countdown })}
-                        </div>
-                      ) : (
-                        <div className="sh-featured-activity-time">{fmtTime(activity.createdAt)}</div>
-                      )}
-                    </button>
-                  );
-                })}
+        <div className="cdp-stack">
+          {/* Members strip — a row of faces; the full, searchable list is behind
+              "Show all" so a large club does not push its content off screen. */}
+          {members.length > 0 && (
+            <section className="ui-card cdp-card">
+              <div className="cdp-card-head">
+                <h2 className="cdp-card-title">{tr("Members (")}{club.memberCount})</h2>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={openMembers}>
+                  {tr("Show all")}
+                </button>
               </div>
-
-              <button
-                type="button"
-                className="sh-featured-nav-btn sh-featured-nav-btn-right"
-                onClick={() => scrollFeatured('right')}
-                disabled={!canScrollRight}
-                aria-label={tr("Scroll featured events right")}
-              >
-                →
-              </button>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Two-column layout */}
-      <div className="sh-club-detail-cols">
-
-        {/* Left: invite + members */}
-        <div className="sh-club-detail-left">
-
-          {isMember && (
-            <div className="sh-card">
-              <div className="sh-section-title">{tr("Invite Others")}</div>
-              {club.isPrivate ? (
-                // Private club: share invite link
-                <>
-                  <p style={{ fontSize: 13, color: 'var(--color-text-faint)', margin: '0 0 14px', lineHeight: 1.6 }}>
-                    {tr("This is a")} <strong style={{ color: 'var(--color-danger)' }}>{tr("private club")}</strong>{tr(". Share the invite link — only people with it can find and join.")}
-                  </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    {showCode ? (
-                      <>
-                        <span className="sh-code-display" style={{ fontSize: 11, letterSpacing: 0, userSelect: 'all' }}>
-                          {`${window.location.origin}/clubs?code=${club.joinCode}`}
-                        </span>
-                        <button className="sh-btn-primary" onClick={copyInviteLink}>
-                          {copied ? tr('✓ Copied!') : tr('🔗 Copy Link')}
-                        </button>
-                      </>
-                    ) : (
-                      <button className="sh-btn-secondary" onClick={() => setShowCode(true)}>
-                        {tr("🔗 Get Invite Link")}
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                // Public club: share join code
-                <>
-                  <p style={{ fontSize: 13, color: 'var(--color-text-faint)', margin: '0 0 14px' }}>
-                    {tr("Share this code — anyone with it can join.")}
-                  </p>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                    {showCode ? (
-                      <>
-                        <span className="sh-code-display">{club.joinCode}</span>
-                        <button className="sh-btn-primary" onClick={copyCode}>
-                          {copied ? tr('✓ Copied!') : tr('📋 Copy')}
-                        </button>
-                      </>
-                    ) : (
-                      <button className="sh-btn-secondary" onClick={() => setShowCode(true)}>
-                        {tr("🔑 Reveal Join Code")}
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
-          {/* About this club — the owner's own write-up, which replaced the
-              members list here. Rendered as sanitised HTML: the server strips
-              links and scripts, so this cannot inject anything. */}
-          {(club.about || club.imageUrl || isOwner) && (
-            <div className="sh-card sh-club-about-card">
-              <div className="sh-club-about-head">
-                <div className="sh-section-title" style={{ margin: 0 }}>{tr("About This Club")}</div>
-                {isOwner && (
-                  <button type="button" className="sh-btn-secondary" onClick={openEdit}>
-                    {tr("✏️ Edit")}
+              <div className="cdp-faces">
+                {stripMembers.map((m) => (
+                  <button
+                    key={m.userId}
+                    type="button"
+                    className="cdp-face"
+                    title={m.displayName || m.username}
+                    aria-label={m.displayName || m.username}
+                    onClick={openMembers}
+                  >
+                    <UserAvatar user={m} size={36} />
+                  </button>
+                ))}
+                {members.length > STRIP_LIMIT && (
+                  <button type="button" className="cdp-face" onClick={openMembers} title={tr("Show all members")}>
+                    +{members.length - STRIP_LIMIT}
                   </button>
                 )}
               </div>
+            </section>
+          )}
 
-              {club.imageUrl && (
-                <img
-                  src={resolveApiAssetUrl(club.imageUrl)}
-                  alt={tr("{name} banner", { name: club.name })}
-                  className="sh-club-about-image"
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              )}
+          {isMember && (
+            <section className="ui-card cdp-card">
+              <div className="cdp-card-head">
+                <h2 className="cdp-card-title">{tr("Featured Club Events")}</h2>
+              </div>
 
-              {club.about ? (
-                /* CoachProse, not raw HTML: the content is sanitised on the way
-                   in by the same helper coach bios use, and this component
-                   carries the matching prose styling. */
-                <CoachProse html={club.about} className="sh-club-about-body" />
+              {activitiesLoading ? (
+                <div className="cdp-loading"><span className="ui-spinner" /></div>
+              ) : activities.length === 0 ? (
+                <p className="cdp-muted">{tr("No featured events yet.")}</p>
               ) : (
-                <div className="sh-club-activity-empty" style={{ marginTop: 4 }}>
-                  {isOwner
-                    ? 'Tell people what your club is about — add a picture, your meeting times, and who should join.'
-                    : 'The club owner has not written anything yet.'}
+                <div className="cdp-rail">
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon"
+                    onClick={() => scrollFeatured('left')}
+                    disabled={!canScrollLeft}
+                    aria-label={tr("Scroll featured events left")}
+                  >
+                    ←
+                  </button>
+
+                  <div className="cdp-track" ref={featuredTrackRef} onScroll={updateFeaturedScrollState}>
+                    {activities.map((activity) => {
+                      const st = STATUS[activity.status] || { label: 'WAITING', tone: 'muted' };
+                      const countdown = activity.countdownTarget
+                        ? formatCountdown(activity.countdownTarget, nowMs)
+                        : null;
+                      const isTournament = activity.kind === 'arena_tournament';
+                      return (
+                        <button
+                          key={`featured-${activity.id}`}
+                          type="button"
+                          className="cdp-event"
+                          data-tone={isTournament ? 'warning' : 'accent'}
+                          onClick={() => navigate(activity.deepLink)}
+                        >
+                          <span className="cdp-event-head">
+                            <span className="cdp-event-icon" aria-hidden>{isTournament ? '🏆' : '⚡'}</span>
+                            <span className="cdp-status" data-tone={st.tone}>{st.label}</span>
+                          </span>
+                          <span className="cdp-event-title">{activity.title}</span>
+                          <span className="cdp-event-sub">{activity.subtitle}</span>
+                          {countdown ? (
+                            <span className="cdp-event-when">
+                              {activity.countdownType === 'starts_in' ? tr("Starts in {countdown}", { countdown: countdown }) : tr("Ends in {countdown}", { countdown: countdown })}
+                            </span>
+                          ) : (
+                            <span className="cdp-event-when is-plain">{fmtTime(activity.createdAt)}</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon"
+                    onClick={() => scrollFeatured('right')}
+                    disabled={!canScrollRight}
+                    aria-label={tr("Scroll featured events right")}
+                  >
+                    →
+                  </button>
                 </div>
               )}
-            </div>
+            </section>
           )}
-
-          {/* Moved here from the right column so the chat can use that column's
-              full height. It is a small static card, so it reads just as well
-              beside the club's other information. */}
-          {isMember && (
-            <div className="sh-card">
-              <div className="sh-section-title" style={{ marginBottom: 14 }}>{tr("⚡ Create Club Activity")}</div>
-
-              <div className="sh-club-activity-actions">
-                <button className="sh-btn-secondary" onClick={() => navigate(`/arena/create?clubId=${clubId}`)}>
-                  {tr("+ Create Arena Race")}
-                </button>
-                <button className="sh-btn-primary" onClick={() => navigate(`/arenatournament/create?clubId=${clubId}`)}>
-                  {tr("+ Create Arena Tournament")}
-                </button>
-              </div>
-
-              <div className="sh-club-activity-empty" style={{ marginTop: 2 }}>
-                {tr("Create a race or tournament for your club. Featured events are shown above.")}
-              </div>
-            </div>
-          )}
-
         </div>
 
-        {/* Right: chat ONLY.
-            "Create Club Activity" used to sit above the chat here and took ~300px
-            of a column capped at the viewport height, so the chat could never be
-            more than the remainder — which is why raising its height did nothing.
-            It is a small static card, so it now lives with the other club info on
-            the left and the chat gets the whole column. */}
-        <div className="sh-club-detail-right">
-          {isMember && club.chatId ? (
-            <ClubChat chatId={club.chatId} currentUser={user} />
-          ) : !isMember && club.isPrivate ? (
-            // Private club — non-member: show code entry
-            <div className="sh-card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)', marginBottom: 8 }}>{tr("Private Club")}</div>
-              <div style={{ fontSize: 13, color: 'var(--color-text-faint)', marginBottom: 20, lineHeight: 1.6 }}>
-                {tr("You need an invite link to join this club.")}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="text"
-                  placeholder={tr("Enter invite code…")}
-                  value={codeInput}
-                  onChange={e => setCodeInput(e.target.value.toUpperCase())}
-                  style={{
-                    flex: 1, background: 'var(--color-white-a04)', border: '1px solid var(--color-white-a10)',
-                    borderRadius: 'var(--radius-md)', padding: '9px 14px', color: 'var(--color-text)', fontSize: 13,
-                    fontFamily: 'monospace', letterSpacing: 2, outline: 'none'
-                  }}
-                  maxLength={12}
-                />
-                <button
-                  className="sh-btn-primary"
-                  onClick={() => joinByCode(codeInput.trim())}
-                  disabled={!codeInput.trim() || joining}
-                >
-                  {joining ? tr('Joining…') : tr('Join')}
-                </button>
-              </div>
-            </div>
-          ) : !isMember ? (
-            // Public club — non-member: locked chat
-            <div className="sh-card" style={{ textAlign: 'center', padding: '40px 20px' }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🔒</div>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)', marginBottom: 8 }}>{tr("Members Only Chat")}</div>
-              <div style={{ fontSize: 13, color: 'var(--color-text-faint)', marginBottom: 20, lineHeight: 1.6 }}>
-                {tr("Join the club to chat with its members.")}
-              </div>
-              <button className="sh-btn-primary" onClick={() => joinByCode()} disabled={joining}>
-                {joining ? tr('Joining…') : tr('+ Join Club')}
-              </button>
-            </div>
-          ) : null}
-        </div>
+        {/* Two columns: club info | chat */}
+        <div className="cdp-cols">
 
+          <div className="cdp-stack">
+            {isMember && (
+              <section className="ui-card cdp-card">
+                <div className="cdp-card-head">
+                  <h2 className="cdp-card-title">{tr("Invite Others")}</h2>
+                </div>
+                {club.isPrivate ? (
+                  // Private club: share invite link
+                  <>
+                    <p className="cdp-text">
+                      {tr("This is a")} <strong>{tr("private club")}</strong>{tr(". Share the invite link — only people with it can find and join.")}
+                    </p>
+                    <div className="cdp-row">
+                      {showCode ? (
+                        <>
+                          <span className="cdp-code is-link">{`${window.location.origin}/clubs?code=${club.joinCode}`}</span>
+                          <button type="button" className="ui-btn ui-btn-primary" onClick={copyInviteLink}>
+                            {copied ? tr('✓ Copied!') : tr('🔗 Copy Link')}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowCode(true)}>
+                          {tr("🔗 Get Invite Link")}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  // Public club: share join code
+                  <>
+                    <p className="cdp-text">{tr("Share this code — anyone with it can join.")}</p>
+                    <div className="cdp-row">
+                      {showCode ? (
+                        <>
+                          <span className="cdp-code">{club.joinCode}</span>
+                          <button type="button" className="ui-btn ui-btn-primary" onClick={copyCode}>
+                            {copied ? tr('✓ Copied!') : tr('📋 Copy')}
+                          </button>
+                        </>
+                      ) : (
+                        <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowCode(true)}>
+                          {tr("🔑 Reveal Join Code")}
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
+
+            {/* About this club — the owner's own write-up, rendered as sanitised
+                HTML (the server strips links and scripts). */}
+            {(club.about || club.imageUrl || isOwner) && (
+              <section className="ui-card cdp-card">
+                <div className="cdp-card-head">
+                  <h2 className="cdp-card-title">{tr("About This Club")}</h2>
+                  {isOwner && (
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={openEdit}>
+                      {tr("✏️ Edit")}
+                    </button>
+                  )}
+                </div>
+
+                {club.imageUrl && (
+                  <img
+                    src={resolveApiAssetUrl(club.imageUrl)}
+                    alt={tr("{name} banner", { name: club.name })}
+                    className="cdp-about-image"
+                    onError={(e) => { e.currentTarget.hidden = true; }}
+                  />
+                )}
+
+                {club.about ? (
+                  /* CoachProse, not raw HTML: sanitised on the way in by the same
+                     helper coach bios use, with matching prose styling. */
+                  <CoachProse html={club.about} className="cdp-about-body" />
+                ) : (
+                  <p className="cdp-muted">
+                    {isOwner
+                      ? tr('Tell people what your club is about — add a picture, your meeting times, and who should join.')
+                      : tr('The club owner has not written anything yet.')}
+                  </p>
+                )}
+              </section>
+            )}
+
+            {isMember && (
+              <section className="ui-card cdp-card">
+                <div className="cdp-card-head">
+                  <h2 className="cdp-card-title">{tr("⚡ Create Club Activity")}</h2>
+                </div>
+                <div className="cdp-actions">
+                  <button type="button" className="ui-btn ui-btn-secondary" onClick={() => navigate(`/arena/create?clubId=${clubId}`)}>
+                    {tr("+ Create Arena Race")}
+                  </button>
+                  <button type="button" className="ui-btn ui-btn-primary" onClick={() => navigate(`/arenatournament/create?clubId=${clubId}`)}>
+                    {tr("+ Create Arena Tournament")}
+                  </button>
+                </div>
+                <p className="cdp-muted">
+                  {tr("Create a race or tournament for your club. Featured events are shown above.")}
+                </p>
+              </section>
+            )}
+          </div>
+
+          {/* Right: the chat gets the whole column (sticky on desktop). */}
+          <div className="cdp-right">
+            {isMember && club.chatId ? (
+              <ClubChat chatId={club.chatId} currentUser={user} />
+            ) : !isMember && club.isPrivate ? (
+              // Private club — non-member: code entry
+              <section className="ui-card cdp-locked">
+                <span className="cdp-locked-icon" aria-hidden>🔒</span>
+                <h2 className="cdp-locked-title">{tr("Private Club")}</h2>
+                <p className="cdp-muted">{tr("You need an invite link to join this club.")}</p>
+                <div className="cdp-join">
+                  <input
+                    type="text"
+                    className="ui-input"
+                    placeholder={tr("Enter invite code…")}
+                    aria-label={tr("Enter invite code…")}
+                    value={codeInput}
+                    onChange={e => setCodeInput(e.target.value.toUpperCase())}
+                    maxLength={12}
+                  />
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-primary"
+                    onClick={() => joinByCode(codeInput.trim())}
+                    disabled={!codeInput.trim() || joining}
+                  >
+                    {joining ? tr('Joining…') : tr('Join')}
+                  </button>
+                </div>
+              </section>
+            ) : !isMember ? (
+              // Public club — non-member: locked chat
+              <section className="ui-card cdp-locked">
+                <span className="cdp-locked-icon" aria-hidden>🔒</span>
+                <h2 className="cdp-locked-title">{tr("Members Only Chat")}</h2>
+                <p className="cdp-muted">{tr("Join the club to chat with its members.")}</p>
+                <button type="button" className="ui-btn ui-btn-primary" onClick={() => joinByCode()} disabled={joining}>
+                  {joining ? tr('Joining…') : tr('+ Join Club')}
+                </button>
+              </section>
+            ) : null}
+          </div>
+        </div>
       </div>
 
-      {/* ── All members, searchable ─────────────────────────────────────────
-          Opened from the strip above the events. Scrolls internally so a club
-          with hundreds of members never stretches the page. */}
+      {/* ── All members, searchable (scrolls inside, so big clubs fit) ── */}
       {showMembers && (
-        <div
-          className="sh-club-modal-backdrop"
-          onClick={() => setShowMembers(false)}
-          role="presentation"
-        >
-          <div
-            className="sh-club-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={tr("Club members")}
-          >
-            <div className="sh-club-modal-head">
-              <div className="sh-section-title" style={{ margin: 0 }}>
-                {tr("Members (")}{club.memberCount})
-              </div>
-              <button
-                type="button"
-                className="sh-club-modal-close"
-                onClick={() => setShowMembers(false)}
-                aria-label={tr("Close")}
-              >
-                ✕
-              </button>
+        <div className="cdp-modal-bg" onClick={() => setShowMembers(false)} role="presentation">
+          <div className="ui-card cdp-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="cdp-members-title">
+            <div className="cdp-modal-head">
+              <h2 className="ui-card-title" id="cdp-members-title">{tr("Members (")}{club.memberCount})</h2>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon" onClick={() => setShowMembers(false)} aria-label={tr("Close")}>✕</button>
             </div>
 
             <input
-              type="text"
-              className="sh-club-modal-search"
+              type="search"
+              className="ui-input"
               placeholder={tr("Search members…")}
+              aria-label={tr("Search members…")}
               value={memberSearch}
               onChange={(e) => { setMemberSearch(e.target.value); setMemberPage(1); }}
               autoFocus
             />
 
-            <div className="sh-club-modal-body">
+            <div className="cdp-modal-body">
               {filteredMembers.length === 0 ? (
-                <div className="sh-club-activity-empty" style={{ marginTop: 8 }}>
-                  {tr("No members match “")}{memberSearch}”.
-                </div>
+                <p className="cdp-muted">{tr("No members match “")}{memberSearch}”.</p>
               ) : pagedMembers.map((m) => (
-                <div key={m.userId} className="sh-member-row">
-                  <div className="sh-avatar">
-                    <UserAvatar user={m} size={42} />
+                <div key={m.userId} className="cdp-member">
+                  <UserAvatar user={m} size={40} />
+                  <div className="cdp-member-name">
+                    <PlayerName linkToProfile displayName={m.displayName} username={m.username} userId={m.userId} />
                   </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--color-text)' }}>
-                      <PlayerName linkToProfile displayName={m.displayName} username={m.username} userId={m.userId} />
-                    </div>
-                  </div>
-                  {m.role === 'owner' && <span className="sh-owner-badge">{tr("Owner")}</span>}
-                  <span style={{ fontSize: 11, color: 'var(--color-white-a20)' }}>
-                    {m.joinedAt ? new Date(m.joinedAt).toLocaleDateString() : ''}
-                  </span>
+                  {m.role === 'owner' && <span className="ui-badge ui-badge-accent">{tr("Owner")}</span>}
+                  <span className="cdp-member-date">{m.joinedAt ? new Date(m.joinedAt).toLocaleDateString() : ''}</span>
                 </div>
               ))}
             </div>
 
             {totalMemberPages > 1 && (
-              <div className="sh-members-pagination">
-                <button
-                  type="button"
-                  className="sh-members-page-btn"
-                  disabled={currentMemberPage === 1}
-                  onClick={() => setMemberPage((p) => Math.max(1, p - 1))}
-                >
+              <nav className="cdp-pages" aria-label={tr("Pages")}>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={currentMemberPage === 1} onClick={() => setMemberPage((p) => Math.max(1, p - 1))}>
                   {tr("Prev")}
                 </button>
-                <span className="sh-members-page-indicator">
-                  {tr("Page")} {currentMemberPage} / {totalMemberPages}
-                </span>
-                <button
-                  type="button"
-                  className="sh-members-page-btn"
-                  disabled={currentMemberPage === totalMemberPages}
-                  onClick={() => setMemberPage((p) => Math.min(totalMemberPages, p + 1))}
-                >
+                <span className="cdp-pages-label">{tr("Page")} {currentMemberPage} / {totalMemberPages}</span>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" disabled={currentMemberPage === totalMemberPages} onClick={() => setMemberPage((p) => Math.min(totalMemberPages, p + 1))}>
                   {tr("Next")}
                 </button>
-              </div>
+              </nav>
             )}
           </div>
         </div>
       )}
 
-      {/* ── Owner edits the club page ───────────────────────────────────── */}
+      {/* ── Owner edits the club page ── */}
       {editing && editForm && (
-        <div
-          className="sh-club-modal-backdrop"
-          onClick={() => !savingEdit && setEditing(false)}
-          role="presentation"
-        >
-          <div
-            className="sh-club-modal"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={tr("Edit club")}
-          >
-            <div className="sh-club-modal-head">
-              <div className="sh-section-title" style={{ margin: 0 }}>{tr("Edit Club")}</div>
-              <button
-                type="button"
-                className="sh-club-modal-close"
-                onClick={() => setEditing(false)}
-                disabled={savingEdit}
-                aria-label={tr("Close")}
-              >
-                ✕
-              </button>
+        <div className="cdp-modal-bg" onClick={() => !savingEdit && setEditing(false)} role="presentation">
+          <div className="ui-card cdp-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="cdp-edit-title">
+            <div className="cdp-modal-head">
+              <h2 className="ui-card-title" id="cdp-edit-title">{tr("Edit Club")}</h2>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon" onClick={() => setEditing(false)} disabled={savingEdit} aria-label={tr("Close")}>✕</button>
             </div>
 
-            <div className="sh-club-modal-body sh-club-edit-body">
-              <label className="sh-club-edit-label">{tr("Club name")}</label>
-              <input
-                type="text"
-                className="sh-club-edit-input"
-                value={editForm.name}
-                maxLength={50}
-                onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))}
-              />
-
-              <label className="sh-club-edit-label">{tr("Short description")}</label>
-              <div className="sh-club-edit-hint">{tr("Shown on the club card when people browse clubs.")}</div>
-              <textarea
-                className="sh-club-edit-input"
-                rows={2}
-                maxLength={300}
-                value={editForm.description}
-                onChange={(e) => setEditForm(f => ({ ...f, description: e.target.value }))}
-              />
-
-              {/* Upload, not a URL box: asking a club owner to host an image
-                  somewhere and paste a link is not a realistic ask. Saved
-                  immediately on pick — it is a file on the server, so making it
-                  wait for "Save changes" would be misleading. */}
-              <label className="sh-club-edit-label">{tr("Club picture")}</label>
-              <div className="sh-club-edit-hint">
-                A banner or logo shown at the top of your club page. PNG, JPG,
-                WEBP or GIF, under 2 MB.
-              </div>
-
-              <div className="sh-club-pic-row">
-                {editForm.imageUrl ? (
-                  <img
-                    src={resolveApiAssetUrl(editForm.imageUrl)}
-                    alt={tr("Club picture")}
-                    className="sh-club-pic-preview"
-                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            <div className="cdp-modal-body">
+              <div className="cdp-form">
+                <div className="cdp-field">
+                  <label className="ui-label" htmlFor="cdp-name">{tr("Club name")}</label>
+                  <input
+                    id="cdp-name"
+                    type="text"
+                    className="ui-input"
+                    value={editForm.name}
+                    maxLength={50}
+                    onChange={(e) => setEditForm(f => ({ ...f, name: e.target.value }))}
                   />
-                ) : (
-                  <div className="sh-club-pic-empty">{tr("No picture yet")}</div>
-                )}
-
-                <div className="sh-club-pic-actions">
-                  <label className={`sh-btn-secondary sh-club-pic-btn${picBusy ? ' is-busy' : ''}`}>
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,image/gif"
-                      onChange={onPictureFile}
-                      disabled={picBusy}
-                      hidden
-                    />
-                    {picBusy
-                      ? 'Uploading…'
-                      : (editForm.imageUrl ? 'Change picture' : 'Upload picture')}
-                  </label>
-                  {editForm.imageUrl && !picBusy && (
-                    <button
-                      type="button"
-                      className="sh-club-pic-remove"
-                      onClick={removePicture}
-                    >
-                      {tr("Remove")}
-                    </button>
-                  )}
                 </div>
+
+                <div className="cdp-field">
+                  <label className="ui-label" htmlFor="cdp-desc">{tr("Short description")}</label>
+                  <p className="ui-hint">{tr("Shown on the club card when people browse clubs.")}</p>
+                  <textarea
+                    id="cdp-desc"
+                    className="ui-textarea"
+                    rows={2}
+                    maxLength={300}
+                    value={editForm.description}
+                    onChange={(e) => setEditForm(f => ({ ...f, description: e.target.value }))}
+                  />
+                </div>
+
+                {/* Upload, not a URL box. Saved immediately on pick — it is a file
+                    on the server, so waiting for "Save changes" would mislead. */}
+                <div className="cdp-field">
+                  <span className="ui-label">{tr("Club picture")}</span>
+                  <p className="ui-hint">{tr("A banner or logo shown at the top of your club page. PNG, JPG, WEBP or GIF, under 2 MB.")}</p>
+                  <div className="cdp-pic">
+                    {editForm.imageUrl ? (
+                      <img
+                        src={resolveApiAssetUrl(editForm.imageUrl)}
+                        alt={tr("Club picture")}
+                        className="cdp-pic-preview"
+                        onError={(e) => { e.currentTarget.hidden = true; }}
+                      />
+                    ) : (
+                      <div className="cdp-pic-empty">{tr("No picture yet")}</div>
+                    )}
+                    <label className={`ui-btn ui-btn-secondary ui-btn-sm cdp-pic-btn${picBusy ? ' is-busy' : ''}`}>
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        onChange={onPictureFile}
+                        disabled={picBusy}
+                        hidden
+                      />
+                      {picBusy
+                        ? tr('Uploading…')
+                        : (editForm.imageUrl ? tr('Change picture') : tr('Upload picture'))}
+                    </label>
+                    {editForm.imageUrl && !picBusy && (
+                      <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" onClick={removePicture}>
+                        {tr("Remove")}
+                      </button>
+                    )}
+                  </div>
+                  {picError && <p className="ui-alert ui-alert-error" role="alert">{picError}</p>}
+                </div>
+
+                <div className="cdp-field">
+                  <span className="ui-label">{tr("About this club")}</span>
+                  <p className="ui-hint">{tr("Formatting is kept. Links are removed automatically — club pages are open to kids.")}</p>
+                  <CoachRichText
+                    value={editForm.about}
+                    onChange={(html) => setEditForm(f => ({ ...f, about: html }))}
+                    placeholder={tr("Who is this club for? When do you play? Any rules?")}
+                  />
+                </div>
+
+                <label className="ui-check-row">
+                  <input
+                    type="checkbox"
+                    className="ui-checkbox"
+                    checked={editForm.isPrivate}
+                    onChange={(e) => setEditForm(f => ({ ...f, isPrivate: e.target.checked }))}
+                  />
+                  <span>{tr("Private club — only people with the invite link can join")}</span>
+                </label>
+
+                {editError && <p className="ui-alert ui-alert-error" role="alert">{editError}</p>}
               </div>
-              {picError && <div className="sh-club-edit-error">{picError}</div>}
-
-              <label className="sh-club-edit-label">{tr("About this club")}</label>
-              <div className="sh-club-edit-hint">
-                {tr("Formatting is kept. Links are removed automatically — club pages are open to kids.")}
-              </div>
-              <CoachRichText
-                value={editForm.about}
-                onChange={(html) => setEditForm(f => ({ ...f, about: html }))}
-                placeholder={tr("Who is this club for? When do you play? Any rules?")}
-              />
-
-              <label className="sh-club-edit-checkbox">
-                <input
-                  type="checkbox"
-                  checked={editForm.isPrivate}
-                  onChange={(e) => setEditForm(f => ({ ...f, isPrivate: e.target.checked }))}
-                />
-                <span>{tr("Private club — only people with the invite link can join")}</span>
-              </label>
-
-              {editError && <div className="sh-club-edit-error">{editError}</div>}
             </div>
 
-            <div className="sh-club-edit-actions">
-              <button
-                type="button"
-                className="sh-btn-secondary"
-                onClick={() => setEditing(false)}
-                disabled={savingEdit}
-              >
+            <div className="cdp-modal-actions">
+              <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setEditing(false)} disabled={savingEdit}>
                 {tr("Cancel")}
               </button>
-              <button
-                type="button"
-                className="sh-btn-primary"
-                onClick={saveEdit}
-                disabled={savingEdit || !editForm.name.trim()}
-              >
+              <button type="button" className="ui-btn ui-btn-primary" onClick={saveEdit} disabled={savingEdit || !editForm.name.trim()}>
                 {savingEdit ? tr('Saving…') : tr('Save changes')}
               </button>
             </div>

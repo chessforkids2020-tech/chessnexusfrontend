@@ -1,0 +1,299 @@
+/* css/chat.css — Chat (pages/Chat.jsx), shown at /social/chat.
+ *
+ * Built on the shared theme components (css/ui.css: .ui-btn, .ui-input,
+ * .ui-card, .ui-badge …), so every app theme and gaming skin styles the chat
+ * the same way it styles the rest of Social Hub. Only chat-specific layout
+ * lives here. Prefix `chx-` (`cx-` is taken by dashboard/GuideHub.css) (the old pages/Chat.css owns `chat-`).
+ *
+ * Layout: a two-pane box — conversation list + thread. Below 768px only one
+ * pane shows at a time (.is-viewing-chat swaps them, WhatsApp-style).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Frame ─────────────────────────────────────────────────────────────── */
+/* A rounded panel with a soft accent glow along the top. */
+.chx {
+  @apply grid h-[calc(100dvh-4.5rem)] min-h-[420px] w-full overflow-hidden rounded-3xl border border-edge
+         bg-panel bg-[linear-gradient(180deg,rgb(var(--accent-rgb)/0.07),transparent_140px)]
+         shadow-[0_24px_60px_-30px_rgb(var(--accent-rgb)/0.45)]
+         grid-cols-[minmax(0,1fr)] md:grid-cols-[320px_minmax(0,1fr)] desktop:h-[calc(100dvh-2.5rem)];
+}
+
+/* ── Conversation list ─────────────────────────────────────────────────── */
+.chx-side {
+  @apply flex min-h-0 flex-col border-edge bg-canvas/30 md:border-r;
+}
+.chx-side-head {
+  @apply flex flex-wrap items-center justify-between gap-2 px-4 pt-4 pb-3;
+}
+.chx-title {
+  @apply m-0 flex items-center gap-2 text-heading font-extrabold tracking-tight text-fg;
+}
+.chx-count {
+  @apply rounded-full bg-accent/15 px-2 py-0.5 text-caption font-bold text-accent;
+}
+.chx-tools {
+  @apply ml-auto flex flex-wrap items-center justify-end gap-1.5;
+}
+
+/* Admin inbox: Conversations / Welcomes — a segmented switch */
+.chx-tabs {
+  @apply mx-3 mb-2 flex gap-1 rounded-xl border border-edge bg-canvas/50 p-1;
+}
+.chx-tab {
+  @apply m-0 flex-1 cursor-pointer rounded-lg border border-transparent bg-transparent px-2 py-1.5
+         font-sans text-small font-semibold text-fg-muted transition-colors duration-150
+         hover:border-transparent hover:bg-raised hover:text-fg;
+}
+.chx-tab[aria-pressed="true"] {
+  @apply border-accent/30 bg-accent/15 text-accent hover:border-accent/30 hover:bg-accent/15 hover:text-accent;
+}
+
+.chx-list {
+  @apply m-0 flex min-h-0 flex-1 list-none flex-col gap-1 overflow-y-auto px-2 pb-2;
+}
+/* A row: avatar, then name + time over the last message + unread count. */
+.chx-item {
+  @apply relative m-0 flex w-full cursor-pointer items-center gap-3 rounded-2xl border border-transparent
+         bg-transparent px-2.5 py-2.5 text-left font-sans text-fg transition-[background-color,border-color] duration-150
+         hover:border-transparent hover:bg-raised hover:text-fg;
+}
+.chx-item[aria-current="true"] {
+  @apply border-accent/30 bg-[linear-gradient(90deg,rgb(var(--accent-rgb)/0.2),rgb(var(--accent-rgb)/0.05))]
+         hover:border-accent/30
+         before:absolute before:top-3 before:bottom-3 before:left-0 before:w-1 before:rounded-full before:bg-accent before:content-[''];
+}
+.chx-item-body {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+.chx-item-row {
+  @apply flex min-w-0 items-center gap-2;
+}
+.chx-item-name {
+  @apply min-w-0 flex-1 truncate text-body font-bold text-fg;
+}
+.chx-item-time {
+  @apply shrink-0 text-[11px] tabular-nums text-fg-subtle;
+}
+.chx-item-preview {
+  @apply min-w-0 flex-1 truncate text-small text-fg-muted;
+}
+.chx-item.is-unread .chx-item-preview {
+  @apply font-semibold text-fg;
+}
+.chx-item.is-unread .chx-item-time {
+  @apply font-bold text-accent;
+}
+.chx-unread {
+  @apply inline-grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent px-1.5
+         text-[11px] font-extrabold leading-none text-canvas shadow-[0_0_10px_rgb(var(--accent-rgb)/0.6)];
+}
+.chx-list-empty {
+  @apply m-0 px-3 py-10 text-center text-small text-fg-muted;
+}
+
+/* ── Avatars ───────────────────────────────────────────────────────────── */
+.chx-ava {
+  @apply relative grid size-[46px] shrink-0 place-items-center rounded-full p-0.5
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)/0.7),rgb(var(--accent-rgb)/0.1))];
+}
+.chx-ava--lg {
+  @apply size-12;
+}
+.chx-ava-group {
+  @apply grid size-full place-items-center rounded-full bg-raised text-[20px];
+}
+/* Online: a green dot on the avatar's edge. */
+.chx-ava-dot {
+  @apply absolute right-0 bottom-0 size-3.5 rounded-full border-2 border-panel bg-success
+         shadow-[0_0_8px_rgb(var(--success-rgb)/0.8)];
+}
+
+/* ── Thread ────────────────────────────────────────────────────────────── */
+.chx-main {
+  @apply flex min-h-0 min-w-0 flex-col;
+}
+.chx-head {
+  @apply flex min-h-[68px] items-center justify-between gap-2 border-b border-edge bg-panel/60 px-3 py-2.5 backdrop-blur
+         tablet:px-5;
+}
+.chx-head-who {
+  @apply flex min-w-0 items-center gap-3;
+}
+.chx-head-text {
+  @apply flex min-w-0 flex-col;
+}
+.chx-head-name {
+  @apply m-0 min-w-0 truncate text-subheading font-extrabold text-fg;
+}
+.chx-head-name.is-placeholder {
+  @apply font-semibold text-fg-muted;
+}
+.chx-head-status {
+  @apply text-caption text-fg-subtle;
+}
+.chx-head-status.is-online {
+  @apply font-semibold text-success;
+}
+.chx-head-tools {
+  @apply flex shrink-0 items-center gap-1.5;
+}
+/* Back to the list — phones only */
+.ui-btn.chx-back {
+  @apply md:hidden;
+}
+
+/* The messages sit on a faint dotted grid. */
+.chx-messages {
+  @apply min-h-0 flex-1 overflow-y-auto px-3 py-4 tablet:px-6
+         bg-[radial-gradient(rgb(var(--accent-rgb)/0.09)_1px,transparent_1px)] bg-size-[20px_20px];
+}
+/* Messages sit at the bottom, newest last, like every chat app */
+.chx-thread {
+  @apply flex min-h-full flex-col justify-end gap-1;
+}
+.chx-state {
+  @apply m-auto flex max-w-[300px] flex-col items-center gap-2 px-4 text-center text-small text-fg-muted;
+}
+.chx-state-icon {
+  @apply mb-2 grid size-20 place-items-center rounded-full border border-accent/30 bg-accent/10 text-[34px]
+         shadow-[0_0_0_8px_rgb(var(--accent-rgb)/0.05),0_0_40px_rgb(var(--accent-rgb)/0.3)];
+}
+.chx-state-title {
+  @apply text-subheading font-extrabold text-fg;
+}
+.chx-state > .ui-btn {
+  @apply mt-2;
+}
+
+/* One message: the sender's picture (first of a run), then the bubble. */
+.chx-row {
+  @apply flex items-end gap-2;
+}
+.chx-row.is-first {
+  @apply mt-2.5;
+}
+.chx-row.is-mine {
+  @apply justify-end;
+}
+.chx-row-ava {
+  @apply w-[30px] shrink-0 self-start;
+}
+.chx-msg {
+  @apply flex max-w-[85%] flex-col gap-1 rounded-2xl border border-edge bg-raised px-3.5 py-2 tablet:max-w-[70%];
+}
+.chx-row.is-first .chx-msg:not(.is-mine) {
+  @apply rounded-tl-md;
+}
+.chx-msg.is-mine {
+  @apply border-accent/40 bg-[linear-gradient(135deg,rgb(var(--accent-rgb)/0.32),rgb(var(--accent-rgb)/0.12))]
+         shadow-[0_8px_20px_-12px_rgb(var(--accent-rgb)/0.8)];
+}
+.chx-row.is-first .chx-msg.is-mine {
+  @apply rounded-tr-md;
+}
+.chx-msg.is-pending {
+  @apply opacity-60;
+}
+.chx-msg-from {
+  @apply text-caption font-bold text-accent;
+}
+.chx-msg-text {
+  @apply m-0 whitespace-pre-wrap break-words text-small leading-relaxed text-fg;
+}
+.chx-msg-text a {
+  /* utils/linkify sets a fixed sky-blue inline; use the theme accent here */
+  @apply break-all text-accent! underline decoration-accent/40 underline-offset-2 hover:text-accent-2!;
+}
+.chx-msg-time {
+  @apply self-end text-[10px] tabular-nums text-fg-subtle;
+}
+
+/* ── Ticks, typing ──────────────────────────────────────────────────── */
+/* ✓ sent (grey), ✓✓ read (blue, like WhatsApp), a clock while sending. */
+.chx-msg-time {
+  @apply inline-flex items-center gap-1;
+}
+.chx-tick {
+  @apply inline-flex h-3 text-fg-subtle;
+}
+.chx-tick > svg {
+  @apply h-3 w-auto;
+}
+.chx-tick.is-read {
+  @apply text-[#34b7f1];
+}
+.chx-item-preview.is-typing,
+.chx-head-status.is-typing {
+  @apply font-semibold text-accent italic;
+}
+/* Three bouncing dots, like Lichess / WhatsApp. */
+.chx-msg.chx-typing {
+  @apply px-4 py-3;
+}
+.chx-dots {
+  @apply flex items-center gap-1;
+}
+.chx-dots > i {
+  @apply block size-2 animate-bounce rounded-full bg-fg-muted motion-reduce:animate-none;
+}
+.chx-dots > i:nth-child(2) { @apply [animation-delay:150ms]; }
+.chx-dots > i:nth-child(3) { @apply [animation-delay:300ms]; }
+.chx-sr {
+  @apply sr-only;
+}
+
+/* ── Composer: one rounded bar, the send button inside it ─────────────── */
+.chx-composer {
+  @apply m-2.5 flex items-end gap-2 rounded-2xl border border-edge bg-raised/70 p-1.5 pl-3
+         transition-colors focus-within:border-accent/50 tablet:m-3;
+}
+.chx .chx-composer > .ui-textarea {
+  @apply h-10 max-h-[140px] min-h-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1 py-2.5 leading-normal
+         shadow-none focus:border-0 focus:shadow-none focus:outline-none;
+}
+.chx .ui-btn.chx-send {
+  @apply h-10 shrink-0 gap-1.5 rounded-xl px-3.5;
+}
+.chx-send-l {
+  @apply max-tablet:sr-only;
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────────── */
+.chx-modal-bg {
+  @apply fixed inset-0 z-[1100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm;
+}
+.chx-modal {
+  @apply flex max-h-[85dvh] w-full max-w-[440px] flex-col gap-3 p-5 tablet:p-6;
+}
+.chx-picked {
+  @apply m-0 text-small text-fg-muted;
+}
+.chx-picked > strong {
+  @apply text-fg;
+}
+.chx-users {
+  @apply m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto p-0;
+}
+.chx-user {
+  @apply flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border border-edge bg-canvas/60
+         px-3 py-2 text-left font-sans text-small text-fg;
+}
+button.chx-user {
+  @apply m-0 cursor-pointer transition-colors duration-150
+         hover:border-accent/40 hover:bg-accent/10 hover:text-fg
+         disabled:cursor-default disabled:opacity-50 disabled:hover:border-edge disabled:hover:bg-canvas/60;
+}
+.chx-user-note {
+  @apply text-caption text-fg-muted;
+}
+.chx-modal-actions {
+  @apply mt-1 flex justify-end gap-2.5;
+}
+
+/* ── Phones: one pane at a time ────────────────────────────────────────── */
+.chx.is-viewing-chat > .chx-side,
+.chx:not(.is-viewing-chat) > .chx-main {
+  @apply max-md:hidden;
+}

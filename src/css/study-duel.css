@@ -1,0 +1,1182 @@
+/* css/study-duel.css — Study Duel: the lobby (/study/duel,
+ * pages/study-duel/StudyDuelLobby.jsx) and a room (/study/duel/:code,
+ * pages/study-duel/StudyDuelRoom.jsx).
+ *
+ * Built on the shared theme components (css/ui.css), so every theme and
+ * gaming skin styles it. Tones use data-tone → --tone (an "R G B" triple).
+ * Every animation stops for people who ask for reduced motion.
+ *
+ *   sdl-  study duel (lobby, waiting room, live room, chat)
+ */
+
+@reference "../styles/tailwind.css";
+
+.sdl-page,
+.sdl-page [data-tone="accent"]  { --tone: var(--accent-rgb); }
+.sdl-page [data-tone="success"] { --tone: var(--success-rgb); }
+.sdl-page [data-tone="warning"] { --tone: var(--warning-rgb); }
+.sdl-page [data-tone="danger"]  { --tone: var(--danger-rgb); }
+
+.ui-page.sdl-page {
+  @apply min-h-dvh overflow-x-hidden pt-2 pb-12 desktop:-mt-5 desktop:pt-0 max-desktop:portrait:pt-12
+         bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--danger-rgb)/0.12),transparent_55%),radial-gradient(ellipse_at_50%_100%,rgb(var(--accent-rgb)/0.08),transparent_60%)];
+}
+/* Pages without the sidebar (the started room) have no top gap to pull back */
+.user-main-content.no-sidebar > .ui-page.sdl-page {
+  @apply desktop:mt-0;
+}
+.sdl-wrap {
+  @apply max-w-[920px];
+}
+.sdl-page .ui-btn.sdl-back {
+  @apply mb-0 text-fg-muted;
+}
+
+/* ══ Lobby: animated arena ══════════════════════════════════════════════ */
+.sdl-hero {
+  @apply relative isolate flex flex-col items-center overflow-hidden px-4 pt-1 pb-6 text-center tablet:pt-2 tablet:pb-8;
+}
+
+/* Pieces drifting up in the background */
+.sdl-drift {
+  @apply pointer-events-none absolute inset-0 -z-10;
+}
+.sdl-drift-p {
+  @apply absolute bottom-[-40px] text-[28px] leading-none text-fg opacity-0 tablet:text-[36px];
+  animation: sdl-drift 9s linear infinite;
+}
+.sdl-drift-p:nth-child(1) { left: 6%;  animation-delay: 0s;    }
+.sdl-drift-p:nth-child(2) { left: 18%; animation-delay: -4.5s; animation-duration: 11s; }
+.sdl-drift-p:nth-child(3) { left: 30%; animation-delay: -2s;   animation-duration: 10s; }
+.sdl-drift-p:nth-child(4) { left: 44%; animation-delay: -7s;   }
+.sdl-drift-p:nth-child(5) { left: 58%; animation-delay: -1s;   animation-duration: 12s; }
+.sdl-drift-p:nth-child(6) { left: 70%; animation-delay: -5.5s; animation-duration: 10s; }
+.sdl-drift-p:nth-child(7) { left: 82%; animation-delay: -3s;   }
+.sdl-drift-p:nth-child(8) { left: 92%; animation-delay: -8s;   animation-duration: 11s; }
+@keyframes sdl-drift {
+  0%   { transform: translateY(0) rotate(0deg); opacity: 0; }
+  15%  { opacity: .10; }
+  85%  { opacity: .10; }
+  100% { transform: translateY(-320px) rotate(25deg); opacity: 0; }
+}
+
+/* Two kings slide in, meet in the middle, swords flash, rings pulse out */
+.sdl-arena {
+  @apply relative mb-3 flex h-32 w-full max-w-[360px] items-center justify-center tablet:h-40;
+}
+.sdl-ring {
+  @apply absolute top-1/2 left-1/2 size-24 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-danger/50 tablet:size-28;
+  animation: sdl-ring 2.6s ease-out 1.1s infinite;
+  opacity: 0;
+}
+.sdl-ring.is-2 {
+  @apply border-accent/50;
+  animation-delay: 2.4s;
+}
+/* Keyframes animate transform only; centring uses Tailwind's separate
+   translate property, so the two don't add up. */
+@keyframes sdl-ring {
+  0%   { transform: scale(.6); opacity: .9; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+/* The two players: you (left, accent glow) and a friend (right, danger glow) */
+.sdl-fighter {
+  @apply absolute top-1/2 flex -translate-y-1/2 flex-col items-center gap-1.5;
+}
+.sdl-fighter.is-left {
+  @apply left-[6%];
+  --glow: var(--accent-rgb);
+  animation: sdl-in-left .9s cubic-bezier(.2,.9,.3,1.3) both, sdl-bob 3s ease-in-out 1s infinite;
+}
+.sdl-fighter.is-right {
+  @apply right-[6%];
+  --glow: var(--danger-rgb);
+  animation: sdl-in-right .9s cubic-bezier(.2,.9,.3,1.3) both, sdl-bob 3s ease-in-out 1.5s infinite;
+}
+.sdl-fighter-pic {
+  @apply size-16 rounded-full border-2 border-[rgb(var(--glow)/0.7)] bg-raised text-[36px]
+         shadow-[0_0_30px_-4px_rgb(var(--glow)/0.85)] tablet:size-20 tablet:text-[46px];
+}
+.sdl-fighter-pic.is-swap .sdl-pic-emoji,
+.sdl-fighter-pic.is-swap .sdl-pic-img {
+  animation: sdl-pop-in .4s cubic-bezier(.2,.9,.3,1.5) both;
+}
+@keyframes sdl-pop-in { from { transform: scale(.3) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+/* The friend's ring: a chess piece in the theme's colour */
+.sdl-fighter-pic.is-piece {
+  @apply text-[38px] text-[rgb(var(--glow))] tablet:text-[48px];
+}
+.sdl-fighter-l {
+  @apply max-w-[110px] truncate rounded-full border border-[rgb(var(--glow)/0.4)] bg-panel/80 px-2 py-0.5 text-[11px] font-bold text-fg tablet:max-w-[130px] tablet:text-caption;
+}
+.sdl-fighter-l.is-blank {
+  @apply invisible;
+}
+@keyframes sdl-in-left  { from { transform: translateX(-160px) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sdl-in-right { from { transform: translateX(160px) rotate(20deg);  opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes sdl-bob { 50% { transform: translateY(-6px); } }
+.sdl-clash {
+  @apply relative z-[1] text-[40px] leading-none drop-shadow-[0_0_18px_rgb(var(--warning-rgb)/0.9)] tablet:text-[52px];
+  animation: sdl-clash .7s cubic-bezier(.2,.9,.3,1.6) .75s both, sdl-glow 2.6s ease-in-out 1.5s infinite;
+}
+@keyframes sdl-clash { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+@keyframes sdl-glow  { 50% { transform: scale(1.12); filter: brightness(1.3); } }
+.sdl-spark {
+  @apply pointer-events-none absolute top-1/2 left-1/2 size-40 -translate-x-1/2 -translate-y-1/2 rounded-full
+         bg-[radial-gradient(circle,rgb(var(--warning-rgb)/0.55),transparent_60%)];
+  animation: sdl-spark .8s ease-out .8s both;
+}
+@keyframes sdl-spark { 0% { transform: scale(.2); opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+
+.sdl-kicker {
+  @apply text-caption font-extrabold uppercase tracking-[0.28em] text-danger;
+  animation: sdl-rise .6s ease-out 1s both;
+}
+.sdl-title {
+  @apply m-0 mt-1 text-heading font-black leading-tight text-fg tablet:text-title;
+  animation: sdl-rise .6s ease-out 1.1s both;
+}
+.sdl-lead {
+  @apply m-0 mt-2 max-w-[460px] text-small leading-relaxed text-fg-muted tablet:text-body;
+  animation: sdl-rise .6s ease-out 1.2s both;
+}
+@keyframes sdl-rise { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ══ Lobby: the two choices ═════════════════════════════════════════════ */
+.sdl-choices {
+  @apply grid gap-4 tablet:grid-cols-2;
+}
+.sdl-choice {
+  @apply relative flex flex-col items-center overflow-hidden rounded-3xl border border-[rgb(var(--tone)/0.35)] bg-panel px-5 pt-6 pb-5 text-center shadow-card
+         bg-[radial-gradient(ellipse_at_50%_0%,rgb(var(--tone)/0.16),transparent_65%)]
+         transition-[transform,box-shadow,border-color] duration-200
+         hover:-translate-y-1 hover:border-[rgb(var(--tone)/0.6)] hover:shadow-[0_18px_40px_-18px_rgb(var(--tone)/0.8)];
+  animation: sdl-rise .6s ease-out 1.35s both;
+}
+.sdl-choice + .sdl-choice {
+  animation-delay: 1.5s;
+}
+.sdl-choice-icon {
+  @apply mb-3 grid size-16 place-items-center rounded-2xl border border-[rgb(var(--tone)/0.4)] bg-[rgb(var(--tone)/0.12)] text-[32px]
+         shadow-[0_0_28px_-8px_rgb(var(--tone)/0.8)];
+}
+.sdl-choice-title {
+  @apply m-0 text-subheading font-extrabold text-fg;
+}
+.sdl-choice-text {
+  @apply m-0 mt-1.5 mb-4 max-w-[300px] text-small leading-relaxed text-fg-muted;
+}
+
+/* Seat preview: you + 3 open seats */
+.sdl-seats {
+  @apply mb-4 flex flex-wrap items-center justify-center gap-2;
+}
+.sdl-seat {
+  @apply grid size-11 place-items-center rounded-full border-2 border-dashed border-edge-strong text-[22px] text-fg-subtle;
+  animation: sdl-seat 2.4s ease-in-out infinite;
+}
+.sdl-seat:nth-child(2) { animation-delay: .3s; }
+.sdl-seat:nth-child(3) { animation-delay: .6s; }
+.sdl-seat:nth-child(4) { animation-delay: .9s; }
+.sdl-seat.is-you {
+  @apply border-solid border-[rgb(var(--tone))] bg-[rgb(var(--tone)/0.15)] text-fg shadow-[0_0_16px_-4px_rgb(var(--tone)/0.8)];
+  animation: none;
+}
+@keyframes sdl-seat { 50% { border-color: rgb(var(--tone) / 0.7); } }
+.sdl-seats-l {
+  @apply ml-1 rounded-full border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.1)] px-2.5 py-1 text-caption font-bold text-[rgb(var(--tone))];
+}
+
+/* Code boxes: one transparent input over 6 boxes */
+.sdl-code {
+  @apply relative mb-4 grid w-full max-w-[330px] cursor-text grid-cols-6 gap-1.5 tablet:gap-2;
+}
+.sdl-code-in {
+  @apply absolute inset-0 z-[1] size-full cursor-text border-0 bg-transparent p-0 text-transparent caret-transparent opacity-0 outline-none;
+}
+.sdl-code-box {
+  @apply grid aspect-[4/5] place-items-center rounded-xl border-2 border-edge bg-canvas font-mono text-heading font-black uppercase text-fg
+         transition-[border-color,box-shadow,transform] duration-150;
+}
+.sdl-code-box.is-filled {
+  @apply border-[rgb(var(--tone)/0.55)] bg-[rgb(var(--tone)/0.08)];
+  animation: sdl-pop .18s ease-out;
+}
+.sdl-code:focus-within .sdl-code-box.is-next {
+  @apply border-[rgb(var(--tone))] shadow-[0_0_0_3px_rgb(var(--tone)/0.25)];
+}
+.sdl-code.is-invalid .sdl-code-box {
+  @apply border-danger/60;
+}
+.sdl-code.is-invalid {
+  animation: sdl-shake .35s ease-in-out;
+}
+@keyframes sdl-pop   { 50% { transform: scale(1.1); } }
+@keyframes sdl-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+.sdl-page .ui-btn.sdl-go {
+  @apply mt-auto w-full max-w-[330px];
+}
+.sdl-err {
+  @apply mt-2.5 w-full max-w-[330px] rounded-xl border border-danger/35 bg-danger/10 px-3 py-2 text-caption font-semibold text-danger;
+}
+/* "Nothing is saved" line under Create room */
+.sdl-choice-note {
+  @apply m-0 mt-3 w-full max-w-[330px] rounded-xl border border-edge bg-raised/40 px-3 py-2 text-caption font-semibold leading-snug text-fg-muted;
+}
+
+/* ══ Room ═══════════════════════════════════════════════════════════════ */
+.sdl-room {
+  @apply max-w-[1100px];
+}
+.sdl-room-head {
+  @apply mb-3 flex min-w-0 items-center gap-2.5;
+}
+.sdl-page .ui-btn.sdl-room-back {
+  @apply size-9 shrink-0 rounded-xl;
+}
+.sdl-room-titles {
+  @apply min-w-0 flex-1;
+}
+.sdl-room-title {
+  @apply m-0 truncate text-subheading font-black leading-tight text-fg tablet:text-heading;
+}
+.sdl-room-sub {
+  @apply mt-0.5 flex flex-wrap items-center gap-2 text-caption text-fg-muted;
+}
+.sdl-host-tag {
+  @apply rounded-full bg-warning/12 px-2 py-0.5 font-bold text-warning;
+}
+.sdl-page .ui-btn.sdl-leave {
+  @apply shrink-0 text-danger hover:bg-danger/10;
+}
+.sdl-leave-l {
+  @apply max-[380px]:hidden;
+}
+.sdl-offline {
+  @apply mb-3 flex items-center gap-2 rounded-xl border border-warning/35 bg-warning/10 px-3 py-2 text-caption font-semibold text-warning;
+}
+
+/* Code to share */
+.sdl-share {
+  @apply mb-3 flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-2xl border border-danger/30 bg-panel px-4 py-3 shadow-card
+         bg-[radial-gradient(ellipse_at_0%_50%,rgb(var(--danger-rgb)/0.12),transparent_60%)]
+         max-tablet:flex-col max-tablet:text-center;
+}
+.sdl-share-l {
+  @apply text-caption font-extrabold uppercase tracking-[0.12em] text-fg-muted;
+}
+.sdl-share-code {
+  @apply flex gap-1.5;
+}
+.sdl-share-ch {
+  @apply grid h-11 w-9 place-items-center rounded-lg border border-danger/40 bg-canvas font-mono text-heading font-black text-fg tablet:h-12 tablet:w-10;
+}
+.sdl-share-btns {
+  @apply flex flex-wrap justify-center gap-2 tablet:ml-auto;
+}
+
+/* Seats: 4 across on desktop, 2×2 on phones */
+.sdl-room-seats {
+  @apply mb-3 grid grid-cols-2 gap-2 desktop:grid-cols-4 desktop:gap-3;
+}
+.sdl-player {
+  @apply relative flex min-w-0 items-center gap-2.5 rounded-2xl border border-edge bg-panel p-2.5 shadow-card tablet:p-3;
+  animation: sdl-rise .35s ease-out both;
+}
+.sdl-player.is-me {
+  @apply border-accent/50;
+}
+/* Avatar: photo, or a person emoji (pages/study-duel/DuelAvatar.jsx) */
+.sdl-pic {
+  @apply inline-grid shrink-0 place-items-center overflow-hidden leading-none;
+}
+.sdl-pic-img {
+  @apply size-full object-cover;
+}
+.sdl-pic-emoji {
+  @apply block leading-none;
+}
+.sdl-avatar {
+  @apply grid size-10 shrink-0 place-items-center rounded-full bg-accent/15 text-[22px] font-black text-accent tablet:size-11 tablet:text-[24px];
+}
+.sdl-player.is-online .sdl-avatar {
+  @apply ring-2 ring-success/60;
+}
+.sdl-player.is-empty {
+  @apply border-dashed bg-transparent shadow-none;
+}
+.sdl-player.is-empty .sdl-avatar {
+  @apply border-2 border-dashed border-edge-strong bg-transparent text-fg-subtle;
+  animation: sdl-wait 2s ease-in-out infinite;
+}
+@keyframes sdl-wait { 50% { opacity: .45; } }
+.sdl-player-text {
+  @apply min-w-0 flex-1;
+}
+.sdl-player-name {
+  @apply flex min-w-0 items-center gap-1.5 text-small font-bold text-fg;
+}
+.sdl-player-n {
+  @apply min-w-0 truncate;
+}
+.sdl-player.is-empty .sdl-player-name {
+  @apply font-semibold text-fg-muted;
+}
+.sdl-you {
+  @apply shrink-0 rounded-full bg-accent/15 px-1.5 text-[10px] font-extrabold uppercase tracking-[0.06em] text-accent;
+}
+.sdl-player-state {
+  @apply mt-0.5 flex items-center gap-1.5 truncate text-caption text-fg-subtle;
+}
+.sdl-dot {
+  @apply size-2 shrink-0 rounded-full bg-fg-subtle;
+}
+.sdl-player.is-online .sdl-dot {
+  @apply bg-success shadow-[0_0_8px_rgb(var(--success-rgb)/0.9)];
+}
+.sdl-crown {
+  @apply absolute -top-2 right-2 text-[18px] leading-none drop-shadow-[0_2px_6px_rgb(var(--warning-rgb)/0.6)];
+}
+
+/* The room's content area — empty until it's designed */
+.sdl-stage {
+  @apply min-h-[52vh] rounded-3xl border border-dashed border-edge bg-panel/40;
+}
+
+/* Room not found / full */
+.sdl-page .ui-empty.sdl-gone {
+  @apply mx-auto mt-10 max-w-[480px] rounded-3xl py-10;
+}
+.sdl-gone-text {
+  @apply m-0 mb-4 max-w-[360px] text-small text-fg-muted;
+}
+
+/* Waiting room: host Start + Lock, or "waiting for the host" */
+.sdl-start {
+  @apply flex min-h-[40vh] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-edge bg-panel/40 px-4 py-8 text-center;
+}
+.sdl-start-icon {
+  @apply text-[44px] leading-none;
+  animation: sdl-wait 2s ease-in-out infinite;
+}
+.sdl-start-title {
+  @apply m-0 text-subheading font-black text-fg;
+}
+.sdl-start-text {
+  @apply m-0 max-w-[420px] text-small text-fg-muted;
+}
+.sdl-start-btns {
+  @apply flex flex-wrap justify-center gap-2;
+}
+.sdl-page .ui-btn.sdl-start-go {
+  @apply px-6;
+}
+
+/* ══ Live room (pages/study-duel/StudyDuelLive.jsx) ═════════════════════
+   Desktop: people + tools | the board (as big as the screen allows) | moves.
+   iPad / phone: the board first (edge to edge on phones), then moves, then people. */
+.sdl-page .ui-container.sdl-live-wrap {
+  @apply max-w-[1800px];
+}
+.sdl-live {
+  @apply flex flex-col gap-3 desktop:grid desktop:grid-cols-[minmax(200px,240px)_auto_minmax(280px,340px)] desktop:items-start desktop:gap-4;
+}
+/* The middle column is exactly the board (its size comes from StudyDuelLive's
+   useBoardSize). The side cards sit at their normal width and shrink towards
+   their minimum when the user drags the board bigger. Keep these numbers in
+   step with sideCols() in StudyDuelLive.jsx. */
+@media (min-width: 1025px) and (max-width: 1279px) {
+  .sdl-live { grid-template-columns: minmax(180px, 200px) auto minmax(250px, 280px); gap: 12px; }
+}
+@media (min-width: 1500px) {
+  .sdl-live { grid-template-columns: minmax(200px, 270px) auto minmax(280px, 400px); }
+}
+
+/* Left */
+.sdl-side {
+  @apply order-3 flex min-w-0 flex-col gap-3 desktop:order-none desktop:sticky desktop:top-3;
+}
+.sdl-side-card {
+  @apply rounded-2xl border border-edge bg-panel p-3 shadow-card;
+}
+.sdl-side-head {
+  @apply mb-2.5 flex items-center gap-2;
+}
+.sdl-side-title {
+  @apply min-w-0 flex-1 truncate text-small font-black text-fg;
+}
+.sdl-code-chip {
+  @apply m-0 cursor-pointer rounded-lg border border-danger/40 bg-canvas px-2 py-0.5 font-mono text-caption font-black tracking-[0.12em] text-fg
+         transition-colors duration-100 hover:border-danger hover:bg-danger/10;
+}
+.sdl-people {
+  @apply m-0 flex list-none flex-col gap-1.5 p-0 max-desktop:tablet:grid max-desktop:tablet:grid-cols-2;
+}
+.sdl-person {
+  @apply flex min-w-0 items-center gap-2 rounded-xl border border-edge bg-raised/40 px-2 py-1.5;
+}
+.sdl-person.is-me {
+  @apply border-accent/50;
+}
+.sdl-person-pic {
+  @apply grid size-8 shrink-0 place-items-center rounded-full bg-accent/15 text-[18px] text-accent;
+}
+.sdl-person.is-online .sdl-person-pic {
+  @apply ring-2 ring-success/60;
+}
+.sdl-person-text {
+  @apply min-w-0 flex-1;
+}
+.sdl-person-name {
+  @apply flex min-w-0 items-center gap-1.5 text-caption font-bold text-fg;
+}
+.sdl-person-tags {
+  @apply mt-0.5 flex flex-wrap gap-1;
+}
+.sdl-tag {
+  @apply inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-[rgb(var(--tone)/0.14)] px-1.5 py-px text-[10px] font-extrabold text-[rgb(var(--tone))];
+}
+.sdl-tag.is-muted {
+  @apply bg-raised text-fg-subtle;
+}
+.sdl-person-acts {
+  @apply flex shrink-0 gap-1;
+}
+.sdl-page .ui-btn.sdl-mini {
+  @apply size-7 min-h-0 rounded-lg p-0 text-[13px];
+}
+.sdl-page .ui-btn.sdl-hand {
+  @apply mt-2 w-full;
+}
+.sdl-side-acts {
+  @apply mt-2.5 flex flex-nowrap items-center gap-1.5 border-t border-edge pt-2.5;
+}
+/* Lock + Leave share one row (the themes' wide capitals made them wrap) */
+.sdl-page .sdl-side-acts > .ui-btn,
+.sdl-page .sdl-side-acts > .sdl-tag {
+  @apply min-w-0 flex-1 justify-center gap-1 truncate whitespace-nowrap px-1.5;
+}
+.sdl-page .ui-btn.sdl-lock[aria-pressed="true"] {
+  @apply border-warning/50 text-warning;
+}
+
+/* Tools (coming in the next phases) */
+.sdl-tools-title {
+  @apply mb-2 text-caption font-extrabold uppercase tracking-[0.1em] text-fg-muted;
+}
+.sdl-tools-grid {
+  @apply grid grid-cols-2 gap-1.5 max-desktop:tablet:grid-cols-3;
+}
+.sdl-tool {
+  @apply relative m-0 flex min-w-0 flex-col items-center gap-1 rounded-xl border border-edge bg-raised/30 px-1.5 pt-2.5 pb-2 font-sans text-fg
+         disabled:cursor-not-allowed disabled:opacity-70;
+}
+.sdl-tool-i {
+  @apply text-[20px] leading-none;
+}
+.sdl-tool-l {
+  @apply w-full truncate text-center text-[11px] font-bold text-fg-muted;
+}
+.sdl-soon {
+  @apply absolute top-1 right-1 rounded-full bg-accent/15 px-1 text-[8px] font-extrabold uppercase tracking-[0.05em] text-accent;
+}
+
+/* Middle */
+.sdl-mid {
+  @apply order-1 flex min-w-0 flex-col items-center gap-2 desktop:order-none desktop:justify-self-center
+         max-tablet:-mx-4 max-tablet:w-[calc(100%+32px)];
+}
+.sdl-mid-top {
+  @apply flex max-w-full flex-wrap items-center justify-center gap-2 max-tablet:px-3;
+}
+.sdl-status {
+  @apply flex max-w-full flex-wrap items-center justify-center gap-2 rounded-full border border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.1)] px-3 py-1
+         text-caption font-bold text-[rgb(var(--tone))];
+}
+.sdl-status-note {
+  @apply rounded-full bg-panel px-2 text-fg;
+}
+.sdl-board {
+  @apply relative flex max-w-full justify-center;
+}
+.sdl-live .mos-bar.sdl-bar {
+  @apply max-w-full;
+}
+
+/* Right: the moves card (shares mos-/mrp- from master-games.css) */
+/* Desktop: as tall as the board column (never taller than the screen); the
+   move list takes whatever is left and scrolls. */
+.mos-right.sdl-right {
+  @apply order-2 desktop:order-none desktop:sticky desktop:top-3 desktop:self-stretch desktop:max-h-[calc(100dvh-24px)] desktop:max-w-none desktop:overflow-y-auto desktop:overflow-x-hidden;
+}
+.sdl-right .mrp-notation {
+  @apply desktop:h-0 desktop:min-h-[160px] desktop:grow;
+}
+.sdl-right .mos-chip:disabled {
+  @apply cursor-default opacity-75;
+}
+.sdl-ex {
+  @apply mb-2 max-h-[300px] overflow-y-auto;
+}
+.sdl-ex .mos-ex-move:disabled {
+  @apply cursor-default hover:border-edge hover:bg-raised/40;
+}
+.sdl-node-acts {
+  @apply mt-2 flex flex-wrap items-center gap-1.5 border-t border-edge pt-2;
+}
+.sdl-node-san {
+  @apply mr-auto rounded-md bg-accent/15 px-2 py-0.5 text-caption font-black text-accent;
+}
+.sdl-page .ui-btn.sdl-del {
+  @apply text-danger hover:bg-danger/10;
+}
+.sdl-live .ui-btn.mos-nav-btn {
+  @apply h-7 w-9 min-h-0 rounded-lg p-0 text-[11px];
+}
+
+/* Room audio (pages/study-duel/DuelVoice.jsx) */
+.sdl-audio {
+  @apply flex flex-wrap items-center justify-center gap-2;
+}
+.sdl-page .ui-btn.sdl-audio-join {
+  @apply h-8 gap-1.5 rounded-full border-danger/40 px-3 text-danger hover:bg-danger/10;
+}
+.sdl-audio-count {
+  @apply rounded-full bg-danger/15 px-1.5 text-[10px] font-extrabold;
+}
+.sdl-audio-on {
+  @apply flex h-8 items-center gap-1.5 rounded-full border border-success/40 bg-success/10 pr-1 pl-3 text-caption font-bold text-success;
+}
+.sdl-audio-dot {
+  @apply size-2 shrink-0 rounded-full bg-success;
+}
+.sdl-audio-on.is-talking .sdl-audio-dot {
+  animation: sdl-talk 1s ease-in-out infinite;
+}
+@keyframes sdl-talk {
+  50% { box-shadow: 0 0 0 5px rgb(var(--success-rgb) / 0.25); }
+}
+.sdl-audio-l {
+  @apply whitespace-nowrap;
+}
+.sdl-audio-btn {
+  @apply m-0 grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-panel p-0 font-sans text-[12px] leading-none text-fg
+         transition-colors duration-100 hover:bg-raised;
+}
+.sdl-audio-btn.is-off {
+  @apply bg-danger/20 text-danger;
+}
+.sdl-audio-btn.is-leave {
+  @apply text-fg-muted hover:bg-danger/20 hover:text-danger;
+}
+.sdl-page .ui-btn.sdl-audio-unblock {
+  @apply h-8 rounded-full;
+}
+.sdl-audio-err {
+  @apply w-full text-center text-caption font-semibold text-danger;
+}
+/* Whoever is talking (known once you're in the audio yourself) */
+.sdl-person.is-speaking .sdl-person-pic {
+  @apply ring-2 ring-success shadow-[0_0_0_4px_rgb(var(--success-rgb)/0.3)];
+}
+
+/* What's loaded on the board (above it) */
+.sdl-meta {
+  @apply flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 text-caption text-fg-muted;
+}
+.sdl-meta-i {
+  @apply text-[14px] leading-none;
+}
+.sdl-meta-players {
+  @apply font-bold text-fg;
+}
+.sdl-meta-res {
+  @apply rounded-md bg-raised px-1.5 font-black tabular-nums text-fg;
+}
+.sdl-meta-title {
+  @apply max-w-[46ch] truncate;
+}
+
+/* Tools that work (Phase 3) */
+.sdl-tool:not(:disabled) {
+  @apply cursor-pointer transition-colors duration-100 hover:border-accent/50 hover:bg-accent/10;
+}
+.sdl-tool:not(:disabled) .sdl-tool-l {
+  @apply text-fg;
+}
+
+/* ══ Shared Analyze (DuelAnalysis.jsx) ══════════════════════════════════
+   ?! inaccuracy = blue, ? mistake = warning, ?? blunder = danger (same bands
+   as the dashboard's game review). */
+.sdl-an {
+  @apply mb-2 flex flex-col gap-1.5;
+}
+.sdl-an.is-done {
+  @apply rounded-xl border border-edge bg-canvas/40 p-2.5;
+}
+.sdl-page .ui-btn.sdl-an-go {
+  @apply w-full;
+}
+.sdl-an-run {
+  @apply flex flex-wrap items-center gap-2 text-caption font-semibold text-fg-muted;
+}
+.sdl-an-run-l {
+  @apply flex min-w-0 flex-1 items-center gap-1.5;
+}
+.sdl-an-bar {
+  @apply h-1.5 overflow-hidden rounded-full bg-edge;
+}
+.sdl-an-bar-fill {
+  @apply block h-full rounded-full bg-accent transition-[width] duration-500;
+}
+.sdl-an-head {
+  @apply flex items-center gap-2;
+}
+.sdl-an-title {
+  @apply flex-1 text-small font-black text-fg;
+}
+.sdl-an-acc-l {
+  @apply text-[10px] font-bold uppercase tracking-[0.08em] text-fg-subtle;
+}
+.sdl-an-side {
+  @apply grid grid-cols-[20px_minmax(0,1fr)_auto_auto] items-center gap-2 text-caption;
+}
+.sdl-an-king {
+  @apply text-[16px] leading-none text-fg;
+}
+.sdl-an-name {
+  @apply truncate font-bold text-fg;
+}
+.sdl-an-acc {
+  @apply min-w-[3ch] text-right font-black tabular-nums text-fg;
+}
+.sdl-an-counts {
+  @apply flex gap-1.5 font-bold tabular-nums;
+}
+.sdl-an-counts .is-inaccuracy,
+.sdl-an-verdict.is-inaccuracy b { @apply text-[#56b4e9]; }
+.sdl-an-counts .is-mistake,
+.sdl-an-verdict.is-mistake b { @apply text-warning; }
+.sdl-an-counts .is-blunder,
+.sdl-an-verdict.is-blunder b { @apply text-danger; }
+.sdl-an-graph {
+  @apply mt-1 block h-[72px] w-full overflow-hidden rounded-lg;
+}
+.sdl-an-graph.is-link {
+  @apply cursor-pointer;
+}
+.sdl-an-graph-bg { fill: #2e323b; }
+.sdl-an-graph-area { fill: #ececec; opacity: .9; }
+.sdl-an-graph-mid { stroke: rgb(var(--accent-rgb) / 0.5); stroke-width: 1; stroke-dasharray: 4 4; }
+.sdl-an-graph-line { fill: none; stroke: rgb(var(--accent-rgb)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sdl-an-graph-cursor { stroke: rgb(var(--accent-rgb)); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.sdl-an-dot.is-mistake { fill: rgb(var(--warning-rgb)); }
+.sdl-an-dot.is-blunder { fill: rgb(var(--danger-rgb)); }
+.sdl-an-verdict {
+  @apply rounded-lg border border-edge bg-raised/50 px-2.5 py-1.5 text-caption leading-snug text-fg;
+}
+.sdl-an-hint {
+  @apply text-caption text-fg-subtle;
+}
+.sdl-an-jumps {
+  @apply flex justify-between gap-2;
+}
+.sdl-an-jumps .ui-btn {
+  @apply min-w-0 truncate;
+}
+
+/* ══ Library / Save dialogs (DuelLibrary.jsx, DuelSave.jsx) ══════════════
+   Above the shared ☰ menu button (.ui-menu-btn, z 1001) while open. */
+.sdl-lib-back {
+  @apply fixed inset-0 z-[1002] flex items-start justify-center overflow-y-auto bg-black/55 px-3 pt-[6vh] pb-6 backdrop-blur-sm
+         max-tablet:items-end max-tablet:px-0 max-tablet:pt-10 max-tablet:pb-0;
+}
+.sdl-lib {
+  @apply flex max-h-[86dvh] w-full max-w-[640px] flex-col overflow-hidden rounded-2xl border border-edge bg-panel shadow-card outline-none
+         max-tablet:max-h-[88dvh] max-tablet:rounded-b-none;
+  animation: sdl-rise .2s ease-out both;
+}
+.sdl-lib.sdl-save {
+  @apply max-w-[460px];
+}
+.sdl-lib-head {
+  @apply flex items-center gap-2 border-b border-edge px-3 py-2.5;
+}
+.sdl-lib-tabs.mgp-seg {
+  @apply min-w-0 flex-1;
+}
+.sdl-lib-tabs .mgp-seg-btn {
+  @apply flex-1 whitespace-nowrap;
+}
+.sdl-lib-tabs .mgp-seg-btn[aria-selected="true"] {
+  @apply bg-accent/18 text-accent shadow-[inset_0_0_0_1px_rgb(var(--accent-rgb)/0.45)];
+}
+.sdl-lib-tab-l {
+  @apply max-tablet:hidden;
+}
+.sdl-save-title {
+  @apply flex-1 text-small font-black text-fg;
+}
+.sdl-lib-note {
+  @apply border-b border-edge bg-accent/10 px-3 py-2 text-caption font-semibold text-accent;
+}
+.sdl-lib-body {
+  @apply flex min-h-[240px] flex-col gap-2.5 overflow-y-auto p-3;
+}
+.sdl-lib.sdl-save .sdl-lib-body {
+  @apply min-h-0;
+}
+.sdl-lib-seg.mgp-seg {
+  @apply self-start max-tablet:self-stretch;
+}
+.sdl-lib-seg .mgp-seg-btn {
+  @apply max-tablet:flex-1;
+}
+.sdl-lib-search {
+  @apply flex gap-2;
+}
+.sdl-lib-search .ui-input {
+  @apply min-w-0 flex-1;
+}
+.sdl-lib-search .ui-btn {
+  @apply shrink-0 whitespace-nowrap;
+}
+.sdl-lib-muted {
+  @apply m-0 flex items-center gap-2 text-caption text-fg-muted;
+}
+.sdl-lib-err {
+  @apply rounded-lg border border-danger/35 bg-danger/10 px-3 py-1.5 text-caption font-semibold text-danger;
+}
+.sdl-lib-head + .sdl-lib-err,
+.sdl-lib-note + .sdl-lib-err {
+  @apply mx-3 mt-2;
+}
+.sdl-lib-list {
+  @apply m-0 flex list-none flex-col gap-1.5 p-0;
+}
+.sdl-lib-item {
+  @apply flex min-w-0 items-center gap-2.5 rounded-xl border border-edge bg-raised/40 px-2.5 py-2;
+}
+.sdl-lib-res {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-canvas text-caption font-black tabular-nums text-fg-muted;
+}
+.sdl-lib-text {
+  @apply min-w-0 flex-1;
+}
+.sdl-lib-title {
+  @apply truncate text-small font-bold text-fg;
+}
+.sdl-lib-vs {
+  @apply font-normal text-fg-subtle;
+}
+.sdl-lib-by {
+  @apply font-normal text-fg-muted;
+}
+.sdl-lib-sub {
+  @apply mt-0.5 truncate text-caption text-fg-subtle;
+}
+.sdl-lib-fen {
+  @apply font-mono text-[10px];
+}
+.sdl-page .ui-btn.sdl-lib-load {
+  @apply min-w-[64px] shrink-0;
+}
+.sdl-lib-text-in.ui-input {
+  @apply h-auto min-h-[140px] resize-y py-2 font-mono text-caption leading-relaxed;
+}
+.sdl-lib-row {
+  @apply flex flex-wrap items-center gap-2;
+}
+.sdl-lib-file {
+  @apply hidden;
+}
+.sdl-lib-fname {
+  @apply max-w-[200px] truncate;
+}
+.sdl-lib-grow {
+  @apply flex-1;
+}
+.sdl-lib-q.ui-input {
+  @apply w-full;
+}
+.sdl-lib-studies {
+  @apply m-0 flex list-none flex-col gap-2 p-0;
+}
+.sdl-lib-study {
+  @apply rounded-xl border border-edge bg-raised/40 px-2.5 py-2;
+}
+.sdl-lib-chapters {
+  @apply mt-1.5 flex flex-wrap gap-1.5;
+}
+.sdl-lib-chapter {
+  @apply m-0 flex cursor-pointer items-center gap-1.5 rounded-lg border border-edge bg-canvas px-2 py-1 font-sans text-caption font-semibold text-fg
+         transition-colors duration-100 hover:border-accent/50 hover:bg-accent/10 hover:text-accent;
+}
+.sdl-lib-count {
+  @apply rounded-full bg-raised px-1.5 text-[10px] font-bold text-fg-muted;
+}
+.sdl-page .ui-btn.sdl-lib-backbtn {
+  @apply self-start;
+}
+.sdl-lib-crumb {
+  @apply text-small font-bold text-fg;
+}
+.sdl-save-l {
+  @apply flex flex-col gap-1 text-caption font-bold text-fg-muted;
+}
+.sdl-save-ok {
+  @apply rounded-lg border border-success/35 bg-success/10 px-3 py-1.5 text-caption font-semibold text-success;
+}
+
+/* ══ Room chat (pages/study-duel/DuelChat.jsx) ══════════════════════════ */
+.sdl-chat {
+  @apply fixed right-4 bottom-4 z-[60] flex flex-col items-end gap-2 max-tablet:right-3 max-tablet:bottom-3;
+}
+.sdl-chat-fab {
+  @apply relative m-0 grid size-14 cursor-pointer place-items-center rounded-full border border-accent/50 bg-accent text-canvas
+         shadow-[0_10px_30px_-6px_rgb(var(--accent-rgb)/0.7)] transition-transform duration-150 hover:scale-105;
+}
+.sdl-chat-ico {
+  @apply size-6 fill-current;
+}
+.sdl-chat-badge {
+  @apply absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[11px] font-black text-white;
+}
+.sdl-chat-panel {
+  @apply flex h-[min(460px,calc(100dvh-120px))] w-[min(340px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl border border-edge bg-panel shadow-card;
+  animation: sdl-rise .2s ease-out both;
+}
+.sdl-chat-head {
+  @apply flex items-center gap-2 border-b border-edge px-3 py-2;
+}
+.sdl-chat-title {
+  @apply flex-1 text-small font-black text-fg;
+}
+.sdl-chat-x {
+  @apply m-0 size-7 cursor-pointer rounded-lg border-0 bg-transparent p-0 font-sans text-heading leading-none text-fg-muted hover:bg-raised hover:text-fg;
+}
+.sdl-chat-list {
+  @apply flex flex-1 flex-col gap-1.5 overflow-y-auto p-3;
+}
+.sdl-chat-empty {
+  @apply m-auto text-small text-fg-subtle;
+}
+.sdl-msg {
+  @apply max-w-[85%] self-start rounded-2xl rounded-bl-md bg-raised px-2.5 py-1.5;
+}
+.sdl-msg.is-me {
+  @apply self-end rounded-br-md rounded-bl-2xl bg-accent/20;
+}
+.sdl-msg-who {
+  @apply text-[11px] font-extrabold text-accent;
+}
+.sdl-msg-text {
+  @apply whitespace-pre-wrap break-words text-small text-fg;
+}
+.sdl-msg-at {
+  @apply mt-0.5 text-right text-[10px] text-fg-subtle;
+}
+.sdl-chat-form {
+  @apply flex gap-1.5 border-t border-edge p-2;
+}
+.sdl-page .ui-input.sdl-chat-in {
+  @apply h-9 min-w-0 flex-1 py-0;
+}
+.sdl-page .ui-btn.sdl-chat-send {
+  @apply h-9 w-10 shrink-0 p-0;
+}
+.sdl-chat-err {
+  @apply px-3 pb-1 text-caption font-semibold text-danger;
+}
+.sdl-chat-note {
+  @apply px-3 pb-2 text-[10px] text-fg-subtle;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sdl-page *,
+  .sdl-page *::before,
+  .sdl-page *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .sdl-drift,
+  .sdl-spark,
+  .sdl-ring { display: none; }
+}
+
+/* ══ Puzzles together (DuelPuzzle.jsx) ══════════════════════════════════
+   The picker reuses the dialog above; the race card sits in the right
+   column; my board flashes green / red on a right / wrong move. */
+.sdl-pz-pick .sdl-lib-body {
+  @apply gap-3;
+}
+.sdl-pz-mode {
+  @apply m-0 flex w-full cursor-pointer items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3 py-2.5 text-left font-sans text-fg
+         transition-colors duration-100 hover:border-accent hover:bg-accent/18 disabled:cursor-not-allowed disabled:opacity-60;
+}
+.sdl-pz-mode-i {
+  @apply text-[26px] leading-none;
+}
+.sdl-pz-mode-t {
+  @apply flex min-w-0 flex-1 flex-col text-caption text-fg-muted;
+}
+.sdl-pz-mode-t b {
+  @apply text-small font-black text-fg;
+}
+.sdl-pz-mode-go {
+  @apply text-accent;
+}
+.sdl-pz-row {
+  @apply flex items-center gap-2;
+}
+.sdl-pz-row-i {
+  @apply w-6 shrink-0 text-center text-[18px];
+}
+.sdl-pz-row .ui-select {
+  @apply min-w-0 flex-1;
+}
+.sdl-pz-row .ui-btn {
+  @apply shrink-0;
+}
+.sdl-tool[aria-pressed="true"] {
+  @apply border-accent bg-accent/15;
+}
+
+/* My board: a coloured ring on a right / wrong move */
+.sdl-pz-board {
+  @apply rounded-md transition-shadow duration-150;
+}
+.sdl-pz-board.is-right {
+  @apply shadow-[0_0_0_4px_rgb(var(--success-rgb)/0.75)];
+}
+.sdl-pz-board.is-wrong {
+  @apply shadow-[0_0_0_4px_rgb(var(--danger-rgb)/0.8)];
+  animation: sdl-pz-shake .32s ease-in-out;
+}
+@keyframes sdl-pz-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* The race card */
+.sdl-pz {
+  @apply flex flex-col gap-2.5 desktop:grow;
+}
+.sdl-pz-head {
+  @apply flex items-center gap-2;
+}
+.sdl-pz-title {
+  @apply flex-1 text-small font-black text-fg;
+}
+.sdl-pz-round {
+  @apply rounded-full bg-raised px-2 py-0.5 text-caption font-bold text-fg-muted;
+}
+.sdl-pz-chips {
+  @apply flex flex-wrap items-center gap-1.5;
+}
+.sdl-pz-clock {
+  @apply ml-auto font-mono text-caption font-black tabular-nums text-fg;
+}
+.sdl-pz-list {
+  @apply m-0 flex list-none flex-col gap-1.5 p-0;
+}
+.sdl-pz-racer {
+  @apply flex min-w-0 items-center gap-2 rounded-xl border border-edge bg-raised/40 px-2 py-1.5;
+}
+.sdl-pz-racer.is-me {
+  @apply border-accent/50;
+}
+.sdl-pz-racer.is-solved {
+  @apply border-success/45 bg-success/8;
+}
+.sdl-pz-racer.is-first {
+  @apply border-warning/60 bg-warning/10;
+}
+.sdl-pz-racer.is-out {
+  @apply opacity-70;
+}
+.sdl-pz-racer-t {
+  @apply min-w-0 flex-1;
+}
+.sdl-pz-dots {
+  @apply mt-1 flex flex-wrap gap-1;
+}
+.sdl-pz-dot {
+  @apply size-2 rounded-full bg-edge-strong;
+}
+.sdl-pz-dot.is-on {
+  @apply bg-success;
+}
+.sdl-pz-dot.is-x {
+  @apply bg-danger;
+}
+.sdl-pz-res {
+  @apply shrink-0 text-right text-caption font-black;
+}
+.sdl-pz-ms {
+  @apply font-mono tabular-nums text-fg;
+}
+.sdl-pz-out {
+  @apply text-danger;
+}
+.sdl-pz-thinking {
+  @apply font-semibold text-fg-subtle;
+}
+.sdl-pz-sol {
+  @apply flex flex-col gap-1.5 rounded-xl border border-edge bg-canvas/40 p-2.5;
+}
+.sdl-pz-sol-moves {
+  @apply flex flex-wrap gap-1;
+}
+.sdl-pz-san {
+  @apply m-0 cursor-pointer rounded-md border border-success/40 bg-success/10 px-2 py-0.5 font-sans text-caption font-black text-fg
+         transition-colors duration-100 hover:border-success;
+}
+.sdl-pz-san.is-reply {
+  @apply border-edge bg-raised/50 font-semibold text-fg-muted;
+}
+.sdl-pz-san[aria-pressed="true"] {
+  @apply border-accent bg-accent/20 text-accent;
+}
+.sdl-pz-sol-nav {
+  @apply flex justify-center gap-1.5;
+}
+.sdl-pz-wins {
+  @apply flex flex-wrap items-center gap-1.5 border-t border-edge pt-2;
+}
+.sdl-pz-win {
+  @apply rounded-full bg-raised px-2 py-0.5 text-caption font-semibold text-fg-muted;
+}
+.sdl-pz-win b {
+  @apply text-warning;
+}
+.sdl-pz-win.is-me {
+  @apply text-fg;
+}
+.sdl-pz-acts {
+  @apply flex flex-wrap gap-1.5 border-t border-edge pt-2.5;
+}
+.sdl-page .ui-btn.sdl-pz-next {
+  @apply flex-1;
+}
+
+/* ══ Play with friends (DuelGame.jsx) ═══════════════════════════════════
+   Setup dialog, the board between the two players' clocks, the moves card,
+   and the result banner shown over the study board afterwards. */
+.sdl-g-sides {
+  @apply flex flex-col gap-2;
+}
+.sdl-g-side {
+  @apply flex items-end gap-2;
+}
+.sdl-g-side .sdl-save-l {
+  @apply min-w-0 flex-1;
+}
+.sdl-g-king {
+  @apply w-7 shrink-0 pb-1.5 text-center text-[24px] leading-none text-fg;
+}
+.sdl-g-side-btns {
+  @apply flex justify-center gap-1.5;
+}
+.sdl-g-tcs {
+  @apply mt-1 flex flex-wrap gap-1.5;
+}
+.sdl-g-tc {
+  @apply m-0 cursor-pointer rounded-lg border border-edge bg-raised/40 px-2.5 py-1 font-mono text-caption font-black text-fg-muted
+         transition-colors duration-100 hover:border-accent/60 hover:text-fg;
+}
+.sdl-g-tc[aria-checked="true"] {
+  @apply border-accent bg-accent/18 text-accent;
+}
+
+/* The two players + clocks (in the moves card: opponent above, me below) */
+.sdl-g-strip {
+  @apply flex min-w-0 items-center gap-2 rounded-xl border border-edge bg-raised/40 px-2 py-1.5;
+}
+.sdl-g-strip.is-turn {
+  @apply border-accent/60;
+}
+.sdl-g-name {
+  @apply flex min-w-0 flex-1 items-center gap-1.5 text-small font-bold text-fg;
+}
+.sdl-g-piece {
+  @apply text-[18px] leading-none;
+}
+.sdl-g-clock {
+  @apply shrink-0 rounded-lg bg-canvas px-3 py-1 font-mono text-heading font-black leading-none tabular-nums text-fg-muted;
+}
+.sdl-g-clock.is-on {
+  @apply bg-accent/18 text-accent;
+}
+.sdl-g-clock.is-low.is-on {
+  @apply bg-danger/18 text-danger;
+}
+
+/* Moves card */
+.sdl-g {
+  @apply flex flex-col gap-2.5 desktop:min-h-0 desktop:grow;
+}
+.sdl-g-moves {
+  @apply m-0 max-h-[300px] min-h-[120px] list-none overflow-y-auto rounded-xl border border-edge bg-canvas/40 p-1.5
+         desktop:h-0 desktop:max-h-none desktop:grow;
+}
+.sdl-g-row {
+  @apply grid grid-cols-[2.5em_1fr_1fr] items-center gap-1 rounded-md px-1 py-0.5 text-small odd:bg-raised/30;
+}
+.sdl-g-n {
+  @apply text-caption font-bold tabular-nums text-fg-subtle;
+}
+.sdl-g-san {
+  @apply font-bold text-fg;
+}
+.sdl-g-san.is-last {
+  @apply rounded bg-accent/18 px-1 text-accent;
+}
+.sdl-g-offer {
+  @apply flex flex-wrap items-center gap-2 rounded-xl border border-warning/50 bg-warning/10 px-2.5 py-2 text-caption font-bold text-fg;
+}
+.sdl-g-offer-btns {
+  @apply ml-auto flex gap-1.5;
+}
+/* Draw · Resign · Stop on one row, sharing the card's width */
+.sdl-g-acts {
+  @apply flex flex-nowrap gap-1.5 border-t border-edge pt-2.5;
+}
+.sdl-page .sdl-g-acts > .ui-btn {
+  @apply min-w-0 flex-1 justify-center gap-1 truncate whitespace-nowrap px-1.5;
+}
+
+/* Result banner over the study board */
+.sdl-g-result {
+  @apply flex w-full max-w-[760px] items-center gap-2.5 rounded-xl border border-warning/50 bg-warning/10 px-3 py-2 max-tablet:mx-3 max-tablet:w-auto;
+  animation: sdl-rise .25s ease-out both;
+}
+.sdl-g-result-i {
+  @apply text-[24px] leading-none;
+}
+.sdl-g-result-t {
+  @apply flex min-w-0 flex-1 flex-col text-caption text-fg-muted;
+}
+.sdl-g-result-t b {
+  @apply text-small font-black text-fg;
+}
+
+/* Desktop: room audio inside the left room card, full width under the players */
+.sdl-side-audio { @apply mt-2.5 border-t border-edge pt-2.5; }
+.sdl-side-audio .sdl-audio { @apply w-full; }
+.sdl-page .sdl-side-audio .ui-btn.sdl-audio-join,
+.sdl-page .sdl-side-audio .ui-btn.sdl-audio-unblock { @apply w-full justify-center; }
+.sdl-side-audio .sdl-audio-on { @apply w-full justify-between; }
+.sdl-side-audio .sdl-audio-l { @apply mr-auto min-w-0 truncate; }
+.sdl-side-audio + .sdl-side-acts { @apply mt-2.5; }
+
+/* No board-status pill above the board: the top row disappears when empty,
+   and short messages (code copied…) float over the board instead. */
+.sdl-mid { @apply relative; }
+.sdl-mid-top:empty { @apply hidden; }
+.sdl-status.sdl-status--toast {
+  @apply pointer-events-none absolute top-2 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap bg-panel shadow-card;
+}
+.sdl-choice-note--host + .sdl-choice-note { @apply mt-2; }

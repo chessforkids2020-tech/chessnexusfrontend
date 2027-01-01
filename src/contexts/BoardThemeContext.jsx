@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import api from '../api';
 import { t as tr } from '../i18n/LanguageContext';
 
-// 16 board themes — index 0 is the default (current green)
+// Board themes — index 0 is the default (current green)
 export const BOARD_THEMES = [
   { id: 'green',        name: tr('Classic Green'),    light: '#EEEED2', dark: '#769656' },
   { id: 'brown',        name: tr('Standard Brown'),    light: '#F0D9B5', dark: '#B58863' },
@@ -18,7 +18,6 @@ export const BOARD_THEMES = [
   { id: 'gray',         name: tr('Gray Board'),       light: '#8B8A89', dark: '#696867' },
   { id: 'blue',         name: tr('Blue Board'),       light: '#F2F6FA', dark: '#5596F2' },
   { id: 'wood1',        name: tr('Wood Board'),       light: '#BC9E7B', dark: '#73533C' },
-  { id: 'emerald',      name: tr('Emerald Green'),    light: '#DCE8D8', dark: '#4C8C5A' },
   { id: 'hunter',       name: tr('Hunter Green'),     light: '#D7E0D0', dark: '#355E3B' },
   // Added for the Royal Violet app theme. Purple Royal was the closest existing
   // board (18° of hue away) but is a soft lilac, where Royal Violet is a deep
@@ -28,6 +27,55 @@ export const BOARD_THEMES = [
 ];
 
 export const DEFAULT_THEME = BOARD_THEMES[0];
+
+// The chessboard each app theme suggests (BOARD_THEMES ids). Lives here, not in
+// UiThemeContext, because the board's DEFAULT also comes from it and that
+// module already imports this one. UiThemeContext re-exports it.
+//
+// SUGGESTIONS, not part of the theme: the board remains a separate setting the
+// user can change at any time, and once they do, themes never touch it again
+// (see applyPairedBoard below).
+export const THEME_BOARD_PAIRS = Object.freeze({
+  obsidianGlass:   'green',        // Classic Green — the long-time default
+  midnightCyan:    'ocean',        // Blue Ocean
+  slateBlueSteel:  'blue',         // Blue Board
+  deepEmber:       'wood',         // Wood Tournament
+  purpleHaze:      'purple',       // Purple Royal
+  obsidianRose:    'mahogany',     // Red Mahogany
+  obsidianEmerald: 'hunter',       // Hunter Green — Emerald Green was retired
+  royalViolet:     'violetroyale', // Violet Royale
+  goldSovereign:   'wood1',        // Wood Board
+  quest:           'wood',         // Wood Tournament — Quest is the app default
+  neon:            'ocean',        // Blue Ocean
+  arcade:          'ocean',        // Blue Ocean
+  ronin:           'mahogany',     // Red Mahogany
+  prism:           'purple',       // Purple Royal
+  tactical:        'tan',          // Tan Coral
+});
+
+// The app theme on screen right now. index.html's blocking script sets
+// data-theme on <html> before React starts; Quest is the app's default theme.
+function currentUiThemeId() {
+  try { return document.documentElement.dataset.theme || 'quest'; } catch { return 'quest'; }
+}
+
+// The board for a user who has never picked one: the current theme's board
+// (Wood Tournament under Quest, Classic Green under Obsidian Glass).
+function defaultBoardTheme() {
+  return findBoardTheme(THEME_BOARD_PAIRS[currentUiThemeId()]) || DEFAULT_THEME;
+}
+
+// Retired presets → the nearest one still offered. A user (or the physical
+// board, which shares this setting via the account) may still have an old id
+// saved; without this they would silently drop to Classic Green.
+//   emerald (Emerald Green) — removed 2026-12; Hunter Green is the closest green.
+const RETIRED_BOARD_IDS = Object.freeze({ emerald: 'hunter' });
+
+// Look up a preset by id, following retired ids. undefined if unknown.
+function findBoardTheme(id) {
+  const key = RETIRED_BOARD_IDS[id] || id;
+  return BOARD_THEMES.find(t => t.id === key);
+}
 
 const BoardThemeContext = createContext({
   theme: DEFAULT_THEME,
@@ -162,7 +210,11 @@ export function hasExplicitBoardChoice(userId) {
 
 // Apply a theme's suggested board, but ONLY for a user who has never picked one.
 // Returns true if the board was actually changed, so callers can tell the user.
-export function applyPairedBoard(userId, boardId) {
+//
+// force: the user just picked a theme themselves (the theme picker) — then the
+// theme's board comes along even over a board they chose earlier. They can
+// still pick another board afterwards in the Board Theme tab.
+export function applyPairedBoard(userId, boardId, { force = false } = {}) {
   // Not yet known whether the account has a board — see boardLoaded above.
   // Skipping is safe: the pairing is a nicety, overwriting a real choice is not.
   if (!isBoardLoaded(userId)) return false;
@@ -175,9 +227,9 @@ export function applyPairedBoard(userId, boardId) {
   // it the first pairing looked like a manual choice and froze the board
   // forever, so a user who switched from Gold Sovereign to Royal Violet kept
   // the wooden board from the theme they had left behind.
-  if (hasExplicitBoardChoice(userId) && !boardIsAutoApplied(userId)) return false;
+  if (!force && hasExplicitBoardChoice(userId) && !boardIsAutoApplied(userId)) return false;
 
-  const found = BOARD_THEMES.find(t => t.id === boardId);
+  const found = findBoardTheme(boardId);
   if (!found) return false;
   try {
     // Written under the SAME key a manual pick uses — every consumer reads one
@@ -205,6 +257,18 @@ export function applyPairedBoard(userId, boardId) {
   return true;
 }
 
+// A board that a theme put there (not one the user picked) should match the
+// theme on screen. Run once the account's board is known, so a board applied
+// under an older pairing (Quest used to bring Dark Gold) moves to the current
+// one. Hand-picked boards are never touched — applyPairedBoard checks that.
+function followThemeIfAuto(userId) {
+  try {
+    const saved = localStorage.getItem(storageKey(userId));
+    const pair = THEME_BOARD_PAIRS[currentUiThemeId()];
+    if (saved && pair && saved !== pair && boardIsAutoApplied(userId)) applyPairedBoard(userId, pair);
+  } catch { /* storage unavailable — leave the board alone */ }
+}
+
 export function BoardThemeProvider({ children, userId }) {
   // The user's own colours, bought with XP and stored SERVER-side (the presets
   // below are free and stay in localStorage). Null until loaded / if unbought.
@@ -214,11 +278,11 @@ export function BoardThemeProvider({ children, userId }) {
     try {
       const saved = localStorage.getItem(storageKey(userId));
       if (saved) {
-        const found = BOARD_THEMES.find(t => t.id === saved);
+        const found = findBoardTheme(saved);
         if (found) return found;
       }
     } catch { /* ignore */ }
-    return DEFAULT_THEME;
+    return defaultBoardTheme();
   });
 
   // When userId changes (login/logout), reload from that user's saved preference
@@ -226,11 +290,11 @@ export function BoardThemeProvider({ children, userId }) {
     try {
       const saved = localStorage.getItem(storageKey(userId));
       if (saved) {
-        const found = BOARD_THEMES.find(t => t.id === saved);
+        const found = findBoardTheme(saved);
         if (found) { setTheme(found); return; }
       }
     } catch { /* ignore */ }
-    setTheme(DEFAULT_THEME);
+    setTheme(defaultBoardTheme());
   }, [userId]);
 
   // Re-read when applyPairedBoard() writes a board on our behalf — picking an
@@ -241,8 +305,10 @@ export function BoardThemeProvider({ children, userId }) {
     const onChanged = () => {
       try {
         const saved = localStorage.getItem(storageKey(userId));
-        const found = BOARD_THEMES.find(t => t.id === saved);
+        const found = saved && findBoardTheme(saved);
+        // No board of their own: show the (new) theme's default board.
         if (found) setTheme(found);
+        else if (!saved) setTheme(defaultBoardTheme());
       } catch { /* ignore */ }
     };
     window.addEventListener('boardtheme:changed', onChanged);
@@ -300,7 +366,7 @@ export function BoardThemeProvider({ children, userId }) {
             if (custom) { setTheme(custom); persistLocal(userId, CUSTOM_THEME_ID); writeBoardSyncedAt(userId, serverAt); }
             return;                                       // bought colours missing — leave default
           }
-          const found = BOARD_THEMES.find(t => t.id === serverBoard);
+          const found = findBoardTheme(serverBoard);
           if (found) {
             setTheme(found);
             persistLocal(userId, serverBoard);
@@ -334,7 +400,8 @@ export function BoardThemeProvider({ children, userId }) {
         // pre-existing behaviour and is correct here.
         markBoardLoaded(userId);
         if (alive) setCustomThemeState(null);
-      });
+      })
+      .finally(() => { if (alive) followThemeIfAuto(userId); });
     return () => { alive = false; };
   }, [userId]);
 
@@ -360,12 +427,13 @@ export function BoardThemeProvider({ children, userId }) {
       pushBoard(CUSTOM_THEME_ID);
       return;
     }
-    const found = BOARD_THEMES.find(t => t.id === id);
+    const found = findBoardTheme(id);
     if (!found) return;
     setTheme(found);
-    persistLocal(userId, id);
+    // found.id, not id: a retired id is saved as its replacement
+    persistLocal(userId, found.id);
     clearBoardAuto(userId);
-    pushBoard(id);
+    pushBoard(found.id);
   }, [userId, customTheme, pushBoard]);
 
   // Called by the picker after a successful save, so every board on screen

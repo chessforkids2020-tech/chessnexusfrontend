@@ -1,0 +1,217 @@
+/* css/avatar-studio.css — Settings → Avatar tab (components/AvatarStudio.jsx)
+ *
+ * Shared pieces (card, button, badge, alert) come from css/ui.css. ui.css
+ * loads AFTER this file, so rules that change a ui- class double the class
+ * (see the LOAD ORDER note in ui.css).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Card header: title on the left, wallet on the right ───────────────── */
+
+.ui-card-header.av-head {
+  @apply flex-row flex-wrap items-start justify-between gap-3;
+}
+.av-head-text {
+  @apply flex min-w-0 flex-[1_1_260px] flex-col gap-1.5;
+}
+.ui-badge.av-xp {
+  @apply shrink-0 font-semibold tabular-nums;
+}
+
+/* ── Current avatar ────────────────────────────────────────────────────── */
+
+.av-current {
+  @apply relative mb-5 flex items-center gap-4 overflow-hidden rounded-lg border border-edge
+         bg-canvas/50 p-4 tablet:mb-6 tablet:gap-5 tablet:p-5;
+}
+.av-current::before {
+  content: "";
+  @apply pointer-events-none absolute -top-20 -left-10 size-56 rounded-full bg-accent/15 blur-3xl;
+}
+.av-current-pic {
+  @apply relative size-[72px] shrink-0 overflow-hidden rounded-full border-2 border-accent/60 bg-raised
+         shadow-[0_0_0_4px_rgb(var(--accent-rgb)/0.12)] tablet:size-24;
+}
+/* UserAvatar draws at a fixed 96px; let it shrink with the frame on phones */
+.av-current-pic > * {
+  @apply max-h-full max-w-full;
+}
+.av-current-text {
+  @apply relative flex min-w-0 flex-col gap-1;
+}
+.av-current-kind {
+  @apply m-0 text-heading text-fg;
+  font-family: var(--skin-display, inherit);
+}
+:is([data-theme="ronin"], [data-theme="arcade"]) .av-current-kind {
+  font-family: inherit;
+}
+
+.ui-alert.av-error {
+  @apply mb-4;
+}
+
+/* ── The three kinds (basic / custom photo / 3D) ───────────────────────── */
+
+.av-kinds {
+  @apply m-0 grid list-none grid-cols-1 gap-3 p-0 sm:grid-cols-3;
+}
+.av-kinds > li {
+  @apply flex;
+}
+
+/* Phones: a row (icon · text · badge). From sm: a tall tile. */
+.av-kind {
+  @apply m-0 flex w-full cursor-pointer items-center gap-3 rounded-lg border-2 border-edge bg-panel
+         px-4 py-3.5 text-left text-fg transition-[border-color,background-color,transform] duration-150
+         hover:border-accent/40 hover:bg-accent/5 hover:text-fg
+         active:translate-y-px
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         sm:flex-col sm:items-start sm:gap-2.5 sm:p-4;
+}
+.av-kind[data-active] {
+  @apply border-accent bg-accent/10 hover:border-accent;
+}
+.av-kind-icon {
+  @apply flex size-11 shrink-0 items-center justify-center rounded-lg border border-edge bg-raised text-[22px];
+}
+.av-kind[data-active] .av-kind-icon {
+  @apply border-accent/40 bg-accent/15;
+}
+.av-kind-text {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+.av-kind-title {
+  @apply text-small font-bold text-fg;
+}
+.av-kind[data-active] .av-kind-title {
+  @apply text-accent;
+}
+.av-kind-sub {
+  @apply text-caption text-fg-muted;
+}
+.ui-badge.av-kind-badge {
+  @apply shrink-0 font-semibold sm:mt-auto;
+}
+
+/* ── Picker dialog ─────────────────────────────────────────────────────── */
+
+.av-backdrop {
+  @apply fixed inset-0 z-[20000] flex items-end justify-center bg-black/70 backdrop-blur-sm
+         sm:items-center sm:p-6;
+}
+/* Phones: a bottom sheet. sm+: a centred dialog. */
+.ui-card.av-dialog {
+  @apply flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-b-none outline-none
+         sm:max-h-[86dvh] sm:max-w-[920px] sm:rounded-xl;
+}
+.av-dialog-head {
+  @apply flex items-center justify-between gap-3 border-b border-edge px-5 py-4 tablet:px-6;
+}
+.av-dialog-body {
+  @apply flex flex-col gap-4 overflow-y-auto px-5 py-5 tablet:px-6;
+  scrollbar-gutter: stable;
+}
+.ui-alert.av-dialog-alert {
+  @apply mb-0;
+}
+
+/* Image / model grid */
+.av-grid {
+  @apply m-0 grid list-none grid-cols-3 gap-2.5 p-0 tablet:grid-cols-[repeat(auto-fill,minmax(120px,1fr))] tablet:gap-3;
+}
+.av-option {
+  @apply relative m-0 flex aspect-square w-full cursor-pointer items-center justify-center overflow-hidden
+         rounded-lg border-2 border-edge bg-canvas p-0 text-2xl text-fg
+         transition-[border-color,transform,box-shadow] duration-150
+         hover:border-accent/50 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         disabled:cursor-not-allowed;
+}
+.av-option[data-active] {
+  @apply border-accent shadow-[0_0_0_3px_rgb(var(--accent-rgb)/0.25)] hover:border-accent;
+}
+.av-option[data-locked] > :is(.av-option-img, .av-option-model, .av-option-emoji) {
+  @apply opacity-45 grayscale-[0.4];
+}
+.av-option-img {
+  @apply size-full object-cover;
+}
+.av-option-model {
+  @apply pointer-events-none flex size-full;
+}
+.av-option-check {
+  @apply absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-accent
+         text-xs font-bold text-on-accent shadow-md;
+}
+.av-option-price {
+  @apply absolute inset-x-0 bottom-0 bg-black/70 py-1 text-center text-[11px] font-extrabold text-warning;
+}
+.av-option-price[data-short] {
+  @apply text-danger;
+}
+
+/* Custom photo upload: the whole box is the file input's label */
+.av-drop {
+  @apply relative flex cursor-pointer flex-col items-center gap-2 rounded-lg border-2 border-dashed
+         border-edge-strong bg-canvas/50 px-5 py-10 text-center
+         transition-colors duration-150
+         hover:border-accent/60 hover:bg-accent/5
+         focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/20;
+}
+.av-drop[data-busy] {
+  @apply cursor-wait opacity-70;
+}
+/* Visually hidden but still focusable and clickable through the label */
+.av-drop-input {
+  @apply absolute size-px overflow-hidden opacity-0;
+}
+.av-drop-icon {
+  @apply flex size-14 items-center justify-center rounded-full border border-edge bg-raised text-2xl;
+}
+.av-drop-title {
+  @apply text-subheading font-semibold text-fg;
+}
+
+/* Locked tier */
+.av-unlock {
+  @apply flex flex-col items-center gap-2 rounded-lg border border-warning/30 bg-warning/5 px-5 py-8 text-center;
+}
+.av-unlock-icon {
+  @apply mb-1 flex size-14 items-center justify-center rounded-full border border-warning/30 bg-warning/10 text-2xl;
+}
+.av-unlock-title {
+  @apply m-0 text-subheading font-semibold text-fg;
+}
+.av-unlock-text {
+  @apply max-w-[46ch] text-balance;
+}
+.av-wallet {
+  @apply m-0 text-small font-semibold text-success tabular-nums;
+}
+.av-wallet[data-short] {
+  @apply text-danger;
+}
+.av-unlock-actions {
+  @apply mt-3 flex w-full flex-col gap-2 sm:w-auto sm:flex-row;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .av-kind,
+  .av-option {
+    @apply transition-none active:translate-y-0;
+  }
+}
+
+/* Emoji-only options: sized on the span so skins' button font sizes can't shrink them */
+.av-option-emoji {
+  @apply text-[40px] leading-none tablet:text-5xl;
+}
+
+
+/* The 3D model preview fills its square tile. UserAvatar writes a fixed pixel
+   size inline, so these need Tailwind's important (!) modifier to win. */
+.av-option-model-fill {
+  @apply !h-full !w-full !rounded-none !bg-transparent;
+}

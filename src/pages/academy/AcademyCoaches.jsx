@@ -2,10 +2,12 @@
 // The coach roster: join link to share, pending join-request approvals, and a
 // per-coach table (students, joined, classes, plan) with roster drill-down.
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import api from '../../api';
 import CoachChatFab from '../../components/coach/CoachChatFab';
-import './AcademyDashboard.css';
+import '../../css/academy.css';
+import { plain } from './academyText';
 import { t as tr } from '../../i18n/LanguageContext';
 
 const CURRENCY_SYMBOL = { INR: '₹', USD: '$', EUR: '€', GBP: '£', AUD: 'A$', CAD: 'C$', AED: 'د.إ', SGD: 'S$' };
@@ -24,12 +26,12 @@ function fmtFees(c) {
   const by = c.feesByCurrency || {};
   const others = Object.keys(by).filter(k => !FEE_COLUMNS.includes(k) && by[k] > 0);
   const nothing = FEE_COLUMNS.every(k => !by[k]) && others.length === 0;
-  if (nothing) return <span className="acad-muted">—</span>;
+  if (nothing) return <span className="acad-subtle">—</span>;
 
   return (
     <div className="acad-fee-cells" title={tr("{feesCount} approved payment{v1} this month", { feesCount: c.feesCount, v1: c.feesCount === 1 ? '' : 's' })}>
       {FEE_COLUMNS.map(code => (
-        <div key={code} className={`acad-fee-cell ${by[code] ? '' : 'acad-fee-cell--empty'}`}>
+        <div key={code} className="acad-fee-cell" data-empty={by[code] ? undefined : ''}>
           <span className="acad-fee-cell-cur">{code}</span>
           <span className="acad-fee-cell-amt">
             {by[code] ? `${CURRENCY_SYMBOL[code]}${by[code].toLocaleString()}` : '—'}
@@ -147,96 +149,108 @@ export default function AcademyCoaches() {
     finally { setRosterLoading(false); }
   };
 
-  if (loading && !data) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading coaches…")}</div></div>;
-  if (err && !data) return <div className="acad-wrap"><div className="acad-error">⚠️ {err}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-wrap">{children}</div>
+    </section>
+  );
+
+  if (loading && !data) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading coaches…")}</div>);
+  if (err && !data) return frame(<div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>);
   if (!data) return null;
 
   const { academy, isOwner, coaches } = data;
   const joinLink = `${window.location.origin}/join-academy/${academy.academyCode}`;
 
-  return (
-    <div className="acad-wrap">
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 14, flexWrap: 'wrap' }}>
-        <h1 style={{ color: 'var(--color-text)', margin: 0 }}>{tr("👨‍🏫 Coaches")}</h1>
+  return frame(
+    <>
+      <header className="acad-top">
+        <div className="acad-top-text">
+          <h1 className="acad-h1"><span className="acad-h1-icon" aria-hidden="true">👨‍🏫</span>{plain(tr("👨‍🏫 Coaches"))}</h1>
+          <p className="acad-sub">{academy.name} · <strong>{coaches.length}</strong> {tr("coach")}{coaches.length === 1 ? '' : 'es'}</p>
+        </div>
         {isOwner && (
-          <button className="btn-primary" onClick={() => { setShowInvite(true); setInviteErr(''); }}>
-            {tr("+ Add coach")}
-          </button>
+          <div className="acad-top-actions">
+            <button type="button" className="acad-btn-main" onClick={() => { setShowInvite(true); setInviteErr(''); }}>
+              {tr("+ Add coach")}
+            </button>
+          </div>
         )}
-      </div>
-      {msg && <div className="acad-msg">{msg}</div>}
-      {err && <div className="acad-error">⚠️ {err}</div>}
+      </header>
+      {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
+      {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
 
       {/* ── Invite a coach by username ── */}
-      {showInvite && (
-        <div
-          onClick={() => setShowInvite(false)}
-          style={{ position: 'fixed', inset: 0, background: 'var(--color-black-a50)', display: 'grid', placeItems: 'center', zIndex: 2000, padding: 16 }}
-        >
-          <div
-            onClick={e => e.stopPropagation()}
-            style={{ background: '#141a2a', border: '1px solid var(--color-white-a10)', borderRadius: 'var(--radius-lg)', padding: 22, width: 'min(420px, 94vw)', boxShadow: '0 24px 60px var(--color-black-a35)' }}
-          >
-            <h3 style={{ margin: '0 0 4px', color: 'var(--color-text)' }}>{tr("➕ Add a coach")}</h3>
-            <p style={{ margin: '0 0 16px', color: '#9aa4bf', fontSize: 13, lineHeight: 1.5 }}>
-              {tr("Enter the coach's")} <b>{tr("Chess Nexus username")}</b>{tr(". They'll get an invitation")}
+      {/* Rendered on <body> so the site footer can't paint over the dialog. */}
+      {showInvite && createPortal(
+        <div className="acad-modal-bg ui-theme" onClick={() => setShowInvite(false)}>
+          <div className="acad-modal" role="dialog" aria-modal="true" aria-labelledby="acad-invite-h" onClick={e => e.stopPropagation()}>
+            <h3 id="acad-invite-h" className="acad-modal-h">{plain(tr("➕ Add a coach"))}</h3>
+            <p className="acad-modal-text">
+              {tr("Enter the coach's")} <b>{tr("Chess Nexus username")}</b>{tr(". They'll get an invitation")}{' '}
               in their notifications and join once they accept.
-              <br />
-              <span style={{ color: '#7c8aa8' }}>
+              <span className="acad-modal-note">
                 {tr("They need an account already — ask them to sign up first if they don't have one.")}
               </span>
             </p>
 
-            <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: 'var(--color-text-muted)', marginBottom: 6 }}>
-              {tr("Coach username")}
-            </label>
-            <input
-              value={inviteName}
-              onChange={e => setInviteName(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !inviteBusy) sendInvite(); }}
-              placeholder={tr("e.g. coachqueen")}
-              autoFocus
-              style={{ width: '100%', padding: '10px 12px', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-white-a13)', background: 'var(--color-white-a04)', color: 'var(--color-text)', marginBottom: 12, boxSizing: 'border-box' }}
-            />
-            {inviteErr && <div className="acad-error" style={{ marginBottom: 12 }}>⚠️ {inviteErr}</div>}
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="acad-invite-name">{tr("Coach username")}</label>
+              <input
+                id="acad-invite-name"
+                className="ui-input"
+                value={inviteName}
+                onChange={e => setInviteName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter' && !inviteBusy) sendInvite(); }}
+                placeholder={tr("e.g. coachqueen")}
+                autoFocus
+              />
+            </div>
+            {inviteErr && <div className="ui-alert ui-alert-error" role="alert">⚠️ {inviteErr}</div>}
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button className="btn-ghost" onClick={() => setShowInvite(false)} disabled={inviteBusy}>{tr("Cancel")}</button>
-              <button className="btn-primary" onClick={sendInvite} disabled={inviteBusy || !inviteName.trim()}>
+            <div className="acad-modal-btns">
+              <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setShowInvite(false)} disabled={inviteBusy}>{tr("Cancel")}</button>
+              <button type="button" className="ui-btn ui-btn-primary" onClick={sendInvite} disabled={inviteBusy || !inviteName.trim()}>
                 {inviteBusy ? tr('Sending…') : tr('Send invitation')}
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {isOwner && (
         <>
           <div className="acad-joinlink">
-            <div>
+            <div className="acad-joinlink-text">
               <div className="acad-joinlink-label">{tr("Share this link — coaches use it to join your academy")}</div>
               <div className="acad-joinlink-url">{joinLink}</div>
             </div>
-            <button onClick={() => { navigator.clipboard?.writeText(joinLink).then(() => { setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); }); }}>
+            <button
+              type="button"
+              className="ui-btn ui-btn-sm ui-btn-secondary acad-copy"
+              data-copied={linkCopied ? '' : undefined}
+              onClick={() => { navigator.clipboard?.writeText(joinLink).then(() => { setLinkCopied(true); setTimeout(() => setLinkCopied(false), 2000); }); }}
+            >
               {linkCopied ? tr('✓ Copied') : tr('Copy link')}
             </button>
           </div>
 
           {invites.length > 0 && (
-            <div className="acad-req">
-              <h3>✉️ {invites.length} {tr("invitation")}{invites.length === 1 ? '' : 's'} {tr("waiting to be accepted")}</h3>
+            <div className="acad-req" data-tone="accent">
+              <h3 className="acad-req-h">✉️ <strong>{invites.length}</strong> {tr("invitation")}{invites.length === 1 ? '' : 's'} {tr("waiting to be accepted")}</h3>
               {invites.map(i => (
                 <div key={i.id} className="acad-req-row">
-                  <span>
-                    {i.name}{i.username ? ` · @${i.username}` : ''}
+                  <span className="acad-req-who">
+                    <strong>{i.name}</strong>{i.username ? ` · @${i.username}` : ''}
                     {!i.isCoach && (
-                      <span style={{ color: 'var(--color-warning)', marginLeft: 8, fontSize: 12 }}>
+                      <span className="acad-req-note">
                         {tr("· will onboard as a coach when they accept")}
                       </span>
                     )}
                   </span>
                   <div className="acad-req-btns">
-                    <button className="acad-req-decline" onClick={() => withdrawInvite(i.id, i.name)}>{tr("Withdraw")}</button>
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost acad-danger" onClick={() => withdrawInvite(i.id, i.name)}>{tr("Withdraw")}</button>
                   </div>
                 </div>
               ))}
@@ -245,13 +259,13 @@ export default function AcademyCoaches() {
 
           {requests.length > 0 && (
             <div className="acad-req">
-              <h3>🔔 {requests.length} {tr("coach")}{requests.length === 1 ? '' : 'es'} {tr("requesting to join")}</h3>
+              <h3 className="acad-req-h">🔔 <strong>{requests.length}</strong> {tr("coach")}{requests.length === 1 ? '' : 'es'} {tr("requesting to join")}</h3>
               {requests.map(r => (
                 <div key={r.id} className="acad-req-row">
-                  <span>{r.name}{r.username ? ` · @${r.username}` : ''}{r.country ? ` · ${r.country}` : ''}</span>
+                  <span className="acad-req-who"><strong>{r.name}</strong>{r.username ? ` · @${r.username}` : ''}{r.country ? ` · ${r.country}` : ''}</span>
                   <div className="acad-req-btns">
-                    <button className="acad-req-approve" onClick={() => approveRequest(r.id, r.name)}>{tr("Approve")}</button>
-                    <button className="acad-req-decline" onClick={() => declineRequest(r.id)}>{tr("Decline")}</button>
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-primary" onClick={() => approveRequest(r.id, r.name)}>{tr("Approve")}</button>
+                    <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost acad-danger" onClick={() => declineRequest(r.id)}>{tr("Decline")}</button>
                   </div>
                 </div>
               ))}
@@ -272,30 +286,34 @@ export default function AcademyCoaches() {
                 {/* Fees RECEIVED this calendar month (approved requests only) —
                     what the coach actually collected, not what was asked for. */}
                 <th>{tr("Fees this month")}</th>
-                {isOwner && <th></th>}
+                {isOwner && <th><span className="acad-sr">{tr("Actions")}</span></th>}
               </tr>
             </thead>
             <tbody>
               {coaches.map(c => (
                 <React.Fragment key={c.coachId}>
                   <tr>
-                    <td><button className="acad-coach-name" onClick={() => toggleRoster(c.coachId)}>{openCoach === c.coachId ? '▾' : '▸'} {c.name}</button></td>
-                    <td><span className={`acad-role acad-role-${c.role}`}>{c.role}</span></td>
-                    <td>{c.plan}{c.sponsored && <span className="acad-role acad-role-coach" style={{ marginLeft: 6 }}>sponsored</span>}</td>
+                    <td>
+                      <button type="button" className="acad-coach-name" aria-expanded={openCoach === c.coachId} onClick={() => toggleRoster(c.coachId)}>
+                        <span className="acad-caret" aria-hidden="true">{openCoach === c.coachId ? '▾' : '▸'}</span>{c.name}
+                      </button>
+                    </td>
+                    <td><span className="acad-pill acad-pill-cap" data-tone={c.role === 'head' ? 'accent' : undefined}>{c.role}</span></td>
+                    <td className="acad-td-nowrap">{c.plan}{c.sponsored && <span className="acad-pill acad-pill-gap" data-tone="ok">sponsored</span>}</td>
                     <td><strong>{c.students}</strong></td>
                     <td>{c.joinedInPeriod}</td>
                     <td>{fmtFees(c)}</td>
                     {isOwner && (
                       <td>
-                        <div className="acad-req-btns">
+                        <div className="acad-row-btns">
                           {/* Full drill-down: profile, calendars, roster, fees. */}
-                          <button className="acad-msg-btn" onClick={() => navigate(`/academy/coaches/${c.coachId}`)}>
+                          <button type="button" className="ui-btn ui-btn-sm ui-btn-secondary" onClick={() => navigate(`/academy/coaches/${c.coachId}`)}>
                             {tr("📊 View")}
                           </button>
                           {c.role !== 'head' && (
                             <>
-                              <button className="acad-msg-btn" onClick={() => messageCoach(c.coachId, c.name)}>{tr("💬 Message")}</button>
-                              <button className="acad-remove" onClick={() => removeCoach(c.coachId, c.name)}>{tr("Remove")}</button>
+                              <button type="button" className="ui-btn ui-btn-sm ui-btn-secondary" onClick={() => messageCoach(c.coachId, c.name)}>{tr("💬 Message")}</button>
+                              <button type="button" className="ui-btn ui-btn-sm ui-btn-ghost acad-danger" onClick={() => removeCoach(c.coachId, c.name)}>{tr("Remove")}</button>
                             </>
                           )}
                         </div>
@@ -312,8 +330,8 @@ export default function AcademyCoaches() {
                               <div className="acad-roster-title">{c.name}{tr("'s students (")}{roster.length})</div>
                               {roster.map(s => (
                                 <div key={s.id} className="acad-roster-row">
-                                  <span>{s.name}{s.username ? ` · @${s.username}` : ''}{s.country ? ` · ${s.country}` : ''}</span>
-                                  <span className="acad-muted">{tr("joined")} {new Date(s.joinedAt).toLocaleDateString()}</span>
+                                  <span><span className="acad-strong">{s.name}</span>{s.username ? ` · @${s.username}` : ''}{s.country ? ` · ${s.country}` : ''}</span>
+                                  <span className="acad-roster-when">{tr("joined")} {new Date(s.joinedAt).toLocaleDateString()}</span>
                                 </div>
                               ))}
                             </div>
@@ -328,6 +346,6 @@ export default function AcademyCoaches() {
         </div>
       )}
       <CoachChatFab />
-    </div>
+    </>
   );
 }

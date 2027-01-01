@@ -7,9 +7,10 @@
 // server's CPU. The comfort line is an estimate until it's calibrated against the
 // E2E node's CPU graph (LIVE_COMFORT_STREAMS on the backend).
 //
-// Two tabs: 🎓 Classroom meetings (coach live classes) and 🎙️ Play-with-friends
-// calls (audio-only voice rooms named friend-<code>). Same LiveKit server, shown
-// separately so one never hides inside the other's numbers.
+// Three tabs: 🎓 Classroom meetings (coach live classes), 🎙️ Play-with-friends
+// calls (audio-only voice rooms named friend-<code>) and ⚔️ Study Duel calls
+// (audio-only rooms named studyduel-<code>, up to 4 players). Same LiveKit
+// server, shown separately so one never hides inside the other's numbers.
 //
 // Admin is not translated (project rule), so plain English strings here.
 import React, { useCallback, useEffect, useState } from 'react';
@@ -35,7 +36,7 @@ export default function AdminLiveClassesPanel({ s }) {
   const [data, setData] = useState(null);
   const [err, setErr] = useState('');
   const [updated, setUpdated] = useState(null);
-  const [view, setView] = useState('classes'); // 'classes' | 'calls'
+  const [view, setView] = useState('classes'); // 'classes' | 'calls' | 'duels'
 
   const load = useCallback(() => {
     api.get('/api/admin/live-load')
@@ -53,6 +54,7 @@ export default function AdminLiveClassesPanel({ s }) {
 
   const { now, recent = [], days = [] } = data;
   const calls = now.voice || [];
+  const duels = now.duels || [];
   const t = now.totals;
   const fromLiveKit = now.source === 'livekit';
   const comfort = now.server.comfortStreams;
@@ -103,6 +105,7 @@ export default function AdminLiveClassesPanel({ s }) {
         {[
           { key: 'classes', label: '🎓 Classroom meetings', count: t.classes },
           { key: 'calls', label: '🎙️ Play-with-friends calls', count: t.voiceRooms },
+          { key: 'duels', label: '⚔️ Study Duel calls', count: t.duelRooms || 0 },
         ].map(tb => {
           const on = view === tb.key;
           return (
@@ -120,7 +123,8 @@ export default function AdminLiveClassesPanel({ s }) {
         })}
       </div>
 
-      {view === 'calls' && <FriendCallsView s={s} t={t} calls={calls} recent={recent} days={days} fromLiveKit={fromLiveKit} th={th} td={td} />}
+      {view === 'calls' && <CallsView cfg={FRIEND_CALLS} s={s} t={t} calls={calls} recent={recent} days={days} fromLiveKit={fromLiveKit} th={th} td={td} />}
+      {view === 'duels' && <CallsView cfg={DUEL_CALLS} s={s} t={t} calls={duels} recent={recent} days={days} fromLiveKit={fromLiveKit} th={th} td={td} />}
 
       {view === 'classes' && <>
       {/* KPIs */}
@@ -222,26 +226,50 @@ export default function AdminLiveClassesPanel({ s }) {
   );
 }
 
-// 🎙️ Play-with-friends voice calls — audio only, two players per game.
-function FriendCallsView({ s, t, calls, recent, days, fromLiveKit, th, td }) {
+// What each audio-call tab reads from the live-load data (services/liveLoad.js).
+const FRIEND_CALLS = {
+  icon: '🎙️', color: '#f59e0b', rgb: '245,158,11',
+  roomsKey: 'voiceRooms', peopleKey: 'voicePeople', peakRooms: 'peakVoiceRooms', peakPeople: 'peakVoicePeople',
+  sub: 'audio only · longest running first',
+  empty: 'No play-with-friends calls right now.',
+  head: ['Players in the call', 'Game code', 'People', 'Running for'],
+  row: c => [<strong key="m">{(c.members || []).join(' · ') || '—'}</strong>, <code key="c" style={{ color: '#94a3b8' }}>{c.gameCode || '—'}</code>, c.people, ago(c.startedAt)],
+};
+const DUEL_CALLS = {
+  icon: '⚔️', color: '#ef4444', rgb: '239,68,68',
+  roomsKey: 'duelRooms', peopleKey: 'duelPeople', peakRooms: 'peakDuelRooms', peakPeople: 'peakDuelPeople',
+  sub: 'audio only · up to 4 players · longest running first',
+  empty: 'No Study Duel calls right now.',
+  head: ['In the audio', 'Host', 'Room code', 'In audio / seated', 'Running for'],
+  row: c => [
+    <strong key="m">{(c.members || []).join(' · ') || '—'}</strong>,
+    c.host || '—',
+    <code key="c" style={{ color: '#94a3b8' }}>{c.roomCode || '—'}</code>,
+    `${c.people}${c.seated != null ? ` / ${c.seated}` : ''}`,
+    ago(c.startedAt),
+  ],
+};
+
+// Audio-only calls (Play with friends, Study Duel): KPIs, who's on now, charts, peaks.
+function CallsView({ cfg, s, t, calls, recent, days, fromLiveKit, th, td }) {
   const kpis = [
-    { label: 'Calls live now', icon: '🎙️', color: '#f59e0b', value: t.voiceRooms },
-    { label: 'People in calls', icon: '👥', color: '#a78bfa', value: t.voicePeople },
-    { label: 'Busiest today (calls)', icon: '📈', color: '#22d3ee', value: days.length ? (days[days.length - 1].peakVoiceRooms ?? 0) : 0 },
+    { label: 'Calls live now', icon: cfg.icon, color: cfg.color, value: t[cfg.roomsKey] || 0 },
+    { label: 'People in calls', icon: '👥', color: '#a78bfa', value: t[cfg.peopleKey] || 0 },
+    { label: 'Busiest today (calls)', icon: '📈', color: '#22d3ee', value: days.length ? (days[days.length - 1][cfg.peakRooms] ?? 0) : 0 },
   ];
   const chartOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } };
   const recentChart = {
     labels: recent.map(r => timeIST(r.at)),
     datasets: [
-      { label: 'Calls', data: recent.map(r => r.voiceRooms ?? 0), borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.15)', fill: true, tension: 0.3, pointRadius: 0 },
-      { label: 'People', data: recent.map(r => r.voicePeople ?? 0), borderColor: '#a78bfa', tension: 0.3, pointRadius: 0 },
+      { label: 'Calls', data: recent.map(r => r[cfg.roomsKey] ?? 0), borderColor: cfg.color, backgroundColor: `rgba(${cfg.rgb},0.15)`, fill: true, tension: 0.3, pointRadius: 0 },
+      { label: 'People', data: recent.map(r => r[cfg.peopleKey] ?? 0), borderColor: '#a78bfa', tension: 0.3, pointRadius: 0 },
     ],
   };
   const daysChart = {
     labels: days.map(d => d.day.slice(5)),
     datasets: [
-      { label: 'Peak calls at once', data: days.map(d => d.peakVoiceRooms ?? 0), backgroundColor: 'rgba(245,158,11,0.55)', borderRadius: 6 },
-      { label: 'Peak people at once', data: days.map(d => d.peakVoicePeople ?? 0), backgroundColor: 'rgba(167,139,250,0.55)', borderRadius: 6 },
+      { label: 'Peak calls at once', data: days.map(d => d[cfg.peakRooms] ?? 0), backgroundColor: `rgba(${cfg.rgb},0.55)`, borderRadius: 6 },
+      { label: 'Peak people at once', data: days.map(d => d[cfg.peakPeople] ?? 0), backgroundColor: 'rgba(167,139,250,0.55)', borderRadius: 6 },
     ],
   };
 
@@ -260,22 +288,19 @@ function FriendCallsView({ s, t, calls, recent, days, fromLiveKit, th, td }) {
       </div>
 
       <div style={{ ...s.panel, marginBottom: 20 }}>
-        <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Calls live now</strong><span style={{ fontSize: 12, color: '#64748b' }}>audio only · longest running first</span></div>
+        <div style={s.panelHead}><strong style={{ color: '#f1f5f9' }}>Calls live now</strong><span style={{ fontSize: 12, color: '#64748b' }}>{cfg.sub}</span></div>
         {!fromLiveKit ? (
           <div style={{ color: '#fbbf24', fontSize: 14 }}>LiveKit is not reachable, so live calls can't be listed right now (the app keeps no record of them).</div>
         ) : calls.length === 0 ? (
-          <div style={{ color: '#94a3b8', fontSize: 14 }}>No play-with-friends calls right now.</div>
+          <div style={{ color: '#94a3b8', fontSize: 14 }}>{cfg.empty}</div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead><tr>{['Players in the call', 'Game code', 'People', 'Running for'].map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
+              <thead><tr>{cfg.head.map(h => <th key={h} style={th}>{h}</th>)}</tr></thead>
               <tbody>
                 {calls.map(c => (
                   <tr key={c.roomName}>
-                    <td style={td}><strong>{(c.members || []).join(' · ') || '—'}</strong></td>
-                    <td style={td}><code style={{ color: '#94a3b8' }}>{c.gameCode || '—'}</code></td>
-                    <td style={td}>{c.people}</td>
-                    <td style={td}>{ago(c.startedAt)}</td>
+                    {cfg.row(c).map((cell, i) => <td key={i} style={td}>{cell}</td>)}
                   </tr>
                 ))}
               </tbody>
@@ -309,8 +334,8 @@ function FriendCallsView({ s, t, calls, recent, days, fromLiveKit, th, td }) {
                 {[...days].reverse().map(d => (
                   <tr key={d.day}>
                     <td style={td}>{d.day}</td>
-                    <td style={td}>{d.peakVoiceRooms ?? 0}</td>
-                    <td style={td}>{d.peakVoicePeople == null ? '—' : d.peakVoicePeople}</td>
+                    <td style={td}>{d[cfg.peakRooms] ?? 0}</td>
+                    <td style={td}>{d[cfg.peakPeople] == null ? '—' : d[cfg.peakPeople]}</td>
                   </tr>
                 ))}
               </tbody>

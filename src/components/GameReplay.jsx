@@ -209,7 +209,9 @@ function nodeFenBefore(root, nodePath) {
 // White-perspective evals and the best continuation for each line.
 // `enabled` lets the user switch the engine off (stops it thinking, hides lines).
 // `onToggle` flips that state from the panel's header switch.
-function EnginePanel({ fen, numLines = ENGINE_LINES, enabled = true, onToggle }) {
+// `title` puts the panel inside another card (the themed moves card): the
+// header shows that title, and the switch is labelled Stockfish.
+function EnginePanel({ fen, numLines = ENGINE_LINES, enabled = true, onToggle, title }) {
   // Keep the lines together with the EXACT fen they were computed for. The PV is
   // a list of UCI moves relative to that position; converting it to SAN against a
   // different (newer) fen makes the first move illegal — which previously caused
@@ -280,9 +282,9 @@ function EnginePanel({ fen, numLines = ENGINE_LINES, enabled = true, onToggle })
   }, [fen, numLines, enabled]);
 
   return (
-    <div className={`gr-engine${enabled ? '' : ' gr-engine-off'}`}>
+    <div className={`gr-engine${enabled ? '' : ' gr-engine-off'}${title ? ' gr-engine-inline' : ''}`}>
       <div className="gr-engine-head">
-        <span className="gr-engine-name">🐟 {ENGINE_LABEL}</span>
+        <span className="gr-engine-name">{title || `🐟 ${ENGINE_LABEL}`}</span>
         <div className="gr-engine-head-right">
           {enabled && (
             <span className="gr-engine-depth">
@@ -300,7 +302,9 @@ function EnginePanel({ fen, numLines = ENGINE_LINES, enabled = true, onToggle })
             aria-pressed={enabled}
           >
             <span className="gr-engine-toggle-knob" />
-            <span className="gr-engine-toggle-text">{enabled ? 'On' : 'Off'}</span>
+            <span className="gr-engine-toggle-text">
+              {title ? (enabled ? tr('🐟 Stockfish on') : tr('🐟 Stockfish off')) : (enabled ? 'On' : 'Off')}
+            </span>
           </button>
         </div>
       </div>
@@ -373,18 +377,26 @@ const PIECE_NAME = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen',
 // `belowMoves` renders in the right column, under the moves + commentary cards.
 // `belowAll` renders full width under both columns.
 // `hideHeader` drops the Back button + title row entirely.
+// `themedCards` wraps the moves and commentary cards in the theme's .ui-card
+// (one inner child each, as the gaming skins need) and puts Stockfish inside
+// the moves card, for pages that use the theme components (Analyze My Games).
 // `practiceEnabled` offers "Learn from your mistakes" — needs moveAnalysis
 // entries carrying `bestUci` (the single-game page provides it).
 export default function GameReplay({
   game, totalGames, onClose, onNext, onPrev, quick = false,
   headerTitle, headerSub, backLabel, seekPly, seekNonce, onPlyChange, belowBoard, belowMoves, belowAll,
-  hideHeader = false, practiceEnabled = false,
+  hideHeader = false, practiceEnabled = false, themedCards = false,
   // A retry counts as right if it loses less than this many win-% points.
   // Matches the page's own inaccuracy band (Lichess rules = 5).
   practiceOkDrop = PRACTICE_OK_DROP,
   // Lichess style: an unmarked move gets no "Good move." commentary at all.
   quietGoodMoves = false,
 }) {
+  // Theme card around one block (see `themedCards`); plain block otherwise.
+  const themeCard = (kind, node) => (themedCards
+    ? <div className={`ui-card gr-tcard gr-tcard--${kind}`}>{node}</div>
+    : node);
+
   const { pgn, playerSide, moveAnalysis = [], accuracy, totalBlunders, gameThemes = [], opening, result, gameNumber, coachAnalysis, turningPoint } = game;
 
   // Resolve the turning point ply index for the player's side
@@ -986,6 +998,20 @@ export default function GameReplay({
   const totalMistakes     = moveAnalysis.filter(m => m.classification === 'mistake').length;
   const totalInaccuracies = moveAnalysis.filter(m => m.classification === 'inaccuracy').length;
 
+  // Playback buttons. Themed pages also show a copy straight under the board,
+  // which their stylesheet uses on phones (where the moves card is far below).
+  const controlsBar = (extra) => (
+    <div className={`gr-controls${extra}`}>
+      <button className="gr-ctrl-btn" onClick={goFirst} disabled={path.length <= 0} title={tr("First move")}>⏮</button>
+      <button className="gr-ctrl-btn" onClick={goPrev} disabled={path.length <= 0} title={tr("Previous (←)")}>◀</button>
+      <button className="gr-ctrl-btn gr-play-btn" onClick={() => setPlaying(p => !p)} title={tr("Play / pause (Space)")}>
+        {playing ? '⏸' : '▶'}
+      </button>
+      <button className="gr-ctrl-btn" onClick={goNext} disabled={atEnd} title={tr("Next (→)")}>▶</button>
+      <button className="gr-ctrl-btn" onClick={goLast} disabled={atEnd} title={tr("Last move")}>⏭</button>
+    </div>
+  );
+
   return (
     <div className={`gr-container${quick ? ' gr-quick' : ''}`}>
       {/* Header. In Quick Analyze there's no "game" to label (it's a pasted FEN/
@@ -1063,6 +1089,7 @@ export default function GameReplay({
           {/* While practising, the board column is just the board: the win bars,
               tools and graph would all give the answer (or the game) away. */}
           {!practice && (<>
+          {themedCards && controlsBar(' gr-controls--board')}
           {/* Horizontal win chance bar — phones only (the vertical one is hidden there). */}
           <div className="gr-winbar-wrap" style={{ maxWidth: drawnBoardSize }}>
             <div className="gr-winbar">
@@ -1206,6 +1233,7 @@ export default function GameReplay({
               would return nothing. The panel resumes automatically the moment
               the squares finish. */}
           {/* (The square-evals toggle lives in the board tools row under the board.) */}
+          {!themedCards && (
           <div className="gr-engine-row">
             <EnginePanel
               fen={currentFen}
@@ -1214,10 +1242,12 @@ export default function GameReplay({
               onToggle={toggleEngine}
             />
           </div>
+          )}
 
           {/* Move list — full variation tree. Mainline inline; user variations
               shown nested in ( … ), persisted on this device. Right-click for a
               Lichess-style menu (delete all variations). */}
+          {themeCard('moves', (
           <div
             className="gr-move-list"
             onContextMenu={(e) => {
@@ -1226,7 +1256,19 @@ export default function GameReplay({
               setMoveMenu({ x: e.clientX, y: e.clientY });
             }}
           >
-            <div className="gr-moves-head">{tr("Moves")}</div>
+            {themedCards ? (
+              // Themed: one card. Stockfish's switch sits in the moves header
+              // and its lines show under it while it is on.
+              <EnginePanel
+                title={tr("Moves")}
+                fen={currentFen}
+                numLines={quick ? 4 : 3}
+                enabled={engineOn && !evalBusy && !practice}
+                onToggle={toggleEngine}
+              />
+            ) : (
+              <div className="gr-moves-head">{tr("Moves")}</div>
+            )}
             <div ref={moveListRef} className="gr-move-list-inner">
               <MoveTree
                 root={tree}
@@ -1238,16 +1280,9 @@ export default function GameReplay({
             </div>
             {/* Controls — attached to the bottom of the moves card; walk the
                 current line (mainline or the variation you're in). */}
-            <div className="gr-controls">
-              <button className="gr-ctrl-btn" onClick={goFirst} disabled={path.length <= 0} title={tr("First move")}>⏮</button>
-              <button className="gr-ctrl-btn" onClick={goPrev} disabled={path.length <= 0} title={tr("Previous (←)")}>◀</button>
-              <button className="gr-ctrl-btn gr-play-btn" onClick={() => setPlaying(p => !p)} title={tr("Play / pause (Space)")}>
-                {playing ? '⏸' : '▶'}
-              </button>
-              <button className="gr-ctrl-btn" onClick={goNext} disabled={atEnd} title={tr("Next (→)")}>▶</button>
-              <button className="gr-ctrl-btn" onClick={goLast} disabled={atEnd} title={tr("Last move")}>⏭</button>
-            </div>
+            {controlsBar('')}
           </div>
+          ))}
 
           {/* Right-click context menu for the move list */}
           {moveMenu && (
@@ -1279,7 +1314,7 @@ export default function GameReplay({
 
           {/* Commentary — only rendered when it has something to say (inside a
               variation, or on an unanalysed move, there is nothing). */}
-          {(path.length === 0 || showMoveComment || showSummary) && (
+          {(path.length === 0 || showMoveComment || showSummary) && themeCard('comment', (
           <div className="gr-commentary">
             {path.length === 0 && (
               <div className="gr-comment-bubble gr-comment-info">
@@ -1378,7 +1413,7 @@ export default function GameReplay({
               </div>
             )}
           </div>
-          )}
+          ))}
 
           {belowMoves}
           </>)}

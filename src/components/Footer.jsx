@@ -229,7 +229,7 @@ export default function Footer() {
             </a>
           </div>
           <p className="footer-text">
-            © {new Date().getFullYear()} {tr("CHESS NEXUS")}
+            © {Math.max(2027, new Date().getFullYear())} {tr("CHESS NEXUS")}
             <img src="/logo.png" alt={tr("Chess Nexus Logo")} className="footer-text-logo" />
           </p>
         </div>

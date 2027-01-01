@@ -1,0 +1,128 @@
+@reference "../styles/tailwind.css";
+
+/* Legal pages (Terms, Privacy, Refund) — see components/LegalPage.jsx.
+   Long-form reading: comfortable line length, clear section breaks, and a
+   contents list that stays in view on desktop. */
+
+.ui-container.legal-container {
+  @apply max-w-[1120px];
+}
+.legal-date {
+  @apply text-fg-muted;
+}
+.legal-lang {
+  @apply mt-2;
+}
+
+/* Desktop: contents column + document. Below: stacked. */
+.legal-layout {
+  @apply flex flex-col gap-4 desktop:grid desktop:grid-cols-[240px_minmax(0,1fr)] desktop:items-start desktop:gap-8;
+}
+
+
+/* ── Contents ─────────────────────────────────────────────────────────── */
+
+.legal-toc-side {
+  @apply hidden desktop:sticky desktop:top-6 desktop:block desktop:max-h-[calc(100vh-48px)] desktop:overflow-y-auto;
+}
+.legal-toc-inline {
+  @apply rounded-lg border border-edge bg-panel desktop:hidden;
+}
+.legal-toc-title {
+  @apply m-0 text-[10.5px] font-bold uppercase leading-none tracking-[0.18em] text-accent;
+  font-family: var(--skin-display, inherit);
+}
+[data-theme="ronin"] .legal-toc-title {
+  font-family: inherit;
+}
+[data-theme="arcade"] .legal-toc-title {
+  @apply text-[8px] tracking-[0.1em];
+}
+.legal-toc-side > .legal-toc-title {
+  @apply mb-3 px-3;
+}
+/* Phones: the summary is the tap target — full width, 44px tall. */
+summary.legal-toc-title {
+  @apply flex min-h-11 cursor-pointer list-none items-center justify-between px-4;
+}
+summary.legal-toc-title::-webkit-details-marker {
+  display: none;
+}
+summary.legal-toc-title::after {
+  @apply text-base text-fg-muted content-['▾'] transition-transform duration-150;
+}
+.legal-toc-inline[open] > summary.legal-toc-title::after {
+  @apply rotate-180;
+}
+
+.legal-toc-list {
+  @apply m-0 flex list-none flex-col gap-0.5 p-0;
+}
+.legal-toc-inline .legal-toc-list {
+  @apply border-t border-edge px-2 py-2;
+}
+.legal-toc-link {
+  @apply block rounded-md px-3 py-1.5 text-small leading-snug text-fg-muted no-underline transition-colors duration-150
+         hover:bg-raised hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent;
+}
+
+
+/* ── Document typography ──────────────────────────────────────────────
+   Element selectors are scoped to .legal-doc, which only wraps the policy
+   text. Lines stop at ~72 characters for readability. */
+
+.legal-card {
+  @apply min-w-0;
+}
+.legal-doc {
+  @apply text-body text-fg-muted;
+}
+.legal-doc > section {
+  @apply max-w-[72ch];
+}
+.legal-doc > section + section {
+  @apply mt-8 border-t border-edge pt-8;
+}
+/* scroll-mt: a contents link must not park the heading under the fixed
+   phone menu button. */
+.legal-doc h2 {
+  @apply m-0 mb-3 scroll-mt-20 text-heading text-balance text-fg;
+  font-family: var(--skin-display, inherit);
+}
+/* Too heavy for long headings: the 8-bit and brush-script skins keep Inter. */
+:is([data-theme="arcade"], [data-theme="ronin"]) .legal-doc h2 {
+  font-family: inherit;
+}
+.legal-doc h3 {
+  @apply m-0 mt-6 mb-2 text-subheading font-semibold text-fg;
+}
+.legal-doc p {
+  @apply m-0 mb-3 leading-relaxed;
+}
+.legal-doc ul,
+.legal-doc ol {
+  @apply m-0 mb-3 flex flex-col gap-2 pl-5;
+}
+.legal-doc ul {
+  @apply list-disc;
+}
+.legal-doc ol {
+  @apply list-decimal;
+}
+.legal-doc li {
+  @apply leading-relaxed marker:text-accent;
+}
+.legal-doc strong {
+  @apply font-semibold text-fg;
+}
+.legal-doc a {
+  @apply text-accent underline decoration-accent/40 underline-offset-2 hover:text-accent hover:decoration-accent;
+}
+.legal-doc > :last-child,
+.legal-doc section > :last-child {
+  @apply mb-0;
+}
+.legal-back {
+  @apply mt-10 border-t border-edge pt-6;
+}

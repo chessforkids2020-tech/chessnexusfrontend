@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import api, { resolveApiAssetUrl } from '../../api';
+import { Link, useNavigate } from 'react-router-dom';
+import { resolveApiAssetUrl } from '../../api';
 import { t as tr } from '../../i18n/LanguageContext';
+import { peekGet, cachedGet } from '../../services/mastersCache';
+import '../../css/master-games.css';
 
 // ── All Master-Games players ──────────────────────────────────────────────────
 // Every curated player as a card (same look as the home "Featured players" row).
 // Click a card → that player's games page. Public page — no login required.
 
-function photoSrc(url) {
+// Bundled photos have small WebP copies (~8 KB vs ~300 KB PNG); the original
+// is the fallback (fallback = true) if a WebP is missing.
+function photoSrc(url, fallback = false) {
   if (!url) return '';
-  if (url.startsWith('/players/')) return url;
+  if (url.startsWith('/players/')) return fallback ? url : url.replace(/\.png$/i, '.webp');
   return resolveApiAssetUrl(url);
 }
 
@@ -26,26 +30,27 @@ function displayName(name) {
 // 404s (a player whose picture hasn't been added yet), show the letter avatar
 // instead of the browser's broken-image icon + alt text.
 function PlayerPhoto({ player }) {
-  const [failed, setFailed] = useState(false);
-  const src = player.photoUrl && !failed ? photoSrc(player.photoUrl) : '';
+  // 0 = WebP copy, 1 = original image, 2 = both failed → letter avatar.
+  const [tries, setTries] = useState(0);
+  const src = player.photoUrl && tries < 2 ? photoSrc(player.photoUrl, tries === 1) : '';
   return (
-    <div style={st.playerPhoto}>
+    <span className="mgh-photo">
       {src
-        ? <img src={src} alt={displayName(player.name)} style={st.playerPhotoImg} onError={() => setFailed(true)} />
-        : <span style={st.playerPhotoPlaceholder}>{displayName(player.name).charAt(0).toUpperCase()}</span>}
-    </div>
+        ? <img src={src} alt={displayName(player.name)} className="mgh-photo-img" loading="lazy" decoding="async" onError={() => setTries(t => t + 1)} />
+        : <span className="mgh-photo-letter">{displayName(player.name).charAt(0).toUpperCase()}</span>}
+    </span>
   );
 }
 
 export default function AllPlayers() {
   const navigate = useNavigate();
-  const [players, setPlayers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  // Saved list (services/mastersCache, kept on the device) shows at once.
+  const [players, setPlayers] = useState(() => peekGet('/api/master-games/players-all')?.players || []);
+  const [loading, setLoading] = useState(() => !peekGet('/api/master-games/players-all'));
 
   useEffect(() => {
-    setLoading(true);
-    api.get('/api/master-games/players-all')
-      .then(res => setPlayers(res.data.players || []))
+    cachedGet('/api/master-games/players-all', undefined, { persist: true })
+      .then(data => setPlayers(data?.players || []))
       .catch(() => setPlayers([]))
       .finally(() => setLoading(false));
   }, []);
@@ -54,51 +59,35 @@ export default function AllPlayers() {
   const fmt = (n) => (n == null ? '—' : n.toLocaleString());
 
   return (
-    <div style={st.wrap}>
-      <div style={st.inner}>
-        <button style={st.back} onClick={() => navigate('/master-games')}>{tr("‹ Master Games")}</button>
-        <h1 style={st.h1}>{tr("All players")}</h1>
-        <p style={st.sub}>{loading ? 'Loading…' : tr("{length} player{v1}", { length: players.length, v1: players.length === 1 ? '' : 's' })}</p>
+    <div className="ui-theme ui-page mgh-page mgb-page">
+      <div className="ui-container">
+        <header className="mgb-head">
+          <Link to="/master-games" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon mgb-back"
+            aria-label={tr("Master Games")} title={tr("Master Games")}>←</Link>
+          <h1 className="ui-page-title mgb-title">{tr("All players")}</h1>
+          <span className="mgb-count" aria-live="polite">
+            {loading ? <><span className="ui-spinner" /> {tr("Loading…")}</> : tr("{length} player{v1}", { length: players.length, v1: players.length === 1 ? '' : 's' })}
+          </span>
+        </header>
 
-        <div style={st.grid}>
+        <div className="mgp-grid">
           {players.map(p => (
-            <button key={p.name} style={st.playerCard} onClick={() => openPlayer(p.name)}
-              onMouseEnter={e => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.borderColor = C.accent; }}
-              onMouseLeave={e => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.borderColor = C.border; }}>
+            <button key={p.name} type="button" className="mgh-player" onClick={() => openPlayer(p.name)}>
               <PlayerPhoto player={p} />
-              <div style={st.playerCardName}>
-                {p.title && <span style={st.title}>{p.title} </span>}{displayName(p.name)}
-              </div>
-              <div style={st.playerCardCount}>{fmt(p.games)} {tr("games")}</div>
+              <span className="mgh-player-name">
+                {p.title && <span className="mgh-player-title">{p.title} </span>}{displayName(p.name)}
+              </span>
+              <span className="mgh-player-count">{fmt(p.games)} {tr("games")}</span>
             </button>
           ))}
         </div>
-        {!loading && players.length === 0 && <div style={st.empty}>{tr("No players found.")}</div>}
+        {!loading && players.length === 0 && (
+          <div className="ui-empty">
+            <span className="ui-empty-icon" aria-hidden="true">♚</span>
+            <p className="ui-empty-title">{tr("No players found.")}</p>
+          </div>
+        )}
       </div>
     </div>
   );
 }
-
-const C = {
-  ink: '#0a0c10', glass: 'rgba(22, 26, 34, 0.66)',
-  border: 'var(--color-white-a07)', text: '#e7eaf0',
-  textMut: '#8b93a7', textFaint: '#5d6577', accent: 'var(--color-accent-2)'
-};
-
-const st = {
-  wrap: { minHeight: '100vh', padding: '24px 16px 64px', fontFamily: 'Poppins, sans-serif', color: C.text, background: `radial-gradient(1200px 600px at 50% -10%, #1a1f2b 0%, ${C.ink} 60%)` },
-  inner: { maxWidth: 1000, margin: '0 auto' },
-  back: { background: 'transparent', border: 'none', color: C.accent, cursor: 'pointer', fontSize: 14, padding: 0, marginBottom: 12 },
-  h1: { fontSize: 28, fontWeight: 700, margin: '0 0 4px', color: 'var(--color-text)' },
-  sub: { color: C.textMut, margin: '0 0 20px', fontSize: 14 },
-
-  grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: 16 },
-  playerCard: { background: C.glass, backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', padding: '18px 16px', cursor: 'pointer', textAlign: 'center', color: C.text, transition: 'transform 150ms ease, border-color 150ms ease', boxShadow: '0 8px 30px var(--color-black-a35)' },
-  playerPhoto: { width: 130, height: 130, borderRadius: 'var(--radius-lg)', overflow: 'hidden', background: 'var(--color-white-a07)', border: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 12px' },
-  playerPhotoImg: { width: '100%', height: '100%', objectFit: 'cover' },
-  playerPhotoPlaceholder: { fontSize: 52, fontWeight: 700, color: C.textFaint },
-  playerCardName: { fontSize: 15, fontWeight: 700, color: 'var(--color-text)', lineHeight: 1.25 },
-  title: { color: C.accent, fontWeight: 700 },
-  playerCardCount: { fontSize: 12, color: C.textMut, marginTop: 3 },
-  empty: { padding: 32, textAlign: 'center', color: C.textFaint }
-};

@@ -1,0 +1,407 @@
+/* css/academy.css — the academy area (pages/academy/*)
+ *
+ * Overview, Coaches, Coach detail, Activities, Billing, Payments, Settings,
+ * Join academy and Invite. Modern theme: css/ui.css primitives plus `acad-`
+ * classes (and `acad-act-` for the activities page, which also renders
+ * embedded in the coach Activities page). Replaces AcademyDashboard.css and
+ * AcademyActivities.css.
+ *
+ * Value-driven colours use data attributes (data-tone / data-level), never
+ * inline styles.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes acad-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes acad-sweep { 0%, 60% { transform: translateX(-150%) skewX(-20deg); } 100% { transform: translateX(400%) skewX(-20deg); } }
+
+/* ── page frame ── */
+.acad.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.acad-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.ui-container.acad-narrow { @apply max-w-2xl; }
+.acad-strong { @apply font-semibold text-fg; }
+.acad-muted { @apply text-fg-muted; }
+.acad-subtle { @apply text-fg-subtle; }
+.acad-sr { @apply sr-only; }
+
+/* loading / first-load error */
+.acad-state { @apply flex items-center justify-center gap-3 py-16 text-small text-fg-muted; }
+
+/* ── page header ── */
+.acad-top { @apply flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between; }
+.acad-top-text { @apply flex min-w-0 flex-col gap-1; }
+.acad-h1 {
+  @apply m-0 flex min-w-0 items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] break-words text-fg tablet:text-[28px];
+}
+.acad-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.acad-h1-logo { @apply size-full object-contain; }
+.acad-sub { @apply m-0 text-small text-fg-muted; }
+.acad-sub strong { @apply font-semibold text-fg; }
+.acad-top-actions { @apply flex shrink-0 flex-wrap items-center gap-2; }
+
+/* segmented control (period toggle, plan families) */
+.acad-seg {
+  @apply inline-flex max-w-full shrink-0 flex-wrap gap-1 rounded-xl border border-edge bg-panel p-1;
+}
+.acad-seg-btn {
+  @apply m-0 min-h-9 cursor-pointer rounded-lg border-0 bg-transparent px-3 font-sans text-small font-semibold whitespace-nowrap text-fg-muted
+         transition-colors duration-150 hover:text-fg;
+}
+.acad-seg-btn[aria-pressed="true"] { @apply bg-accent/15 text-accent; }
+
+/* ── cards ── */
+.acad-card {
+  @apply flex min-w-0 flex-col gap-3.5 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5 motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-h2 { @apply m-0 flex items-center gap-2.5 text-subheading font-bold text-fg; }
+.acad-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[15px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.acad-count {
+  @apply ml-auto rounded-full bg-raised px-2 py-0.5 text-caption font-semibold tracking-normal text-fg-subtle tabular-nums;
+}
+.acad-empty-inline { @apply m-0 rounded-xl border border-dashed border-edge px-4 py-8 text-center text-small text-fg-muted; }
+
+/* main action — accent gradient with a light sweep */
+.acad-btn-main {
+  @apply relative m-0 inline-flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl border-0 px-5
+         font-sans text-sm font-extrabold whitespace-nowrap text-on-accent no-underline shadow-pop tablet:h-10
+         bg-[linear-gradient(135deg,rgb(var(--accent-rgb)),rgb(var(--accent-2-rgb)))]
+         transition-[transform,box-shadow,opacity] duration-200
+         hover:-translate-y-0.5 hover:border-0 hover:text-on-accent hover:shadow-[0_10px_26px_rgb(var(--accent-rgb)/0.4)]
+         disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0;
+}
+.acad-btn-main::after {
+  @apply pointer-events-none absolute inset-y-0 left-0 w-1/3 -translate-x-[150%] skew-x-[-20deg] content-['']
+         bg-[linear-gradient(90deg,transparent,rgb(255_255_255/0.4),transparent)]
+         motion-safe:animate-[acad-sweep_3.4s_ease-in-out_1.5s_infinite];
+}
+.acad-btn-main:disabled::after { @apply hidden; }
+.ui-btn.acad-danger { @apply text-danger hover:bg-danger/10 hover:text-danger; }
+
+/* ── notices: join requests, leave requests, invitations, plan lock ── */
+.acad-req {
+  @apply flex min-w-0 flex-col gap-2.5 rounded-2xl border border-warning/30 bg-warning/8 px-4 py-3.5 motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-req[data-tone="accent"] { @apply border-accent/30 bg-accent/8; }
+.acad-req-h { @apply m-0 flex items-center gap-2 text-body font-bold text-fg; }
+.acad-req-h strong { @apply text-warning; }
+.acad-req[data-tone="accent"] .acad-req-h strong { @apply text-accent; }
+.acad-req-lock { @apply m-0 text-small font-semibold text-warning; }
+.acad-req-row {
+  @apply flex min-w-0 flex-col gap-2 border-t border-edge pt-2.5 text-small text-fg-muted first-of-type:border-t-0 first-of-type:pt-0
+         sm:flex-row sm:items-center sm:justify-between;
+}
+.acad-req-h + .acad-req-row { @apply border-t pt-2.5; }
+.acad-req-who { @apply min-w-0 break-words; }
+.acad-req-who strong { @apply font-semibold text-fg; }
+.acad-req-note { @apply ml-1 text-caption text-warning; }
+.acad-req-btns { @apply flex shrink-0 flex-wrap gap-2; }
+
+/* ── overview KPIs + charts ── */
+.acad-kpis { @apply grid grid-cols-2 gap-3 desktop:grid-cols-4; }
+.acad-kpi {
+  @apply flex min-w-0 flex-col gap-1 rounded-2xl border border-edge bg-panel px-4 py-3.5 shadow-card motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-kpi-v { @apply text-[26px] font-extrabold leading-tight tracking-[-0.02em] text-fg tabular-nums; }
+.acad-kpi-l { @apply text-caption font-semibold text-fg-subtle; }
+.acad-charts { @apply grid grid-cols-1 gap-4 desktop:grid-cols-2; }
+.acad-chart { @apply relative h-56 min-w-0 tablet:h-64; }
+.acad-chart-period { @apply font-normal text-fg-subtle; }
+
+/* ── tables ── */
+.acad-table-wrap { @apply min-w-0 overflow-x-auto rounded-xl border border-edge; }
+.acad-table { @apply w-full min-w-[560px] border-collapse text-small; }
+.acad-table th {
+  @apply border-b border-edge bg-raised/50 px-3 py-2.5 text-left text-caption font-semibold tracking-[0.04em] whitespace-nowrap text-fg-subtle uppercase;
+}
+.acad-table td { @apply border-b border-edge px-3 py-2.5 align-middle text-fg-muted; }
+.acad-table tbody tr:last-child td { @apply border-b-0; }
+.acad-table tbody tr:hover td { @apply bg-raised/30; }
+.acad-table td strong { @apply font-semibold text-fg; }
+.acad-td-strong { @apply font-semibold text-fg; }
+.acad-td-nowrap { @apply whitespace-nowrap; }
+
+/* status pills */
+.acad-pill {
+  @apply inline-flex items-center rounded-full border border-edge bg-raised px-2.5 py-0.5 text-caption font-semibold tracking-normal whitespace-nowrap text-fg-muted;
+}
+.acad-pill[data-tone="ok"] { @apply border-success/30 bg-success/10 text-success; }
+.acad-pill[data-tone="warn"] { @apply border-warning/30 bg-warning/10 text-warning; }
+.acad-pill[data-tone="bad"] { @apply border-danger/30 bg-danger/10 text-danger; }
+.acad-pill[data-tone="accent"] { @apply border-accent/30 bg-accent/10 text-accent; }
+.acad-pill + .acad-pill, .acad-pill-gap { @apply ml-1.5; }
+.acad-pill-cap { @apply capitalize; }
+
+/* INR / USD fee compartments */
+.acad-fee-cells { @apply flex flex-wrap gap-1.5; }
+.acad-fee-cell {
+  @apply inline-flex min-w-[88px] items-baseline justify-between gap-2 rounded-lg border border-edge bg-canvas/40 px-2 py-1;
+}
+.acad-fee-cell[data-empty] { @apply opacity-50; }
+.acad-fee-cell-cur { @apply text-[10px] font-bold tracking-[0.06em] text-fg-subtle; }
+.acad-fee-cell-amt { @apply text-small font-semibold text-fg tabular-nums; }
+.acad-fee-cell[data-empty] .acad-fee-cell-amt { @apply font-normal text-fg-subtle; }
+
+/* ── coaches page ── */
+.acad-joinlink {
+  @apply flex min-w-0 flex-col gap-3 rounded-2xl border border-edge bg-panel p-4 shadow-card sm:flex-row sm:items-center sm:justify-between;
+}
+.acad-joinlink-text { @apply flex min-w-0 flex-col gap-1; }
+.acad-joinlink-label { @apply text-caption font-semibold text-fg-subtle; }
+.acad-joinlink-url { @apply min-w-0 font-mono text-small break-all text-fg; }
+.ui-btn.acad-copy[data-copied] { @apply border-success/50 bg-success/10 text-success hover:text-success; }
+
+.acad-coach-name {
+  @apply m-0 inline-flex whitespace-nowrap cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left font-sans text-small font-semibold text-fg
+         hover:text-accent;
+}
+.acad-caret { @apply w-3 text-fg-subtle; }
+.acad-row-btns { @apply flex flex-nowrap justify-end gap-1.5; }
+.acad-roster-cell.acad-roster-cell { @apply bg-canvas/40 px-4 py-3; }
+.acad-roster { @apply flex flex-col gap-1.5; }
+.acad-roster-title { @apply text-caption font-semibold tracking-[0.04em] text-fg-subtle uppercase; }
+.acad-roster-row { @apply flex flex-col gap-0.5 text-small text-fg-muted sm:flex-row sm:justify-between sm:gap-4; }
+.acad-roster-when { @apply text-caption text-fg-subtle; }
+
+/* add-coach dialog */
+.acad-modal-bg { @apply fixed inset-0 z-[2000] grid place-items-center bg-black/60 p-4 backdrop-blur-sm; }
+.acad-modal {
+  @apply flex w-full max-w-[420px] flex-col gap-3 rounded-2xl border border-edge-strong bg-panel p-5 shadow-[0_24px_60px_rgb(0_0_0/0.45)]
+         motion-safe:animate-[acad-rise_0.25s_ease-out_both];
+}
+.acad-modal-h { @apply m-0 text-subheading font-bold text-fg; }
+.acad-modal-text { @apply m-0 text-small leading-relaxed text-fg-muted; }
+.acad-modal-text b { @apply font-semibold text-fg; }
+.acad-modal-note { @apply mt-1 block text-fg-subtle; }
+.acad-modal-btns { @apply flex justify-end gap-2; }
+
+/* ── coach detail ── */
+.acad-back { @apply self-start; }
+.acad-hero { @apply flex flex-col gap-4 sm:flex-row sm:items-center; }
+.acad-photo { @apply size-16 shrink-0 rounded-2xl border border-edge object-cover; }
+.acad-photo[data-none] { @apply grid place-items-center bg-accent/12 text-[26px] font-extrabold text-accent; }
+.acad-hero-text { @apply flex min-w-0 flex-1 flex-col gap-1.5; }
+.acad-hero-title {
+  @apply mr-2 inline-flex rounded-md border border-warning/30 bg-warning/10 px-1.5 py-0.5 align-middle text-caption font-bold text-warning;
+}
+.acad-verified {
+  @apply ml-2 inline-grid size-5 place-items-center rounded-full bg-success/15 align-middle text-[12px] font-bold text-success;
+}
+.acad-tags { @apply flex flex-wrap gap-1.5; }
+.acad-tag { @apply rounded-full border border-edge bg-raised px-2.5 py-0.5 text-caption text-fg-muted; }
+.acad-spec { @apply m-0 text-small text-fg-muted; }
+
+.acad-month-bar { @apply flex flex-wrap items-center gap-2; }
+.acad-month-label { @apply min-w-[130px] text-center text-body font-bold text-fg; }
+
+.acad-stats { @apply grid grid-cols-2 gap-3 sm:grid-cols-3 desktop:grid-cols-5; }
+.acad-stat {
+  @apply flex min-w-0 flex-col gap-1 rounded-2xl border border-edge bg-panel px-4 py-3.5 shadow-card motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-stat:last-child { @apply col-span-2 sm:col-span-1; }
+.acad-stat-label { @apply text-caption font-semibold text-fg-subtle; }
+.acad-stat-value { @apply text-[22px] font-extrabold leading-tight break-words text-fg tabular-nums; }
+.acad-stat-value[data-tone="ok"] { @apply text-success; }
+.acad-stat-value[data-tone="accent"] { @apply text-accent; }
+.acad-stat-sub { @apply text-caption text-fg-muted; }
+
+/* attendance bars (native <progress>) */
+.acad-bars { @apply flex flex-col gap-2.5; }
+.acad-bar-row { @apply grid grid-cols-[76px_1fr_36px] items-center gap-3 text-small; }
+.acad-bar-label { @apply text-fg-muted; }
+.acad-bar-val { @apply text-right font-semibold text-fg tabular-nums; }
+.acad-bar { @apply block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised; }
+.acad-bar::-webkit-progress-bar { @apply rounded-full bg-raised; }
+.acad-bar::-webkit-progress-value { @apply rounded-full bg-success; }
+.acad-bar::-moz-progress-bar { @apply rounded-full bg-success; }
+.acad-bar[data-tone="no"]::-webkit-progress-value { @apply bg-danger; }
+.acad-bar[data-tone="no"]::-moz-progress-bar { @apply bg-danger; }
+.acad-bar[data-tone="warn"]::-webkit-progress-value { @apply bg-warning; }
+.acad-bar[data-tone="warn"]::-moz-progress-bar { @apply bg-warning; }
+
+/* month calendars */
+.acad-cals { @apply grid grid-cols-1 gap-4 sm:grid-cols-2; }
+@media (min-width: 1280px) { .acad-cals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.acad-cal { @apply flex min-w-0 flex-col gap-2.5 rounded-2xl border border-edge bg-panel p-4 shadow-card; }
+.acad-cal-head { @apply text-body font-bold text-fg; }
+.acad-cal-grid { @apply grid grid-cols-7 gap-1; }
+.acad-cal-wd { @apply pb-0.5 text-center text-[10px] font-bold text-fg-subtle; }
+.acad-cal-cell {
+  @apply flex aspect-square min-w-0 flex-col items-center justify-center rounded-md border border-edge/60 bg-canvas/30 leading-none;
+}
+.acad-cal-blank { @apply border-transparent bg-transparent; }
+.acad-cal-day { @apply text-[10px] text-fg-subtle; }
+.acad-cal-val { @apply mt-0.5 text-[11px] font-bold text-fg tabular-nums; }
+.acad-cal-cell[data-tone="ok"] { @apply border-success/40 bg-success/25; }
+.acad-cal-cell[data-tone="no"] { @apply border-danger/40 bg-danger/25; }
+.acad-cal-cell[data-tone="warn"] { @apply border-warning/40 bg-warning/25; }
+.acad-cal-cell[data-tone="fee"] { @apply border-accent/40 bg-accent/25; }
+.acad-cal-cell[data-tone="class"] { @apply border-accent-2/40 bg-accent-2/20; }
+.acad-cal-cell[data-tone="class"][data-level="2"] { @apply bg-accent-2/35; }
+.acad-cal-cell[data-tone="class"][data-level="3"] { @apply bg-accent-2/50; }
+.acad-cal-cell[data-tone="class"][data-level="4"] { @apply bg-accent-2/70; }
+.acad-cal-cell[data-tone] .acad-cal-day { @apply text-fg-muted; }
+.acad-cal-legend { @apply text-caption text-fg-subtle; }
+
+/* received / pending / rejected */
+.acad-fee-split { @apply grid grid-cols-1 gap-3 sm:grid-cols-3; }
+.acad-fee-card { @apply flex min-w-0 flex-col gap-1.5 rounded-xl border border-edge bg-canvas/40 p-3.5; }
+.acad-fee-card[data-tone="ok"] { @apply border-success/30; }
+.acad-fee-card[data-tone="warn"] { @apply border-warning/30; }
+.acad-fee-card[data-tone="bad"] { @apply border-danger/30; }
+.acad-fee-label { @apply text-small font-semibold text-fg; }
+.acad-fee-count { @apply text-caption text-fg-subtle; }
+
+/* ── billing ── */
+.acad-lead { @apply m-0 text-small leading-relaxed text-fg-muted; }
+.acad-lead strong { @apply font-semibold text-fg; }
+.acad-lead .acad-lead-plan { @apply text-accent; }
+.acad-controls { @apply flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center; }
+.acad-controls-note { @apply text-small text-fg-muted; }
+.acad-controls-note strong { @apply font-semibold text-fg; }
+.acad-inline-field { @apply flex items-center gap-2 text-small font-semibold text-fg-subtle; }
+.ui-select.acad-select { @apply w-auto min-w-[170px]; }
+.acad-controls .acad-seg { @apply sm:ml-auto; }
+
+.acad-plans { @apply grid grid-cols-1 gap-4 sm:grid-cols-2 desktop:grid-cols-3; }
+.acad-plan {
+  @apply relative flex min-w-0 flex-col gap-3 rounded-2xl border border-edge bg-panel p-5 shadow-card motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-plan[data-current] { @apply border-accent/55; box-shadow: 0 0 0 1px rgb(var(--accent-rgb) / 0.35), 0 12px 30px rgb(0 0 0 / 0.25); }
+.acad-plan-badge {
+  @apply absolute top-4 right-4 rounded-full bg-accent/15 px-2.5 py-0.5 text-caption font-bold text-accent;
+}
+.acad-plan-name { @apply text-subheading font-bold text-fg; }
+.acad-plan-price { @apply text-[28px] font-extrabold leading-tight tracking-[-0.02em] text-fg tabular-nums; }
+.acad-plan-per { @apply ml-1 text-small font-medium tracking-normal text-fg-subtle; }
+.acad-plan-coaches { @apply text-small text-fg-muted; }
+.acad-plan-coaches strong { @apply font-semibold text-fg; }
+.acad-plan-percoach { @apply flex flex-col gap-2 rounded-xl border border-edge bg-canvas/40 p-3; }
+.acad-plan-percoach-head { @apply text-caption font-semibold text-fg-subtle; }
+.acad-plan-feats { @apply m-0 flex list-none flex-col gap-1.5 p-0 text-small text-fg-muted; }
+.acad-plan-feats strong { @apply font-semibold text-fg; }
+.acad-plan-total { @apply text-caption leading-relaxed text-fg-subtle; }
+.acad-plan-total strong { @apply font-semibold text-fg-muted; }
+.acad-plan-cta { @apply mt-auto w-full; }
+.acad-plan-warn { @apply text-caption text-warning; }
+
+/* ── settings ── */
+.acad-status-head { @apply flex items-center justify-between gap-3; }
+.acad-status-link { @apply text-small font-semibold; }
+.acad-status-name { @apply text-heading font-extrabold text-fg; }
+.acad-status-grid { @apply grid grid-cols-2 gap-2.5 sm:grid-cols-4; }
+.acad-status-cell { @apply flex flex-col gap-0.5 rounded-xl border border-edge bg-canvas/40 px-3 py-2.5; }
+.acad-status-num { @apply text-[20px] font-extrabold text-fg tabular-nums; }
+.acad-status-lbl { @apply text-caption text-fg-subtle; }
+.acad-status-warn { @apply rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-small text-warning; }
+.acad-status-renew { @apply text-caption text-fg-subtle; }
+.acad-status-none { @apply flex flex-col items-start gap-3 text-small text-fg-muted; }
+.acad-status-none strong { @apply font-semibold text-fg; }
+
+.acad-hint { @apply m-0 text-caption leading-relaxed text-fg-subtle; }
+.acad-logo-row { @apply flex flex-col gap-4 sm:flex-row sm:items-center; }
+.acad-logo-preview {
+  @apply grid size-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-edge bg-canvas/40 text-[32px];
+}
+.acad-logo-img { @apply size-full object-contain; }
+.acad-logo-actions { @apply flex min-w-0 flex-col items-start gap-2; }
+.acad-logo-btns { @apply flex flex-wrap gap-2; }
+.acad-file { @apply hidden; }
+.ui-check-row.acad-option { @apply rounded-xl border border-edge bg-canvas/30 px-3.5 py-3 transition-colors duration-150 hover:border-edge-strong; }
+.ui-check-row.acad-option:has(:checked) { @apply border-accent/45 bg-accent/8; }
+.acad-option b { @apply font-semibold text-fg; }
+.ui-checkbox.acad-radio { @apply mt-0.5 rounded-full; }
+.ui-checkbox.acad-check { @apply mt-0.5; }
+.acad-save { @apply self-start; }
+
+/* ── join / invite ── */
+.acad-join {
+  @apply flex flex-col items-center gap-4 rounded-2xl border border-edge bg-panel px-5 py-10 text-center shadow-card tablet:px-8
+         motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-join-emoji {
+  @apply grid size-16 place-items-center rounded-2xl bg-accent/12 text-[30px];
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.acad-join-title { @apply m-0 text-[24px] font-extrabold leading-tight tracking-[-0.02em] break-words text-fg; }
+.acad-join-sub { @apply m-0 text-body text-fg-muted; }
+.acad-join-text { @apply m-0 max-w-md text-small leading-relaxed text-fg-muted; }
+.acad-join-note {
+  @apply m-0 max-w-md rounded-xl border border-accent/25 bg-accent/8 px-4 py-3 text-small leading-relaxed text-fg-muted;
+}
+.acad-join-btns { @apply flex flex-wrap justify-center gap-2.5; }
+.acad-join .ui-alert { @apply w-full; }
+
+/* ════════════════════════════════════════════════════════════════════════
+   ACTIVITIES (pages/academy/AcademyActivities.jsx)
+   ════════════════════════════════════════════════════════════════════════ */
+.acad-act-embedded { @apply flex min-w-0 flex-col gap-4; }
+.acad-act-embedded-h2 { @apply m-0 flex items-center gap-2.5 text-subheading font-bold text-fg; }
+.acad-act-embedded-icon {
+  @apply grid size-8 shrink-0 place-items-center overflow-hidden rounded-lg bg-accent/10 text-[16px] leading-none;
+}
+.acad-act-headlogo { @apply size-full object-contain; }
+
+/* create menu */
+.acad-act-menu { @apply relative; }
+.acad-act-backdrop { @apply fixed inset-0 z-40 block cursor-default border-0 bg-transparent p-0; }
+.acad-act-dropdown {
+  @apply absolute top-[calc(100%+6px)] left-0 z-[41] flex min-w-[230px] flex-col gap-0.5 rounded-xl border border-edge-strong bg-panel p-1.5
+         shadow-[0_14px_36px_rgb(0_0_0/0.4)] sm:right-0 sm:left-auto motion-safe:animate-[acad-rise_0.2s_ease-out_both];
+}
+.acad-act-item {
+  @apply m-0 w-full cursor-pointer rounded-lg border-0 bg-transparent px-3 py-2.5 text-left font-sans text-small font-semibold text-fg
+         transition-colors duration-150 hover:bg-accent/10 hover:text-accent;
+}
+
+/* notes */
+.acad-act-note {
+  @apply m-0 rounded-xl border border-accent/25 bg-accent/8 px-4 py-3 text-small leading-relaxed text-fg-muted;
+}
+
+/* inline create forms */
+.acad-act-grid { @apply grid grid-cols-1 gap-3 sm:grid-cols-2; }
+.acad-act-formbtns { @apply flex flex-wrap gap-2; }
+
+/* type tabs */
+.ui-tablist.acad-act-tabs { @apply mb-0 tablet:mb-0; }
+.acad-act-tabn {
+  @apply ml-1.5 rounded-full bg-raised px-1.5 py-px text-[11px] font-bold text-fg-subtle tabular-nums;
+}
+.ui-tabitem[aria-selected="true"] .acad-act-tabn { @apply bg-accent/15 text-accent; }
+
+/* cards */
+.acad-act-cards { @apply grid grid-cols-1 gap-3.5 sm:grid-cols-2 desktop:grid-cols-3; }
+.acad-act-card {
+  @apply flex min-w-0 flex-col gap-2.5 rounded-2xl border border-edge bg-panel p-4 shadow-card transition-colors duration-150
+         hover:border-edge-strong motion-safe:animate-[acad-rise_0.4s_ease-out_both];
+}
+.acad-act-cardtop { @apply flex items-start gap-3; }
+.acad-act-badge { @apply size-9 shrink-0 rounded-lg border border-edge bg-raised object-contain; }
+.acad-act-badge-ph { @apply grid size-9 shrink-0 place-items-center rounded-lg bg-accent/10 text-[17px]; }
+.acad-act-cardname { @apply flex min-w-0 flex-1 flex-col gap-0.5; }
+.acad-act-title { @apply truncate text-body font-bold text-fg; }
+.acad-act-type { @apply text-caption text-fg-subtle; }
+.acad-act-chip {
+  @apply shrink-0 rounded-full border border-edge bg-raised px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-fg-subtle;
+}
+.acad-act-chip[data-tone="live"] { @apply border-danger/30 bg-danger/10 text-danger; }
+.acad-act-chip[data-tone="wait"] { @apply border-warning/30 bg-warning/10 text-warning; }
+.acad-act-chip[data-tone="done"] { @apply border-success/30 bg-success/10 text-success; }
+.acad-act-meta { @apply flex flex-wrap gap-1.5; }
+.acad-act-metapill { @apply rounded-full border border-edge bg-raised/60 px-2.5 py-0.5 text-caption text-fg-muted; }
+.acad-act-reach { @apply text-small text-fg-muted; }
+.acad-act-reach strong { @apply font-semibold text-fg; }
+.acad-act-by { @apply text-fg-subtle; }
+.ui-btn.acad-act-open { @apply mt-auto w-full; }
+
+/* join link inside a settings card: no second card look */
+.acad-card .acad-joinlink { @apply bg-canvas/40 p-3 shadow-none; }
+
+/* shared banners keep their own bottom margin; the page gap spaces them here */
+.acad-wrap > .xr.xr, .acad-wrap > .pfc.pfc { @apply mb-0; }

@@ -143,10 +143,10 @@ function CoachHero({ summary, topName, period = 'month' }) {
                 <span>{p.icon} {p.label}</span>
                 <strong>{v}%</strong>
               </span>
-              <span className="clb-bar">
-                <span className={`clb-bar-fill ${v < 35 ? 'is-low' : v >= 70 ? 'is-high' : ''}`}
-                      style={{ width: `${v}%` }} />
-              </span>
+              {/* Native <progress>: the fill width comes from value/max, not an
+                  inline style. Colour follows the same low / high rule. */}
+              <progress className={`clb-bar ${v < 35 ? 'is-low' : v >= 70 ? 'is-high' : ''}`}
+                        value={v} max={100} aria-label={p.label} />
             </div>
           );
         })}
@@ -218,7 +218,7 @@ function RankBoard({ title, icon, rows, unit, empty, note, renderMeta, modalTitl
   const hasMore = list.length > 5;
 
   const Row = ({ r }) => (
-    <li className={`clb-rb-row ${r.isMe ? 'is-me' : ''}`}>
+    <li className={`clb-rb-row ${r.isMe ? 'is-me' : ''} ${r.rank <= 3 ? 'is-top3' : ''}`}>
       <span className="clb-rb-rank">{rankLabel(r.rank)}</span>
       <Avatar row={r} size={28} />
       <span className="clb-rb-name">
@@ -406,9 +406,7 @@ function NextBadge({ badge }) {
         </div>
         {typeof badge.remaining === 'number' ? (
           <>
-            <div className="clb-nextup-bar">
-              <span className="clb-nextup-fill" style={{ width: `${pct}%` }} />
-            </div>
+            <progress className="clb-nextup-bar" value={pct} max={100} aria-label={badge.label} />
             <div className="clb-nextup-foot">
               <strong>{badge.remaining} {tr("to go")}</strong>
               <span> · {badge.have}/{badge.need} — {badge.hint}</span>
@@ -464,9 +462,7 @@ function ComponentBreakdown({ row, onClose }) {
                 {p.label}
                 <small className="clb-bd-weight">{p.weight}{tr("% of score")}</small>
               </span>
-              <span className="clb-bd-bar">
-                <span className="clb-bd-fill" style={{ width: `${p.pct}%` }} />
-              </span>
+              <progress className="clb-bd-bar" value={p.pct} max={100} aria-label={p.label} />
               <span className="clb-bd-val">
                 <strong>{p.raw}</strong> <small>{p.unit}</small>
               </span>
@@ -786,9 +782,7 @@ export default function ClassLeaderboard({ coachId, coachName, mode = 'student' 
               <span className="clb-badge-label">{b.label}</span>
               {typeof b.pct === 'number' ? (
                 <>
-                  <span className="clb-badge-bar">
-                    <span className="clb-badge-fill" style={{ width: `${b.pct}%` }} />
-                  </span>
+                  <progress className="clb-badge-bar" value={b.pct} max={100} aria-label={b.label} />
                   <span className="clb-badge-hint">{b.have}/{b.need} · {b.hint}</span>
                 </>
               ) : (

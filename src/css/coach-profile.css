@@ -1,0 +1,244 @@
+/* css/coach-profile.css — one coach's public page (/coaches/:code,
+ * pages/PublicCoachPage.jsx).
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-btn, .ui-badge …), so every theme and gaming skin styles it. Prefix
+ * `pcp-` (pages/PublicCoachPage.css, no longer imported, owned `pc-`, and
+ * the dashboard dock still uses some `pc-` names).
+ *
+ * Layout: main column (player card, About, Achievements, Gallery) and, from
+ * desktop, a sticky side column with "Ask to join", the coach's details and
+ * links. Below desktop the side card sits right under the player card.
+ */
+
+@reference "../styles/tailwind.css";
+
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+.ui-page.pcp-page {
+  @apply pt-2 tablet:pt-2 desktop:-mt-5 desktop:pt-2 max-desktop:portrait:pt-14;
+}
+.pcp-loading {
+  @apply flex justify-center py-24 text-accent;
+}
+.pcp-loading > .ui-spinner {
+  @apply size-8 border-[3px];
+}
+.pcp-missing {
+  @apply mt-10;
+}
+.pcp-back {
+  @apply mb-3 inline-flex items-center text-small font-semibold text-fg-muted no-underline
+         transition-colors hover:text-accent;
+}
+
+.pcp-layout {
+  @apply grid grid-cols-1 gap-4 tablet:gap-5
+         desktop:grid-cols-[minmax(0,1fr)_340px] desktop:items-start desktop:gap-6;
+}
+.pcp-main {
+  @apply flex min-w-0 flex-col gap-4 tablet:gap-5;
+}
+/* Below desktop the side card comes right after the player card. */
+.pcp-side {
+  @apply order-none min-w-0 desktop:sticky desktop:top-4;
+}
+@media (max-width: 1024px) {
+  .pcp-layout { @apply flex flex-col; }
+  .pcp-main { @apply contents; }
+  .pcp-main > .pcp-hero { @apply order-1; }
+  .pcp-side { @apply order-2; }
+  .pcp-main > .pcp-section { @apply order-3; }
+}
+
+
+/* ── Player card ───────────────────────────────────────────────────────── */
+.ui-card.pcp-hero {
+  @apply relative overflow-hidden;
+}
+/* Accent band across the top, like a profile banner. */
+.ui-card.pcp-hero::before {
+  @apply pointer-events-none absolute inset-x-0 top-0 h-24 content-['']
+         bg-[linear-gradient(120deg,rgb(var(--accent-rgb)/0.28),rgb(var(--accent-rgb)/0.06)_60%,transparent)];
+}
+.pcp-hero-in {
+  @apply relative grid gap-4 p-5 tablet:grid-cols-[auto_minmax(0,1fr)] tablet:gap-x-6 tablet:p-6;
+}
+.pcp-photo-wrap {
+  @apply relative size-28 shrink-0 tablet:size-36;
+}
+.pcp-photo {
+  @apply grid size-full place-items-center overflow-hidden rounded-xl border-2 border-[rgb(var(--accent-rgb)/0.55)]
+         bg-panel bg-[linear-gradient(rgb(var(--accent-rgb)/0.16),rgb(var(--accent-rgb)/0.16))] text-4xl font-extrabold text-accent
+         shadow-[0_10px_30px_rgb(0_0_0/0.35)];
+}
+.pcp-photo img {
+  @apply size-full object-cover;
+}
+.pcp-verified {
+  @apply absolute -bottom-1.5 -right-1.5 grid size-8 place-items-center rounded-full border-[3px] border-panel
+         bg-success text-sm font-extrabold text-black;
+}
+
+.pcp-id {
+  @apply flex min-w-0 flex-col items-start gap-2 tablet:self-end;
+}
+.ui-page-title.pcp-name {
+  @apply flex flex-wrap items-center gap-2;
+}
+.pcp-name-text {
+  @apply min-w-0;
+}
+.pcp-title {
+  @apply rounded-md bg-warning/15 px-2 py-0.5 text-small font-extrabold tracking-normal text-warning;
+}
+.pcp-name .nexus-title {
+  @apply text-small;
+}
+.pcp-tagline {
+  @apply m-0 max-w-[60ch] text-body text-fg-muted;
+}
+.pcp-badges {
+  @apply mt-1 flex flex-wrap gap-1.5;
+}
+
+/* Facts strip: ratings + years teaching, as small chips — facts to scan,
+   not the headline of the card. */
+.pcp-stats {
+  @apply flex flex-wrap gap-1.5 tablet:col-span-2;
+}
+.pcp-stat {
+  @apply inline-flex items-baseline gap-1.5 rounded-md border border-edge bg-raised/60 px-2.5 py-1;
+}
+.pcp-stat-v {
+  @apply text-small font-bold leading-tight text-fg;
+}
+.pcp-stat-l {
+  @apply text-caption font-medium text-fg-subtle;
+}
+
+
+/* ── Sections ──────────────────────────────────────────────────────────── */
+.pcp-section-in {
+  @apply flex flex-col gap-3 p-5 tablet:p-6;
+}
+.pcp-h2 {
+  @apply m-0;
+}
+
+.pcp-ach-split {
+  @apply grid grid-cols-[minmax(0,1fr)_200px] items-start gap-6;
+}
+.pcp-ach-text {
+  @apply min-w-0 max-w-[65ch];
+}
+/* Each photo slot is 150px + 12px gap — PHOTO_SLOT_PX in the page. */
+.pcp-ach-photos {
+  @apply flex min-w-0 flex-col gap-3;
+}
+.pcp-ach-photo {
+  @apply m-0;
+}
+.pcp-ach-photo img {
+  @apply h-[150px];
+}
+
+/* Photo frame, shared by the side photos and the gallery rail. */
+.pcp-gal-btn {
+  @apply block w-full cursor-zoom-in overflow-hidden rounded-lg border border-edge bg-raised p-0
+         transition-[border-color,transform] duration-150
+         hover:-translate-y-0.5 hover:border-[rgb(var(--accent-rgb)/0.5)]
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         motion-reduce:hover:translate-y-0;
+}
+.pcp-gal-btn img {
+  @apply block aspect-[4/3] w-full object-cover;
+}
+figure.pcp-ach-photo figcaption,
+figure.pcp-gal-item figcaption {
+  @apply mt-1.5 line-clamp-2 text-caption leading-snug text-fg-subtle;
+}
+
+.pcp-gal-head {
+  @apply flex items-center justify-between gap-3;
+}
+.pcp-gal-navs {
+  @apply hidden gap-1.5 sm:flex;
+}
+.pcp-gal-navs > .ui-btn.pcp-gal-nav {
+  @apply w-9 px-0 text-xl leading-none;
+}
+.pcp-gal-track {
+  @apply grid snap-x snap-proximity auto-cols-[62vw] grid-flow-col gap-3 overflow-x-auto scroll-smooth pb-1.5
+         [scrollbar-width:thin] sm:auto-cols-[210px] motion-reduce:scroll-auto;
+}
+.pcp-gal-two-rows {
+  @apply grid-rows-2;
+}
+.pcp-gal-item {
+  @apply m-0 min-w-0 snap-start;
+}
+
+
+/* ── Side card: join, details, links ───────────────────────────────────── */
+.ui-card.pcp-join[data-open="yes"] {
+  @apply border-[rgb(var(--success-rgb)/0.35)];
+}
+.pcp-join-in {
+  @apply flex flex-col gap-3 p-5;
+}
+.pcp-join-text {
+  @apply m-0 text-fg-muted;
+}
+.ui-btn.pcp-join-btn {
+  @apply w-full;
+}
+
+.pcp-rows {
+  @apply m-0 mt-2 flex flex-col border-t border-edge;
+}
+.pcp-row {
+  @apply flex items-baseline justify-between gap-4 border-b border-edge py-2.5;
+}
+.pcp-row dt {
+  @apply shrink-0 text-caption font-bold uppercase tracking-[0.08em] text-fg-subtle;
+}
+.pcp-row dd {
+  @apply m-0 min-w-0 text-right text-small font-semibold text-fg;
+}
+.pcp-row dd.pcp-rate {
+  @apply text-accent;
+}
+
+.pcp-links-block {
+  @apply mt-1 flex flex-col gap-2;
+}
+.pcp-links-label {
+  @apply m-0 text-caption font-bold uppercase tracking-[0.08em] text-fg-subtle;
+}
+.pcp-links {
+  @apply flex flex-wrap gap-1.5;
+}
+.pcp-link {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-edge bg-raised/60 px-3 py-1
+         text-caption font-semibold text-fg-muted no-underline transition-colors duration-150
+         hover:border-[rgb(var(--accent-rgb)/0.5)] hover:bg-accent/10 hover:text-accent;
+}
+
+
+/* ── Lightbox ──────────────────────────────────────────────────────────── */
+.pcp-lightbox {
+  @apply fixed inset-0 z-[1000] grid place-items-center bg-black/85 p-4 backdrop-blur-sm tablet:p-8;
+}
+.ui-btn.pcp-lightbox-close {
+  @apply absolute right-4 top-4;
+}
+.pcp-lightbox-fig {
+  @apply m-0 flex max-h-full max-w-[1100px] flex-col items-center gap-3;
+}
+.pcp-lightbox-fig img {
+  @apply max-h-[80vh] max-w-full rounded-lg object-contain shadow-[0_20px_60px_rgb(0_0_0/0.5)];
+}
+.pcp-lightbox-fig figcaption {
+  @apply max-w-[70ch] text-center text-small text-white/80;
+}

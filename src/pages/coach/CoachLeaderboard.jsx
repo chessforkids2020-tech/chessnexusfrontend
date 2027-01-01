@@ -8,22 +8,25 @@
 // view, in `mode="coach"`: one board, one scoring rule, no second copy to drift.
 import React from 'react';
 import ClassLeaderboard from '../../components/coach/ClassLeaderboard';
-import './CoachDashboard.css';
+import '../../css/coach-leaderboard.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function CoachLeaderboard() {
   return (
-    <div className="coach-dash coach-dash--compact">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("🏆 Leaderboard")}</h1>
-          <p className="coach-dash-sub">
+    <section className="ui-theme ui-page clp">
+      <div className="ui-container clp-wrap">
+        <header className="clp-top">
+          <h1 className="clp-h1">
+            <span className="clp-h1-icon" aria-hidden="true">🏆</span>
+            {tr("🏆 Leaderboard").replace(/^🏆\s*/u, '')}
+          </h1>
+          <p className="clp-sub">
             {tr("Practice, homework, events and attendance — the same board your students see.")}
           </p>
-        </div>
-      </div>
+        </header>
 
-      <ClassLeaderboard mode="coach" />
-    </div>
+        <ClassLeaderboard mode="coach" />
+      </div>
+    </section>
   );
 }

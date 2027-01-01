@@ -1,0 +1,1080 @@
+/* css/game-analysis.css — Analyze My Games (pages/GameAnalysis.jsx, /game-analysis)
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-btn, .ui-input, .ui-textarea, .ui-stat, .ui-alert …), so every theme
+ * and gaming skin styles this page the same way it styles Settings and the
+ * Social Hub. Only what is specific to game analysis lives here.
+ *
+ * Prefix `gan-`: the old pages/GameAnalysis.css owns `ga-` and `gr-` and is
+ * still loaded, because the game replay board (components/GameReplay, `gr-`)
+ * and SingleGameAnalysis / the coach's student page still use it.
+ *
+ * The report cards exported from GameAnalysis.jsx (PhaseCard, EndgameStats,
+ * PeerComparisonCard, GameBreakdownTable, TrendCharts) also render on the
+ * coach's student page, so their rules are NOT scoped to .gan-page.
+ *
+ * Colours come from theme tokens only. A value's colour is picked with
+ * data-tone and read through --tone (an "R G B" triple), so "success" or
+ * "danger" follows the active theme instead of a fixed hex colour.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* ── Tones ─────────────────────────────────────────────────────────────── */
+.gan-page,
+[data-tone="accent"]   { --tone: var(--accent-rgb); }
+[data-tone="accent-2"] { --tone: var(--accent-2-rgb); }
+[data-tone="success"]  { --tone: var(--success-rgb); }
+[data-tone="warning"]  { --tone: var(--warning-rgb); }
+[data-tone="danger"]   { --tone: var(--danger-rgb); }
+[data-tone="muted"]    { --tone: 161 161 170; }
+
+/* Cards: .ui-card > ONE inner element that holds the padding. Some gaming
+   skins (Tactical) paint the card's panel on that single child, so content
+   must never sit directly in .ui-card. The inner element fills the card, so
+   cards side by side in a grid stay the same height. */
+.ui-card > [class^="gan-"] {
+  @apply h-full;
+}
+
+/* Coloured text in the current tone (numbers, W/D/L, verdicts) */
+.gan-tone {
+  @apply font-semibold text-[rgb(var(--tone))];
+}
+
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+/* Same width as every other migrated page (.ui-container: 1200px). */
+.gan-wrap {
+  @apply mx-auto w-full max-w-[1200px] px-4 tablet:px-6 desktop:px-8;
+}
+/* The replay board (GameAnalysis.css) breaks out of the old 900px column on
+   wide screens. This column is already wide, so it just fills it. Scoped to
+   this page: SingleGameAnalysis and the coach page keep the old behaviour. */
+@media (min-width: 1000px) {
+  .gan-page .gr-container {
+    width: auto;
+    margin-left: 0;
+    margin-right: 0;
+  }
+}
+.ui-page.gan-page {
+  @apply pt-2 tablet:pt-2 desktop:pt-2;
+}
+.ui-page.gan-page {
+  @apply desktop:-mt-5;
+}
+
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.gan-head {
+  @apply mb-3 tablet:mb-4;
+}
+@media (max-width: 1024px) and (orientation: portrait) {
+  .gan-head > .ui-page-header {
+    padding-left: 44px;
+  }
+}
+.gan-head > .ui-page-header {
+  @apply mb-0;
+}
+.gan-title-row {
+  @apply flex flex-wrap items-center gap-3;
+}
+/* Small "Support ChessNexus" pill beside the title */
+.gan-support {
+  @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-accent/30
+         bg-accent/10 px-3 text-caption font-semibold text-accent no-underline
+         transition-colors duration-150
+         hover:border-accent/60 hover:bg-accent/20 hover:text-accent
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+
+
+.gan-form {
+  @apply flex flex-col gap-4;
+}
+
+/* "Showing your last analysis…" */
+.gan-banner {
+  @apply mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-accent/25
+         bg-accent/8 px-4 py-3 text-small text-fg-muted;
+}
+.gan-banner strong {
+  @apply font-semibold text-fg;
+}
+.gan-banner-hint {
+  @apply text-caption text-accent;
+}
+
+/* Segmented buttons: platform, account mode, colour, time control.
+   The pressed one is marked with aria-pressed. */
+.gan-seg {
+  @apply grid grid-cols-2 gap-1 rounded-xl border border-edge bg-canvas p-1
+         tablet:flex;
+}
+.gan-seg > .gan-seg-btn {
+  @apply tablet:flex-1;
+}
+/* One option per row on phones (labels too long for half the width) */
+.gan-seg.is-stack {
+  @apply grid-cols-1;
+}
+.gan-seg.is-inline {
+  @apply inline-flex w-auto;
+}
+.gan-seg-btn {
+  @apply m-0 flex h-11 min-w-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap
+         rounded-lg border border-transparent bg-transparent px-3 py-0 font-sans text-small
+         font-semibold text-fg-muted transition-colors duration-150
+         hover:border-transparent hover:bg-raised hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         disabled:cursor-not-allowed disabled:opacity-50;
+}
+.gan-seg-btn[aria-pressed="true"] {
+  @apply border-accent/35 bg-accent/15 text-accent
+         hover:border-accent/35 hover:bg-accent/15 hover:text-accent;
+}
+/* The Lichess mark is drawn in currentColor */
+.gan-seg-btn > svg {
+  @apply h-[22px] w-auto shrink-0;
+}
+.gan-seg.is-inline > .gan-seg-btn {
+  @apply h-9 px-4;
+}
+
+/* Small notes under the controls (scout mode, bullet tip…) */
+.gan-note {
+  @apply m-0 flex items-start gap-2 rounded-lg border border-[rgb(var(--tone)/0.25)]
+         bg-[rgb(var(--tone)/0.08)] px-3.5 py-2.5 text-small text-fg-muted;
+}
+.gan-note-icon {
+  @apply shrink-0 leading-[1.5];
+}
+.gan-note a {
+  @apply font-semibold text-[rgb(var(--tone))] underline underline-offset-2
+         hover:text-[rgb(var(--tone))];
+}
+
+/* Label + control on one row, wrapping on phones */
+.gan-row {
+  @apply flex flex-wrap items-center gap-x-3 gap-y-2;
+}
+.gan-row-label {
+  @apply text-small font-semibold text-fg-muted;
+}
+
+.gan-actions {
+  @apply flex flex-col gap-2.5 tablet:flex-row tablet:flex-wrap;
+}
+.gan-actions > .ui-btn {
+  @apply w-full tablet:w-auto tablet:min-w-[200px];
+}
+
+.gan-mono {
+  @apply font-mono text-[13px];
+}
+
+
+/* ── Board + panel ("studio") ─────────────────────────────────────────── */
+/* Board on the left, platforms and single-game tools on the right.
+   Stacked (board first) below 900px. */
+.gan-studio {
+  @apply mb-8 grid items-start gap-5 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)];
+}
+.gan-board-card {
+  @apply flex flex-col gap-3 p-4 tablet:p-5;
+}
+.gan-board-wrap {
+  @apply mx-auto w-full max-w-[560px];
+}
+.gan-panel {
+  @apply flex flex-col gap-5 p-5 tablet:p-6;
+}
+.gan-panel-title {
+  @apply m-0 text-subheading text-fg;
+}
+.gan-full {
+  @apply w-full;
+}
+
+/* Board: colours come from the user's board theme (--sq-light / --sq-dark) */
+.gan-board {
+  @apply grid aspect-square w-full select-none grid-cols-8 grid-rows-8 overflow-hidden rounded-lg
+         border-2 border-edge-strong shadow-card;
+}
+.gan-sq {
+  @apply relative flex min-h-0 min-w-0 items-center justify-center bg-[var(--sq-dark)];
+}
+.gan-sq[data-light] {
+  @apply bg-[var(--sq-light)];
+}
+.gan-board.is-editable .gan-sq,
+.gan-board.is-playable .gan-sq {
+  @apply cursor-pointer;
+}
+/* Legal destinations of the picked piece: a dot, or a ring on a capture */
+.gan-sq.is-target::after {
+  @apply pointer-events-none absolute size-[28%] rounded-full bg-[rgb(0_0_0/0.25)] content-[''];
+}
+.gan-sq.is-capture::after {
+  @apply pointer-events-none absolute inset-[4%] rounded-full border-[5px] border-[rgb(0_0_0/0.25)] content-[''];
+}
+.gan-board-hint {
+  @apply m-0 text-center text-caption text-fg-muted;
+}
+.gan-sq.is-selected {
+  @apply shadow-[inset_0_0_0_3px_rgb(var(--accent-rgb))];
+}
+.gan-piece-img {
+  @apply pointer-events-none size-[88%] select-none;
+}
+.gan-piece-img[draggable="true"] {
+  @apply pointer-events-auto cursor-grab;
+}
+.gan-coord {
+  @apply pointer-events-none absolute text-[10px] font-bold leading-none text-[var(--sq-light)]
+         tablet:text-[11px];
+}
+.gan-sq[data-light] > .gan-coord {
+  @apply text-[var(--sq-dark)];
+}
+.gan-coord.is-rank { @apply left-1 top-0.5; }
+.gan-coord.is-file { @apply bottom-0.5 right-1; }
+
+/* FEN of the board, under it */
+.gan-fen {
+  @apply mx-auto flex w-full max-w-[560px] gap-2;
+}
+.gan-fen > .ui-input {
+  @apply min-w-0 flex-1 text-[12px] tablet:text-[13px];
+}
+.gan-fen > .ui-input.is-invalid {
+  @apply border-danger;
+}
+.gan-fen > .ui-btn {
+  @apply shrink-0;
+}
+.gan-field-error {
+  @apply m-0 mx-auto w-full max-w-[560px] text-caption text-danger;
+}
+
+/* Chess.com / Lichess / ChessNexus / OTB — two rows of two */
+.gan-platforms {
+  @apply grid grid-cols-2 gap-2;
+}
+.gan-platform {
+  @apply m-0 flex h-14 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-lg border
+         border-edge bg-canvas px-3 py-0 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150
+         hover:border-accent/40 hover:bg-accent/5 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.gan-platform > svg {
+  @apply h-[22px] w-auto shrink-0;
+}
+.gan-platform > span {
+  @apply truncate;
+}
+/* The chosen source's form, opened under its row (spans both columns) */
+.gan-platform-form {
+  @apply col-span-2 flex animate-slide-in flex-col gap-3 rounded-xl border border-accent/25
+         bg-accent/5 p-3 tablet:p-4;
+}
+.gan-platform[aria-pressed="true"] {
+  @apply border-accent bg-accent/12 text-accent hover:border-accent hover:bg-accent/12 hover:text-accent;
+}
+
+/* ── Live analysis (GameReplay with themedCards) ───────────────────────────
+   One moves card beside the board (under it on phones), as tall as the
+   board on desktop and a fixed height elsewhere. Stockfish's switch sits in
+   its header and the engine lines show under the header while it is on.
+   The tools card runs full width underneath. */
+.gan-live {
+  @apply mb-8 mt-3;
+}
+/* Boards run edge to edge below 1025px (Chessboard fills the viewport), so
+   the live area drops the page's side padding there; the cards get it back. */
+@media (max-width: 1024px) {
+  /* No page title in live mode: keep the board clear of the fixed ☰ button */
+  .gan-live {
+    @apply -mx-4 mt-10 tablet:-mx-6;
+  }
+  .gan-live .gr-info-col,
+  .gan-live .gr-below-all {
+    @apply px-4 tablet:px-6;
+  }
+  .gan-live .gr-info-col {
+    @apply gap-3;
+  }
+  /* The moves card keeps one height and scrolls instead of growing */
+  .gan-live .gr-tcard--moves .gr-move-list-inner {
+    @apply h-[240px] max-h-none;
+  }
+}
+.gan-live .gr-below-all {
+  @apply mt-4;
+}
+/* GameReplay pulls its board up under a header it doesn't show here: keep
+   the board level with the moves card. */
+.gan-live .gr-quick .gr-board-col {
+  @apply mt-0;
+}
+
+@media (min-width: 1025px) {
+  .gan-live .gr-layout {
+    @apply items-stretch gap-4;
+  }
+  /* height 0 + min-height: the column takes the board column's height, but
+     never more than the screen, so the playback buttons at the bottom of the
+     moves card are always in view (a big board scrolls past; the column
+     follows it, sticky). Its content can never make the row taller. The
+     moves card fills it; the commentary (when there is any) sits underneath. */
+  .gan-live .gr-info-col {
+    @apply sticky top-4 grid h-0 gap-3 self-start;
+    min-height: min(100%, calc(100dvh - 2rem));
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .gan-live .gr-tcard--moves {
+    @apply min-h-0;
+  }
+  .gan-live .gr-tcard--moves .gr-move-list-inner {
+    @apply max-h-none min-h-0 flex-1;
+  }
+}
+
+/* The cards: the theme's .ui-card paints them; their one inner child drops
+   the old glass panel look. :where() keeps this at one class, so a gaming
+   skin that paints `.ui-card > *` (Tactical) still wins. */
+:where(.gan-live .gr-tcard) > * {
+  @apply rounded-none border-0 bg-none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.gan-live .gr-tcard > .gr-move-list {
+  @apply flex h-full flex-col;
+}
+
+/* Stockfish, inside the moves card: header = "Moves" + switch */
+.gan-live .gr-engine.gr-engine-inline {
+  @apply shrink-0 rounded-none border-0 border-b border-solid border-edge bg-transparent p-0;
+}
+.gan-live .gr-engine-inline .gr-engine-head {
+  @apply m-0 gap-3 px-4 py-1.5;
+}
+.gan-live .gr-engine-inline .gr-engine-name {
+  @apply text-caption font-bold uppercase tracking-[0.14em] text-fg-muted;
+}
+.gan-live .gr-engine-inline .gr-engine-table {
+  @apply mx-3 mb-3 w-[calc(100%-1.5rem)];
+}
+.gan-live .gr-engine-inline .gr-engine-empty {
+  @apply px-4 pb-3 pt-0;
+}
+.gan-live .gr-engine-toggle {
+  @apply whitespace-nowrap py-1;
+}
+.gan-live .gr-engine-name {
+  @apply whitespace-nowrap text-small font-bold text-fg;
+}
+.gan-live .gr-engine-depth {
+  @apply whitespace-nowrap border-[rgb(var(--accent-rgb)/0.3)] bg-[rgb(var(--accent-rgb)/0.12)] text-caption font-bold text-accent;
+}
+.gan-live .gr-engine-toggle {
+  @apply border-edge bg-raised/60 text-caption text-fg-muted;
+}
+.gan-live .gr-engine-toggle.on {
+  @apply border-[rgb(var(--success-rgb)/0.35)] bg-[rgb(var(--success-rgb)/0.12)] text-[rgb(var(--success-rgb))];
+}
+.gan-live .gr-engine-toggle.on .gr-engine-toggle-knob {
+  @apply bg-[rgb(var(--success-rgb))];
+}
+.gan-live .gr-engine-empty {
+  @apply text-small text-fg-subtle;
+}
+.gan-live .gr-engine-table {
+  @apply rounded-lg border-edge bg-[rgb(255_255_255/0.025)];
+}
+.gan-live .gr-engine-table th {
+  @apply border-edge text-caption font-bold text-fg-subtle;
+}
+.gan-live .gr-engine-tr:not(:last-child) td {
+  @apply border-edge;
+}
+.gan-live .gr-engine-eval {
+  @apply text-small;
+}
+.gan-live .gr-engine-eval.pos {
+  @apply text-[rgb(var(--success-rgb))];
+}
+.gan-live .gr-engine-eval.neg {
+  @apply text-[rgb(var(--danger-rgb))];
+}
+.gan-live .gr-engine-pv {
+  @apply font-mono text-small text-fg-muted;
+}
+
+/* Moves */
+.gan-live .gr-moves-head {
+  @apply border-b border-edge bg-transparent px-4 py-3 text-caption font-bold tracking-[0.14em] text-fg-muted;
+}
+.gan-live .gr-move-list-inner {
+  @apply py-1;
+}
+.gan-live .gr-mrow:nth-child(odd of .gr-mrow) {
+  @apply bg-[rgb(255_255_255/0.03)];
+}
+.gan-live .gr-mno {
+  @apply text-caption text-fg-subtle;
+}
+/* :where() so the move-quality colours below and in GameAnalysis.css win */
+:where(.gan-live) .gr-mv {
+  @apply rounded-none text-small text-fg;
+}
+:where(.gan-live) button.gr-mv:hover {
+  @apply bg-raised/60 text-fg;
+}
+.gan-live .gr-mv.current,
+.gan-live button.gr-mv.current:hover {
+  @apply bg-[rgb(var(--accent-rgb)/0.18)] text-accent shadow-[inset_2px_0_0_rgb(var(--accent-rgb))];
+}
+.gan-live .gr-mv.blunder { @apply text-[rgb(var(--danger-rgb))]; }
+.gan-live .gr-mv.mistake,
+.gan-live .gr-mv.inaccuracy { @apply text-[rgb(var(--warning-rgb))]; }
+.gan-live .gr-mv.brilliant { @apply text-[rgb(var(--success-rgb))]; }
+.gan-live .gr-controls {
+  @apply gap-1 border-t border-edge bg-transparent px-3 py-1;
+}
+.gan-live .gr-ctrl-btn {
+  @apply h-8 rounded-md border-edge bg-raised/50 text-fg;
+}
+/* The copy of the buttons under the board: phones only, where the moves
+   card sits far below the board. */
+.gan-live .gr-controls--board {
+  @apply hidden;
+}
+@media (max-width: 768px) {
+  .gan-live .gr-controls.gr-controls--board {
+    @apply flex w-[calc(100%-2rem)] rounded-lg border border-edge bg-panel px-1.5 py-1 tablet:w-[calc(100%-3rem)];
+  }
+  .gan-live .gr-tcard--moves .gr-controls {
+    @apply hidden;
+  }
+}
+.gan-live .gr-ctrl-btn:hover:not(:disabled) {
+  @apply border-edge-strong bg-raised text-fg;
+}
+.gan-live .gr-play-btn,
+.gan-live .gr-play-btn:hover:not(:disabled) {
+  @apply border-[rgb(var(--accent-rgb)/0.4)] bg-[rgb(var(--accent-rgb)/0.14)] text-accent;
+}
+
+/* Commentary */
+.gan-live .gr-commentary {
+  @apply max-h-[200px] p-4;
+}
+
+/* Tactical paints a crosshair in each card's top-right corner: keep the
+   card headers clear of it. */
+[data-theme="tactical"] .gan-live .gr-engine-head {
+  @apply pr-9;
+}
+
+/* The tools card, full width: sources on the left, one game on the right */
+@media (min-width: 1025px) {
+  .gan-live-panel {
+    @apply grid grid-cols-2 items-start gap-x-8 gap-y-5;
+  }
+  .gan-live-panel > .gan-live-bar {
+    @apply col-span-2;
+  }
+  .gan-live-panel > .gan-single {
+    @apply border-l border-edge pl-8;
+  }
+}
+.gan-live-bar {
+  @apply flex items-center justify-between gap-3;
+}
+.gan-live-badge {
+  @apply inline-flex items-center gap-2 text-small font-bold uppercase tracking-[0.08em] text-accent;
+}
+
+/* Single game: import / editor, PGN box, colour, Quick Analyze / Report */
+.gan-single {
+  @apply flex flex-col gap-3;
+}
+.gan-tools {
+  @apply grid grid-cols-1 gap-2 min-[420px]:grid-cols-2;
+}
+.gan-tools > .ui-btn {
+  @apply w-full;
+}
+.ui-textarea.gan-pgn-box {
+  @apply min-h-[96px];
+}
+.gan-or {
+  @apply flex items-center gap-3 text-caption uppercase tracking-[0.08em] text-fg-subtle
+         before:h-px before:flex-1 before:bg-edge before:content-['']
+         after:h-px after:flex-1 after:bg-edge after:content-[''];
+}
+
+/* PGN file picker (a file can hold many games) */
+.ui-btn.gan-import {
+  @apply cursor-pointer;
+}
+.gan-import:focus-within {
+  @apply outline-2 outline-offset-2 outline-accent;
+}
+.gan-pgn-file {
+  @apply flex flex-col gap-2 rounded-lg border border-accent/25 bg-accent/8 p-3;
+}
+.gan-pgn-file-name {
+  @apply min-w-0 truncate text-small font-semibold text-fg;
+}
+
+/* Board editor (under the board) */
+.gan-editor-head {
+  @apply flex items-center justify-between gap-3;
+}
+.gan-editor-head-actions {
+  @apply flex flex-wrap justify-end gap-1.5;
+}
+/* Side by side, the editor card is exactly as tall as the board card: it
+   adds nothing to the row's height (h-0) and fills it (min-h-full). The
+   editor is compact enough to fit; on a tight screen it scrolls inside. */
+@media (min-width: 900px) {
+  .ui-card.gan-editor-slot {
+    @apply h-0 min-h-full self-stretch;
+  }
+  /* Its height is fixed by the board card, so it can be a size container
+     (see the compact rules below). */
+  .gan-editor-card {
+    @apply gap-3 overflow-y-auto;
+    container-type: size;
+  }
+  .gan-editor-card .gan-editor-panel {
+    @apply gap-3;
+  }
+}
+
+/* In the editor card, the pieces are what matters: big, in two rows of six.
+   The settings are smaller, with quiet labels, so what is chosen (piece,
+   tool, side to move) is what stands out. */
+.gan-editor-card .gan-palette {
+  @apply grid-cols-6 gap-1.5;
+}
+.gan-editor-card .gan-palette-btn {
+  @apply aspect-auto h-14 p-1;
+}
+.gan-editor-card .gan-palette-btn > img {
+  @apply max-h-11 max-w-11;
+}
+.gan-editor-card .gan-seg.is-inline > .gan-seg-btn {
+  @apply h-8 px-3 text-caption;
+}
+.gan-editor-card .gan-row-label {
+  @apply text-caption font-bold uppercase tracking-[0.08em] text-fg-subtle;
+}
+.gan-editor-card .ui-select {
+  @apply h-9 min-h-0 py-1 text-small;
+}
+.gan-editor-card .ui-check-row {
+  @apply text-small;
+}
+.gan-editor-card .gan-castles {
+  @apply gap-1.5;
+}
+.gan-editor-card .gan-editor-grid {
+  @apply gap-x-3 gap-y-2.5;
+}
+/* A tall card (a big board): bigger pieces still */
+@container (min-height: 540px) {
+  .gan-editor-card .gan-palette-btn {
+    @apply h-[72px];
+  }
+  .gan-editor-card .gan-palette-btn > img {
+    @apply max-h-14 max-w-14;
+  }
+}
+/* A short card (smaller laptop screens): pieces a bit shorter and no hint
+   line, so everything still fits beside the board without scrolling. */
+@container (max-height: 500px) {
+  .gan-editor-card .gan-palette-btn {
+    @apply h-10;
+  }
+  .gan-editor-card .gan-palette-btn > img {
+    @apply max-h-8 max-w-8;
+  }
+  .gan-editor-card .gan-hint-line {
+    @apply hidden;
+  }
+}
+.gan-editor-panel {
+  @apply flex w-full flex-col gap-4;
+}
+.gan-palette {
+  @apply grid grid-cols-6 gap-1.5;
+}
+.gan-palette-btn {
+  @apply m-0 flex aspect-square cursor-pointer items-center justify-center rounded-md border-2 border-transparent
+         bg-[rgb(255_255_255/0.78)] p-1 transition-colors duration-150
+         hover:border-accent/60 hover:bg-[rgb(255_255_255/0.9)]
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+.gan-palette-btn > img {
+  @apply pointer-events-none size-full max-h-10 max-w-10 select-none;
+}
+.gan-palette-btn[aria-pressed="true"] {
+  @apply border-accent bg-[rgb(255_255_255/0.95)] shadow-[0_0_0_2px_rgb(var(--accent-rgb)/0.35)]
+         hover:border-accent hover:bg-[rgb(255_255_255/0.95)];
+}
+.gan-hint-line {
+  @apply m-0 text-caption text-fg-muted;
+}
+.gan-editor-grid {
+  @apply grid gap-3 tablet:grid-cols-2;
+}
+.gan-field {
+  @apply flex flex-col gap-1.5;
+}
+.gan-field-wide {
+  @apply tablet:col-span-2;
+}
+.gan-castles {
+  @apply grid grid-cols-2 gap-2;
+}
+.gan-editor-tools {
+  @apply flex flex-wrap gap-1.5;
+}
+
+
+/* ── OTB scoresheet ────────────────────────────────────────────────────── */
+.gan-otb {
+  @apply flex flex-col gap-4;
+}
+.gan-drop {
+  @apply flex cursor-pointer flex-col items-center gap-1.5 rounded-xl border-2 border-dashed
+         border-edge-strong bg-canvas px-5 py-8 text-center transition-colors duration-150
+         hover:border-accent/60 hover:bg-accent/5;
+}
+.gan-drop:focus-within {
+  @apply border-accent;
+}
+.gan-drop-icon {
+  @apply text-[32px] leading-none;
+}
+.gan-drop-title {
+  @apply text-subheading text-fg;
+}
+.gan-drop-sub {
+  @apply max-w-[420px] text-small text-fg-muted;
+}
+.gan-file {
+  @apply sr-only;
+}
+.gan-previews {
+  @apply grid grid-cols-3 gap-2.5 tablet:grid-cols-5;
+}
+.gan-preview {
+  @apply relative overflow-hidden rounded-lg border border-edge bg-canvas;
+}
+.gan-preview > img {
+  @apply block aspect-[3/4] w-full object-cover;
+}
+.gan-preview-remove {
+  @apply absolute right-1 top-1 m-0 flex size-7 cursor-pointer items-center justify-center
+         rounded-full border border-edge bg-canvas/85 p-0 text-[18px] leading-none text-fg
+         hover:border-danger hover:bg-danger hover:text-on-accent;
+}
+.gan-preview-name {
+  @apply block px-2 py-1 text-caption text-fg-muted;
+}
+
+.gan-review-title {
+  @apply m-0 text-subheading text-fg;
+}
+.gan-review-sub {
+  @apply m-0 mt-1 text-small text-fg-muted;
+}
+.gan-moves {
+  @apply max-h-[320px] overflow-y-auto rounded-xl border border-edge bg-canvas;
+}
+.gan-moves-head,
+.gan-move {
+  @apply grid grid-cols-[48px_1fr_1fr] gap-2 px-3.5 py-2 text-small;
+}
+.gan-moves-head {
+  @apply sticky top-0 border-b border-edge bg-panel text-caption uppercase tracking-[0.06em] text-fg-muted;
+}
+.gan-move {
+  @apply border-b border-edge/60 font-mono text-fg last:border-b-0;
+}
+.gan-move.is-wrong {
+  @apply bg-warning/8;
+}
+.gan-move-num {
+  @apply text-fg-subtle;
+}
+.gan-move-san.is-wrong {
+  @apply font-bold text-warning;
+}
+.gan-center {
+  @apply flex justify-center;
+}
+
+
+/* ── Login prompt (OTB / ChessNexus for guests) ────────────────────────── */
+.gan-login {
+  @apply flex flex-col items-start gap-3 rounded-xl border border-accent/25 bg-accent/8 p-4
+         tablet:flex-row tablet:items-center;
+}
+.gan-login-icon {
+  @apply text-[26px] leading-none;
+}
+.gan-login-text {
+  @apply flex-1 text-small text-fg-muted;
+}
+.gan-login-text strong {
+  @apply text-fg;
+}
+.gan-login-actions {
+  @apply flex gap-2;
+}
+
+
+/* ── Progress ──────────────────────────────────────────────────────────── */
+.gan-bar {
+  @apply h-2 overflow-hidden rounded-full bg-raised;
+}
+.gan-bar-fill {
+  @apply h-full rounded-full bg-accent transition-[width] duration-500 ease-out;
+}
+
+/* Analysis running in the background (user came back to the page) */
+.gan-running {
+  @apply mb-8 flex flex-col gap-3 rounded-xl border border-accent/30 bg-accent/8 p-4 tablet:p-5;
+}
+.gan-running-top {
+  @apply flex items-center gap-3;
+}
+.gan-pulse {
+  @apply relative size-3 shrink-0 rounded-full bg-accent
+         after:absolute after:inset-0 after:animate-ping after:rounded-full after:bg-accent after:content-[''];
+}
+.gan-running-title {
+  @apply text-subheading text-fg;
+}
+.gan-running-sub {
+  @apply text-small text-fg-muted;
+}
+
+/* Just started, still on the page */
+.ui-card.gan-progress-card {
+  @apply mb-8;
+}
+.gan-progress {
+  @apply flex flex-col gap-3 p-5 tablet:p-6;
+}
+.gan-progress-stage {
+  @apply text-subheading text-accent;
+}
+.gan-progress-text {
+  @apply text-small text-fg-muted tabular-nums;
+}
+.gan-progress-note {
+  @apply rounded-lg border border-edge bg-canvas px-3.5 py-2.5 text-small text-fg-muted;
+}
+.gan-progress-note strong {
+  @apply text-fg;
+}
+
+
+/* ── Results ───────────────────────────────────────────────────────────── */
+.gan-results {
+  @apply flex flex-col gap-8 tablet:gap-10;
+}
+.gan-section {
+  @apply flex flex-col gap-3.5;
+}
+.gan-section-head {
+  @apply flex flex-col gap-1;
+}
+.gan-desc {
+  @apply m-0 text-small text-fg-muted;
+}
+
+/* Padding for a .ui-card used as a report panel (doubled: ui.css loads later) */
+.gan-card {
+  @apply p-4 tablet:p-5;
+}
+.gan-card-head {
+  @apply mb-3.5 flex flex-wrap items-baseline justify-between gap-2;
+}
+
+/* Playing style */
+.gan-style {
+  @apply flex gap-4 p-4 tablet:p-6;
+}
+.gan-style-icon {
+  @apply flex size-14 shrink-0 items-center justify-center rounded-xl bg-accent/12 text-[30px] leading-none;
+}
+.gan-style-body {
+  @apply flex min-w-0 flex-col gap-2;
+}
+.gan-style-type {
+  @apply m-0 text-heading text-fg;
+}
+.gan-style-desc {
+  @apply m-0 text-small text-fg-muted;
+}
+.gan-tags {
+  @apply flex flex-wrap gap-1.5;
+}
+.gan-tag {
+  @apply inline-flex items-center gap-1 rounded-full border border-[rgb(var(--tone)/0.3)]
+         bg-[rgb(var(--tone)/0.1)] px-2.5 py-0.5 text-caption font-semibold text-[rgb(var(--tone))];
+}
+
+/* Summary stats (Games / Record / Accuracy / Converted) */
+.gan-stats {
+  @apply grid grid-cols-2 gap-3 desktop:grid-cols-4;
+}
+.gan-stats.is-3 {
+  @apply grid-cols-1 tablet:grid-cols-3 desktop:grid-cols-3;
+}
+.gan-stats .ui-stat-value {
+  @apply text-[22px] desktop:text-[26px];
+}
+/* Long values (27W / 6D / 17L, "+3% accuracy", "↑ Improving") — smaller than
+   a plain number. Tripled selector: the gaming skins size .ui-stat-value. */
+.ui-stat .ui-stat-value.gan-fit {
+  @apply text-[20px] leading-tight tablet:text-[22px];
+}
+.gan-stat-note {
+  @apply m-0 text-caption text-fg-muted;
+}
+.gan-wdl {
+  @apply inline-flex items-baseline gap-1 tabular-nums;
+}
+.gan-wdl-sep {
+  @apply font-normal text-fg-subtle;
+}
+
+/* Phase cards with the accuracy ring */
+.gan-phases {
+  @apply grid gap-3 tablet:grid-cols-3;
+}
+.gan-phase {
+  @apply flex flex-col items-center gap-3 p-5 text-center;
+}
+.gan-phase-head {
+  @apply flex items-center gap-2;
+}
+.gan-phase-icon {
+  @apply text-[20px] leading-none;
+}
+.gan-phase-name {
+  @apply text-subheading text-fg;
+}
+.gan-ring {
+  @apply relative flex size-[120px] items-center justify-center;
+}
+.gan-ring-value {
+  @apply pointer-events-none absolute text-[22px] font-bold text-[rgb(var(--tone))] tabular-nums;
+}
+.gan-verdict {
+  @apply rounded-full bg-[rgb(var(--tone)/0.14)] px-3.5 py-1 text-caption font-bold
+         uppercase tracking-[0.06em] text-[rgb(var(--tone))];
+}
+.gan-phase-stats {
+  @apply flex flex-wrap justify-center gap-1.5;
+}
+.gan-count {
+  @apply inline-flex items-center gap-1.5 rounded-md border border-edge bg-canvas px-2 py-1
+         text-caption text-fg-muted tabular-nums
+         before:size-2 before:rounded-full before:bg-[rgb(var(--tone))] before:content-[''];
+}
+
+/* Badges earned */
+.gan-badges {
+  @apply grid grid-cols-2 gap-3 desktop:grid-cols-4;
+}
+.gan-badge {
+  @apply flex flex-col items-center gap-1.5 p-4 text-center;
+}
+.gan-badge-icon {
+  @apply text-[30px] leading-none;
+}
+.gan-badge-label {
+  @apply text-small font-bold text-fg;
+}
+.gan-badge-desc {
+  @apply text-caption text-fg-muted;
+}
+
+/* Recurring patterns */
+.gan-list {
+  @apply m-0 flex list-none flex-col gap-2 p-0;
+}
+.gan-list-item {
+  @apply flex items-start gap-3 text-small text-fg
+         before:mt-[7px] before:size-2 before:shrink-0 before:rounded-full before:bg-accent before:content-[''];
+}
+
+/* Two numbers side by side (skill band, time pressure) */
+.gan-duo {
+  @apply grid gap-3 tablet:grid-cols-2;
+}
+.gan-duo-item {
+  @apply flex flex-col gap-1 rounded-lg border border-edge bg-canvas p-3.5;
+}
+.gan-duo-label {
+  @apply text-caption uppercase tracking-[0.06em] text-fg-muted;
+}
+.gan-duo-value {
+  @apply text-[22px] font-bold leading-tight text-[rgb(var(--tone))] tabular-nums;
+}
+.gan-duo-sub {
+  @apply text-caption text-fg-muted;
+}
+.gan-insight {
+  @apply m-0 mt-3 text-small text-fg-muted;
+}
+.gan-sub {
+  @apply m-0 text-small text-fg-muted;
+}
+.gan-sub strong {
+  @apply text-fg;
+}
+
+/* Horizontal bars (piece mistakes, tactics) */
+.gan-callout {
+  @apply mb-3.5 rounded-lg border border-danger/25 bg-danger/8 px-3.5 py-2.5 text-small text-fg-muted;
+}
+.gan-callout strong {
+  @apply text-danger;
+}
+.gan-bars {
+  @apply flex flex-col gap-2.5;
+}
+.gan-bar-row {
+  @apply grid grid-cols-[64px_1fr_32px] items-center gap-3 text-small;
+}
+.gan-bar-label {
+  @apply text-fg-muted;
+}
+.gan-bar-count {
+  @apply text-right font-semibold text-fg tabular-nums;
+}
+.gan-bar-fill.is-tone {
+  @apply bg-[rgb(var(--tone))];
+}
+
+/* Tables (endgames, per-game breakdown) */
+.gan-table-wrap {
+  @apply overflow-x-auto rounded-xl border border-edge bg-panel;
+}
+.gan-table {
+  @apply w-full border-collapse text-small;
+}
+.gan-table th {
+  @apply whitespace-nowrap border-b border-edge bg-canvas px-3.5 py-2.5 text-left text-caption
+         font-semibold uppercase tracking-[0.06em] text-fg-muted;
+}
+.gan-table td {
+  @apply border-b border-edge/60 px-3.5 py-2.5 text-fg;
+}
+.gan-table tbody tr:last-child td {
+  @apply border-b-0;
+}
+.gan-table tbody tr {
+  @apply transition-colors duration-100 hover:bg-raised/50;
+}
+.gan-table-name {
+  @apply font-medium;
+}
+.gan-eco {
+  @apply mr-2 inline-block rounded bg-accent/12 px-1.5 py-0.5 font-mono text-caption text-accent;
+}
+.gan-result {
+  @apply inline-flex size-7 items-center justify-center rounded-md bg-[rgb(var(--tone)/0.15)]
+         text-caption font-bold text-[rgb(var(--tone))];
+}
+
+/* Charts */
+.gan-charts {
+  @apply grid gap-3 tablet:grid-cols-2;
+}
+.gan-chart {
+  @apply min-w-0 p-4;
+}
+.gan-chart-title {
+  @apply m-0 mb-3 text-small font-semibold text-fg;
+}
+
+/* Game picker — 5 per row, 3 at 768px and below. The 768px breakpoint must
+   match the matchMedia in GameAnalysis.jsx (gameCols), which works out the
+   replay's grid row. */
+.gan-games {
+  @apply grid grid-cols-3 gap-2 min-[769px]:grid-cols-5 min-[769px]:gap-2.5;
+}
+.gan-game {
+  @apply m-0 h-11 cursor-pointer rounded-lg border border-edge bg-panel px-2 py-0 font-sans
+         text-small font-bold text-fg transition-colors duration-150
+         hover:border-accent/40 hover:bg-accent/8 hover:text-fg
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent
+         min-[769px]:h-12;
+}
+.gan-game[aria-pressed="true"] {
+  @apply border-accent bg-accent/15 text-accent hover:border-accent hover:bg-accent/15 hover:text-accent;
+}
+/* The replay, slotted INTO the grid right under the selected game's row
+   (its grid-row is set from the selected index). Spanning every column
+   pushes the remaining buttons down below the board. */
+.gan-replay-slot {
+  @apply col-span-full min-w-0;
+}
+
+/* Tactics missed */
+.gan-tactics {
+  @apply grid grid-cols-1 gap-3 tablet:grid-cols-2 desktop:grid-cols-4;
+}
+.gan-tac {
+  @apply flex flex-col gap-2 p-4;
+}
+.gan-tac-top {
+  @apply flex items-center justify-between;
+}
+.gan-tac-icon {
+  @apply flex size-10 items-center justify-center rounded-lg bg-[rgb(var(--tone)/0.14)] text-[20px] leading-none;
+}
+.gan-tac-count {
+  @apply text-[28px] font-bold leading-none text-[rgb(var(--tone))] tabular-nums;
+}
+.gan-tac-label {
+  @apply text-small font-bold text-fg;
+}
+.gan-tac-desc {
+  @apply flex-1 text-caption text-fg-muted;
+}
+
+/* Recommendations */
+.gan-recs {
+  @apply grid gap-3 tablet:grid-cols-3;
+}
+.gan-rec {
+  @apply flex gap-3 p-4;
+}
+.gan-rec-icon {
+  @apply flex size-10 shrink-0 items-center justify-center rounded-lg bg-accent/12 text-[20px] leading-none;
+}
+.gan-rec-title {
+  @apply m-0 text-small font-bold text-fg;
+}
+.gan-rec-desc {
+  @apply m-0 mt-1 text-caption text-fg-muted;
+}
+
+.gan-foot-note {
+  @apply m-0 text-center text-caption text-fg-subtle;
+}

@@ -323,5 +323,4 @@ export default {
   "Up to {n} min per class": "Hasta {n} min por clase",
   "Unlimited students per meeting": "Alumnos ilimitados por reunión",
   "Up to {n} students per meeting": "Hasta {n} alumnos por reunión",
-  "On break in your classes — rejoin them from Attendance.": "En pausa en tus clases: reincorpóralo desde Asistencia.",
 };

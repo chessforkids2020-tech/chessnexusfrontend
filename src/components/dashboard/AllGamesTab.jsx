@@ -6,12 +6,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api';
 import Chessboard from '../Chessboard';
-import './DashGames.css';
+// Styles: css/user-dashboard.css (ud-g-*), loaded by the dashboard page.
 import { t as tr } from '../../i18n/LanguageContext';
 
 const DEFAULT_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const PAGE_SIZE = 24;
-// Board size per card; the desktop size and breakpoint match DashGames.css.
+// Board size per card (small on phones, larger from 900px up).
 const BOARD_MOBILE = 112;
 const BOARD_DESKTOP = 176;
 const DESKTOP_MQ = '(min-width: 900px)';
@@ -49,9 +49,9 @@ const STAT_ROWS = [
   { id: 'arena', label: tr('🏟 Arena') },
   { id: 'friend', label: tr('🤝 vs Friends') },
   { id: 'stockfish', label: tr('🤖 vs Stockfish') },
-  { id: 'board', label: tr('♟ On my board') },
+  { id: 'board', label: tr('♞ On my board') },
 ];
-const TYPE_BADGE ={ arena: tr('🏟 Arena'), friend: tr('🤝 Friend'), stockfish: tr('🤖 Stockfish'), board: tr('♟ On my board') };
+const TYPE_BADGE ={ arena: tr('🏟 Arena'), friend: tr('🤝 Friend'), stockfish: tr('🤖 Stockfish'), board: tr('♞ On my board') };
 const OUTCOME = { win: tr('Won'), loss: tr('Lost'), draw: tr('Draw') };
 const SPEED = { bullet: tr('Bullet'), blitz: tr('Blitz'), rapid: tr('Rapid'), classical: tr('Classical'), friendly: tr('Friendly') };
 
@@ -161,28 +161,29 @@ export default function AllGamesTab({ who }) {
   };
 
   return (
-    <div className="dg-wrap">
+    <section className="ud-g">
       {stats && (
-        <div className="dg-summary" aria-label={tr("Games, last {v0} months", { v0: stats.months || 6 })}>
+        <div className="ud-g-summary" aria-label={tr("Games, last {v0} months", { v0: stats.months || 6 })}>
           {STAT_ROWS.map(t => {
             const g = stats[t.id] || {};
             const n = g.games || 0;
             const pct = (v) => (n ? `${((v || 0) / n) * 100}%` : '0%');
             return (
-              <div key={t.id} className="dg-sum">
-                <div className="dg-sum-head">
-                  <span className="dg-sum-label">{t.label}</span>
-                  <span className="dg-sum-n">{n}<span className="dg-sum-unit"> {n === 1 ? 'game' : 'games'}</span></span>
+              <div key={t.id} className="ud-g-sum">
+                <div className="ud-g-sum-head">
+                  <span className="ud-g-sum-label">{t.label}</span>
+                  <span className="ud-g-sum-n">{n}<span className="ud-g-sum-unit"> {n === 1 ? 'game' : 'games'}</span></span>
                 </div>
-                <div className="dg-sum-bar" aria-hidden="true">
-                  <span className="w" style={{ width: pct(g.win) }} />
-                  <span className="d" style={{ width: pct(g.draw) }} />
-                  <span className="l" style={{ width: pct(g.loss) }} />
+                {/* Segment widths are data, passed as a CSS variable (--w) */}
+                <div className="ud-g-bar" aria-hidden="true">
+                  <span data-r="w" style={{ '--w': pct(g.win) }} />
+                  <span data-r="d" style={{ '--w': pct(g.draw) }} />
+                  <span data-r="l" style={{ '--w': pct(g.loss) }} />
                 </div>
-                <div className="dg-sum-wdl">
-                  <span className="w">{g.win || 0}W</span>
-                  <span className="d">{g.draw || 0}D</span>
-                  <span className="l">{g.loss || 0}L</span>
+                <div className="ud-g-wdl">
+                  <span data-r="w">{g.win || 0}W</span>
+                  <span data-r="d">{g.draw || 0}D</span>
+                  <span data-r="l">{g.loss || 0}L</span>
                 </div>
               </div>
             );
@@ -190,37 +191,33 @@ export default function AllGamesTab({ who }) {
         </div>
       )}
 
-      <div className="dg-filters">
-        <div className="dg-chips" role="group" aria-label={tr("Game type")}>
+      <div className="ud-g-filters">
+        <div className="ud-g-chips" role="group" aria-label={tr("Game type")}>
           {TYPES.map(t => (
-            <button
-              key={t.id}
-              type="button"
-              className={`dg-chip${type === t.id ? ' is-on' : ''}`}
-              onClick={() => setType(t.id)}
-            >
+            <button key={t.id} type="button" className="ud-g-chip" aria-pressed={type === t.id} onClick={() => setType(t.id)}>
               {t.label}
-              {countFor(t.id) != null && <span className="dg-chip-count">{countFor(t.id)}</span>}
+              {countFor(t.id) != null && <span className="ud-g-chip-count">{countFor(t.id)}</span>}
             </button>
           ))}
         </div>
-        <div className="dg-filter-row">
-          <select className="dg-select" value={result} onChange={e => setResult(e.target.value)} aria-label={tr("Result")}>
+        <div className="ud-g-row-tools">
+          <select className="ui-select" value={result} onChange={e => setResult(e.target.value)} aria-label={tr("Result")}>
             {RESULTS.map(r => <option key={r.id} value={r.id}>{r.label}</option>)}
           </select>
-          <select className="dg-select" value={color} onChange={e => setColor(e.target.value)} aria-label={tr("Colour")}>
+          <select className="ui-select" value={color} onChange={e => setColor(e.target.value)} aria-label={tr("Colour")}>
             {COLORS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
           <input
-            className="dg-search"
+            className="ui-input ud-g-search"
             type="search"
             placeholder={tr("Search opponent…")}
+            aria-label={tr("Search opponent…")}
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
           <button
             type="button"
-            className="dg-export"
+            className="ui-btn ui-btn-secondary"
             onClick={exportPgn}
             disabled={exporting || total === 0}
             title={tr("Download the games shown below (current filters) as a PGN file")}
@@ -230,10 +227,10 @@ export default function AllGamesTab({ who }) {
         </div>
       </div>
 
-      {error && <div className="dg-empty">{error}</div>}
+      {error && <div className="ui-alert ui-alert-error">{error}</div>}
       {!error && !loading && games.length === 0 && (
-        <div className="dg-empty">
-          <div className="dg-empty-icon">♟</div>
+        <div className="ui-card ud-state">
+          <div className="ud-state-icon" aria-hidden="true">♞</div>
           {type === 'all' && !result && !color && !q
             ? 'No games in the last 6 months. Play an arena, a friend or Stockfish and your games will appear here.'
             : 'No games match these filters.'}
@@ -242,15 +239,11 @@ export default function AllGamesTab({ who }) {
 
       {games.length > 0 && (
         <>
-          <div className="dg-total">{total} {tr("game")}{total === 1 ? '' : 's'} {tr("in the last 6 months")}</div>
-          <div className="dg-list">
+          <p className="ud-g-total">{total} {tr("game")}{total === 1 ? '' : 's'} {tr("in the last 6 months")}</p>
+          <div className="ud-g-list">
             {games.map(g => (
-              <Link
-                key={`${g.type}:${g.id}`}
-                to={`/game/${g.type}/${g.id}?pov=${g.myColor}`}
-                className={`dg-row dg-row--${g.outcome}`}
-              >
-                <div className="dg-board">
+              <Link key={`${g.type}:${g.id}`} to={`/game/${g.type}/${g.id}?pov=${g.myColor}`} className="ud-g-game" data-outcome={g.outcome}>
+                <div className="ud-board">
                   <Chessboard
                     position={g.fen || DEFAULT_FEN}
                     boardWidth={boardWidth}
@@ -259,50 +252,50 @@ export default function AllGamesTab({ who }) {
                     orientation={g.myColor || 'white'}
                   />
                 </div>
-                <div className="dg-info">
-                  <div className="dg-top">
-                    <span className={`dg-type dg-type--${g.type}`}>{TYPE_BADGE[g.type]}</span>
-                    <span className="dg-tc">
+                <div className="ud-g-info">
+                  <div className="ud-g-top">
+                    <span className="ud-g-type">{TYPE_BADGE[g.type]}</span>
+                    <span>
                       {tcText(g.timeControl)}
-                      {g.speed && <> · <span className={`dg-speed dg-speed--${g.speed}`}>{SPEED[g.speed]}</span></>}
+                      {g.speed && <> · {SPEED[g.speed]}</>}
                       {g.rated ? tr(' · Rated') : ''}{g.chess960 ? ' · 960' : ''}
                     </span>
-                    <span className="dg-when">{ago(g.finishedAt)}</span>
+                    <span className="ud-g-when">{ago(g.finishedAt)}</span>
                   </div>
-                  <div className="dg-players">
-                    <span className="dg-p">
-                      <span className="dg-dot dg-dot--white" />{g.white}
-                      {g.whiteRating != null && <span className="dg-prating">({g.whiteRating})</span>}
+                  <div className="ud-g-players">
+                    <span className="ud-g-p">
+                      <span className="ud-g-dot" data-color="white" />
+                      <span className="ud-g-pname">{g.white}</span>
+                      {g.whiteRating != null && <span className="ud-g-prating">({g.whiteRating})</span>}
                     </span>
-                    <span className="dg-vs">{tr("vs")}</span>
-                    <span className="dg-p">
-                      <span className="dg-dot dg-dot--black" />{g.black}
-                      {g.blackRating != null && <span className="dg-prating">({g.blackRating})</span>}
+                    <span className="ud-g-vs">{tr("vs")}</span>
+                    <span className="ud-g-p">
+                      <span className="ud-g-dot" data-color="black" />
+                      <span className="ud-g-pname">{g.black}</span>
+                      {g.blackRating != null && <span className="ud-g-prating">({g.blackRating})</span>}
                     </span>
                   </div>
-                  <div className="dg-opening">
+                  <div className="ud-g-opening">
                     {g.myColor && (
-                      <span className={`dg-side dg-side--${g.myColor}`}>
-                        {tr("as")} {g.myColor === 'white' ? 'White' : 'Black'}
-                      </span>
+                      <span className="ud-g-side">{tr("as")} {g.myColor === 'white' ? 'White' : 'Black'}</span>
                     )}
                     {g.opening && (
-                      <span className="dg-open-name" title={`${g.opening.eco} · ${g.opening.name}`}>
-                        <span className="dg-eco">{g.opening.eco}</span>{shortOpening(g.opening.name)}
+                      <span className="ud-g-open" title={`${g.opening.eco} · ${g.opening.name}`}>
+                        <span className="ud-g-eco">{g.opening.eco}</span>{shortOpening(g.opening.name)}
                       </span>
                     )}
                   </div>
-                  {g.tournamentName && <div className="dg-sub">{g.tournamentName}</div>}
-                  <div className="dg-bottom">
-                    <span className={`dg-outcome dg-outcome--${g.outcome}`}>{OUTCOME[g.outcome]}</span>
-                    <span className="dg-score">{scoreText(g.result)}</span>
-                    {g.resultReason && <span className="dg-reason">{g.resultReason}</span>}
+                  {g.tournamentName && <div className="ud-g-sub">{g.tournamentName}</div>}
+                  <div className="ud-g-bottom">
+                    <span className="ud-g-outcome" data-outcome={g.outcome}>{OUTCOME[g.outcome]}</span>
+                    <span className="ud-g-score">{scoreText(g.result)}</span>
+                    {g.resultReason && <span className="ud-g-reason">{g.resultReason}</span>}
                     {g.ratingChange != null && g.ratingChange !== 0 && (
-                      <span className={`dg-rc ${g.ratingChange > 0 ? 'up' : 'down'}`}>
+                      <span className="ud-g-rc" data-dir={g.ratingChange > 0 ? 'up' : 'down'}>
                         {g.ratingChange > 0 ? `+${g.ratingChange}` : g.ratingChange}
                       </span>
                     )}
-                    <span className="dg-plies">{Math.ceil((g.plies || 0) / 2)} {tr("moves")}</span>
+                    <span className="ud-g-plies">{Math.ceil((g.plies || 0) / 2)} {tr("moves")}</span>
                   </div>
                 </div>
               </Link>
@@ -311,10 +304,10 @@ export default function AllGamesTab({ who }) {
         </>
       )}
 
-      {loading && <div className="dg-loading">{tr("Loading…")}</div>}
+      {loading && <div className="ud-state"><span className="ud-spinner" aria-hidden="true" />{tr("Loading…")}</div>}
       {!loading && hasMore && (
-        <button type="button" className="dg-more" onClick={() => load(page + 1)}>{tr("Load more")}</button>
+        <button type="button" className="ui-btn ui-btn-secondary ud-more" onClick={() => load(page + 1)}>{tr("Load more")}</button>
       )}
-    </div>
+    </section>
   );
 }

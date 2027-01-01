@@ -1,0 +1,314 @@
+/* css/club-detail.css — Club page (pages/ClubDetailPage.jsx), /clubs/:clubId.
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-btn, .ui-input, .ui-badge, .ui-alert …), so every app theme and gaming
+ * skin styles the club page like the rest of Social Hub. Only club-specific
+ * layout lives here. Prefix `cdp-` (club detail page).
+ *
+ * Tones (event cards, status chips) read --tone, an "R G B" triple taken from
+ * the theme, so "live" or "tournament" follows the active theme's palette.
+ */
+
+@reference "../styles/tailwind.css";
+
+.cdp,
+.cdp [data-tone="accent"]   { --tone: var(--accent-rgb); }
+.cdp [data-tone="accent-2"] { --tone: var(--accent-2-rgb); }
+.cdp [data-tone="success"]  { --tone: var(--success-rgb); }
+.cdp [data-tone="warning"]  { --tone: var(--warning-rgb); }
+.cdp [data-tone="danger"]   { --tone: var(--danger-rgb); }
+.cdp [data-tone="muted"]    { --tone: 161 161 170; }
+
+/* ── Loading ───────────────────────────────────────────────────────────── */
+.cdp-loading {
+  @apply flex justify-center py-24 text-accent;
+}
+.cdp-loading > .ui-spinner {
+  @apply size-8 border-[3px];
+}
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+.cdp-back {
+  @apply mb-4 -ml-2;
+}
+.cdp-head {
+  @apply mb-6 flex flex-col gap-4 tablet:mb-8 tablet:flex-row tablet:items-start tablet:justify-between;
+}
+.cdp-head > .ui-page-header {
+  @apply mb-0 min-w-0;
+}
+.cdp-title-row {
+  @apply flex flex-wrap items-center gap-3;
+}
+.cdp-meta {
+  @apply m-0 text-small text-fg-muted;
+}
+.cdp-head-actions {
+  @apply flex flex-wrap gap-2 tablet:shrink-0;
+}
+
+/* ── Cards ─────────────────────────────────────────────────────────────── */
+.cdp-stack {
+  @apply flex flex-col gap-4 tablet:gap-5;
+}
+.cdp-card {
+  @apply min-w-0 p-4 tablet:p-5;
+}
+.cdp-card-head {
+  @apply mb-3 flex items-center justify-between gap-3;
+}
+.cdp-card-title {
+  @apply m-0 text-subheading font-semibold text-fg;
+}
+.cdp-text {
+  @apply m-0 mb-3.5 text-small leading-relaxed text-fg-muted;
+}
+.cdp-text > strong {
+  @apply text-danger;
+}
+.cdp-muted {
+  @apply m-0 text-small text-fg-muted;
+}
+.cdp-row {
+  @apply flex flex-wrap items-center gap-2.5;
+}
+
+/* ── Members strip ─────────────────────────────────────────────────────── */
+.cdp-faces {
+  @apply flex flex-wrap gap-2;
+}
+.cdp-face {
+  @apply m-0 grid size-10 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-full
+         border-2 border-edge bg-raised p-0 text-caption font-bold text-fg-muted
+         transition-[border-color,transform] duration-150
+         hover:-translate-y-0.5 hover:border-accent hover:text-accent
+         focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+}
+
+/* ── Featured events rail ──────────────────────────────────────────────── */
+.cdp-rail {
+  @apply flex items-center gap-2;
+}
+.cdp-rail > .ui-btn {
+  @apply hidden shrink-0 tablet:inline-flex;
+}
+.cdp-track {
+  @apply grid min-w-0 flex-1 snap-x auto-cols-[minmax(220px,245px)] grid-flow-col gap-3 overflow-x-auto pb-2;
+  scrollbar-width: thin;
+}
+.cdp-event {
+  @apply m-0 flex min-h-[132px] cursor-pointer snap-start flex-col items-start gap-1.5 rounded-xl border
+         border-[rgb(var(--tone)/0.3)] bg-[rgb(var(--tone)/0.06)] p-3.5 text-left font-sans text-fg
+         transition-[border-color,background-color,transform] duration-150
+         hover:-translate-y-0.5 hover:border-[rgb(var(--tone)/0.6)] hover:bg-[rgb(var(--tone)/0.1)] hover:text-fg;
+}
+.cdp-event-head {
+  @apply flex w-full items-center justify-between gap-2;
+}
+.cdp-event-icon {
+  @apply text-xl leading-none;
+}
+.cdp-status {
+  @apply rounded-full border px-2 py-0.5 text-[10px] font-bold tracking-[0.08em]
+         border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.14)] text-[rgb(var(--tone))];
+}
+.cdp-status[data-tone="danger"] {
+  animation: cdp-pulse 2s ease-in-out infinite;
+}
+@keyframes cdp-pulse {
+  50% { opacity: .55; }
+}
+.cdp-event-title {
+  @apply line-clamp-2 text-small font-bold text-fg;
+}
+.cdp-event-sub {
+  @apply line-clamp-2 text-caption text-fg-muted;
+}
+.cdp-event-when {
+  @apply mt-auto text-caption font-semibold tabular-nums text-[rgb(var(--tone))];
+}
+.cdp-event-when.is-plain {
+  @apply font-normal text-fg-subtle;
+}
+
+/* ── Two columns: club info | chat ─────────────────────────────────────── */
+.cdp-cols {
+  @apply mt-4 grid gap-4 tablet:mt-5 tablet:gap-5
+         desktop:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] desktop:items-start;
+}
+.cdp-right {
+  @apply min-w-0 desktop:sticky desktop:top-4;
+}
+
+/* Join code / invite link */
+.cdp-code {
+  @apply rounded-md border border-accent/30 bg-canvas px-3.5 py-2 font-mono text-lg font-bold
+         tracking-[0.25em] text-accent select-all;
+}
+.cdp-code.is-link {
+  @apply min-w-0 flex-1 break-all text-caption font-medium tracking-normal;
+}
+
+/* About */
+.cdp-about-image {
+  @apply mb-3 block max-h-[220px] w-full rounded-lg border border-edge object-cover;
+}
+.cdp-about-body {
+  @apply text-body leading-[1.7];
+}
+
+.cdp-actions {
+  @apply mb-3 grid gap-2 tablet:grid-cols-2;
+}
+
+/* Locked / join card */
+.cdp-locked {
+  @apply flex flex-col items-center gap-2 px-5 py-10 text-center;
+}
+.cdp-locked-icon {
+  @apply mb-1 grid size-14 place-items-center rounded-full border border-edge bg-raised text-2xl;
+}
+.cdp-locked-title {
+  @apply m-0 text-subheading font-semibold text-fg;
+}
+.cdp-locked .cdp-muted {
+  @apply mb-3;
+}
+.cdp-join {
+  @apply flex w-full max-w-[360px] gap-2;
+}
+.cdp-join > .ui-input {
+  @apply flex-1 font-mono tracking-[0.2em] uppercase placeholder:font-sans placeholder:tracking-normal placeholder:normal-case;
+}
+
+/* ── Club chat ─────────────────────────────────────────────────────────── */
+.cdp-chat {
+  @apply flex h-[520px] flex-col overflow-hidden desktop:h-[calc(100dvh-2rem)] desktop:max-h-[760px];
+}
+.cdp-chat-head {
+  @apply flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-edge px-4 py-3;
+}
+.cdp-chat-hint {
+  @apply text-caption text-fg-muted;
+}
+.cdp-chat-body {
+  @apply flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3;
+  scrollbar-width: thin;
+}
+.cdp-chat-state {
+  @apply m-auto flex flex-col items-center gap-2 text-center text-small text-fg-muted;
+}
+.cdp-chat-state-icon {
+  @apply text-3xl;
+}
+.cdp-msg {
+  @apply flex items-end gap-2;
+}
+.cdp-msg.is-mine {
+  @apply flex-row-reverse;
+}
+.cdp-msg-ava {
+  @apply shrink-0;
+}
+.cdp-msg-wrap {
+  @apply flex max-w-[80%] min-w-0 flex-col items-start;
+}
+.cdp-msg.is-mine .cdp-msg-wrap {
+  @apply items-end;
+}
+.cdp-msg-name {
+  @apply mt-2 mb-0.5 px-1 text-caption font-semibold text-accent;
+}
+.cdp-bubble {
+  @apply rounded-2xl rounded-bl-md border border-edge bg-raised px-3 py-2 text-small leading-relaxed
+         whitespace-pre-wrap break-words text-fg;
+}
+.cdp-msg.is-mine .cdp-bubble {
+  @apply rounded-2xl rounded-br-md border-accent/30 bg-accent/15;
+}
+/* utils/linkify sets a fixed sky-blue inline; use the theme accent here */
+.cdp-bubble a {
+  @apply break-all text-accent! underline decoration-accent/40 underline-offset-2 hover:text-accent-2!;
+}
+.cdp-msg-time {
+  @apply px-1 pt-0.5 text-[10px] tabular-nums text-fg-subtle;
+}
+.cdp-chat-form {
+  @apply flex gap-2 border-t border-edge p-2.5;
+}
+.cdp-chat-form > .ui-input {
+  @apply flex-1;
+}
+.cdp-chat-error {
+  @apply m-0 px-3 pb-2.5 text-caption text-danger;
+}
+
+/* ── Dialogs ───────────────────────────────────────────────────────────── */
+.cdp-modal-bg {
+  @apply fixed inset-0 z-[1100] grid place-items-center bg-black/70 p-4 backdrop-blur-sm;
+}
+.cdp-modal {
+  @apply flex max-h-[88dvh] w-full max-w-[560px] flex-col gap-3 p-5 tablet:p-6;
+}
+.cdp-modal-head {
+  @apply flex items-center justify-between gap-3;
+}
+.cdp-modal-body {
+  @apply -mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto px-1;
+}
+.cdp-member {
+  @apply flex items-center gap-3 border-b border-edge py-2.5 last:border-b-0;
+}
+.cdp-member-name {
+  @apply min-w-0 flex-1 truncate text-small font-semibold text-fg;
+}
+.cdp-member-date {
+  @apply shrink-0 text-caption text-fg-subtle;
+}
+.cdp-pages {
+  @apply flex items-center justify-center gap-3 pt-1;
+}
+.cdp-pages-label {
+  @apply text-small text-fg-muted tabular-nums;
+}
+
+/* Owner's edit form */
+.cdp-form {
+  @apply flex flex-col gap-4;
+}
+.cdp-field {
+  @apply flex flex-col gap-1.5;
+}
+.cdp-pic {
+  @apply flex flex-wrap items-center gap-3;
+}
+.cdp-pic-preview {
+  @apply h-20 w-32 rounded-md border border-edge object-cover;
+}
+.cdp-pic-empty {
+  @apply grid h-20 w-32 place-items-center rounded-md border border-dashed border-edge-strong
+         text-caption text-fg-muted;
+}
+/* The file input's <label> dressed as a button */
+label.cdp-pic-btn {
+  @apply cursor-pointer;
+}
+label.cdp-pic-btn.is-busy {
+  @apply pointer-events-none opacity-60;
+}
+.cdp-modal-actions {
+  @apply flex justify-end gap-2.5 border-t border-edge pt-4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cdp-status[data-tone="danger"] { animation: none; }
+  .cdp-face, .cdp-event { transition: none; }
+}
+
+/* Tighter top: less space above "← Back to Clubs" (phones keep room for ☰). */
+.ui-page.cdp {
+  @apply pt-4 tablet:pt-5 desktop:pt-6 max-desktop:portrait:pt-14;
+}
+.cdp .cdp-back {
+  @apply mb-2;
+}

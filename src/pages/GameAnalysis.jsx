@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
 import { Doughnut, Bar, Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -16,58 +17,89 @@ import { Chess } from 'chess.js';
 import api from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import GameReplay from '../components/GameReplay';
+import { treeStorageKey } from '../components/gameTree';
 import GameInsightsPanel from '../components/GameInsightsPanel';
-import PieceSelector from '../components/PositionEditor/PieceSelector';
-import EditableBoard from '../components/PositionEditor/EditableBoard';
-import SetupControls, { SideToMoveControl, CastlingControl, EnPassantControl } from '../components/PositionEditor/SetupControls';
-import FenBar from '../components/PositionEditor/FenBar';
+import { PIECE_SVG_MAP } from '../components/PositionEditor/PieceSelector';
+import { useBoardTheme } from '../contexts/BoardThemeContext';
 import OTBConfirmPanel from '../components/OTBConfirmPanel';
-import CoffeeCta from '../components/CoffeeCta';
 import AboutFeatureCTA from '../components/marketing/AboutFeatureCTA';
+// The game replay board (gr-) still lives in the old stylesheet.
 import './GameAnalysis.css';
+import '../css/game-analysis.css';
 import { useChartTheme } from '../lib/chartTheme';
 import { t as tr } from '../i18n/LanguageContext';
 
 ChartJS.register(ArcElement, BarElement, LineElement, PointElement, CategoryScale, LinearScale, Filler, Tooltip, Legend);
 
+// ─── Colour helpers ───────────────────────────────────────────────────────────
+// Values pick a theme tone (see css/game-analysis.css); never a fixed colour.
+const winRateTone  = (v) => (v >= 60 ? 'success' : v >= 40 ? 'warning' : 'danger');
+const accuracyTone = (v) => (v >= 70 ? 'success' : v >= 40 ? 'warning' : 'danger');
+
+// Chart.js paints to a canvas, which cannot read var(--token): every colour
+// handed to it comes from useChartTheme (resolved, and re-read on theme change).
+const toneColor = (colors, tone) => ({
+  accent: colors.accent, 'accent-2': colors.accent2, success: colors.success,
+  warning: colors.warning, danger: colors.danger,
+}[tone] || colors.text);
+
+function chartOptions(colors, { unit = '', reverse = false, min, max, stepSize, tooltip } = {}) {
+  return {
+    responsive: true,
+    plugins: {
+      legend: { labels: { color: colors.text, boxWidth: 12 } },
+      tooltip: { callbacks: { label: tooltip || (ctx => ` ${ctx.raw}${unit}`) } }
+    },
+    scales: {
+      x: { ticks: { color: colors.text }, grid: { color: colors.grid } },
+      y: {
+        min, max, reverse,
+        ticks: { color: colors.text, stepSize, callback: unit === '%' ? v => `${v}%` : undefined },
+        grid: { color: colors.grid }
+      }
+    }
+  };
+}
+
 // ─── Brand logos (inline SVG, no external assets) ─────────────────────────────
 // Path data from Simple Icons (CC0). Rendered in each brand's colour.
-function ChessComLogo({ size = 22 }) {
+function ChessComLogo() {
   return (
-    <svg height={size} viewBox="0 0 24 24" role="img" aria-label={tr("Chess.com")} focusable="false">
+    <svg viewBox="0 0 24 24" role="img" aria-label={tr("Chess.com")} focusable="false">
       <path fill="#81B64C" d="M12 0a3.85 3.85 0 0 0-3.875 3.846A3.84 3.84 0 0 0 9.73 6.969l-2.79 1.85c0 .622.144 1.114.434 1.649H9.83c-.014.245-.014.549-.014.925 0 .025.003.048.006.071-.064 1.353-.507 3.472-3.62 5.842-.816.625-1.423 1.495-1.806 2.533a.33.33 0 0 0-.045.084 8.124 8.124 0 0 0-.39 2.516c0 .1.216 1.561 8.038 1.561s8.038-1.46 8.038-1.561c0-2.227-.824-4.048-2.24-5.133-4.034-3.08-3.586-5.74-3.644-6.838h2.458c.29-.535.434-1.027.434-1.649l-2.79-1.836a3.86 3.86 0 0 0 1.604-3.123A3.873 3.873 0 0 0 13.445.275c-.004-.002-.01.004-.015.004A3.76 3.76 0 0 0 12 0Z"/>
     </svg>
   );
 }
-function LichessLogo({ size = 22 }) {
+function LichessLogo() {
   return (
-    <svg height={size} viewBox="0 0 24 24" role="img" aria-label={tr("Lichess")} focusable="false">
+    <svg viewBox="0 0 24 24" role="img" aria-label={tr("Lichess")} focusable="false">
       <path fill="currentColor" d="M10.457 6.161a.237.237 0 0 0-.296.165c-.8 2.785 2.819 5.579 5.214 7.428.653.504 1.216.939 1.591 1.292 1.745 1.642 2.564 2.851 2.733 3.178a.24.24 0 0 0 .275.122c.047-.013 4.726-1.3 3.934-4.574a.257.257 0 0 0-.023-.06L18.204 3.407 18.93.295a.24.24 0 0 0-.262-.293c-1.7.201-3.115.435-4.5 1.425-4.844-.323-8.718.9-11.213 3.539C.334 7.737-.246 11.515.085 14.128c.763 5.655 5.191 8.631 9.081 9.532.993.229 1.974.34 2.923.34 3.344 0 6.297-1.381 7.946-3.85a.24.24 0 0 0-.372-.3c-3.411 3.527-9.002 4.134-13.296 1.444-4.485-2.81-6.202-8.41-3.91-12.749C4.741 4.221 8.801 2.362 13.888 3.31c.056.01.115 0 .165-.029l.335-.197c.926-.546 1.961-1.157 2.873-1.279l-.694 1.993a.243.243 0 0 0 .02.202l6.082 10.192c-.193 2.028-1.706 2.506-2.226 2.611-.287-.645-.814-1.364-2.306-2.803-.422-.407-1.21-.941-2.124-1.56-2.364-1.601-5.937-4.02-5.391-5.984a.239.239 0 0 0-.165-.295z"/>
     </svg>
   );
 }
 
-// ─── CAPS Score Card ──────────────────────────────────────────────────────────
-function CapsCard({ capsScore }) {
-  if (!capsScore) return null;
-  const { avgCpLoss, eloBand } = capsScore;
-  const color = avgCpLoss <= 30 ? 'var(--color-success)' : avgCpLoss <= 80 ? 'var(--color-accent)' : avgCpLoss <= 150 ? 'var(--color-warning)' : 'var(--color-danger)';
+// Section wrapper: heading (+ optional description) above the content
+function Section({ title, desc, children }) {
   return (
-    <div className="ga-caps-card">
-      <div className="ga-caps-glow" style={{ background: color }} />
-      <div className="ga-caps-icon">🧮</div>
-      <div className="ga-caps-body">
-        <div className="ga-caps-title">{tr("How Good Were Your Moves?")}</div>
-        <div className="ga-caps-value" style={{ color }}>~{avgCpLoss} {tr("points lost per move")}</div>
-        <div className="ga-caps-band">
-          <span className="ga-caps-band-label" style={{ background: color + '22', color, border: `1px solid ${color}55` }}>
-            {eloBand.display}
-          </span>
-          <span className="ga-caps-band-range">{eloBand.label} {tr("rating equivalent")}</span>
-        </div>
-        <div className="ga-caps-desc">{tr("Each move, the computer picks the best one. This shows how far your moves were from perfect — lower is better. 0 means flawless, 150+ means many moves were missed.")}</div>
+    <section className="gan-section">
+      <div className="gan-section-head">
+        <h3 className="ui-section-title">{title}</h3>
+        {desc && <p className="gan-desc">{desc}</p>}
       </div>
-    </div>
+      {children}
+    </section>
+  );
+}
+
+function Wdl({ wins, draws, losses, suffix = false }) {
+  return (
+    <span className="gan-wdl">
+      <span className="gan-tone" data-tone="success">{wins}{suffix && 'W'}</span>
+      <span className="gan-wdl-sep">/</span>
+      <span className="gan-tone" data-tone="muted">{draws}{suffix && 'D'}</span>
+      <span className="gan-wdl-sep">/</span>
+      <span className="gan-tone" data-tone="danger">{losses}{suffix && 'L'}</span>
+    </span>
   );
 }
 
@@ -82,22 +114,21 @@ const BADGE_META = {
 function SessionBadges({ badges }) {
   if (!badges || badges.length === 0) return null;
   return (
-    <div className="ga-badges-wrap">
-      <h3 className="ga-section-title">{tr("🏅 Badges Earned This Session")}</h3>
-      <div className="ga-badges-grid">
+    <Section title={tr("🏅 Badges Earned This Session")}>
+      <div className="gan-badges">
         {badges.map(b => {
           const meta = BADGE_META[b];
           if (!meta) return null;
           return (
-            <div key={b} className="ga-badge-card">
-              <div className="ga-badge-icon">{meta.icon}</div>
-              <div className="ga-badge-label">{meta.label}</div>
-              <div className="ga-badge-desc">{meta.desc}</div>
-            </div>
+            <div key={b} className="ui-card"><div className="gan-badge">
+              <div className="gan-badge-icon" aria-hidden>{meta.icon}</div>
+              <div className="gan-badge-label">{meta.label}</div>
+              <div className="gan-badge-desc">{meta.desc}</div>
+            </div></div>
           );
         })}
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -105,47 +136,48 @@ function SessionBadges({ badges }) {
 function PatternsSection({ patterns }) {
   if (!patterns || patterns.length === 0) return null;
   return (
-    <div className="ga-patterns-wrap">
-      <h3 className="ga-section-title">{tr("🔬 Recurring Patterns Detected")}</h3>
-      <div className="ga-patterns-list">
-        {patterns.map((p, i) => (
-          <div key={i} className="ga-pattern-item">
-            <span className="ga-pattern-dot" />
-            {p}
-          </div>
-        ))}
-      </div>
-    </div>
+    <Section title={tr("🔬 Recurring Patterns Detected")}>
+      <div className="ui-card"><div className="gan-card">
+        <ul className="gan-list">
+          {patterns.map((p, i) => <li key={i} className="gan-list-item">{p}</li>)}
+        </ul>
+      </div></div>
+    </Section>
   );
 }
 
 // ─── Piece Heatmap Card ───────────────────────────────────────────────────────
+const PIECE_TONES = { Pawn: 'muted', Knight: 'accent-2', Bishop: 'accent', Rook: 'warning', Queen: 'danger' };
+
 function PieceHeatmap({ pieceHeatmap, worstPiece }) {
   if (!pieceHeatmap || pieceHeatmap.every(p => p.count === 0)) return null;
   const max = Math.max(...pieceHeatmap.map(p => p.count), 1);
-  const PIECE_COLORS = { Pawn: 'var(--color-text-muted)', Knight: 'var(--color-accent-2)', Bishop: 'var(--color-accent)', Rook: 'var(--color-warning)', Queen: 'var(--color-danger)' };
   return (
-    <div className="ga-piece-heatmap-wrap">
-      {worstPiece && (
-        <div className="ga-piece-worst-badge">
-          {tr("Your most error-prone piece:")} <strong>{worstPiece.label}</strong> ({worstPiece.count} {tr("blunders/mistakes)")}
-        </div>
-      )}
-      <div className="ga-piece-bars">
-        {pieceHeatmap.filter(p => p.count > 0).map(p => (
-          <div key={p.type} className="ga-piece-bar-row">
-            <span className="ga-piece-bar-label">{p.label}</span>
-            <div className="ga-piece-bar-bg">
-              <div
-                className="ga-piece-bar-fill"
-                style={{ width: `${Math.round((p.count / max) * 100)}%`, background: PIECE_COLORS[p.label] || 'var(--color-text-muted)' }}
-              />
-            </div>
-            <span className="ga-piece-bar-count">{p.count}</span>
+    <Section title={tr("♟ Piece-Level Mistake Map")} desc={tr("Which pieces do you blunder with most?")}>
+      <div className="ui-card"><div className="gan-card">
+        {worstPiece && (
+          <div className="gan-callout">
+            {tr("Your most error-prone piece:")} <strong>{worstPiece.label}</strong> ({worstPiece.count} {tr("blunders/mistakes)")}
           </div>
-        ))}
-      </div>
-    </div>
+        )}
+        <div className="gan-bars">
+          {pieceHeatmap.filter(p => p.count > 0).map(p => (
+            <div key={p.type} className="gan-bar-row">
+              <span className="gan-bar-label">{p.label}</span>
+              <div className="gan-bar">
+                {/* width = this piece's share of the worst piece (data) */}
+                <div
+                  className="gan-bar-fill is-tone"
+                  data-tone={PIECE_TONES[p.label] || 'muted'}
+                  style={{ width: `${Math.round((p.count / max) * 100)}%` }}
+                />
+              </div>
+              <span className="gan-bar-count">{p.count}</span>
+            </div>
+          ))}
+        </div>
+      </div></div>
+    </Section>
   );
 }
 
@@ -156,33 +188,29 @@ function TimePressureCard({ timePressureStats }) {
   if (normalMoves === 0 && pressuredMoves === 0) return null;
   const diff = (normalAccuracy ?? 0) - (pressuredAccuracy ?? 0);
   return (
-    <div className="ga-time-pressure-card">
-      <div className="ga-tp-icon">⏱️</div>
-      <div className="ga-tp-body">
-        <div className="ga-tp-title">{tr("Time Pressure Analysis")}</div>
-        <div className="ga-tp-stats">
-          <div className="ga-tp-stat">
-            <span className="ga-tp-stat-val" style={{ color: 'var(--color-success)' }}>{normalAccuracy ?? '—'}%</span>
-            <span className="ga-tp-stat-lbl">{tr("Normal speed (")}{normalMoves} {tr("moves)")}</span>
-          </div>
-          <div className="ga-tp-divider" />
-          <div className="ga-tp-stat">
-            <span className="ga-tp-stat-val" style={{ color: pressuredMoves > 0 && diff > 10 ? 'var(--color-danger)' : 'var(--color-warning)' }}>
-              {pressuredAccuracy ?? '—'}%
-            </span>
-            <span className="ga-tp-stat-lbl">Under pressure ({pressuredMoves} moves, &lt;60s)</span>
-          </div>
-        </div>
-        {pressuredMoves > 0 && diff > 5 && (
-          <div className="ga-tp-insight">
-            {tr("Your accuracy drops")} {diff}{tr("% when the clock is under a minute — time pressure is a significant factor.")}
-          </div>
-        )}
-        {pressuredMoves === 0 && (
-          <div className="ga-tp-insight">{tr("No time-pressure situations detected in these games.")}</div>
-        )}
+    <div className="ui-card"><div className="gan-card">
+      <div className="gan-card-head">
+        <h4 className="ui-card-title">⏱️ {tr("Time Pressure Analysis")}</h4>
       </div>
-    </div>
+      <div className="gan-duo">
+        <div className="gan-duo-item" data-tone="success">
+          <span className="gan-duo-label">{tr("Normal speed (")}{normalMoves} {tr("moves)")}</span>
+          <span className="gan-duo-value">{normalAccuracy ?? '—'}%</span>
+        </div>
+        <div className="gan-duo-item" data-tone={pressuredMoves > 0 && diff > 10 ? 'danger' : 'warning'}>
+          <span className="gan-duo-label">{tr("Under pressure ({v0} moves, <60s)", { v0: pressuredMoves })}</span>
+          <span className="gan-duo-value">{pressuredAccuracy ?? '—'}%</span>
+        </div>
+      </div>
+      {pressuredMoves > 0 && diff > 5 && (
+        <p className="gan-insight">
+          {tr("Your accuracy drops")} {diff}{tr("% when the clock is under a minute — time pressure is a significant factor.")}
+        </p>
+      )}
+      {pressuredMoves === 0 && (
+        <p className="gan-insight">{tr("No time-pressure situations detected in these games.")}</p>
+      )}
+    </div></div>
   );
 }
 
@@ -190,36 +218,35 @@ function TimePressureCard({ timePressureStats }) {
 export function PeerComparisonCard({ peerComparison }) {
   if (!peerComparison) return null;
   const { playerBandDisplay, avgCpLoss, benchmarkCpLoss, blundersPerGame, benchmarkBlundersPerGame, cpLossVsBenchmark, blunderVsBenchmark } = peerComparison;
-  const cpColor = cpLossVsBenchmark <= 0 ? 'var(--color-success)' : cpLossVsBenchmark <= 30 ? 'var(--color-warning)' : 'var(--color-danger)';
-  const blunderColor = blunderVsBenchmark <= 0 ? 'var(--color-success)' : blunderVsBenchmark <= 1 ? 'var(--color-warning)' : 'var(--color-danger)';
+  const cpTone      = cpLossVsBenchmark <= 0 ? 'success' : cpLossVsBenchmark <= 30 ? 'warning' : 'danger';
+  const blunderTone = blunderVsBenchmark <= 0 ? 'success' : blunderVsBenchmark <= 1 ? 'warning' : 'danger';
   return (
-    <div className="ga-peer-card">
-      <div className="ga-peer-title">{tr("🎖️ You vs. Your Skill Band")}</div>
-      <div className="ga-peer-band-label">{tr("Estimated level:")} <strong>{playerBandDisplay}</strong></div>
-      <div className="ga-peer-stats-row">
-        <div className="ga-peer-stat">
-          <span className="ga-peer-stat-label">{tr("Your move quality")}</span>
-          <span className="ga-peer-stat-val" style={{ color: cpColor }}>{avgCpLoss} {tr("cp/move")}</span>
-          <span className="ga-peer-stat-bench">{tr("Band avg:")} {benchmarkCpLoss} {tr("cp/move")}</span>
+    <div className="ui-card"><div className="gan-card">
+      <div className="gan-card-head">
+        <h4 className="ui-card-title">{tr("🎖️ You vs. Your Skill Band")}</h4>
+        <p className="gan-sub">{tr("Estimated level:")} <strong>{playerBandDisplay}</strong></p>
+      </div>
+      <div className="gan-duo">
+        <div className="gan-duo-item" data-tone={cpTone}>
+          <span className="gan-duo-label">{tr("Your move quality")}</span>
+          <span className="gan-duo-value">{avgCpLoss} {tr("cp/move")}</span>
+          <span className="gan-duo-sub">{tr("Band avg:")} {benchmarkCpLoss} {tr("cp/move")}</span>
         </div>
-        <div className="ga-peer-stat">
-          <span className="ga-peer-stat-label">{tr("Your blunder rate")}</span>
-          <span className="ga-peer-stat-val" style={{ color: blunderColor }}>{blundersPerGame}{tr("/game")}</span>
-          <span className="ga-peer-stat-bench">{tr("Band avg:")} {benchmarkBlundersPerGame}{tr("/game")}</span>
+        <div className="gan-duo-item" data-tone={blunderTone}>
+          <span className="gan-duo-label">{tr("Your blunder rate")}</span>
+          <span className="gan-duo-value">{blundersPerGame}{tr("/game")}</span>
+          <span className="gan-duo-sub">{tr("Band avg:")} {benchmarkBlundersPerGame}{tr("/game")}</span>
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }
 
 // ─── Progress History Charts ──────────────────────────────────────────────────
 function ProgressHistoryCharts({ history }) {
-  // Chart.js paints to canvas, which has no CSS cascade — it cannot resolve
-  // var(--token). These are the tokens resolved to concrete colours, re-read
-  // whenever the theme changes.
   const chartColors = useChartTheme();
   if (!history || history.length < 2) return null;
-  const labels = history.map((s, i) => {
+  const labels = history.map((s) => {
     const d = new Date(s.analyzedAt);
     return `${d.getDate()}/${d.getMonth() + 1}`;
   });
@@ -251,10 +278,10 @@ function ProgressHistoryCharts({ history }) {
     datasets: [{
       label: tr('Blunders/game'),
       data: history.map(s => s.blundersPerGame),
-      backgroundColor: 'rgba(239,68,68,0.6)',
+      backgroundColor: chartColors.dangerFill,
       borderColor: chartColors.danger,
       borderWidth: 1,
-      borderRadius: 'var(--radius-sm)'
+      borderRadius: 4
     }]
   };
 
@@ -268,21 +295,9 @@ function ProgressHistoryCharts({ history }) {
       tension: 0.35,
       pointBackgroundColor: chartColors.warning,
       pointRadius: 4,
-      fill: true
+      fill: false
     }]
   } : null;
-
-  const chartOpts = (label, unit, inverted = false) => ({
-    responsive: true,
-    plugins: {
-      legend: { labels: { color: 'var(--color-text-muted)', boxWidth: 12 } },
-      tooltip: { callbacks: { label: ctx => ` ${ctx.raw}${unit}` } }
-    },
-    scales: {
-      x: { ticks: { color: 'var(--color-text-muted)' }, grid: { color: 'var(--color-white-a04)' } },
-      y: { ticks: { color: 'var(--color-text-muted)' }, grid: { color: 'var(--color-white-a04)' }, reverse: inverted }
-    }
-  });
 
   // Improvement velocity: slope of last 5 accuracy points
   const accSlice = history.slice(-5).map(s => s.overallAccuracy).filter(v => v != null);
@@ -296,50 +311,49 @@ function ProgressHistoryCharts({ history }) {
     if (slope > 1.5)       velocity = '↑ Improving';
     else if (slope < -1.5) velocity = '↓ Declining';
   }
-  const velocityColor = velocity.startsWith('↑') ? 'var(--color-success)' : velocity.startsWith('↓') ? 'var(--color-danger)' : 'var(--color-text-muted)';
+  const velocityTone = velocity.startsWith('↑') ? 'success' : velocity.startsWith('↓') ? 'danger' : 'muted';
 
   return (
-    <div className="ga-history-section">
-      <h3 className="ga-section-title">{tr("📈 Your Progress Over Time")}</h3>
-      <div className="ga-history-meta-row">
-        <div className="ga-history-meta-card">
-          <span className="ga-history-meta-label">{tr("Trend (last 5 sessions)")}</span>
-          <span className="ga-history-meta-val" style={{ color: velocityColor }}>{velocity}</span>
+    <Section title={tr("📈 Your Progress Over Time")}>
+      <div className="gan-stats is-3">
+        <div className="ui-stat">
+          <p className="ui-stat-label">{tr("Trend (last 5 sessions)")}</p>
+          <p className="ui-stat-value gan-fit gan-tone" data-tone={velocityTone}>{velocity}</p>
         </div>
         {accDiff !== null && (
-          <div className="ga-history-meta-card">
-            <span className="ga-history-meta-label">{tr("vs. last session")}</span>
-            <span className="ga-history-meta-val" style={{ color: accDiff >= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+          <div className="ui-stat">
+            <p className="ui-stat-label">{tr("vs. last session")}</p>
+            <p className="ui-stat-value gan-fit gan-tone" data-tone={accDiff >= 0 ? 'success' : 'danger'}>
               {accDiff >= 0 ? '+' : ''}{accDiff}{tr("% accuracy")}
-            </span>
+            </p>
           </div>
         )}
         {blunderDiff !== null && (
-          <div className="ga-history-meta-card">
-            <span className="ga-history-meta-label">{tr("Blunders/game change")}</span>
-            <span className="ga-history-meta-val" style={{ color: blunderDiff <= 0 ? 'var(--color-success)' : 'var(--color-danger)' }}>
+          <div className="ui-stat">
+            <p className="ui-stat-label">{tr("Blunders/game change")}</p>
+            <p className="ui-stat-value gan-fit gan-tone" data-tone={blunderDiff <= 0 ? 'success' : 'danger'}>
               {blunderDiff >= 0 ? '+' : ''}{blunderDiff}
-            </span>
+            </p>
           </div>
         )}
       </div>
-      <div className="ga-history-charts">
-        <div className="ga-trend-chart">
-          <h4 className="ga-trend-title">{tr("Accuracy Per Session")}</h4>
-          <Line data={accuracyData} options={chartOpts('Accuracy', '%')} />
-        </div>
-        <div className="ga-trend-chart">
-          <h4 className="ga-trend-title">{tr("Blunders/Game Per Session")}</h4>
-          <Bar data={blunderData} options={chartOpts('Blunders', '/game')} />
-        </div>
+      <div className="gan-charts">
+        <div className="ui-card"><div className="gan-chart">
+          <h4 className="gan-chart-title">{tr("Accuracy Per Session")}</h4>
+          <Line data={accuracyData} options={chartOptions(chartColors, { unit: '%' })} />
+        </div></div>
+        <div className="ui-card"><div className="gan-chart">
+          <h4 className="gan-chart-title">{tr("Blunders/Game Per Session")}</h4>
+          <Bar data={blunderData} options={chartOptions(chartColors, { unit: '/game' })} />
+        </div></div>
         {capsData && (
-          <div className="ga-trend-chart">
-            <h4 className="ga-trend-title">{tr("Move Quality (cp loss) — lower is better")}</h4>
-            <Line data={capsData} options={chartOpts('cp loss', ' cp', true)} />
-          </div>
+          <div className="ui-card"><div className="gan-chart">
+            <h4 className="gan-chart-title">{tr("Move Quality (cp loss) — lower is better")}</h4>
+            <Line data={capsData} options={chartOptions(chartColors, { unit: ' cp', reverse: true })} />
+          </div></div>
         )}
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -347,8 +361,8 @@ function ProgressHistoryCharts({ history }) {
 export function EndgameStats({ endgameStats }) {
   if (!endgameStats || endgameStats.length === 0) return null;
   return (
-    <div className="ga-endgame-stats-wrap">
-      <table className="ga-openings-table">
+    <div className="gan-table-wrap">
+      <table className="gan-table">
         <thead>
           <tr>
             <th>{tr("Endgame Type")}</th>
@@ -360,22 +374,10 @@ export function EndgameStats({ endgameStats }) {
         <tbody>
           {endgameStats.map((e, i) => (
             <tr key={i}>
-              <td className="ga-opening-name">{e.type}</td>
+              <td className="gan-table-name">{e.type}</td>
               <td>{e.played}</td>
-              <td>
-                <span className="ga-wdl">
-                  <span className="ga-w">{e.wins}</span>
-                  <span className="ga-sep">/</span>
-                  <span className="ga-d">{e.draws}</span>
-                  <span className="ga-sep">/</span>
-                  <span className="ga-l">{e.losses}</span>
-                </span>
-              </td>
-              <td>
-                <span style={{ color: e.winRate >= 60 ? 'var(--color-success)' : e.winRate >= 40 ? 'var(--color-warning)' : 'var(--color-danger)', fontWeight: 600 }}>
-                  {e.winRate}%
-                </span>
-              </td>
+              <td><Wdl wins={e.wins} draws={e.draws} losses={e.losses} /></td>
+              <td><span className="gan-tone" data-tone={winRateTone(e.winRate)}>{e.winRate}%</span></td>
             </tr>
           ))}
         </tbody>
@@ -384,15 +386,13 @@ export function EndgameStats({ endgameStats }) {
   );
 }
 
-
-
 function phaseLabel(accuracy, blunders = 0, mistakes = 0) {
-  if (accuracy === null || accuracy === undefined) return { label: tr('No Data'), color: 'var(--color-text-faint)' };
+  if (accuracy === null || accuracy === undefined) return { label: tr('No Data'), tone: 'muted' };
   const tiers = [
-    { label: tr('Weak'),       color: 'var(--color-danger)' },
-    { label: tr('Needs Work'), color: 'var(--color-warning)' },
-    { label: tr('Good'),       color: 'var(--color-accent)' },
-    { label: tr('Strong'),     color: 'var(--color-success)' },
+    { label: tr('Weak'),       tone: 'danger' },
+    { label: tr('Needs Work'), tone: 'warning' },
+    { label: tr('Good'),       tone: 'accent' },
+    { label: tr('Strong'),     tone: 'success' },
   ];
   // Accuracy-based tier (0–3)
   const accTier = accuracy >= 80 ? 3 : accuracy >= 60 ? 2 : accuracy >= 45 ? 1 : 0;
@@ -404,12 +404,15 @@ function phaseLabel(accuracy, blunders = 0, mistakes = 0) {
   return tiers[Math.min(accTier, errTier)];
 }
 
-function AccuracyDoughnut({ accuracy, color, size = 120 }) {
+const RING_SIZE = 120;   // matches .gan-ring (size-[120px])
+
+function AccuracyDoughnut({ accuracy, tone }) {
+  const chartColors = useChartTheme();
   const value = accuracy ?? 0;
   const data = {
     datasets: [{
       data: [value, 100 - value],
-      backgroundColor: [color, 'var(--color-white-a07)'],
+      backgroundColor: [toneColor(chartColors, tone), chartColors.grid],
       borderWidth: 0,
       circumference: 270,
       rotation: -135
@@ -422,9 +425,9 @@ function AccuracyDoughnut({ accuracy, color, size = 120 }) {
     animation: { duration: 800 }
   };
   return (
-    <div className="ga-doughnut-wrap" style={{ width: size, height: size }}>
-      <Doughnut data={data} options={options} width={size} height={size} />
-      <div className="ga-doughnut-label" style={{ color }}>
+    <div className="gan-ring" data-tone={tone}>
+      <Doughnut data={data} options={options} width={RING_SIZE} height={RING_SIZE} />
+      <div className="gan-ring-value">
         {accuracy !== null && accuracy !== undefined ? `${accuracy}%` : '—'}
       </div>
     </div>
@@ -433,23 +436,21 @@ function AccuracyDoughnut({ accuracy, color, size = 120 }) {
 
 export function PhaseCard({ phase, data, icon }) {
   if (!data) return null;
-  const { label, color } = phaseLabel(data.accuracy, data.blunders ?? 0, data.mistakes ?? 0);
+  const { label, tone } = phaseLabel(data.accuracy, data.blunders ?? 0, data.mistakes ?? 0);
   return (
-    <div className="ga-phase-card">
-      <div className="ga-phase-header">
-        <span className="ga-phase-icon">{icon}</span>
-        <span className="ga-phase-name">{phase}</span>
+    <div className="ui-card"><div className="gan-phase">
+      <div className="gan-phase-head">
+        <span className="gan-phase-icon" aria-hidden>{icon}</span>
+        <span className="gan-phase-name">{phase}</span>
       </div>
-      <AccuracyDoughnut accuracy={data.accuracy} color={color} />
-      <div className="ga-phase-label" style={{ color, background: color + '20' }}>
-        {label}
+      <AccuracyDoughnut accuracy={data.accuracy} tone={tone} />
+      <div className="gan-verdict" data-tone={tone}>{label}</div>
+      <div className="gan-phase-stats">
+        <span className="gan-count" data-tone="danger">{data.blunders ?? 0} {tr("blunders")}</span>
+        <span className="gan-count" data-tone="warning">{data.mistakes ?? 0} {tr("mistakes")}</span>
+        <span className="gan-count" data-tone="accent-2">{data.inaccuracies ?? 0} {tr("inaccuracies")}</span>
       </div>
-      <div className="ga-phase-stats">
-        <span className="ga-stat-chip blunder">🔴 {data.blunders ?? 0} {tr("blunders")}</span>
-        <span className="ga-stat-chip mistake">🟠 {data.mistakes ?? 0} {tr("mistakes")}</span>
-        <span className="ga-stat-chip inaccuracy">🟡 {data.inaccuracies ?? 0} {tr("inaccuracies")}</span>
-      </div>
-    </div>
+    </div></div>
   );
 }
 
@@ -457,135 +458,37 @@ function TacticsBar({ tacticsStats }) {
   if (!tacticsStats) return null;
   const { missedCheckmate = 0, hangingPiece = 0, fork = 0, positional = 0 } = tacticsStats;
   const total = missedCheckmate + hangingPiece + fork + positional;
-  if (total === 0) return <p className="ga-no-data">{tr("No tactics missed — great play! 🎉")}</p>;
+  if (total === 0) return <p className="gan-desc">{tr("No tactics missed — great play! 🎉")}</p>;
 
   const TACTICS = [
-    { key: 'missedCheckmate', label: tr('Missed Checkmate'), icon: '♔', color: 'var(--color-danger)', bg: 'var(--color-danger-a12)',   glowBg: 'var(--color-danger)', count: missedCheckmate,
+    { key: 'missedCheckmate', label: tr('Missed Checkmate'), icon: '♔', tone: 'danger', count: missedCheckmate,
       desc: tr("You had checkmate available but didn't play it.") },
-    { key: 'hangingPiece',    label: tr('Hanging Piece'),    icon: '🪝', color: 'var(--color-warning)', bg: 'var(--color-warning-a12)', glowBg: 'var(--color-warning)', count: hangingPiece,
+    { key: 'hangingPiece',    label: tr('Hanging Piece'),    icon: '🪝', tone: 'warning', count: hangingPiece,
       desc: tr("Opponent's piece was free to capture but you missed it.") },
-    { key: 'fork',            label: tr('Missed Fork'),      icon: '⚔️', color: 'var(--color-accent-2)', bg: 'var(--color-accent-2-a15)', glowBg: 'var(--color-accent-2)', count: fork,
+    { key: 'fork',            label: tr('Missed Fork'),      icon: '⚔️', tone: 'accent-2', count: fork,
       desc: tr('You could have attacked two pieces at once.') },
-    { key: 'positional',      label: tr('Other Blunder'),    icon: '❓', color: 'var(--color-text-muted)', bg: 'rgba(107,114,128,0.14)', glowBg: 'var(--color-text-faint)', count: positional,
+    { key: 'positional',      label: tr('Other Blunder'),    icon: '❓', tone: 'muted', count: positional,
       desc: tr('A bad move that gave away your advantage.') },
   ];
 
   const max = Math.max(...TACTICS.map(t => t.count), 1);
 
   return (
-    <div className="ga-tactics-grid">
+    <div className="gan-tactics">
       {TACTICS.filter(item => item.count > 0).map(item => (
-        <div key={item.key} className="ga-tac-card">
-          <div className="ga-tac-glow" style={{ background: item.glowBg }} />
-          <div className="ga-tac-top">
-            <div className="ga-tac-icon-wrap" style={{ background: item.bg }}>
-              {item.icon}
-            </div>
-            <span className="ga-tac-count" style={{ color: item.color }}>
-              {item.count}
-            </span>
+        <div key={item.key} className="ui-card"><div className="gan-tac" data-tone={item.tone}>
+          <div className="gan-tac-top">
+            <div className="gan-tac-icon" aria-hidden>{item.icon}</div>
+            <span className="gan-tac-count">{item.count}</span>
           </div>
-          <div className="ga-tac-label">{item.label}</div>
-          <div className="ga-tac-desc">{item.desc}</div>
-          <div className="ga-tac-bar-bg">
-            <div
-              className="ga-tac-bar-fill"
-              style={{
-                width: `${Math.round((item.count / max) * 100)}%`,
-                background: item.color
-              }}
-            />
+          <div className="gan-tac-label">{item.label}</div>
+          <div className="gan-tac-desc">{item.desc}</div>
+          <div className="gan-bar">
+            {/* width = share of the most-missed tactic (data) */}
+            <div className="gan-bar-fill is-tone" style={{ width: `${Math.round((item.count / max) * 100)}%` }} />
           </div>
-        </div>
+        </div></div>
       ))}
-    </div>
-  );
-}
-
-function HeatmapBar({ blunderHeatmap }) {
-  if (!blunderHeatmap || blunderHeatmap.every(b => b.total === 0)) return null;
-
-  const grandMax = Math.max(...blunderHeatmap.map(b => b.total), 1);
-
-  return (
-    <div className="ga-heatmap-v2">
-      <div className="ga-hm-legend">
-        <div className="ga-hm-legend-item"><span className="ga-hm-dot" style={{ background: 'var(--color-danger)' }} />{tr("Blunders")}</div>
-        <div className="ga-hm-legend-item"><span className="ga-hm-dot" style={{ background: 'var(--color-warning)' }} />{tr("Mistakes")}</div>
-        <div className="ga-hm-legend-item"><span className="ga-hm-dot" style={{ background: 'var(--color-warning)' }} />{tr("Inaccuracies")}</div>
-      </div>
-      <div className="ga-hm-rows">
-        {blunderHeatmap.map((b, i) => {
-          const trackWidth = Math.round((b.total / grandMax) * 100);
-          const blunderW  = b.total > 0 ? Math.round((b.blunders     / b.total) * 100) : 0;
-          const mistakeW  = b.total > 0 ? Math.round((b.mistakes     / b.total) * 100) : 0;
-          const inaccW    = b.total > 0 ? Math.round((b.inaccuracies / b.total) * 100) : 0;
-          return (
-            <div key={i} className="ga-hm-row">
-              <span className="ga-hm-range">{tr("Moves")} {b.range}</span>
-              <div className="ga-hm-track-bg">
-                <div className="ga-hm-track-fill" style={{ width: `${trackWidth}%` }}>
-                  {blunderW > 0 && <div className="ga-hm-seg" style={{ width: `${blunderW}%`, background: 'var(--color-danger)' }} />}
-                  {mistakeW > 0 && <div className="ga-hm-seg" style={{ width: `${mistakeW}%`, background: 'var(--color-warning)' }} />}
-                  {inaccW   > 0 && <div className="ga-hm-seg" style={{ width: `${inaccW}%`,   background: 'var(--color-warning)' }} />}
-                </div>
-              </div>
-              <span className="ga-hm-total">{b.total}</span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-function OpeningsTable({ openings }) {
-  if (!openings || openings.length === 0) return null;
-  return (
-    <div className="ga-openings-table-wrap">
-      <table className="ga-openings-table">
-        <thead>
-          <tr>
-            <th>{tr("Opening")}</th>
-            <th>{"ECO"}</th>
-            <th>{tr("Played")}</th>
-            <th>W / D / L</th>
-            <th>{tr("Win Rate")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {openings.map((o, i) => (
-            <tr key={i}>
-              <td className="ga-opening-name">{o.name}</td>
-              <td><span className="ga-eco-badge">{o.ecoCode}</span></td>
-              <td>{o.played}</td>
-              <td>
-                <span className="ga-wdl">
-                  <span className="ga-w">{o.wins}</span>
-                  <span className="ga-sep">/</span>
-                  <span className="ga-d">{o.draws}</span>
-                  <span className="ga-sep">/</span>
-                  <span className="ga-l">{o.losses}</span>
-                </span>
-              </td>
-              <td>
-                <div className="ga-winrate-bar-wrap">
-                  <div className="ga-winrate-bar-bg">
-                    <div
-                      className="ga-winrate-bar-fill"
-                      style={{
-                        width: `${o.winRate}%`,
-                        background: o.winRate >= 60 ? 'var(--color-success)' : o.winRate >= 40 ? 'var(--color-warning)' : 'var(--color-danger)'
-                      }}
-                    />
-                  </div>
-                  <span className="ga-winrate-pct">{o.winRate}%</span>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </div>
   );
 }
@@ -609,48 +512,47 @@ function Recommendations({ result }) {
   // Dominant missed tactic
   const tactics = Object.entries(tacticsStats || {}).sort((a, b) => b[1] - a[1]);
   const topTactic = tactics[0] && tactics[0][1] > 0 ? tactics[0][0] : null;
+  const topTacticLabel = topTactic === 'missedCheckmate' ? tr('Missed Checkmate')
+                       : topTactic === 'hangingPiece'    ? tr('Hanging Pieces')
+                       : topTactic === 'fork'            ? tr('Missed Forks')
+                       : tr('Other Blunders');
 
   return (
-    <div className="ga-recommendations">
-      <h3 className="ga-section-title">{tr("💡 Personalised Recommendations")}</h3>
-      <div className="ga-recs-grid">
-        <div className="ga-rec-card">
-          <div className="ga-rec-icon">🎯</div>
-          <div className="ga-rec-body">
-            <div className="ga-rec-title">{tr("Focus Area:")} {weakest.label}</div>
-            <div className="ga-rec-desc">
+    <Section title={tr("💡 Personalised Recommendations")}>
+      <div className="gan-recs">
+        <div className="ui-card"><div className="gan-rec">
+          <div className="gan-rec-icon" aria-hidden>🎯</div>
+          <div>
+            <p className="gan-rec-title">{tr("Focus Area:")} {weakest.label}</p>
+            <p className="gan-rec-desc">
               {tr("Your")} {weakest.label.toLowerCase()} {tr("accuracy is")} {weakest.data.accuracy}{tr("% — the weakest phase. Focus your training here to improve fastest.")}
-            </div>
+            </p>
           </div>
-        </div>
+        </div></div>
 
         {topTactic && (
-          <div className="ga-rec-card">
-            <div className="ga-rec-icon">⚡</div>
-            <div className="ga-rec-body">
-              <div className="ga-rec-title">
-                Top Blind Spot: {topTactic === 'missedCheckmate' ? 'Missed Checkmate' :
-                                 topTactic === 'hangingPiece'    ? 'Hanging Pieces'   :
-                                 topTactic === 'fork'            ? 'Missed Forks'     : 'Other Blunders'}
-              </div>
-              <div className="ga-rec-desc">
+          <div className="ui-card"><div className="gan-rec">
+            <div className="gan-rec-icon" aria-hidden>⚡</div>
+            <div>
+              <p className="gan-rec-title">{tr("Top Blind Spot:")} {topTacticLabel}</p>
+              <p className="gan-rec-desc">
                 {tr("Solve puzzles specifically targeting this pattern to stop losing points here.")}
-              </div>
+              </p>
             </div>
-          </div>
+          </div></div>
         )}
 
-        <div className="ga-rec-card">
-          <div className="ga-rec-icon">🏁</div>
-          <div className="ga-rec-body">
-            <div className="ga-rec-title">{tr("Daily Practice")}</div>
-            <div className="ga-rec-desc">
+        <div className="ui-card"><div className="gan-rec">
+          <div className="gan-rec-icon" aria-hidden>🏁</div>
+          <div>
+            <p className="gan-rec-title">{tr("Daily Practice")}</p>
+            <p className="gan-rec-desc">
               {tr("Consistent daily puzzles are the fastest way to improve pattern recognition.")}
-            </div>
+            </p>
           </div>
-        </div>
+        </div></div>
       </div>
-    </div>
+    </Section>
   );
 }
 
@@ -659,44 +561,45 @@ function Recommendations({ result }) {
 function PlaystyleCard({ playstyle }) {
   if (!playstyle) return null;
   return (
-    <div className="ga-playstyle-card">
-      <div className="ga-playstyle-icon">{playstyle.icon}</div>
-      <div className="ga-playstyle-body">
-        <div className="ga-playstyle-type">{playstyle.display}</div>
-        <div className="ga-playstyle-desc">{playstyle.description}</div>
-        <div className="ga-playstyle-chips">
+    <div className="ui-card"><div className="gan-style">
+      <div className="gan-style-icon" aria-hidden>{playstyle.icon}</div>
+      <div className="gan-style-body">
+        <p className="gan-style-type">{playstyle.display}</p>
+        <p className="gan-style-desc">{playstyle.description}</p>
+        <div className="gan-tags">
           {(playstyle.strengths || []).map((s, i) => (
-            <span key={i} className="ga-ps-chip strength">✓ {s}</span>
+            <span key={`s${i}`} className="gan-tag" data-tone="success">✓ {s}</span>
           ))}
           {(playstyle.weaknesses || []).map((w, i) => (
-            <span key={i} className="ga-ps-chip weakness">✗ {w}</span>
+            <span key={`w${i}`} className="gan-tag" data-tone="danger">✗ {w}</span>
           ))}
         </div>
       </div>
-    </div>
+    </div></div>
   );
 }
 
 // ─── GameBreakdownTable ───────────────────────────────────────────────────────
 
-const THEME_COLORS = {
-  missedCheckmate: 'var(--color-danger)',
-  hangingPiece:    'var(--color-warning)',
-  fork:            'var(--color-accent-2)',
-  positional:      'var(--color-text-faint)'
+const THEME_TONES = {
+  missedCheckmate: 'danger',
+  hangingPiece:    'warning',
+  fork:            'accent-2',
+  positional:      'muted'
 };
 const THEME_LABELS = {
-  missedCheckmate: 'Missed Mate',
-  hangingPiece:    'Hanging Piece',
-  fork:            'Missed Fork',
-  positional:      'Blunder'
+  missedCheckmate: tr('Missed Mate'),
+  hangingPiece:    tr('Hanging Piece'),
+  fork:            tr('Missed Fork'),
+  positional:      tr('Blunder')
 };
+const RESULT_TONES = { win: 'success', loss: 'danger', draw: 'muted' };
 
 export function GameBreakdownTable({ games }) {
   if (!games || games.length === 0) return null;
   return (
-    <div className="ga-breakdown-wrap">
-      <table className="ga-breakdown-table">
+    <div className="gan-table-wrap">
+      <table className="gan-table">
         <thead>
           <tr>
             <th>#</th>
@@ -710,43 +613,34 @@ export function GameBreakdownTable({ games }) {
         <tbody>
           {games.map((g, i) => (
             <tr key={i}>
-              <td className="ga-game-num">{g.gameNumber}</td>
-              <td className="ga-game-opening" title={g.opening}>
-                <span className="ga-eco-badge">{g.ecoCode || '?'}</span>
+              <td>{g.gameNumber}</td>
+              <td className="gan-table-name" title={g.opening}>
+                <span className="gan-eco">{g.ecoCode || '?'}</span>
                 {g.opening ? g.opening.slice(0, 22) + (g.opening.length > 22 ? '…' : '') : '—'}
               </td>
               <td>
-                <span className={`ga-result-badge ${g.result}`}>
+                <span className="gan-result" data-tone={RESULT_TONES[g.result] || 'muted'}>
                   {g.result === 'win' ? 'W' : g.result === 'loss' ? 'L' : 'D'}
                 </span>
               </td>
-              <td className="ga-game-acc">
-                <span style={{ color: g.accuracy >= 70 ? 'var(--color-success)' : g.accuracy >= 40 ? 'var(--color-warning)' : 'var(--color-danger)' }}>
-                  {g.accuracy}%
+              <td><span className="gan-tone" data-tone={accuracyTone(g.accuracy)}>{g.accuracy}%</span></td>
+              <td>
+                <span className="gan-tone" data-tone={g.totalBlunders > 0 ? 'danger' : 'success'}>
+                  {g.totalBlunders > 0 ? g.totalBlunders : 0}
                 </span>
               </td>
-              <td className="ga-game-blunders">
-                {g.totalBlunders > 0
-                  ? <span style={{ color: 'var(--color-danger)' }}>{g.totalBlunders}</span>
-                  : <span style={{ color: 'var(--color-success)' }}>0</span>}
-              </td>
-              <td className="ga-game-themes">
+              <td>
                 {(!g.gameThemes || g.gameThemes.length === 0)
-                  ? <span className="ga-no-themes">{tr("Clean ✓")}</span>
-                  : g.gameThemes.slice(0, 2).map((t, ti) => (
-                    <span
-                      key={ti}
-                      className="ga-theme-pill"
-                      style={{
-                        background:   (THEME_COLORS[t.theme] || 'var(--color-text-faint)') + '22',
-                        color:        THEME_COLORS[t.theme] || 'var(--color-text-faint)',
-                        borderColor:  (THEME_COLORS[t.theme] || 'var(--color-text-faint)') + '66'
-                      }}
-                      title={t.description}
-                    >
-                      {THEME_LABELS[t.theme] || t.theme}
+                  ? <span className="gan-tag" data-tone="success">{tr("Clean ✓")}</span>
+                  : (
+                    <span className="gan-tags">
+                      {g.gameThemes.slice(0, 2).map((t, ti) => (
+                        <span key={ti} className="gan-tag" data-tone={THEME_TONES[t.theme] || 'muted'} title={t.description}>
+                          {THEME_LABELS[t.theme] || t.theme}
+                        </span>
+                      ))}
                     </span>
-                  ))}
+                  )}
               </td>
             </tr>
           ))}
@@ -759,7 +653,6 @@ export function GameBreakdownTable({ games }) {
 // ─── TrendCharts ──────────────────────────────────────────────────────────────
 
 export function TrendCharts({ trends }) {
-  // Resolved theme colours — Chart.js cannot read var(--token) on canvas.
   const chartColors = useChartTheme();
   if (!trends || !trends.accuracyPerGame || trends.accuracyPerGame.length === 0) return null;
   const labels = trends.accuracyPerGame.map((_, i) => `G${i + 1}`);
@@ -777,301 +670,40 @@ export function TrendCharts({ trends }) {
       fill: true
     }]
   };
-  const accuracyOptions = {
-    responsive: true,
-    plugins: {
-      legend: { labels: { color: 'var(--color-text-muted)', boxWidth: 12 } },
-      tooltip: { callbacks: { label: ctx => tr(" {raw}% accuracy", { raw: ctx.raw }) } }
-    },
-    scales: {
-      x: { ticks: { color: 'var(--color-text-muted)' }, grid: { color: 'var(--color-white-a04)' } },
-      y: { min: 0, max: 100, ticks: { color: 'var(--color-text-muted)', callback: v => `${v}%` }, grid: { color: 'var(--color-white-a04)' } }
-    }
-  };
-
   const blundersData = {
     labels,
     datasets: [{
       label: tr('Blunders'),
       data: trends.blundersPerGame,
-      backgroundColor: 'rgba(239,68,68,0.65)',
+      backgroundColor: chartColors.dangerFill,
       borderColor: chartColors.danger,
       borderWidth: 1,
-      borderRadius: 'var(--radius-sm)'
+      borderRadius: 4
     }]
   };
-  const blundersOptions = {
-    responsive: true,
-    plugins: {
-      legend: { labels: { color: 'var(--color-text-muted)', boxWidth: 12 } },
-      tooltip: { callbacks: { label: ctx => tr(" {raw} blunder{v1}", { raw: ctx.raw, v1: ctx.raw !== 1 ? 's' : '' }) } }
-    },
-    scales: {
-      x: { ticks: { color: 'var(--color-text-muted)' }, grid: { color: 'var(--color-white-a04)' } },
-      y: { min: 0, ticks: { color: 'var(--color-text-muted)', stepSize: 1 }, grid: { color: 'var(--color-white-a04)' } }
-    }
-  };
 
   return (
-    <div className="ga-trends-wrap">
-      <div className="ga-trend-chart">
-        <h4 className="ga-trend-title">{tr("📈 Accuracy Trend")}</h4>
-        <Line data={accuracyData} options={accuracyOptions} />
-      </div>
-      <div className="ga-trend-chart">
-        <h4 className="ga-trend-title">{tr("💥 Blunders Per Game")}</h4>
-        <Bar data={blundersData} options={blundersOptions} />
-      </div>
-    </div>
-  );
-}
-
-// ─── OpeningIntelligence ──────────────────────────────────────────────────────
-
-function OpeningIntelligence({ openingIntelligence }) {
-  if (!openingIntelligence) return null;
-  const { bestOpening, worstOpening } = openingIntelligence;
-  if (!bestOpening && !worstOpening) return null;
-  return (
-    <div className="ga-oi-wrap">
-      {bestOpening && (
-        <div className="ga-oi-card ga-oi-best">
-          {/* Glow orb behind crown */}
-          <div className="ga-oi-glow ga-oi-glow-best" />
-
-          {/* Top row: badge + win rate */}
-          <div className="ga-oi-top-row">
-            <span className="ga-oi-badge ga-oi-badge-best">{tr("★ Best Opening")}</span>
-            {bestOpening.winRate != null && (
-              <span className="ga-oi-winrate-pill ga-oi-winrate-best">
-                {bestOpening.winRate}{tr("% win rate")}
-              </span>
-            )}
-          </div>
-
-          {/* Crown + name block */}
-          <div className="ga-oi-hero">
-            <div className="ga-oi-crown">♔</div>
-            <div className="ga-oi-hero-body">
-              <div className="ga-oi-name">{bestOpening.name}</div>
-              {bestOpening.ecoCode && (
-                <span className="ga-eco-badge ga-oi-eco">{bestOpening.ecoCode}</span>
-              )}
-            </div>
-          </div>
-
-          {/* Stats row */}
-          {(bestOpening.wins != null || bestOpening.draws != null || bestOpening.losses != null || bestOpening.played != null) && (
-            <div className="ga-oi-stats-row">
-              {bestOpening.played != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val">{bestOpening.played}</span>
-                  <span className="ga-oi-stat-lbl">{tr("played")}</span>
-                </div>
-              )}
-              {bestOpening.wins != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-w">{bestOpening.wins}</span>
-                  <span className="ga-oi-stat-lbl">{tr("wins")}</span>
-                </div>
-              )}
-              {bestOpening.draws != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-d">{bestOpening.draws}</span>
-                  <span className="ga-oi-stat-lbl">{tr("draws")}</span>
-                </div>
-              )}
-              {bestOpening.losses != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-l">{bestOpening.losses}</span>
-                  <span className="ga-oi-stat-lbl">{tr("losses")}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Advice */}
-          <div className="ga-oi-advice">
-            {tr("Keep studying all variations — this suits your style.")}
-          </div>
-        </div>
-      )}
-
-      {worstOpening && (
-        <div className="ga-oi-card ga-oi-worst">
-          <div className="ga-oi-glow ga-oi-glow-worst" />
-
-          <div className="ga-oi-top-row">
-            <span className="ga-oi-badge ga-oi-badge-worst">{tr("⚠ Needs Work")}</span>
-            {worstOpening.winRate != null && (
-              <span className="ga-oi-winrate-pill ga-oi-winrate-worst">
-                {worstOpening.winRate}{tr("% win rate")}
-              </span>
-            )}
-          </div>
-
-          <div className="ga-oi-hero">
-            <div className="ga-oi-warn-icon">⚠️</div>
-            <div className="ga-oi-hero-body">
-              <div className="ga-oi-name">{worstOpening.name}</div>
-              {worstOpening.ecoCode && (
-                <span className="ga-eco-badge ga-oi-eco">{worstOpening.ecoCode}</span>
-              )}
-            </div>
-          </div>
-
-          {(worstOpening.wins != null || worstOpening.draws != null || worstOpening.losses != null || worstOpening.played != null) && (
-            <div className="ga-oi-stats-row">
-              {worstOpening.played != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val">{worstOpening.played}</span>
-                  <span className="ga-oi-stat-lbl">{tr("played")}</span>
-                </div>
-              )}
-              {worstOpening.wins != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-w">{worstOpening.wins}</span>
-                  <span className="ga-oi-stat-lbl">{tr("wins")}</span>
-                </div>
-              )}
-              {worstOpening.draws != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-d">{worstOpening.draws}</span>
-                  <span className="ga-oi-stat-lbl">{tr("draws")}</span>
-                </div>
-              )}
-              {worstOpening.losses != null && (
-                <div className="ga-oi-stat-pill">
-                  <span className="ga-oi-stat-val ga-l">{worstOpening.losses}</span>
-                  <span className="ga-oi-stat-lbl">{tr("losses")}</span>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="ga-oi-advice">
-            {tr("Consider one of these instead:")}
-          </div>
-          {Array.isArray(worstOpening.suggestions) && worstOpening.suggestions.length > 0 && (
-            <div className="ga-oi-suggestions">
-              {worstOpening.suggestions.map((s, i) => (
-                <div key={i} className="ga-oi-suggestion-pill">
-                  <span className="ga-oi-suggestion-num">{i + 1}</span>
-                  <span className="ga-oi-suggestion-name">{s}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ─── Chess Nexus Coach Card (DISABLED) ───────────────────────────────────────
-// AI / coach commentary removed for performance. Re-add this component when
-// commentary is re-enabled in the future.
-// eslint-disable-next-line no-unused-vars
-function ChessNexusCoachCard_DISABLED({ result, history }) {
-  if (!result) return null;
-
-  // 1. Weak Area — lowest avg phase accuracy
-  const phases = {
-    Opening:    result.opening?.accuracy,
-    Middlegame: result.middlegame?.accuracy,
-    Endgame:    result.endgame?.accuracy,
-  };
-  const validPhases = Object.entries(phases).filter(([, v]) => v != null);
-  const weakArea = validPhases.length > 0
-    ? validPhases.reduce((a, b) => a[1] < b[1] ? a : b)[0]
-    : null;
-
-  // 2. Blunder Rate
-  const bpg = result.blundersPerGame ?? 0;
-  const blunderRate  = bpg > 3 ? tr('High 🔴') : bpg > 1 ? tr('Medium 🟠') : tr('Low 🟢');
-  const blunderColor = bpg > 3 ? 'var(--color-danger)' : bpg > 1 ? 'var(--color-warning)' : 'var(--color-success)';
-
-  // 3. Best Opening
-  const bestOpening = result.openingIntelligence?.bestOpening?.name
-    ?? (result.openings?.length > 0
-        ? result.openings.reduce((a, b) => b.winRate > a.winRate ? b : a).name
-        : null);
-
-  // 4. Common Mistake — top tactic type
-  const tactics = result.tacticsStats ?? {};
-  const TACTIC_LABELS = {
-    missedCheckmate: 'Missed Checkmate',
-    hangingPiece:    'Hanging Pieces',
-    fork:            'Missed Forks',
-    positional:      'Positional Errors',
-  };
-  const topTacticKey = Object.entries(tactics)
-    .filter(([, v]) => v > 0)
-    .sort((a, b) => b[1] - a[1])[0]?.[0];
-  const commonMistake = topTacticKey ? TACTIC_LABELS[topTacticKey] : null;
-
-  // 5. Trend — compare recent half vs older half of accuracyPerGame
-  const acc = result.trends?.accuracyPerGame ?? [];
-  let trend = 'Stable →';
-  let trendColor = 'var(--color-text-muted)';
-  if (acc.length >= 6) {
-    const half     = Math.floor(acc.length / 2);
-    const recent   = acc.slice(-half).reduce((a, b) => a + b, 0) / half;
-    const previous = acc.slice(0, half).reduce((a, b) => a + b, 0) / half;
-    const diff = recent - previous;
-    if (diff > 5)       { trend = 'Improving 📈'; trendColor = 'var(--color-success)'; }
-    else if (diff < -5) { trend = 'Declining 📉'; trendColor = 'var(--color-danger)'; }
-  }
-
-  // 6. Improved vs last session (from saved history snapshots)
-  let vsLastSession = null;
-  if (history && history.length >= 1 && result.overallAccuracy != null) {
-    const prev = history[history.length - 1];
-    if (prev?.overallAccuracy != null) {
-      const diff = Math.round(result.overallAccuracy - prev.overallAccuracy);
-      vsLastSession = {
-        diff,
-        label: diff > 0 ? tr("+{diff}% vs last session 📈", { diff: diff })
-             : diff < 0 ? tr("{diff}% vs last session 📉", { diff: diff })
-             : 'Same as last session →',
-        color: diff > 0 ? 'var(--color-success)' : diff < 0 ? 'var(--color-danger)' : 'var(--color-text-muted)',
-      };
-    }
-  }
-
-  const insights = [
-    { icon: '🎯', label: tr('Weak Area'),       value: weakArea ?? '—',              color: null },
-    { icon: '💥', label: tr('Blunder Rate'),    value: blunderRate,                   color: blunderColor },
-    { icon: '♟️', label: tr('Best Opening'),    value: bestOpening ?? '—',            color: null },
-    { icon: '⚠️', label: tr('Common Mistake'), value: commonMistake ?? '—',          color: null },
-    { icon: '📈', label: tr('Performance'),     value: trend,                          color: trendColor },
-  ];
-
-  return (
-    <div className="ga-nexus-coach-card">
-      <div className="ga-nexus-coach-header">
-        <span className="ga-nexus-coach-logo">♞</span>
-        <span className="ga-nexus-coach-title">{tr("Chess Nexus Coach")}</span>
-        {vsLastSession && (
-          <span className="ga-nexus-coach-vs" style={{ color: vsLastSession.color }}>
-            {vsLastSession.label}
-          </span>
-        )}
-      </div>
-      <div className="ga-nexus-coach-grid">
-        {insights.map((item, i) => (
-          <div key={i} className="ga-nexus-coach-item">
-            <span className="ga-nexus-coach-item-icon">{item.icon}</span>
-            <span className="ga-nexus-coach-item-label">{item.label}</span>
-            <span
-              className="ga-nexus-coach-item-value"
-              style={item.color ? { color: item.color } : undefined}
-            >
-              {item.value}
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="gan-charts">
+      <div className="ui-card"><div className="gan-chart">
+        <h4 className="gan-chart-title">{tr("📈 Accuracy Trend")}</h4>
+        <Line
+          data={accuracyData}
+          options={chartOptions(chartColors, {
+            unit: '%', min: 0, max: 100,
+            tooltip: ctx => tr(" {raw}% accuracy", { raw: ctx.raw }),
+          })}
+        />
+      </div></div>
+      <div className="ui-card"><div className="gan-chart">
+        <h4 className="gan-chart-title">{tr("💥 Blunders Per Game")}</h4>
+        <Bar
+          data={blundersData}
+          options={chartOptions(chartColors, {
+            min: 0, stepSize: 1,
+            tooltip: ctx => tr(" {raw} blunder{v1}", { raw: ctx.raw, v1: ctx.raw !== 1 ? 's' : '' }),
+          })}
+        />
+      </div></div>
     </div>
   );
 }
@@ -1095,26 +727,26 @@ function MoveListTable({ allMoves = [] }) {
   }
 
   if (pairs.length === 0) {
-    return <p className="ga-otb-no-moves">{tr("No moves were detected. Try re-uploading a clearer image.")}</p>;
+    return <p className="ui-alert ui-alert-warning">{tr("No moves were detected. Try re-uploading a clearer image.")}</p>;
   }
 
   return (
-    <div className="ga-otb-move-list">
-      <div className="ga-otb-move-list-head">
+    <div className="gan-moves">
+      <div className="gan-moves-head">
         <span>#</span><span>{tr("White")}</span><span>{tr("Black")}</span>
       </div>
       {pairs.map(p => (
         <div
           key={p.moveNumber}
-          className={`ga-otb-move-row${
-            (p.white && !p.white.accepted) || (p.black && !p.black.accepted) ? ' needs-fix' : ''
+          className={`gan-move${
+            (p.white && !p.white.accepted) || (p.black && !p.black.accepted) ? ' is-wrong' : ''
           }`}
         >
-          <span className="ga-otb-mn">{p.moveNumber}.</span>
-          <span className={`ga-otb-ms${p.white && !p.white.accepted ? ' bad' : ''}`}>
+          <span className="gan-move-num">{p.moveNumber}.</span>
+          <span className={`gan-move-san${p.white && !p.white.accepted ? ' is-wrong' : ''}`}>
             {p.white ? p.white.san : ''}
           </span>
-          <span className={`ga-otb-ms${p.black && !p.black.accepted ? ' bad' : ''}`}>
+          <span className={`gan-move-san${p.black && !p.black.accepted ? ' is-wrong' : ''}`}>
             {p.black ? p.black.san : '—'}
           </span>
         </div>
@@ -1123,12 +755,334 @@ function MoveListTable({ allMoves = [] }) {
   );
 }
 
+// ─── Analysis board (Quick Analyze / board editor) ───────────────────────────
+// The board is kept as a FEN string. Editing works on the piece placement
+// directly (no chess.js), so half-built positions — no king yet, extra
+// queens — can be set up; they're validated only when analysed.
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
+const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+function fenToMap(fen) {
+  const map = {};
+  (fen.split(' ')[0] || '').split('/').forEach((row, ri) => {
+    let f = 0;
+    for (const ch of row) {
+      if (/\d/.test(ch)) f += Number(ch);
+      else { map[FILES[f] + (8 - ri)] = ch; f += 1; }
+    }
+  });
+  return map;
+}
+
+function mapToPlacement(map) {
+  const rows = [];
+  for (let rank = 8; rank >= 1; rank--) {
+    let row = '';
+    let empty = 0;
+    for (const file of FILES) {
+      const p = map[file + rank];
+      if (p) { if (empty) { row += empty; empty = 0; } row += p; } else empty += 1;
+    }
+    rows.push(row + (empty ? empty : ''));
+  }
+  return rows.join('/');
+}
+
+function fenFields(fen) {
+  const f = fen.trim().split(/\s+/);
+  return [f[0], f[1] || 'w', f[2] || '-', f[3] || '-', f[4] || '0', f[5] || '1'];
+}
+
+// A typed FEN: 8 ranks of 8 squares, known pieces. Missing fields get
+// defaults. Returns the full FEN, or null while it isn't one yet.
+function normalizeFen(text) {
+  const f = fenFields(text);
+  const rows = (f[0] || '').split('/');
+  if (rows.length !== 8) return null;
+  for (const row of rows) {
+    let n = 0;
+    for (const ch of row) {
+      if (/[1-8]/.test(ch)) n += Number(ch);
+      else if (/[prnbqkPRNBQK]/.test(ch)) n += 1;
+      else return null;
+    }
+    if (n !== 8) return null;
+  }
+  if (!/^[wb]$/.test(f[1])) return null;
+  return f.join(' ');
+}
+
+// The position a PGN starts from: its [FEN] tag, else the normal start.
+function pgnStartFen(pgn) {
+  const m = pgn.match(/\[FEN\s+"([^"]+)"\]/i);
+  return (m && normalizeFen(m[1])) || START_FEN;
+}
+
+// En passant squares that make sense for the side to move
+function enPassantOptions(fen) {
+  const [, turn] = fenFields(fen);
+  const map = fenToMap(fen);
+  return FILES.filter(file => (turn === 'w'
+    ? map[`${file}5`] === 'p' && !map[`${file}6`] && !map[`${file}7`]
+    : map[`${file}4`] === 'P' && !map[`${file}3`] && !map[`${file}2`]
+  )).map(file => file + (turn === 'w' ? '6' : '3'));
+}
+
+function AnalysisBoard({ fen, flipped, editable, tool, onEdit, playable, onMove }) {
+  const { theme } = useBoardTheme() || {};
+  const [selected, setSelected] = useState(null);
+  const map = fenToMap(fen);
+  const ranks = flipped ? [1, 2, 3, 4, 5, 6, 7, 8] : [8, 7, 6, 5, 4, 3, 2, 1];
+  const files = flipped ? [...FILES].reverse() : FILES;
+
+  // Playing moves: legal moves from chess.js. A position chess.js won't
+  // accept (half-built in the editor) simply can't be played from.
+  const game = React.useMemo(() => {
+    if (!playable) return null;
+    try { return new Chess(fen); } catch { return null; }
+  }, [fen, playable]);
+  const targets = game && selected ? game.moves({ square: selected, verbose: true }).map(m => m.to) : [];
+  const canPick = (sq) => !!game && game.get(sq)?.color === game.turn();
+
+  useEffect(() => { setSelected(null); }, [editable, tool, fen, playable]);
+
+  function commit(next) {
+    const f = fenFields(fen);
+    f[0] = mapToPlacement(next);
+    f[3] = '-';   // pieces moved by hand: any en passant square is stale
+    onEdit(f.join(' '));
+  }
+
+  function movePiece(from, to) {
+    if (!from || from === to || !map[from]) return;
+    const next = { ...map, [to]: map[from] };
+    delete next[from];
+    commit(next);
+  }
+
+  function handleSquare(sq) {
+    if (!editable) {
+      if (!game) return;
+      if (selected && targets.includes(sq)) { onMove(selected, sq); setSelected(null); }
+      else setSelected(canPick(sq) && sq !== selected ? sq : null);
+      return;
+    }
+    if (tool === 'move') {
+      if (selected) { movePiece(selected, sq); setSelected(null); }
+      else if (map[sq]) setSelected(sq);
+      return;
+    }
+    const next = { ...map };
+    if (tool === 'erase' || map[sq] === tool) delete next[sq];
+    else next[sq] = tool;
+    commit(next);
+  }
+
+  return (
+    <div
+      className={`gan-board${editable ? ' is-editable' : ''}${game ? ' is-playable' : ''}`}
+      // The user's board colours from Settings → Chessboard (data)
+      style={{ '--sq-light': theme?.light || '#EEEED2', '--sq-dark': theme?.dark || '#769656' }}
+      role="grid"
+      aria-label={tr("Chessboard")}
+    >
+      {ranks.map((rank, ri) => files.map((file, fi) => {
+        const sq = file + rank;
+        const piece = map[sq];
+        const light = (FILES.indexOf(file) + rank) % 2 === 0;
+        return (
+          <div
+            key={sq}
+            className={`gan-sq${selected === sq ? ' is-selected' : ''}${targets.includes(sq) ? (piece ? ' is-capture' : ' is-target') : ''}`}
+            data-light={light || undefined}
+            onClick={() => handleSquare(sq)}
+            onDragOver={editable || game ? e => e.preventDefault() : undefined}
+            onDrop={editable || game ? e => {
+              e.preventDefault();
+              const from = e.dataTransfer.getData('text/plain');
+              if (editable) movePiece(from, sq);
+              else if (from && from !== sq) onMove(from, sq);
+              setSelected(null);
+            } : undefined}
+            role="gridcell"
+            aria-label={piece ? `${sq} ${piece}` : sq}
+          >
+            {fi === 0 && <span className="gan-coord is-rank">{rank}</span>}
+            {ri === 7 && <span className="gan-coord is-file">{file}</span>}
+            {piece && (
+              <img
+                className="gan-piece-img"
+                src={PIECE_SVG_MAP[piece]}
+                alt=""
+                draggable={(editable && tool === 'move') || canPick(sq)}
+                onDragStart={e => { e.dataTransfer.setData('text/plain', sq); e.dataTransfer.effectAllowed = 'move'; if (!editable) setSelected(sq); }}
+              />
+            )}
+          </div>
+        );
+      }))}
+    </div>
+  );
+}
+
+// Piece palette + position settings shown under the board in editor mode
+const PALETTE = ['K', 'Q', 'R', 'B', 'N', 'P', 'k', 'q', 'r', 'b', 'n', 'p'];
+
+function BoardEditorPanel({ fen, tool, setTool, onEdit }) {
+  const [placement, turn, castling, ep, half, full] = fenFields(fen);
+  const set = (i, v) => {
+    const f = [placement, turn, castling, ep, half, full];
+    f[i] = v;
+    onEdit(f.join(' '));
+  };
+  const toggleCastle = (c) => {
+    const has = castling.includes(c);
+    const next = 'KQkq'.split('').filter(x => (x === c ? !has : castling.includes(x))).join('');
+    set(2, next || '-');
+  };
+  const epOptions = enPassantOptions(fen);
+
+  return (
+    <div className="gan-editor-panel">
+      <div className="gan-seg is-inline" role="group" aria-label={tr("Editing tool")}>
+        <button type="button" className="gan-seg-btn" aria-pressed={tool === 'move'} onClick={() => setTool('move')}>
+          {tr("✋ Move pieces")}
+        </button>
+        <button type="button" className="gan-seg-btn" aria-pressed={tool === 'erase'} onClick={() => setTool('erase')}>
+          {tr("⌫ Erase")}
+        </button>
+      </div>
+      <div className="gan-palette" role="group" aria-label={tr("Pieces")}>
+        {PALETTE.map(p => (
+          <button
+            key={p}
+            type="button"
+            className="gan-palette-btn"
+            aria-pressed={tool === p}
+            aria-label={p}
+            onClick={() => setTool(tool === p ? 'move' : p)}
+          >
+            <img src={PIECE_SVG_MAP[p]} alt="" />
+          </button>
+        ))}
+      </div>
+      <p className="gan-hint-line">{tr("Pick a piece, then tap squares to place it. Tap it again to remove it.")}</p>
+
+      <div className="gan-editor-grid">
+        <div className="gan-field">
+          <span className="gan-row-label">{tr("Side to move")}</span>
+          <div className="gan-seg is-inline">
+            <button type="button" className="gan-seg-btn" aria-pressed={turn === 'w'} onClick={() => { set(1, 'w'); }}>{tr("White")}</button>
+            <button type="button" className="gan-seg-btn" aria-pressed={turn === 'b'} onClick={() => { set(1, 'b'); }}>{tr("Black")}</button>
+          </div>
+        </div>
+        <div className="gan-field">
+          <label className="gan-row-label" htmlFor="gan-ep">{tr("En passant")}</label>
+          <select id="gan-ep" className="ui-select" value={epOptions.includes(ep) ? ep : '-'} onChange={e => set(3, e.target.value)}>
+            <option value="-">{tr("None")}</option>
+            {epOptions.map(s => <option key={s} value={s}>{s}</option>)}
+          </select>
+        </div>
+        <div className="gan-field gan-field-wide">
+          <span className="gan-row-label">{tr("Castling rights")}</span>
+          <div className="gan-castles">
+            {[['K', tr('White O-O')], ['Q', tr('White O-O-O')], ['k', tr('Black O-O')], ['q', tr('Black O-O-O')]].map(([c, label]) => (
+              <label key={c} className="ui-check-row">
+                <input type="checkbox" className="ui-checkbox" checked={castling.includes(c)} onChange={() => toggleCastle(c)} />
+                <span>{label}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="gan-editor-tools">
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => onEdit(START_FEN)}>{tr("⟳ Start position")}</button>
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => onEdit(EMPTY_FEN)}>{tr("🗑️ Clear board")}</button>
+      </div>
+    </div>
+  );
+}
+
+// ─── PGN file import (Quick Analyze) ─────────────────────────────────────────
+const PGN_MAX_BYTES = 5 * 1024 * 1024;
+
+// A .pgn file can hold many games; each one starts with its [Event "…"] tag.
+// A file without tags is treated as a single game.
+function splitPgnGames(text) {
+  const clean = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim();
+  if (!clean) return [];
+  return clean.split(/\n(?=\[Event\s)/).map(g => g.trim()).filter(Boolean);
+}
+
+function pgnTag(pgn, tag) {
+  const m = pgn.match(new RegExp(`\\[${tag}\\s+"([^"]*)"\\]`));
+  return m && m[1] && m[1] !== '?' ? m[1] : '';
+}
+
+function pgnGameLabel(pgn, i) {
+  const white = pgnTag(pgn, 'White') || '?';
+  const black = pgnTag(pgn, 'Black') || '?';
+  const date = (pgnTag(pgn, 'Date') || '').replace(/\.\?\?/g, '');
+  const result = pgnTag(pgn, 'Result');
+  return [`${i + 1}. ${white} – ${black}`, result && result !== '*' ? result : '', date].filter(Boolean).join(' · ');
+}
+
+// "Import PGN file" button. Reads the file in the browser (nothing uploaded)
+// and hands back the games found in it.
+function PgnImportButton({ onImport, onError }) {
+  async function handleFile(file) {
+    if (!file) return;
+    if (file.size > PGN_MAX_BYTES) { onError(tr('That file is too large. PGN files up to 5 MB can be imported.')); return; }
+    try {
+      const games = splitPgnGames(await file.text());
+      if (games.length === 0) { onError(tr('That file has no games in it.')); return; }
+      onImport(games, file.name);
+    } catch {
+      onError(tr('Could not read that file.'));
+    }
+  }
+  return (
+    <label className="ui-btn ui-btn-secondary gan-import">
+      <input
+        className="gan-file"
+        type="file"
+        accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain"
+        onChange={e => { handleFile(e.target.files?.[0]); e.target.value = ''; }}
+      />
+      <span aria-hidden>📂</span>{tr("Import PGN file")}
+    </label>
+  );
+}
+
+// White / Black picker (OTB scan and Quick Analyze)
+function SidePicker({ side, setSide }) {
+  return (
+    <div className="gan-row">
+      <span className="gan-row-label">{tr("Which colour did you play?")}</span>
+      <div className="gan-seg is-inline">
+        <button type="button" className="gan-seg-btn" aria-pressed={side === 'white'} onClick={() => setSide('white')}>
+          {tr("♔ White")}
+        </button>
+        <button type="button" className="gan-seg-btn" aria-pressed={side === 'black'} onClick={() => setSide('black')}>
+          {tr("♚ Black")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── OTB upload + review section ─────────────────────────────────────────────
 function OTBSection({
   files, setFiles, playerSide, setPlayerSide,
-  scanResult, scanning, analyzing, error, limitReached,
+  scanResult, scanning, analyzing, error,
   onScan, onConfirmMoves, onAnalyze, onReset
 }) {
+  // Object URLs for the thumbnails, made once per file list and freed after
+  const previews = React.useMemo(() => files.map(f => URL.createObjectURL(f)), [files]);
+  useEffect(() => () => previews.forEach(u => URL.revokeObjectURL(u)), [previews]);
+
   function handleFiles(fileList) {
     const arr = Array.from(fileList || []).slice(0, 5);
     setFiles(arr);
@@ -1144,57 +1098,43 @@ function OTBSection({
   // ── Upload form (before scan) ──────────────────────────────────────────────
   if (!scanResult) {
     return (
-      <div className="ga-otb-section">
-        <div className="ga-otb-side-row">
-          <span className="ga-otb-side-label">{tr("Which colour did you play?")}</span>
-          <div className="ga-otb-side-toggle">
-            <button
-              type="button"
-              className={`ga-otb-side-btn${playerSide === 'white' ? ' active' : ''}`}
-              onClick={() => setPlayerSide('white')}
-            >{tr("♔ White")}</button>
-            <button
-              type="button"
-              className={`ga-otb-side-btn${playerSide === 'black' ? ' active' : ''}`}
-              onClick={() => setPlayerSide('black')}
-            >{tr("♚ Black")}</button>
-          </div>
-        </div>
+      <div className="gan-otb">
+        <SidePicker side={playerSide} setSide={setPlayerSide} />
 
-        <label className="ga-otb-drop">
+        <label className="gan-drop">
           <input
+            className="gan-file"
             type="file"
             accept="image/jpeg,image/png,image/webp"
             multiple
             onChange={e => handleFiles(e.target.files)}
-            style={{ display: 'none' }}
           />
-          <div className="ga-otb-drop-icon">📷</div>
-          <div className="ga-otb-drop-title">{tr("Tap to upload scoresheet photos")}</div>
-          <div className="ga-otb-drop-sub">{tr("Up to 5 images (JPG, PNG, WEBP). Take a clear, well-lit photo for best results.")}</div>
+          <span className="gan-drop-icon" aria-hidden>📷</span>
+          <span className="gan-drop-title">{tr("Tap to upload scoresheet photos")}</span>
+          <span className="gan-drop-sub">{tr("Up to 5 images (JPG, PNG, WEBP). Take a clear, well-lit photo for best results.")}</span>
         </label>
 
         {files.length > 0 && (
-          <div className="ga-otb-preview-grid">
+          <div className="gan-previews">
             {files.map((f, i) => (
-              <div key={i} className="ga-otb-preview">
-                <img src={URL.createObjectURL(f)} alt={tr("scoresheet {v0}", { v0: i + 1 })} />
+              <div key={i} className="gan-preview">
+                <img src={previews[i]} alt={tr("scoresheet {v0}", { v0: i + 1 })} />
                 <button
                   type="button"
-                  className="ga-otb-preview-remove"
+                  className="gan-preview-remove"
                   onClick={() => removeFile(i)}
                   aria-label={tr("Remove")}
                 >×</button>
-                <span className="ga-otb-preview-name">{tr("Page")} {i + 1}</span>
+                <span className="gan-preview-name">{tr("Page")} {i + 1}</span>
               </div>
             ))}
           </div>
         )}
 
-        <div className="ga-input-row ga-analyze-row">
+        <div className="gan-actions">
           <button
             type="button"
-            className="ga-analyze-btn"
+            className="ui-btn ui-btn-primary ui-btn-lg"
             disabled={!files.length || scanning}
             onClick={onScan}
           >
@@ -1202,34 +1142,34 @@ function OTBSection({
           </button>
         </div>
 
-        {error && <div className="ga-error">{error}</div>}
+        {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
       </div>
     );
   }
 
   // ── Review panel (after scan) ──────────────────────────────────────────────
   return (
-    <div className="ga-otb-section">
-      <div className="ga-otb-review-header">
-        <div className="ga-otb-review-title">
+    <div className="gan-otb">
+      <div>
+        <p className="gan-review-title">
           📋 {scanResult.totalMoves} {tr("moves detected")}
           {hasAmbiguous
-            ? <span className="ga-otb-badge-warn"> · {scanResult.ambiguous.length} need correction</span>
-            : <span className="ga-otb-badge-ok"> {tr("· All moves recognised")}</span>
+            ? <span className="gan-tone" data-tone="warning"> · {tr("{v0} need correction", { v0: scanResult.ambiguous.length })}</span>
+            : <span className="gan-tone" data-tone="success"> {tr("· All moves recognised")}</span>
           }
-        </div>
-        <p className="ga-otb-review-sub">
+        </p>
+        <p className="gan-review-sub">
           {hasAmbiguous
-            ? 'Fix the highlighted moves below, then click Analyse.'
-            : 'Review your game — if everything looks correct, click Analyse Game.'}
+            ? tr('Fix the highlighted moves below, then click Analyse.')
+            : tr('Review your game — if everything looks correct, click Analyse Game.')}
         </p>
       </div>
 
       <MoveListTable allMoves={scanResult.allMoves || []} />
 
       {hasAmbiguous && (
-        <div className="ga-otb-ambiguous-section">
-          <div className="ga-otb-ambiguous-title">{tr("⚠️ Moves that need correction")}</div>
+        <div className="gan-section">
+          <p className="gan-review-title">{tr("⚠️ Moves that need correction")}</p>
           <OTBConfirmPanel
             scanResult={scanResult}
             onConfirm={onConfirmMoves}
@@ -1240,10 +1180,10 @@ function OTBSection({
       )}
 
       {allClean && (
-        <div className="ga-input-row ga-analyze-row" style={{ marginTop: 16 }}>
+        <div className="gan-actions">
           <button
             type="button"
-            className="ga-analyze-btn"
+            className="ui-btn ui-btn-primary ui-btn-lg"
             disabled={analyzing}
             onClick={onAnalyze}
           >
@@ -1252,13 +1192,13 @@ function OTBSection({
         </div>
       )}
 
-      <div style={{ textAlign: 'center', marginTop: 8 }}>
-        <button type="button" className="ga-otb-rescan-btn" onClick={onReset}>
+      <div className="gan-center">
+        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={onReset}>
           {tr("🔄 Re-scan with different image")}
         </button>
       </div>
 
-      {error && <div className="ga-error" style={{ marginTop: 12 }}>{error}</div>}
+      {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
     </div>
   );
 }
@@ -1301,14 +1241,14 @@ async function registerAnalysisUsage(cacheId, platform, username) {
 // ─── Login prompt for features requiring an account ─────────────────────────
 function LoginPrompt({ feature }) {
   return (
-    <div className="ga-login-prompt">
-      <div className="ga-login-prompt-icon">�</div>
-      <div className="ga-login-prompt-body">
+    <div className="gan-login">
+      <span className="gan-login-icon" aria-hidden>🔒</span>
+      <p className="gan-login-text">
         <strong>{feature}</strong> {tr("is only available to logged-in users. Create a free account to use this feature.")}
-      </div>
-      <div className="ga-login-prompt-actions">
-        <a href="/login" className="ga-login-prompt-btn">{tr("Log in")}</a>
-        <a href="/signup-request" className="ga-login-prompt-btn ga-login-prompt-btn--outline">{tr("Sign up free")}</a>
+      </p>
+      <div className="gan-login-actions">
+        <Link to="/login" className="ui-btn ui-btn-primary ui-btn-sm">{tr("Log in")}</Link>
+        <Link to="/signup-request" className="ui-btn ui-btn-secondary ui-btn-sm">{tr("Sign up free")}</Link>
       </div>
     </div>
   );
@@ -1319,7 +1259,8 @@ export default function GameAnalysis() {
   // ?platform=lichess|chesscom|chessnexus opens that tab (Training Path reminders link here).
   const [platform, setPlatform]           = useState(() => {
     const p = new URLSearchParams(window.location.search).get('platform');
-    return ['chesscom', 'lichess', 'chessnexus'].includes(p) ? p : 'chesscom';
+    // Nothing chosen until the user picks a source (or a link names one).
+    return ['chesscom', 'lichess', 'chessnexus'].includes(p) ? p : null;
   });
   const [username, setUsername]           = useState('');
   const [isOwnAccount, setIsOwnAccount]   = useState(true);  // false = scout mode
@@ -1348,8 +1289,8 @@ export default function GameAnalysis() {
   // width constant, so the two cannot disagree.
   const [gameCols, setGameCols] = useState(5);
   useEffect(() => {
-    // Matches the `@media (max-width: 768px)` block in GameAnalysis.css that
-    // sets .ga-game-btns to repeat(3, 1fr).
+    // Matches .gan-games in css/game-analysis.css: 3 per row at 768px and
+    // below, 5 above (min-[769px]:grid-cols-5).
     const mq = window.matchMedia('(max-width: 768px)');
     const apply = () => setGameCols(mq.matches ? 3 : 5);
     apply();
@@ -1385,28 +1326,43 @@ export default function GameAnalysis() {
   const [pgnError, setPgnError] = useState(null);
 
   // ── Quick Analyze state (FEN/PGN → live engine board, nothing saved to DB) ──
-  const [quickFen, setQuickFen] = useState('');
   const [quickPgn, setQuickPgn] = useState('');
   const [quickError, setQuickError] = useState(null);
-  const [quickGame, setQuickGame] = useState(null); // { pgn, playerSide, moveAnalysis }
+  // Live analysis on this page: { key, ply, game } — GameReplay with Stockfish,
+  // square evals and the move list, the tools moved under its board.
+  const [liveGame, setLiveGame] = useState(null);
+  // Board editor's flip: turns the board round from the side it shows by default
+  const [boardFlip, setBoardFlip] = useState(false);
   const [quickSide, setQuickSide] = useState('white'); // whose moves the Detailed Report scores
+  // Games from an imported .pgn file (a file can hold many) and the chosen one
+  const [pgnFile, setPgnFile] = useState(null); // { name, games: [pgn…], index }
 
-  // Board editor (set up a position by hand, then Quick Analyze it).
-  const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  // The board on the left: always a position (start by default). A pasted or
+  // imported PGN shows the position its game starts from; the board editor
+  // edits it directly. fenText is what's typed in the FEN box.
+  const [boardFen, setBoardFen] = useState(START_FEN);
+  const [fenText, setFenText] = useState(START_FEN);
   const [showEditor, setShowEditor] = useState(false);
-  const [editorChess, setEditorChess] = useState(() => new Chess(START_FEN));
-  const [selectedPiece, setSelectedPiece] = useState(undefined); // undefined=drag, null=erase, str=place
-  const editorFen = editorChess.fen();
+  const [editTool, setEditTool] = useState('move'); // 'move' | 'erase' | a piece letter
 
-  const setEditorFromFen = (fen) => {
-    try { setEditorChess(new Chess(fen, { skipValidation: true })); } catch { /* ignore */ }
+  const showPosition = (fen) => { setBoardFen(fen); setFenText(fen); };
+  // A hand-made position is no longer the pasted game, so the PGN goes.
+  const editBoard = (fen) => {
+    showPosition(fen);
+    if (quickPgn) { setQuickPgn(''); setPgnFile(null); }
   };
-  const openEditor = () => {
-    // Seed the editor from the typed FEN if valid, else the standard start.
-    const f = quickFen.trim();
-    try { setEditorChess(new Chess(f || START_FEN, { skipValidation: true })); }
-    catch { setEditorChess(new Chess(START_FEN)); }
-    setShowEditor(true);
+  const handleFenInput = (text) => {
+    setFenText(text);
+    const fen = normalizeFen(text);
+    if (fen) {
+      setBoardFen(fen);
+      if (quickPgn) { setQuickPgn(''); setPgnFile(null); }
+    }
+  };
+  const handlePgnInput = (text) => {
+    setQuickPgn(text);
+    setPgnFile(null);
+    showPosition(pgnStartFen(text));
   };
 
   const pollRef = useRef(null);
@@ -1530,7 +1486,7 @@ export default function GameAnalysis() {
 
   async function handleAnalyze(e) {
     e.preventDefault();
-    if (platform === 'otb' || platform === 'quick') return; // these have their own analyze flow
+    if (platform === 'otb') return; // these have their own analyze flow
     if (platform !== 'chessnexus' && !username.trim()) {
       setError(tr('Please enter your username.'));
       return;
@@ -1701,62 +1657,94 @@ export default function GameAnalysis() {
     return null;
   }
 
-  // ── Quick Analyze — open the live engine board from a pasted FEN or PGN.
-  // No server call, nothing saved to DB; it's the same study board as a game.
+  // ── PGN file import: put the chosen game in the PGN box, and pick the
+  // user's colour when one of the players is them (chess.com / lichess /
+  // ChessNexus username).
+  function choosePgnGame(pgn) {
+    setQuickPgn(pgn);
+    showPosition(pgnStartFen(pgn));
+    setQuickError(null);
+    const mine = [userProfile?.chessComUsername, userProfile?.lichessUsername, userProfile?.username, user?.username]
+      .filter(Boolean).map(n => n.toLowerCase());
+    const white = pgnTag(pgn, 'White').toLowerCase();
+    const black = pgnTag(pgn, 'Black').toLowerCase();
+    if (white && mine.includes(white)) setQuickSide('white');
+    else if (black && mine.includes(black)) setQuickSide('black');
+  }
+
+  function handlePgnImport(games, name) {
+    setPgnFile({ name, games, index: 0 });
+    choosePgnGame(games[0]);
+  }
+
+  // ── Live analysis ─────────────────────────────────────────────────────────
+  // The live board keeps the editor's flip: the side shown at the bottom.
+  const flipSide = (side) => (boardFlip ? (side === 'black' ? 'white' : 'black') : side);
+  function startLive(pgn, playerSide, ply = 0) {
+    setShowEditor(false);
+    setLiveGame({ key: Date.now(), ply, game: { pgn, playerSide, moveAnalysis: [], opening: tr('Quick Analyze') } });
+    // The title goes away in live mode: bring the board into view
+    // (Quick Analyze is pressed from lower down the page).
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // First move played on the setup board: analyse from there, live.
+  function handleBoardMove(from, to) {
+    let c;
+    try { c = new Chess(boardFen); } catch { return; }
+    let move = null;
+    try { move = c.move({ from, to, promotion: 'q' }); } catch { move = null; }
+    if (!move) return;
+    const pgn = c.pgn();
+    // A fresh game: forget variations saved for an earlier "1. e4" session.
+    try { localStorage.removeItem(treeStorageKey(pgn)); } catch { /* ignore */ }
+    if (quickPgn) { setQuickPgn(''); setPgnFile(null); }
+    setQuickError(null);
+    startLive(pgn, flipSide(quickSide), 1);
+  }
+
+  // Back to the setup board (start position, or the PGN's start).
+  function leaveLive() {
+    setLiveGame(null);
+  }
+
+  // ── Quick Analyze — open the live engine board from the PGN, or else from
+  // the position on the board. No server call, nothing saved to DB.
   function handleQuickAnalyze() {
     setQuickError(null);
-    const fen = quickFen.trim();
     const pgn = quickPgn.trim();
 
-    // PGN takes priority if both are filled.
     if (pgn) {
       const c = new Chess();
       let ok = true;
       try { if (c.loadPgn(pgn, { strict: false }) === false) ok = false; } catch { ok = false; }
       if (!ok || c.history().length < 1) {
-        setQuickError(describePgnProblem(pgn) || 'Could not read that PGN. Paste a valid PGN with at least one move.');
+        setQuickError(describePgnProblem(pgn) || tr('Could not read that PGN. Paste a valid PGN with at least one move.'));
         return;
       }
-      // Re-emit a clean PGN from the parsed moves.
+      // Re-emit a clean PGN from the parsed moves (from the game's own start).
       const sans = c.history();
-      const clean = new Chess();
+      const startFen = pgnStartFen(pgn);
+      const clean = startFen === START_FEN ? new Chess() : new Chess(startFen);
       sans.forEach(s => clean.move(s, { strict: false }));
-      setQuickGame({ pgn: clean.pgn(), playerSide: 'white', moveAnalysis: [], opening: tr('Quick Analyze') });
+      startLive(clean.pgn(), flipSide(quickSide));
       return;
     }
 
-    if (fen) {
-      // Validate the FEN, then wrap it as a header-only PGN so the board loads it.
-      let valid = true;
-      try { new Chess(fen); } catch { valid = false; }
-      if (!valid) {
-        setQuickError(tr('That FEN is not valid. Check it and try again.'));
-        return;
-      }
-      const side = (fen.split(' ')[1] === 'b') ? 'black' : 'white';
-      const headerPgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n*`;
-      setQuickGame({ pgn: headerPgn, playerSide: side, moveAnalysis: [], opening: tr('Quick Analyze') });
-      return;
-    }
-
-    setQuickError(tr('Paste a FEN or a PGN to analyse.'));
-  }
-
-  // Analyze the position currently set up in the board editor.
-  function handleEditorAnalyze() {
-    setQuickError(null);
-    const fen = editorChess.fen();
+    const fen = boardFen;
     // Need exactly one king per side for a legal, analysable position.
-    const board = fen.split(' ')[0];
-    const wk = (board.match(/K/g) || []).length;
-    const bk = (board.match(/k/g) || []).length;
-    if (wk !== 1 || bk !== 1) {
+    const placement = fen.split(' ')[0];
+    if ((placement.match(/K/g) || []).length !== 1 || (placement.match(/k/g) || []).length !== 1) {
       setQuickError(tr('Set up exactly one White king and one Black king before analysing.'));
+      return;
+    }
+    try { new Chess(fen); } catch {
+      setQuickError(tr('That FEN is not valid. Check it and try again.'));
       return;
     }
     const side = (fen.split(' ')[1] === 'b') ? 'black' : 'white';
     const headerPgn = `[SetUp "1"]\n[FEN "${fen}"]\n\n*`;
-    setQuickGame({ pgn: headerPgn, playerSide: side, moveAnalysis: [], opening: tr('Quick Analyze') });
+    startLive(headerPgn, flipSide(side));
   }
 
   // Quick Analyze → full server-side detailed report (reuses the PGN pipeline).
@@ -1791,48 +1779,287 @@ export default function GameAnalysis() {
     ? Math.round(((progress.current || 0) / Math.max(progress.total || 10, 1)) * 100)
     : 0;
 
-  // Quick Analyze takes over the page with just the live engine board.
-  if (quickGame) {
-    return (
-      <div className="ga-page ga-page-quick">
-        <GameReplay
-          game={quickGame}
-          quick
-          totalGames={1}
-          onClose={() => setQuickGame(null)}
+  const isGuest = !user || user.role === 'guest';
+  const isExternal = platform === 'chesscom' || platform === 'lichess';
+  const platformName = platform === 'chesscom' ? 'chess.com' : 'lichess';
+  const PLATFORMS = [
+    { id: 'chesscom',   icon: <ChessComLogo />, label: tr("Chess.com") },
+    { id: 'lichess',    icon: <LichessLogo />,  label: tr("Lichess") },
+    { id: 'chessnexus', icon: <span aria-hidden>⚡</span>, label: tr("ChessNexus") },
+    { id: 'otb',        icon: <span aria-hidden>📷</span>, label: tr("OTB Scoresheet") },
+  ];
+
+  const selectedPlatformIndex = PLATFORMS.findIndex(p => p.id === platform);
+  // The chosen source's controls (account / username / time control / OTB)
+  const platformForm = (
+    <div className="gan-platform-form">
+                  {/* Account mode toggle — logged-in non-guest users only, chess.com / lichess */}
+                  {!isGuest && isExternal && (
+                    <>
+                      <div className="gan-seg is-stack">
+                        <button
+                          type="button"
+                          className="gan-seg-btn"
+                          aria-pressed={isOwnAccount}
+                          onClick={() => setIsOwnAccount(true)}
+                        >
+                          {tr("👤 My Account")}
+                        </button>
+                        <button
+                          type="button"
+                          className="gan-seg-btn"
+                          aria-pressed={!isOwnAccount}
+                          onClick={() => setIsOwnAccount(false)}
+                        >
+                          {tr("🔭 Check Another Player")}
+                        </button>
+                      </div>
+                      {!isOwnAccount && (
+                        <p className="gan-note" data-tone="warning">
+                          {tr("🔭 Scout mode: analyzes 50 games — results not saved to your profile.")}
+                        </p>
+                      )}
+                    </>
+                  )}
+
+                  {/* Guest notice for chess.com / lichess */}
+                  {isGuest && isExternal && (
+                    <p className="gan-note" data-tone="warning">
+                      <span>
+                        {tr("🔭 Analysing 50 games in scout mode.")} <Link to="/login">{tr("Log in")}</Link> {tr("to track your progress over time.")}
+                      </span>
+                    </p>
+                  )}
+
+                  {platform === 'otb' ? (
+                    !isGuest ? (
+                      <OTBSection
+                        files={otbFiles}
+                        setFiles={setOtbFiles}
+                        playerSide={otbPlayerSide}
+                        setPlayerSide={setOtbPlayerSide}
+                        scanResult={otbScanResult}
+                        scanning={otbScanning}
+                        analyzing={otbAnalyzing}
+                        error={otbError}
+                        limitReached={otbLimitReached}
+                        onScan={handleOtbScan}
+                        onConfirmMoves={handleOtbConfirmMoves}
+                        onAnalyze={() => submitOtbForAnalysis(otbScanResult?.scanId, [])}
+                        onReset={handleOtbReset}
+                      />
+                    ) : (
+                      <LoginPrompt feature={tr("OTB Scoresheet Scanner")} />
+                    )
+                  ) : platform === 'chessnexus' ? (
+                    !isGuest ? (
+                      <>
+                        <p className="gan-note" data-tone="accent">
+                          <span className="gan-note-icon" aria-hidden>🏆</span>
+                          <span>{tr("Your last 50 finished Arena Tournament games on ChessNexus will be analyzed automatically.")}</span>
+                        </p>
+                        <div className="gan-row">
+                          <span className="gan-row-label">{tr("Time control:")}</span>
+                          <div className="gan-seg is-inline">
+                            {['all', 'bullet', 'blitz', 'rapid'].map((tc) => (
+                              <button
+                                key={tc}
+                                type="button"
+                                className="gan-seg-btn"
+                                aria-pressed={timeClass === tc}
+                                onClick={() => setTimeClass(tc)}
+                                disabled={loading}
+                              >
+                                {tc === 'all' ? tr('All') : tr(tc.charAt(0).toUpperCase() + tc.slice(1))}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                        <p className="gan-note" data-tone="muted">
+                          {tr("💡 Bullet blunders are mostly time-scrambles — pick Rapid or Blitz to focus on mistakes worth learning from.")}
+                        </p>
+                      </>
+                    ) : (
+                      <LoginPrompt feature={tr("ChessNexus Analysis")} />
+                    )
+                  ) : (
+                    <input
+                      className="ui-input"
+                      type="text"
+                      aria-label={tr("Username")}
+                      placeholder={isOwnAccount
+                        ? tr("Your {v0} username", { v0: platformName })
+                        : tr("Any {v0} username", { v0: platformName })}
+                      value={username}
+                      onChange={e => setUsername(e.target.value)}
+                      maxLength={50}
+                      autoComplete="off"
+                      spellCheck={false}
+                    />
+                  )}
+
+                  {platform !== 'otb' && !(platform === 'chessnexus' && isGuest) && (
+                    <button
+                      type="submit"
+                      className="ui-btn ui-btn-primary ui-btn-lg gan-full"
+                      disabled={loading || (platform !== 'chessnexus' && !username.trim())}
+                    >
+                      {loading ? tr('Analyzing…') : tr('Analyze')}
+                    </button>
+                  )}
+
+    </div>
+  );
+
+  // Sources + single-game tools: right of the board before the first move,
+  // under the live board after it.
+  const toolsPanel = (
+    <>
+      {liveGame && (
+        <div className="gan-live-bar">
+          <span className="gan-live-badge"><span className="gan-pulse" aria-hidden />{tr("Live analysis")}</span>
+          <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={leaveLive}>
+            {tr("⟲ New board")}
+          </button>
+        </div>
+      )}
+      <form onSubmit={handleAnalyze} className="gan-form">
+        <p className="gan-panel-title">{tr("Analyze your last 50 games")}</p>
+        {/* Two rows of two. The chosen source's form opens right under
+            its own row; tapping the chosen button again closes it. */}
+        <div className="gan-platforms" role="group" aria-label={tr("Where are your games?")}>
+          {PLATFORMS.map((p, i) => (
+            <React.Fragment key={p.id}>
+              <button
+                type="button"
+                className="gan-platform"
+                aria-pressed={platform === p.id}
+                aria-expanded={platform === p.id}
+                onClick={() => setPlatform(cur => (cur === p.id ? null : p.id))}
+              >
+                {p.icon}<span>{p.label}</span>
+              </button>
+              {platform && i % 2 === 1 && Math.floor(selectedPlatformIndex / 2) === Math.floor(i / 2) && platformForm}
+            </React.Fragment>
+          ))}
+        </div>
+        {error && <div className="ui-alert ui-alert-error" role="alert">{error}</div>}
+
+      </form>
+
+      {/* ── One game: import / set up, then analyse ── */}
+      <div className="gan-single">
+        <div className="gan-or">{tr("or analyze one game")}</div>
+        <div className="gan-tools">
+          <PgnImportButton
+            onImport={handlePgnImport}
+            onError={msg => { setPgnFile(null); setQuickError(msg); }}
+          />
+          <button
+            type="button"
+            className="ui-btn ui-btn-secondary"
+            aria-pressed={showEditor && !liveGame}
+            onClick={() => {
+              if (liveGame) { setLiveGame(null); setShowEditor(true); }
+              else setShowEditor(v => !v);
+            }}
+          >
+            {showEditor && !liveGame ? tr('✕ Close editor') : tr('✏️ Board editor')}
+          </button>
+        </div>
+
+        {pgnFile && (
+          <div className="gan-pgn-file">
+            <span className="gan-pgn-file-name">
+              📄 {pgnFile.name} · {pgnFile.games.length === 1 ? tr("1 game") : tr("{v0} games", { v0: pgnFile.games.length })}
+            </span>
+            {pgnFile.games.length > 1 && (
+              <select
+                className="ui-select"
+                aria-label={tr("Game in this file")}
+                value={pgnFile.index}
+                onChange={e => {
+                  const index = Number(e.target.value);
+                  setPgnFile(f => ({ ...f, index }));
+                  choosePgnGame(pgnFile.games[index]);
+                }}
+              >
+                {pgnFile.games.slice(0, 500).map((g, i) => (
+                  <option key={i} value={i}>{pgnGameLabel(g, i)}</option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+
+        <textarea
+          className="ui-textarea gan-mono gan-pgn-box"
+          aria-label={tr("PGN")}
+          placeholder={tr('Paste a PGN here, import a .pgn file, or drop one here…\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …')}
+          value={quickPgn}
+          onChange={e => handlePgnInput(e.target.value)}
+          onDragOver={e => { if (e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+          onDrop={async e => {
+            const file = e.dataTransfer.files?.[0];
+            if (!file) return;
+            e.preventDefault();
+            if (file.size > PGN_MAX_BYTES) { setQuickError(tr('That file is too large. PGN files up to 5 MB can be imported.')); return; }
+            const games = splitPgnGames(await file.text());
+            if (games.length) handlePgnImport(games, file.name);
+            else setQuickError(tr('That file has no games in it.'));
+          }}
+          rows={4}
+          spellCheck={false}
         />
+        <SidePicker side={quickSide} setSide={setQuickSide} />
+        <div className="gan-tools">
+          <button
+            type="button"
+            className="ui-btn ui-btn-primary"
+            onClick={handleQuickAnalyze}
+          >
+            {tr("⚡ Quick Analyze")}
+          </button>
+          <button
+            type="button"
+            className="ui-btn ui-btn-secondary"
+            disabled={pgnAnalyzing || loading || !quickPgn.trim()}
+            title={!quickPgn.trim() ? tr('Paste a PGN to get a detailed report') : undefined}
+            onClick={handleQuickDetailed}
+          >
+            {pgnAnalyzing ? tr('Starting…') : tr('📊 Detailed Report')}
+          </button>
+        </div>
+        {quickError && <div className="ui-alert ui-alert-error" role="alert">{quickError}</div>}
+        {pgnError && <div className="ui-alert ui-alert-error" role="alert">{pgnError}</div>}
       </div>
-    );
-  }
+    </>
+  );
 
   return (
-    <div className="ga-page">
+    <div className="ui-theme ui-page gan-page">
+      <div className="gan-wrap">
 
-      {/* ── Header ── */}
-      <div className="ga-header">
-        <div className="ga-header-icon">🔍</div>
-        <div style={{ flex: 1 }}>
-          <h1 className="ga-title">{tr("Analyze My Games")}</h1>
-          <p className="ga-subtitle">
-            {platform === 'quick'
-              ? 'Quick Analyze — paste a FEN or PGN. Study it instantly on a live Stockfish board, or run a full Detailed Report for a PGN.'
-              : platform === 'otb'
-              ? 'Snap a photo of your over-the-board scoresheet. Chess Nexus reads the moves and analyses the game with Stockfish.'
-              : platform === 'chessnexus'
-              ? 'Analyzes your last 50 Arena Tournament games played on ChessNexus.'
-              : isOwnAccount
-              ? 'Chess Nexus analyzes your last 50 games from chess.com or lichess and exposes exactly where you\'re losing points.'
-              : 'Scout mode — analyzes the last 50 games of any player. No data is saved to your profile.'}
-          </p>
+        {/* ── Header (hidden once a move is made: board, moves and tools only) ── */}
+        {!liveGame && (
+        <div className="gan-head">
+          <header className="ui-page-header">
+            <p className="ui-eyebrow">{tr("Game analysis")}</p>
+            <div className="gan-title-row">
+              <h1 className="ui-page-title">{tr("Analyze My Games")}</h1>
+              {!isGuest && (
+                <Link to="/nexus-supporter" className="gan-support">
+                  <span aria-hidden>♞</span>{tr("Support ChessNexus")}
+                </Link>
+              )}
+            </div>
+          </header>
         </div>
-        <CoffeeCta variant="pill" style={{ flexShrink: 0, alignSelf: 'flex-start' }} />
-      </div>
+        )}
 
-      {/* ── Input Form ── */}
-      <div className="ga-form-card">
-        {lastAnalysis && (
-          <div className="ga-last-analysis-banner">
-            <span className="ga-last-analysis-icon">📊</span>
+        {lastAnalysis && !liveGame && (
+          <div className="gan-banner">
+            <span aria-hidden>📊</span>
             <span>
               {tr("Showing your last analysis for")} <strong>{lastAnalysis.chessPlatformUsername}</strong> {tr("on")}{' '}
               <strong>{
@@ -1842,507 +2069,296 @@ export default function GameAnalysis() {
               }</strong>
               {' '}{tr("· Analyzed on")} {new Date(lastAnalysis.analyzedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
             </span>
-            <span className="ga-last-analysis-hint">{tr("Run a new analysis below to refresh.")}</span>
+            <span className="gan-banner-hint">{tr("Run a new analysis below to refresh.")}</span>
           </div>
         )}
-        <form onSubmit={handleAnalyze} className="ga-form">
-          <div className="ga-platform-row">
-            <button
-              type="button"
-              className={`ga-platform-btn ga-platform-logo ${platform === 'chesscom' ? 'active' : ''}`}
-              onClick={() => setPlatform('chesscom')}
-              title={tr("Chess.com")}
-              aria-label={tr("Chess.com")}
-            >
-              <ChessComLogo />
-            </button>
-            <button
-              type="button"
-              className={`ga-platform-btn ga-platform-logo ${platform === 'lichess' ? 'active' : ''}`}
-              onClick={() => setPlatform('lichess')}
-              title={tr("Lichess")}
-              aria-label={tr("Lichess")}
-            >
-              <LichessLogo />
-            </button>
-            <button
-              type="button"
-              className={`ga-platform-btn ${platform === 'chessnexus' ? 'active' : ''}`}
-              onClick={() => setPlatform('chessnexus')}
-            >
-              {tr("⚡ ChessNexus")}
-            </button>
-            <button
-              type="button"
-              className={`ga-platform-btn ${platform === 'otb' ? 'active' : ''}`}
-              onClick={() => setPlatform('otb')}
-            >
-              {tr("📷 OTB Scoresheet")}
-            </button>
-            <button
-              type="button"
-              className={`ga-platform-btn ${platform === 'quick' ? 'active' : ''}`}
-              onClick={() => setPlatform('quick')}
-            >
-              {tr("⚡ Quick Analyze")}
-            </button>
+
+        {liveGame ? (
+          // Live analysis: board + Stockfish / square evals / moves (GameReplay),
+          // with every other tool in one full-width card under it all.
+          <div className="gan-live">
+            <GameReplay
+              key={liveGame.key}
+              game={liveGame.game}
+              quick
+              hideHeader
+              themedCards
+              totalGames={1}
+              seekPly={liveGame.ply}
+              seekNonce={liveGame.key}
+              onClose={leaveLive}
+              belowAll={<div className="ui-card"><div className="gan-panel gan-live-panel">{toolsPanel}</div></div>}
+            />
           </div>
+        ) : (
+          <div className="gan-studio">
 
-          {/* Account mode toggle — logged-in non-guest users only; hidden for ChessNexus & OTB */}
-          {user && user.role !== 'guest' && platform !== 'chessnexus' && platform !== 'otb' && platform !== 'quick' && (
-            <>
-              <div className="ga-mode-row">
-                <button
-                  type="button"
-                  className={`ga-mode-btn${isOwnAccount ? ' active' : ''}`}
-                  onClick={() => setIsOwnAccount(true)}
-                >
-                  {tr("👤 My Account")}
-                </button>
-                <button
-                  type="button"
-                  className={`ga-mode-btn scout${!isOwnAccount ? ' active' : ''}`}
-                  onClick={() => setIsOwnAccount(false)}
-                >
-                  {tr("🔭 Check Another Player")}
-                </button>
+            {/* ── LEFT: the board (start position, an imported game's start, or the editor) ── */}
+            <div className="ui-card"><div className="gan-board-card">
+              <div className="gan-board-wrap">
+                <AnalysisBoard
+                  fen={boardFen}
+                  flipped={(quickSide === 'black') !== boardFlip}
+                  editable={showEditor}
+                  tool={editTool}
+                  onEdit={editBoard}
+                  playable={!showEditor}
+                  onMove={handleBoardMove}
+                />
               </div>
-              {!isOwnAccount && (
-                <p className="ga-scout-hint">{tr("🔭 Scout mode: analyzes 50 games — results not saved to your profile.")}</p>
-              )}
-            </>
-          )}
-
-          {/* Guest notice for chess.com / lichess */}
-          {(!user || user.role === 'guest') && platform !== 'chessnexus' && platform !== 'otb' && platform !== 'quick' && (
-            <p className="ga-scout-hint">{tr("🔭 Analysing 50 games in scout mode.")} <a href="/login" style={{color:'var(--color-warning)'}}>{tr("Log in")}</a> {tr("to track your progress over time.")}</p>
-          )}
-
-          {/* Username input — hidden for ChessNexus (uses DB games automatically) and OTB */}
-          {platform === 'otb' ? (
-            (user && user.role !== 'guest') ? (
-              <OTBSection
-                files={otbFiles}
-                setFiles={setOtbFiles}
-                playerSide={otbPlayerSide}
-                setPlayerSide={setOtbPlayerSide}
-                scanResult={otbScanResult}
-                scanning={otbScanning}
-                analyzing={otbAnalyzing}
-                error={otbError}
-                limitReached={otbLimitReached}
-                onScan={handleOtbScan}
-                onConfirmMoves={handleOtbConfirmMoves}
-                onAnalyze={() => submitOtbForAnalysis(otbScanResult?.scanId, [])}
-                onReset={handleOtbReset}
-              />
-            ) : (
-              <LoginPrompt feature="OTB Scoresheet Scanner" />
-            )
-          ) : platform === 'chessnexus' ? (
-            (user && user.role !== 'guest') ? (
-              <>
-                <div className="ga-nexus-info">
-                  <span className="ga-nexus-info-icon">🏆</span>
-                  <span>{tr("Your last 50 finished Arena Tournament games on ChessNexus will be analyzed automatically.")}</span>
-                </div>
-                <div className="ga-nexus-tc">
-                  <span className="ga-nexus-tc-label">{tr("Time control:")}</span>
-                  {['all', 'bullet', 'blitz', 'rapid'].map((tc) => (
-                    <button
-                      key={tc}
-                      type="button"
-                      className={`ga-nexus-tc-chip${timeClass === tc ? ' active' : ''}`}
-                      onClick={() => setTimeClass(tc)}
-                      disabled={loading}
-                    >
-                      {tc === 'all' ? 'All' : tc.charAt(0).toUpperCase() + tc.slice(1)}
-                    </button>
-                  ))}
-                </div>
-                <p className="ga-scout-hint">
-                  {tr("💡 Bullet blunders are mostly time-scrambles — pick Rapid or Blitz to focus on mistakes worth learning from.")}
-                </p>
-              </>
-            ) : (
-              <LoginPrompt feature="ChessNexus Analysis" />
-            )
-          ) : platform === 'quick' ? (
-            <div className="ga-pgn-section">
-              <p className="ga-pgn-side-label" style={{ margin: '0 0 2px' }}>
-                {tr("⚡ Paste a FEN or a PGN.")} <strong>{tr("Quick Analyze")}</strong> {tr("opens a live")}
-                Stockfish board (depth 18, 4 lines, nothing saved). For a PGN you
-                {tr("can also run a full")} <strong>{tr("Detailed Report")}</strong>.
-              </p>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+              <div className="gan-fen">
                 <input
-                  className="ga-username-input"
+                  className={`ui-input gan-mono${fenText.trim() && !normalizeFen(fenText) ? ' is-invalid' : ''}`}
                   type="text"
-                  placeholder={tr("FEN — e.g. r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3")}
-                  value={quickFen}
-                  onChange={e => setQuickFen(e.target.value)}
+                  aria-label={tr("FEN")}
+                  value={fenText}
+                  onChange={e => handleFenInput(e.target.value)}
                   spellCheck={false}
-                  style={{ fontFamily: "'Courier New', monospace", fontSize: 13, flex: 1 }}
                 />
                 <button
                   type="button"
-                  onClick={() => (showEditor ? setShowEditor(false) : openEditor())}
-                  style={{
-                    flexShrink: 0, padding: '0 14px', borderRadius: 'var(--radius-lg)',
-                    border: '1px solid rgba(168,85,247,0.4)', background: 'rgba(168,85,247,0.12)',
-                    color: '#c084fc', fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
-                  }}
+                  className="ui-btn ui-btn-secondary"
+                  onClick={() => navigator.clipboard?.writeText(boardFen).catch(() => {})}
                 >
-                  {showEditor ? tr('✕ Close editor') : tr('✏️ Board editor')}
+                  {tr("Copy")}
                 </button>
               </div>
-
-              {/* ── Board editor (set up a position by hand) ── */}
-              {showEditor && (
-                <div className="ga-editor-wrap">
-                  {/* LEFT: piece palette + castling rights */}
-                  <div className="ga-editor-pieces">
-                    <PieceSelector selectedPiece={selectedPiece} onSelectPiece={setSelectedPiece} />
-                    <div style={{ marginTop: 14 }}>
-                      <CastlingControl chess={editorChess} onFenChange={setEditorFromFen} />
-                    </div>
-                  </div>
-
-                  {/* MIDDLE: editable board + FEN + analyze */}
-                  <div className="ga-editor-board">
-                    <EditableBoard
-                      chess={editorChess}
-                      selectedPiece={selectedPiece}
-                      onFenChange={setEditorFromFen}
-                      orientation="white"
-                      boardWidth={300}
-                    />
-                    <div style={{ marginTop: 8 }}>
-                      <FenBar fen={editorFen} onFenChange={setEditorFromFen} />
-                    </div>
-                    <div className="ga-input-row ga-analyze-row" style={{ marginTop: 12 }}>
-                      <button type="button" className="ga-analyze-btn" onClick={handleEditorAnalyze}>
-                        {tr("⚡ Quick Analyze this position →")}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* RIGHT: side-to-move, en passant, clear / start */}
-                  <div className="ga-editor-side">
-                    <SideToMoveControl chess={editorChess} onFenChange={setEditorFromFen} />
-                    <EnPassantControl chess={editorChess} onFenChange={setEditorFromFen} />
-                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                      <button type="button" className="ga-editor-mini" onClick={() => setEditorFromFen('8/8/8/8/8/8/8/8 w - - 0 1')}>{tr("🗑️ Clear")}</button>
-                      <button type="button" className="ga-editor-mini" onClick={() => setEditorFromFen(START_FEN)}>{tr("⟳ Start")}</button>
-                    </div>
-                  </div>
-                </div>
+              {!showEditor && (
+                <p className="gan-board-hint">{tr("Make a move on the board to analyse it live with Stockfish.")}</p>
               )}
+              {fenText.trim() && !normalizeFen(fenText) && (
+                <p className="gan-field-error">{tr("That FEN is not valid. Check it and try again.")}</p>
+              )}
+            </div></div>
 
-              <div style={{ textAlign: 'center', color: 'var(--color-text-faint)', fontSize: 12, margin: '4px 0' }}>{tr("— or —")}</div>
-              <textarea
-                className="ga-pgn-textarea"
-                placeholder={'Paste a PGN here…\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 …'}
-                value={quickPgn}
-                onChange={e => setQuickPgn(e.target.value)}
-                rows={6}
-                spellCheck={false}
-              />
-              <div className="ga-otb-side-row" style={{ marginTop: 12, marginBottom: 0 }}>
-                <span className="ga-otb-side-label">{tr("Which colour did you play?")}</span>
-                <div className="ga-otb-side-toggle">
-                  <button
-                    type="button"
-                    className={`ga-otb-side-btn${quickSide === 'white' ? ' active' : ''}`}
-                    onClick={() => setQuickSide('white')}
-                  >{tr("♔ White")}</button>
-                  <button
-                    type="button"
-                    className={`ga-otb-side-btn${quickSide === 'black' ? ' active' : ''}`}
-                    onClick={() => setQuickSide('black')}
-                  >{tr("♚ Black")}</button>
+            {/* ── RIGHT: where the games come from, then single-game tools;
+                 the board editor takes this place while it is open ── */}
+            {showEditor ? (
+              <div className="ui-card gan-editor-slot"><div className="gan-panel gan-editor-card">
+                <div className="gan-editor-head">
+                  <p className="gan-panel-title">{tr("Board editor")}</p>
+                  <div className="gan-editor-head-actions">
+                    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setBoardFlip(f => !f)}>
+                      {tr("⇅ Flip board")}
+                    </button>
+                    <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => setShowEditor(false)}>
+                      {tr("✓ Done")}
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div className="ga-input-row ga-analyze-row" style={{ marginTop: 14, gap: 10, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="ga-analyze-btn"
-                  disabled={!quickFen.trim() && !quickPgn.trim()}
-                  onClick={handleQuickAnalyze}
-                >
-                  {tr("⚡ Quick Analyze →")}
-                </button>
-                <button
-                  type="button"
-                  className="ga-analyze-btn"
-                  style={{ background: 'var(--color-accent-a15)', color: 'var(--color-accent)', border: '1px solid var(--color-accent-a40)' }}
-                  disabled={pgnAnalyzing || loading || !quickPgn.trim()}
-                  title={!quickPgn.trim() ? tr('Paste a PGN to get a detailed report') : undefined}
-                  onClick={handleQuickDetailed}
-                >
-                  {pgnAnalyzing ? tr('Starting…') : tr('📊 Detailed Report →')}
-                </button>
-              </div>
-              {quickError && <div className="ga-error">{quickError}</div>}
-              {pgnError && <div className="ga-error">{pgnError}</div>}
-            </div>
-          ) : (
-            <div className="ga-input-row">
-              <input
-                className="ga-username-input"
-                type="text"
-                placeholder={isOwnAccount
-                  ? tr("Your {v0} username", { v0: platform === 'chesscom' ? 'chess.com' : 'lichess' })
-                  : tr("Any {v0} username", { v0: platform === 'chesscom' ? 'chess.com' : 'lichess' })}
-                value={username}
-                onChange={e => setUsername(e.target.value)}
-                maxLength={50}
-                autoComplete="off"
-                spellCheck={false}
-              />
-            </div>
-          )}
-
-          {platform !== 'otb' && platform !== 'quick' && !(platform === 'chessnexus' && (!user || user.role === 'guest')) && (
-            <div className="ga-input-row ga-analyze-row">
-              <button
-                type="submit"
-                className="ga-analyze-btn"
-                disabled={loading || (platform !== 'chessnexus' && !username.trim())}
-              >
-                {loading ? tr('Analyzing…') : tr('Analyze')}
-              </button>
-            </div>
-          )}
-
-          {error && <div className="ga-error">{error}</div>}
-        </form>
-      </div>
-
-      {/* Chess Nexus Coach card removed — no coach commentary anywhere in Analyze My Games. */}
-
-      {/* ── Background-running banner (returned to page while analysis is in progress) ── */}
-      {runningInBackground && pollStatus === 'pending' && (
-        <div className="ga-bg-running-banner">
-          <div className="ga-bg-banner-pulse" />
-          <div className="ga-bg-banner-content">
-            <span className="ga-bg-banner-icon">🔄</span>
-            <div>
-              <div className="ga-bg-banner-title">{tr("Analysis running in the background")}</div>
-              <div className="ga-bg-banner-sub">
-                {progress?.stage || tr('Analysing your games with Stockfish…')}
-                {progress && ` (${progress.current}/${progress.total})`}
-              </div>
-            </div>
-            <div className="ga-bg-banner-bar-wrap">
-              <div
-                className="ga-bg-banner-bar-fill"
-                style={{ width: `${Math.max(progressPct, 4)}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Loading / Progress (just-started, user is still on the page) ── */}
-      {loading && !runningInBackground && (
-        <div className="ga-progress-card">
-          <div className="ga-progress-stage">
-            {progress?.stage || tr('Starting analysis…')}
-          </div>
-          <div className="ga-progress-bar-bg">
-            <div
-              className="ga-progress-bar-fill"
-              style={{ width: `${Math.max(progressPct, 3)}%` }}
-            />
-          </div>
-          <div className="ga-progress-text">
-            {progress
-              ? tr("Game {current} of {total} — Chess Nexus analysis in progress", { current: progress.current, total: progress.total })
-              : 'Fetching games…'}
-          </div>
-          <div className="ga-progress-note">
-            {isOwnAccount
-              ? <span>{tr("👋 Analysing up to 50 games takes 10–15 minutes.")} <strong>{tr("You can freely browse other pages")}</strong> {tr("— the analysis keeps running in the background. Come back here anytime to see your results.")}</span>
-              : <span>{tr("🔭 Scout mode analyses 50 games.")} <strong>{tr("You can freely browse other pages")}</strong> {tr("— come back anytime to see the results.")}</span>}
-          </div>
-        </div>
-      )}
-
-      {/* ── Results ── */}
-      {result && (
-        <div className="ga-results">
-
-          {/* Playstyle */}
-          {result.playstyle && (
-            <>
-              <h3 className="ga-section-title">{tr("🧠 Your Playing Style")}</h3>
-              <PlaystyleCard playstyle={result.playstyle} />
-            </>
-          )}
-
-          {/* Summary row */}
-          <div className="ga-summary-row">
-            <div className="ga-summary-card">
-              <div className="ga-summary-label">{tr("Games Analyzed")}</div>
-              <div className="ga-summary-value">{result.gamesAnalyzed}</div>
-            </div>
-            <div className="ga-summary-card">
-              <div className="ga-summary-label">{tr("Record")}</div>
-              <div className="ga-summary-value wdl">
-                <span className="ga-w">{result.wins}W</span>
-                &nbsp;/&nbsp;
-                <span className="ga-d">{result.draws}D</span>
-                &nbsp;/&nbsp;
-                <span className="ga-l">{result.losses}L</span>
-              </div>
-            </div>
-            <div className="ga-summary-card">
-              <div className="ga-summary-label">{tr("Overall Accuracy")}</div>
-              <div className="ga-summary-value">
-                {result.overallAccuracy != null ? `${result.overallAccuracy}%` : '—'}
-              </div>
-            </div>
-            {result.conversionStats && result.conversionStats.hadWinningPosition > 0 && (
-              <div className="ga-summary-card">
-                <div className="ga-summary-label">{tr("Converted Wins")}</div>
-                <div className="ga-summary-value">
-                  {result.conversionStats.converted}/{result.conversionStats.hadWinningPosition}
-                </div>
-                <div className="ga-conversion-note">{tr("winning positions")}</div>
-              </div>
+                <BoardEditorPanel
+                  fen={boardFen}
+                  tool={editTool}
+                  setTool={setEditTool}
+                  onEdit={editBoard}
+                />
+              </div></div>
+            ) : (
+              <div className="ui-card"><div className="gan-panel">{toolsPanel}</div></div>
             )}
           </div>
+        )}
 
-          {/* Phase cards */}
-          <h3 className="ga-section-title">{tr("📊 Game Phase Accuracy")}</h3>
-          <div className="ga-phase-cards">
-            <PhaseCard phase="Opening"    data={result.opening}    icon="♟" />
-            <PhaseCard phase="Middlegame" data={result.middlegame} icon="⚔" />
-            <PhaseCard phase="Endgame"    data={result.endgame}    icon="👑" />
-          </div>
-
-          {/* ── New Phase 1+2 sections ── */}
-          {result.sessionBadges && result.sessionBadges.length > 0 && (
-            <SessionBadges badges={result.sessionBadges} />
-          )}
-
-          {result.patterns && result.patterns.length > 0 && (
-            <PatternsSection patterns={result.patterns} />
-          )}
-
-          {result.peerComparison && (
-            <PeerComparisonCard peerComparison={result.peerComparison} />
-          )}
-
-          {result.timePressureStats && (
-            <TimePressureCard timePressureStats={result.timePressureStats} />
-          )}
-
-          {result.pieceHeatmap && (
-            <div className="ga-piece-heatmap-section">
-              <h3 className="ga-section-title">{tr("♟ Piece-Level Mistake Map")}</h3>
-              <p className="ga-section-desc">{tr("Which pieces do you blunder with most?")}</p>
-              <PieceHeatmap pieceHeatmap={result.pieceHeatmap} worstPiece={result.worstPiece} />
-            </div>
-          )}
-
-          {result.endgameStats && result.endgameStats.length > 0 && (
-            <div className="ga-endgame-section">
-              <h3 className="ga-section-title">{tr("👑 Endgame Type Performance")}</h3>
-              <EndgameStats endgameStats={result.endgameStats} />
-            </div>
-          )}
-
-          {history.length >= 2 && (
-            <ProgressHistoryCharts history={history} />
-          )}
-
-          {/* Per-Game Breakdown */}
-          {result.games && result.games.length > 0 && (
-            <>
-              <h3 className="ga-section-title">{tr("📋 Per-Game Breakdown")}</h3>
-              <p className="ga-section-desc">{tr("Click a game to see full move-by-move Chess Nexus analysis.")}</p>
-              {/* The replay is placed INSIDE the button grid, immediately after
-                  the row holding the selected game — not after all 50 buttons.
-                  With 50 games on a phone the board was ~14 rows below the tap,
-                  well off-screen, so tapping a game looked like it did nothing.
-
-                  It is a full-width grid item whose grid-row is computed from
-                  the selected index, which keeps the buttons in their natural
-                  source order (so tab order and screen-reader order still run
-                  Game 1..50) while the board visually slots in mid-grid. */}
-              <div className="ga-game-btns">
-                {result.games.map((g, i) => (
-                  <button
-                    key={i}
-                    className={`ga-game-btn${selectedGameIndex === i ? ' active' : ''}`}
-                    onClick={() => setSelectedGameIndex(i)}
-                  >
-                    {tr("Game")} {g.gameNumber}
-                  </button>
-                ))}
-                {selectedGameIndex !== null && result.games[selectedGameIndex] && (
-                  <div
-                    className="ga-game-replay-slot"
-                    style={{ gridRow: replayGridRow }}
-                  >
-                    <GameReplay
-                      game={result.games[selectedGameIndex]}
-                      totalGames={result.games.length}
-                      onClose={() => setSelectedGameIndex(null)}
-                      onNext={() => setSelectedGameIndex(prev =>
-                        prev < result.games.length - 1 ? prev + 1 : prev
-                      )}
-                      onPrev={() => setSelectedGameIndex(prev =>
-                        prev > 0 ? prev - 1 : prev
-                      )}
-                    />
-                  </div>
-                )}
+        {/* ── Background-running banner (returned to page while analysis is in progress) ── */}
+        {runningInBackground && pollStatus === 'pending' && (
+          <div className="gan-running" role="status">
+            <div className="gan-running-top">
+              <span className="gan-pulse" aria-hidden />
+              <div>
+                <div className="gan-running-title">{tr("Analysis running in the background")}</div>
+                <div className="gan-running-sub">
+                  {progress?.stage || tr('Analysing your games with Stockfish…')}
+                  {progress && ` (${progress.current}/${progress.total})`}
+                </div>
               </div>
-            </>
-          )}
+            </div>
+            <div className="gan-bar">
+              {/* width = analysis progress (data) */}
+              <div className="gan-bar-fill" style={{ width: `${Math.max(progressPct, 4)}%` }} />
+            </div>
+          </div>
+        )}
 
-          {/* Trend Charts */}
-          {result.trends && result.trends.accuracyPerGame && result.trends.accuracyPerGame.length > 0 && (
-            <>
-              <h3 className="ga-section-title">{tr("📉 Performance Trends")}</h3>
-              <p className="ga-section-desc">{tr("Are you improving across these games?")}</p>
-              <TrendCharts trends={result.trends} />
-            </>
-          )}
+        {/* ── Loading / Progress (just-started, user is still on the page) ── */}
+        {loading && !runningInBackground && (
+          <div className="ui-card gan-progress-card"><div className="gan-progress" role="status">
+            <div className="gan-progress-stage">
+              {progress?.stage || tr('Starting analysis…')}
+            </div>
+            <div className="gan-bar">
+              {/* width = analysis progress (data) */}
+              <div className="gan-bar-fill" style={{ width: `${Math.max(progressPct, 3)}%` }} />
+            </div>
+            <div className="gan-progress-text">
+              {progress
+                ? tr("Game {current} of {total} — Chess Nexus analysis in progress", { current: progress.current, total: progress.total })
+                : tr('Fetching games…')}
+            </div>
+            <div className="gan-progress-note">
+              {isOwnAccount
+                ? <span>{tr("👋 Analysing up to 50 games takes 10–15 minutes.")} <strong>{tr("You can freely browse other pages")}</strong> {tr("— the analysis keeps running in the background. Come back here anytime to see your results.")}</span>
+                : <span>{tr("🔭 Scout mode analyses 50 games.")} <strong>{tr("You can freely browse other pages")}</strong> {tr("— come back anytime to see the results.")}</span>}
+            </div>
+          </div></div>
+        )}
 
-          {/* Tactics */}
-          <h3 className="ga-section-title">{tr("🎯 Tactics Missed")}</h3>
-          <TacticsBar tacticsStats={result.tacticsStats} />
+        {/* ── Results ── */}
+        {result && (
+          <div className="gan-results">
 
-          {/* Recommendations */}
-          <Recommendations result={result} />
+            {result.playstyle && (
+              <Section title={tr("🧠 Your Playing Style")}>
+                <PlaystyleCard playstyle={result.playstyle} />
+              </Section>
+            )}
 
-          {/* Turn the mistakes from these games into practice — the closed loop.
-              Only for ChessNexus (Nexus Guide derives puzzles from the user's own
-              arena games). Same component as the dashboard, mounted here too. */}
-          {platform === 'chessnexus' && (
-            <>
-              <h3 className="ga-section-title">{tr("🎓 Turn Your Mistakes Into Practice")}</h3>
-              <p className="ga-section-desc">
-                {tr("Solve the exact moments you slipped up — then re-check to see yourself improve.")}
-              </p>
-              <GameInsightsPanel />
-            </>
-          )}
+            {/* Summary row */}
+            <div className="gan-stats">
+              <div className="ui-stat">
+                <p className="ui-stat-label">{tr("Games Analyzed")}</p>
+                <p className="ui-stat-value">{result.gamesAnalyzed}</p>
+              </div>
+              <div className="ui-stat">
+                <p className="ui-stat-label">{tr("Record")}</p>
+                <p className="ui-stat-value gan-fit">
+                  <Wdl wins={result.wins} draws={result.draws} losses={result.losses} suffix />
+                </p>
+              </div>
+              <div className="ui-stat">
+                <p className="ui-stat-label">{tr("Overall Accuracy")}</p>
+                <p className="ui-stat-value">
+                  {result.overallAccuracy != null ? `${result.overallAccuracy}%` : '—'}
+                </p>
+              </div>
+              {result.conversionStats && result.conversionStats.hadWinningPosition > 0 && (
+                <div className="ui-stat">
+                  <p className="ui-stat-label">{tr("Converted Wins")}</p>
+                  <p className="ui-stat-value">
+                    {result.conversionStats.converted}/{result.conversionStats.hadWinningPosition}
+                  </p>
+                  <p className="gan-stat-note">{tr("winning positions")}</p>
+                </div>
+              )}
+            </div>
 
-          {/* Re-analyze note */}
-          <p className="ga-cache-note">
-            {tr("Results are cached for 24 hours. Click Analyze again after 24 hours to refresh.")}
-          </p>
-        </div>
-      )}
+            <Section title={tr("📊 Game Phase Accuracy")}>
+              <div className="gan-phases">
+                <PhaseCard phase={tr("Opening")}    data={result.opening}    icon="♟" />
+                <PhaseCard phase={tr("Middlegame")} data={result.middlegame} icon="⚔" />
+                <PhaseCard phase={tr("Endgame")}    data={result.endgame}    icon="👑" />
+              </div>
+            </Section>
 
-      <AboutFeatureCTA
-        links={[{ label: tr("About Game Analysis"), to: "/analyse-my-chess-game" }]}
-      />
+            {result.sessionBadges && result.sessionBadges.length > 0 && (
+              <SessionBadges badges={result.sessionBadges} />
+            )}
+
+            {result.patterns && result.patterns.length > 0 && (
+              <PatternsSection patterns={result.patterns} />
+            )}
+
+            {(result.peerComparison || result.timePressureStats) && (
+              <div className="gan-section">
+                {result.peerComparison && <PeerComparisonCard peerComparison={result.peerComparison} />}
+                {result.timePressureStats && <TimePressureCard timePressureStats={result.timePressureStats} />}
+              </div>
+            )}
+
+            {result.pieceHeatmap && (
+              <PieceHeatmap pieceHeatmap={result.pieceHeatmap} worstPiece={result.worstPiece} />
+            )}
+
+            {result.endgameStats && result.endgameStats.length > 0 && (
+              <Section title={tr("👑 Endgame Type Performance")}>
+                <EndgameStats endgameStats={result.endgameStats} />
+              </Section>
+            )}
+
+            {history.length >= 2 && (
+              <ProgressHistoryCharts history={history} />
+            )}
+
+            {/* Per-Game Breakdown */}
+            {result.games && result.games.length > 0 && (
+              <Section
+                title={tr("📋 Per-Game Breakdown")}
+                desc={tr("Click a game to see full move-by-move Chess Nexus analysis.")}
+              >
+                {/* The replay is placed INSIDE the button grid, immediately after
+                    the row holding the selected game — not after all 50 buttons.
+                    With 50 games on a phone the board was ~14 rows below the tap,
+                    well off-screen, so tapping a game looked like it did nothing.
+
+                    It is a full-width grid item whose grid-row is computed from
+                    the selected index, which keeps the buttons in their natural
+                    source order (so tab order and screen-reader order still run
+                    Game 1..50) while the board visually slots in mid-grid. */}
+                <div className="gan-games">
+                  {result.games.map((g, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      className="gan-game"
+                      aria-pressed={selectedGameIndex === i}
+                      onClick={() => setSelectedGameIndex(i)}
+                    >
+                      {tr("Game")} {g.gameNumber}
+                    </button>
+                  ))}
+                  {selectedGameIndex !== null && result.games[selectedGameIndex] && (
+                    // grid-row = the row under the selected game (data)
+                    <div className="gan-replay-slot" style={{ gridRow: replayGridRow }}>
+                      <GameReplay
+                        game={result.games[selectedGameIndex]}
+                        totalGames={result.games.length}
+                        onClose={() => setSelectedGameIndex(null)}
+                        onNext={() => setSelectedGameIndex(prev =>
+                          prev < result.games.length - 1 ? prev + 1 : prev
+                        )}
+                        onPrev={() => setSelectedGameIndex(prev =>
+                          prev > 0 ? prev - 1 : prev
+                        )}
+                      />
+                    </div>
+                  )}
+                </div>
+              </Section>
+            )}
+
+            {result.trends && result.trends.accuracyPerGame && result.trends.accuracyPerGame.length > 0 && (
+              <Section title={tr("📉 Performance Trends")} desc={tr("Are you improving across these games?")}>
+                <TrendCharts trends={result.trends} />
+              </Section>
+            )}
+
+            <Section title={tr("🎯 Tactics Missed")}>
+              <TacticsBar tacticsStats={result.tacticsStats} />
+            </Section>
+
+            <Recommendations result={result} />
+
+            {/* Turn the mistakes from these games into practice — the closed loop.
+                Only for ChessNexus (Nexus Guide derives puzzles from the user's own
+                arena games). Same component as the dashboard, mounted here too. */}
+            {(platform || lastAnalysis?.platform) === 'chessnexus' && (
+              <Section
+                title={tr("🎓 Turn Your Mistakes Into Practice")}
+                desc={tr("Solve the exact moments you slipped up — then re-check to see yourself improve.")}
+              >
+                <GameInsightsPanel />
+              </Section>
+            )}
+
+            <p className="gan-foot-note">
+              {tr("Results are cached for 24 hours. Click Analyze again after 24 hours to refresh.")}
+            </p>
+          </div>
+        )}
+
+        <AboutFeatureCTA
+          links={[{ label: tr("About Game Analysis"), to: "/analyse-my-chess-game" }]}
+        />
+      </div>
     </div>
   );
 }

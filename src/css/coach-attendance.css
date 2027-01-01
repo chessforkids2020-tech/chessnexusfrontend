@@ -1,0 +1,230 @@
+/* css/coach-attendance.css — Coach attendance (pages/coach/CoachAttendancePage.jsx)
+ *
+ * Modern theme: css/ui.css primitives plus the `cap-` classes below. This
+ * replaces pages/coach/CoachAttendancePage.css (no longer imported anywhere).
+ * Status colours: Present = success, Absent = danger, Catch-up = warning.
+ */
+
+@reference "../styles/tailwind.css";
+
+@keyframes cap-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.cap.ui-page { @apply pt-0 desktop:-mt-4 max-desktop:portrait:pt-11; }
+.cap-wrap { @apply flex flex-col gap-5 tablet:gap-6; }
+.cap-body { @apply min-w-0; }
+.cap-stack { @apply flex min-w-0 flex-col gap-4 tablet:gap-5; }
+
+/* ── top ── */
+.cap-top { @apply flex flex-col gap-1; }
+.cap-h1 {
+  @apply m-0 flex items-center gap-3 text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tablet:text-[28px];
+}
+.cap-h1-icon {
+  @apply grid size-10 shrink-0 place-items-center rounded-xl bg-accent/10 text-[20px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.25);
+}
+.cap-sub { @apply m-0 text-small text-fg-muted; }
+.ui-tablist.cap-tabs { @apply mb-0 tablet:mb-0; }
+
+/* ── text helpers ── */
+.cap-muted { @apply m-0 text-small text-fg-subtle; }
+.cap-strong { @apply font-semibold text-fg; }
+.cap-ok { @apply font-semibold text-success; }
+.cap-hint { @apply m-0 text-small leading-relaxed text-fg-muted; }
+.cap-note { @apply m-0 text-small text-fg-muted; }
+.cap-sub-line { @apply text-caption tracking-normal text-fg-subtle; }
+.cap-h4 { @apply m-0 text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle; }
+.cap-msg { @apply text-small font-semibold; }
+.cap-msg[data-tone="ok"] { @apply text-success; }
+.cap-msg[data-tone="no"] { @apply text-danger; }
+.cap-sr { @apply sr-only; }
+.cap-amount { @apply font-semibold text-fg tabular-nums; }
+
+/* ── cards ── */
+.cap-card {
+  @apply flex min-w-0 flex-col gap-3.5 rounded-2xl border border-edge bg-panel p-4 shadow-card tablet:p-5 motion-safe:animate-[cap-rise_0.4s_ease-out_both];
+}
+.cap-card[data-open] { @apply border-accent/50; }
+.cap-card-title { @apply m-0 text-subheading font-bold text-fg; }
+.cap-h2 { @apply m-0 flex items-center gap-2.5 text-subheading font-bold text-fg; }
+.cap-h-icon {
+  @apply grid size-8 shrink-0 place-items-center rounded-lg bg-accent/10 text-[15px] leading-none;
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb) / 0.2);
+}
+.cap-empty { @apply py-8; }
+.cap-note-box {
+  @apply rounded-xl border border-success/30 bg-success/8 px-4 py-3 text-small leading-relaxed text-fg-muted;
+}
+
+.cap-toolbar { @apply flex flex-wrap items-center gap-2.5 tablet:gap-3; }
+.ui-input.cap-search { @apply w-full sm:max-w-xs; }
+.ui-select.cap-filter { @apply w-full sm:w-auto sm:min-w-56; }
+.cap-actions { @apply flex flex-wrap items-center gap-2.5; }
+/* long labels ("Step 2 — Confirm & mark 2 as Present") wrap instead of running off a phone */
+.cap-actions > .ui-btn { @apply h-auto min-h-11 max-w-full whitespace-normal py-2 text-left leading-snug tablet:min-h-10; }
+
+/* shared form grid (enrolment + payment) */
+.cap-form-grid { @apply grid grid-cols-1 gap-3.5 sm:grid-cols-2 desktop:grid-cols-3; }
+.cap-money { @apply flex gap-2; }
+.ui-select.cap-cur { @apply w-24 shrink-0; }
+.cap-money > .ui-input { @apply min-w-0 flex-1; }
+
+/* ── download bar ── */
+.cap-dl { @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-2 desktop:grid-cols-[minmax(0,12rem)_minmax(0,16rem)_auto]; }
+.cap-dl-btns { @apply flex flex-wrap gap-2 sm:col-span-2 desktop:col-span-1; }
+
+/* ── stats ── */
+.cap-stat-row { @apply grid grid-cols-3 gap-2.5 tablet:gap-4; }
+.cap-stat {
+  @apply flex min-w-0 flex-col gap-1 rounded-2xl border border-edge bg-panel p-3 shadow-card tablet:p-5 motion-safe:animate-[cap-rise_0.4s_ease-out_both];
+}
+.cap-stat-num { @apply text-[24px] font-extrabold leading-tight tracking-[-0.02em] text-fg tabular-nums tablet:text-[30px]; }
+.cap-stat-num[data-tone="ok"] { @apply text-success; }
+.cap-stat-lbl { @apply text-caption font-semibold tracking-normal text-fg-subtle; }
+
+/* ── month table ── */
+.cap-month-head { @apply flex items-center justify-between gap-2; }
+.cap-month { @apply m-0 text-subheading font-bold text-fg; }
+.cap-icon-btn {
+  @apply grid size-9 cursor-pointer place-items-center rounded-lg border border-edge bg-transparent font-sans text-[18px] leading-none text-fg-muted
+         transition-colors duration-150 hover:border-edge-strong hover:bg-raised hover:text-fg;
+}
+
+/* ── tables ── */
+.cap-table-wrap { @apply min-w-0 overflow-x-auto rounded-xl border border-edge; }
+.cap-table { @apply w-full min-w-[620px] border-collapse text-small; }
+.cap-table-narrow { @apply min-w-[440px]; }
+.cap-table th {
+  @apply whitespace-nowrap bg-raised/40 px-3 py-2.5 text-left text-caption font-bold uppercase tracking-[0.06em] text-fg-subtle;
+}
+.cap-table td { @apply border-t border-edge px-3 py-2.5 align-middle text-fg-muted tabular-nums; }
+.cap-table tbody tr { @apply transition-colors duration-150 hover:bg-accent/5; }
+.cap-table tbody tr[data-open] { @apply bg-accent/5; }
+.cap-th-sort { @apply cursor-pointer select-none hover:text-fg; }
+.cap-table th.cap-th-right, .cap-td-right { @apply text-right; }
+.cap-td-player { @apply font-semibold whitespace-nowrap text-fg; }
+.cap-td-notes { @apply max-w-56 truncate; }
+.cap-td-present { @apply font-bold text-success; }
+.cap-td-absent { @apply font-bold text-danger; }
+.cap-td-catchup { @apply font-bold text-warning; }
+.cap-row-actions { @apply flex flex-nowrap justify-end gap-1.5; }
+.ui-btn.cap-warn { @apply text-warning hover:bg-warning/10 hover:text-warning; }
+.cap-table tr.cap-row-edit:hover { @apply bg-transparent; }
+.cap-table tr.cap-row-edit > td { @apply border-t-0 bg-accent/5 px-3 pb-4 pt-1; }
+/* sticky-left + viewport-capped width: on phones the table scrolls sideways, and the
+   editor stays in view instead of sitting under the far-left columns */
+.cap-enroll-form {
+  @apply sticky left-3 flex w-[min(100%,calc(100vw-4.5rem))] flex-col gap-3.5 rounded-xl border border-accent/30 bg-panel p-3.5;
+}
+
+.cap-pct { @apply inline-flex items-center gap-2; }
+.cap-pct-num { @apply w-10 text-right font-semibold text-fg tabular-nums; }
+.cap-bar { @apply block h-1.5 w-16 appearance-none overflow-hidden rounded-full border-0 bg-raised; }
+.cap-bar::-webkit-progress-bar { @apply rounded-full bg-raised; }
+.cap-bar::-webkit-progress-value { @apply rounded-full bg-[linear-gradient(90deg,rgb(var(--accent-rgb)),rgb(var(--success-rgb)))]; }
+.cap-bar::-moz-progress-bar { @apply rounded-full bg-[linear-gradient(90deg,rgb(var(--accent-rgb)),rgb(var(--success-rgb)))]; }
+
+/* ── pills / badges ── */
+.cap-pill, .cap-badge {
+  @apply inline-flex items-center rounded-full border px-2 py-0.5 text-caption font-bold tracking-normal whitespace-nowrap;
+}
+.cap-req-actions .cap-badge { @apply capitalize; }
+.cap-pill[data-tone="ok"],   .cap-badge[data-tone="ok"]   { @apply border-success/35 bg-success/10 text-success; }
+.cap-pill[data-tone="no"],   .cap-badge[data-tone="no"]   { @apply border-danger/35 bg-danger/10 text-danger; }
+.cap-pill[data-tone="warn"], .cap-badge[data-tone="warn"] { @apply border-warning/35 bg-warning/10 text-warning; }
+
+/* ── segmented buttons (paste status, request filter) ── */
+.cap-seg { @apply inline-flex max-w-full flex-wrap gap-1 self-start rounded-xl border border-edge bg-canvas/40 p-1; }
+.cap-seg-btn {
+  @apply min-h-8 cursor-pointer rounded-lg border-0 bg-transparent px-3.5 font-sans text-small font-semibold text-fg-muted
+         transition-colors duration-150 hover:text-fg;
+}
+.cap-seg-btn[aria-pressed="true"] { @apply bg-accent text-on-accent hover:text-on-accent; }
+.cap-seg-btn[data-kind="present"][aria-pressed="true"] { @apply bg-success text-canvas; }
+.cap-seg-btn[data-kind="absent"][aria-pressed="true"]  { @apply bg-danger text-canvas; }
+.cap-seg-btn[data-kind="catchup"][aria-pressed="true"] { @apply bg-warning text-canvas; }
+
+/* ── attendance: date + paste ── */
+.cap-date-row { @apply flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-5; }
+.cap-date-field { @apply sm:w-64; }
+.cap-paste { @apply flex flex-col gap-3 border-t border-edge pt-3.5; }
+.ui-btn.cap-paste-toggle { @apply self-start; }
+.cap-paste-body { @apply flex flex-col gap-3; }
+.ui-textarea.cap-paste-text { @apply min-h-28; }
+.cap-paste-result { @apply flex flex-col gap-2.5; }
+.cap-paste-sum { @apply flex flex-wrap gap-2; }
+.cap-sum { @apply rounded-full border px-2.5 py-0.5 text-caption tracking-normal; }
+.cap-sum[data-tone="ok"]    { @apply border-success/35 bg-success/10 text-success; }
+.cap-sum[data-tone="info"]  { @apply border-accent/35 bg-accent/10 text-accent; }
+.cap-sum[data-tone="no"]    { @apply border-danger/35 bg-danger/10 text-danger; }
+.cap-sum[data-tone="warn"]  { @apply border-warning/35 bg-warning/10 text-warning; }
+.cap-sum[data-tone="muted"] { @apply border-edge bg-raised text-fg-subtle; }
+.cap-outcome { @apply font-semibold; }
+.cap-table td.cap-outcome[data-tone="ok"]    { @apply text-success; }
+.cap-table td.cap-outcome[data-tone="info"]  { @apply text-accent; }
+.cap-table td.cap-outcome[data-tone="no"]    { @apply text-danger; }
+.cap-table td.cap-outcome[data-tone="warn"]  { @apply text-warning; }
+.cap-table td.cap-outcome[data-tone="muted"] { @apply text-fg-subtle; }
+.cap-done { @apply text-small font-bold text-success; }
+
+/* ── attendance: roster ── */
+.cap-att-list { @apply flex flex-col gap-2; }
+.cap-att-row {
+  @apply flex flex-col gap-2.5 rounded-xl border border-edge bg-canvas/40 p-3 transition-colors duration-150
+         hover:border-edge-strong sm:flex-row sm:items-start sm:gap-4;
+}
+.cap-att-row[data-marked] { @apply border-success/30; }
+.cap-att-who { @apply flex min-w-0 items-center gap-3 sm:w-52 sm:shrink-0 sm:pt-0.5; }
+.cap-att-avatar {
+  @apply grid size-9 shrink-0 place-items-center rounded-lg bg-accent/12 text-body font-extrabold text-accent;
+}
+.cap-att-name { @apply min-w-0 truncate text-body font-semibold text-fg; }
+.cap-att-mark { @apply flex min-w-0 flex-1 flex-col gap-2; }
+.cap-att-btns { @apply flex flex-wrap items-center gap-1.5; }
+.cap-att-btn {
+  @apply min-h-9 cursor-pointer rounded-lg border bg-transparent px-3 font-sans text-small font-semibold transition-colors duration-150
+         disabled:cursor-not-allowed disabled:opacity-50 tablet:min-h-8;
+}
+.cap-att-btn[data-kind="present"] { @apply border-success/40 text-success hover:bg-success/12; }
+.cap-att-btn[data-kind="absent"]  { @apply border-danger/40 text-danger hover:bg-danger/12; }
+.cap-att-btn[data-kind="catchup"] { @apply border-warning/40 text-warning hover:bg-warning/12; }
+.ui-spinner.cap-att-busy { @apply size-4; }
+.cap-att-entries { @apply flex flex-wrap gap-1.5; }
+.cap-att-chip { @apply inline-flex items-center gap-1.5 rounded-full border border-edge bg-panel py-0.5 pl-1 pr-0.5; }
+.cap-att-chip-time { @apply text-caption tracking-normal text-fg-subtle tabular-nums; }
+.cap-att-chip-x {
+  @apply grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-transparent pb-0.5 font-sans text-[15px] leading-none text-fg-subtle
+         transition-colors duration-150 hover:bg-danger/15 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50;
+}
+.cap-att-summary {
+  @apply flex flex-wrap gap-x-5 gap-y-1 rounded-xl border border-edge bg-raised/40 px-4 py-2.5 text-small text-fg-muted;
+}
+.cap-att-log { @apply flex flex-col gap-2.5; }
+
+/* ── requests ── */
+.cap-req-list { @apply flex flex-col gap-2.5; }
+.cap-req-item {
+  @apply flex flex-col gap-3 rounded-xl border border-edge bg-canvas/40 p-3.5 sm:flex-row sm:items-center sm:justify-between;
+}
+.cap-req-item[data-status="pending"] { @apply border-warning/35; }
+.cap-req-info { @apply flex min-w-0 flex-col gap-0.5; }
+.cap-req-name { @apply text-body font-bold text-fg; }
+.cap-req-detail { @apply text-small text-fg-muted; }
+.cap-req-actions { @apply flex shrink-0 flex-wrap items-center gap-2; }
+
+/* ── history ── */
+.cap-hist-pick { @apply sm:max-w-xs; }
+.cap-facts { @apply flex flex-wrap gap-x-6 gap-y-2 text-small; }
+.cap-fact-label { @apply text-fg-subtle; }
+.cap-hist-month-hdr { @apply flex flex-wrap items-center gap-3 text-small; }
+.cap-hist-month { @apply mr-auto text-body font-bold text-fg; }
+.cap-hist-grid { @apply grid grid-cols-[repeat(auto-fill,minmax(3rem,1fr))] gap-1.5; }
+.cap-hist-cell { @apply flex flex-col items-center gap-0.5 rounded-lg border py-1.5; }
+.cap-hist-cell[data-s="present"] { @apply border-success/35 bg-success/10; }
+.cap-hist-cell[data-s="absent"]  { @apply border-danger/35 bg-danger/10; }
+.cap-hist-cell[data-s="catchup"] { @apply border-warning/35 bg-warning/10; }
+.cap-hist-day { @apply text-caption font-semibold tracking-normal text-fg-muted tabular-nums; }
+.cap-hist-s { @apply text-small font-extrabold; }
+.cap-hist-cell[data-s="present"] .cap-hist-s { @apply text-success; }
+.cap-hist-cell[data-s="absent"] .cap-hist-s  { @apply text-danger; }
+.cap-hist-cell[data-s="catchup"] .cap-hist-s { @apply text-warning; }

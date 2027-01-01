@@ -139,7 +139,7 @@ export default function ArenaTournamentPage() {
           board, racing through puzzles with the room and chatting between rounds.
           It's competitive, social and genuinely fun, free with no ads.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <button type="button" onClick={enterArena} className="mkt-btn mkt-btn-primary">
             {tr("Enter the 3D Arena")}
           </button>

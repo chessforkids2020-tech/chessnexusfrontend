@@ -17,9 +17,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import api from '../../api';
-import './AcademyDashboard.css';
-import './AcademyActivities.css';
+import '../../css/academy.css';
+import { plain } from './academyText';
 import { t as tr } from '../../i18n/LanguageContext';
+import { getTopicTitle, useTopicTitles } from '../../utils/topicTitles';
 
 // Arena race + tournament already accept `academyWide` on their own create
 // routes, so those two link out to the shared create form in academy mode.
@@ -50,18 +51,18 @@ const TABS = [
 // One status vocabulary across four different engines, so the page reads as one
 // thing rather than four. Each engine's own words map onto live / upcoming / done.
 const STATUS_CHIP = {
-  waiting: ['⏳ Waiting', 'is-wait'],
-  created: ['⏳ Waiting', 'is-wait'],
-  scheduled: ['⏳ Scheduled', 'is-wait'],
-  lobby: ['⏳ Lobby', 'is-wait'],
-  draft: ['📝 Draft', 'is-wait'],
-  active: ['🔴 Live', 'is-live'],
-  running: ['🔴 Live', 'is-live'],
-  pairing_stopped: ['🔴 Live', 'is-live'],
-  completed: ['✅ Done', 'is-done'],
-  finished: ['✅ Done', 'is-done'],
-  cancelled: ['✖ Cancelled', 'is-off'],
-  archived: ['✖ Archived', 'is-off'],
+  waiting: ['⏳ Waiting', 'wait'],
+  created: ['⏳ Waiting', 'wait'],
+  scheduled: ['⏳ Scheduled', 'wait'],
+  lobby: ['⏳ Lobby', 'wait'],
+  draft: ['📝 Draft', 'wait'],
+  active: ['🔴 Live', 'live'],
+  running: ['🔴 Live', 'live'],
+  pairing_stopped: ['🔴 Live', 'live'],
+  completed: ['✅ Done', 'done'],
+  finished: ['✅ Done', 'done'],
+  cancelled: ['✖ Cancelled', 'off'],
+  archived: ['✖ Archived', 'off'],
 };
 
 function fmtWhen(iso) {
@@ -83,6 +84,7 @@ function defaultStartLocal(minutesAhead = 30) {
 }
 
 export default function AcademyActivities({ embedded = false }) {
+  useTopicTitles(); // re-render once topic titles load
   const navigate = useNavigate();
   const [ctx, setCtx] = useState(null);       // { academy, mayCreate, studentCount, … }
   const [activities, setActivities] = useState([]);
@@ -181,9 +183,15 @@ export default function AcademyActivities({ embedded = false }) {
   };
 
   // Embedded: no page wrapper (the coach page already has one).
-  const wrapCls = embedded ? 'acad-act-embedded' : 'acad-wrap';
-  if (loading && !ctx) return <div className={wrapCls}><div className="acad-empty">{tr("Loading activities…")}</div></div>;
-  if (err && !ctx) return <div className={wrapCls}><div className="acad-error">⚠️ {err}</div></div>;
+  const frame = (children) => (embedded
+    ? <div className="acad-act-embedded">{children}</div>
+    : (
+      <section className="ui-theme ui-page acad">
+        <div className="ui-container acad-wrap">{children}</div>
+      </section>
+    ));
+  if (loading && !ctx) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading activities…")}</div>);
+  if (err && !ctx) return frame(<div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>);
   // A member coach belongs in their own Activities page, not the head's area.
   if (!embedded && ctx && !ctx.isOwner) return <Navigate to="/coach/activities?tab=academy" replace />;
 
@@ -192,47 +200,54 @@ export default function AcademyActivities({ embedded = false }) {
   const noStudents = (ctx?.studentCount || 0) === 0;
   const logo = ctx?.academy?.logoUrl || '';
 
-  return (
-    <div className={wrapCls}>
-      <div className="acad-head">
-        <div>
+  return frame(
+    <>
+      <header className="acad-top">
+        <div className="acad-top-text">
           {embedded ? (
-            <h2 style={{ margin: '0 0 4px', fontSize: 18 }}>
-              {logo ? <img src={logo} alt="" className="acad-act-headlogo" /> : <span>🏛️ </span>}
+            <h2 className="acad-act-embedded-h2">
+              <span className="acad-act-embedded-icon" aria-hidden="true">
+                {logo ? <img src={logo} alt="" className="acad-act-headlogo" /> : '🏛️'}
+              </span>
               {ctx?.academy?.name || tr('Academy activities')}
             </h2>
           ) : (
-            <h1>
-              {logo
-                ? <img src={logo} alt="" className="acad-act-headlogo" />
-                : <span>🎯 </span>}
+            <h1 className="acad-h1">
+              <span className="acad-h1-icon" aria-hidden="true">
+                {logo ? <img src={logo} alt="" className="acad-h1-logo" /> : '🎯'}
+              </span>
               Academy Activities
             </h1>
           )}
-          <div className="acad-code">
+          <p className="acad-sub">
             {tr("Run across every coach in")} {ctx?.academy?.name || tr('your academy')} ·{' '}
             <strong>{ctx?.studentCount || 0}</strong> {tr("student")}{ctx?.studentCount === 1 ? '' : 's'} ·{' '}
             <strong>{ctx?.coachCount || 0}</strong> {tr("coach")}{ctx?.coachCount === 1 ? '' : 'es'}
-          </div>
+          </p>
         </div>
-        <div className="acad-act-headbtns">
+        <div className="acad-top-actions">
           {ctx?.mayCreate && (
             <div className="acad-act-menu">
               <button
-                className="acad-act-create"
+                type="button"
+                className="acad-btn-main"
                 disabled={noStudents}
                 title={noStudents ? tr('No coach in this academy has students yet') : ''}
+                aria-haspopup="menu"
+                aria-expanded={showMenu}
                 onClick={() => setShowMenu(v => !v)}
               >
-                {tr("➕ Create Activity ▾")}
+                {plain(tr("➕ Create Activity ▾"))}
               </button>
               {showMenu && (
                 <>
-                  <div className="acad-act-backdrop" onClick={() => setShowMenu(false)} />
-                  <div className="acad-act-dropdown">
+                  <button type="button" className="acad-act-backdrop" aria-label={tr("Close")} onClick={() => setShowMenu(false)} />
+                  <div className="acad-act-dropdown" role="menu">
                     {CREATE_OPTIONS.map(opt => (
                       <button
                         key={opt.id}
+                        type="button"
+                        role="menuitem"
                         className="acad-act-item"
                         onClick={() => {
                           setShowMenu(false);
@@ -249,79 +264,79 @@ export default function AcademyActivities({ embedded = false }) {
             </div>
           )}
           {/* Overview is the head's page — a member coach would just bounce. */}
-          {ctx?.isOwner && !embedded && <Link to="/academy/overview" className="acad-act-back">{tr("← Overview")}</Link>}
+          {ctx?.isOwner && !embedded && <Link to="/academy/overview" className="ui-btn ui-btn-secondary">{tr("← Overview")}</Link>}
         </div>
-      </div>
+      </header>
 
-      {err && <div className="acad-error">⚠️ {err}</div>}
-      {msg && <div className="acad-msg">{msg}</div>}
+      {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
+      {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
 
       {/* A member coach who may only read is told so explicitly — otherwise the
           missing Create button just looks like something failed to load. */}
       {ctx && !ctx.mayCreate && (
-        <div className="acad-act-note">
+        <p className="acad-act-note">
           👀 You can follow every academy-wide activity here. Only the academy head
           can create them — your own class activities are unaffected and stay in
           the other tabs.
-        </div>
+        </p>
       )}
 
       {ctx?.mayCreate && noStudents && (
-        <div className="acad-act-note">
+        <p className="acad-act-note">
           No coach in this academy has students yet. Once coaches enrol students,
           you can run activities across the whole academy from here.
-        </div>
+        </p>
       )}
 
       {/* ── Inline create: Team Race ── */}
       {form === 'teamRace' && (
-        <form className="acad-act-form" onSubmit={createTeamRace}>
-          <h3>{tr("🏃 New academy Team Race")}</h3>
+        <form className="acad-card" onSubmit={createTeamRace}>
+          <h3 className="acad-h2"><span className="acad-h-icon" aria-hidden="true">🏃</span>{plain(tr("🏃 New academy Team Race"))}</h3>
           <div className="acad-act-grid">
-            <label>
-              <span>{tr("Race name")}</span>
-              <input value={teamForm.raceName} onChange={e => setTeamForm({ ...teamForm, raceName: e.target.value })}
+            <label className="ui-field">
+              <span className="ui-label">{tr("Race name")}</span>
+              <input className="ui-input" value={teamForm.raceName} onChange={e => setTeamForm({ ...teamForm, raceName: e.target.value })}
                      placeholder={tr("Friday Team Sprint")} required maxLength={80} />
             </label>
-            <label>
-              <span>{tr("Topic")}</span>
-              <select value={teamForm.topic} onChange={e => setTeamForm({ ...teamForm, topic: e.target.value })} required>
+            <label className="ui-field">
+              <span className="ui-label">{tr("Topic")}</span>
+              <select className="ui-select" value={teamForm.topic} onChange={e => setTeamForm({ ...teamForm, topic: e.target.value })} required>
                 {topics.map(t => <option key={t.id} value={t.id}>{t.name || t.id}</option>)}
               </select>
             </label>
-            <label>
-              <span>{tr("Duration (minutes)")}</span>
-              <input type="number" min={1} max={120} value={teamForm.duration}
+            <label className="ui-field">
+              <span className="ui-label">{tr("Duration (minutes)")}</span>
+              <input className="ui-input" type="number" min={1} max={120} value={teamForm.duration}
                      onChange={e => setTeamForm({ ...teamForm, duration: e.target.value })} required />
             </label>
-            <label>
-              <span>{tr("Starts at")}</span>
-              <input type="datetime-local" value={teamForm.scheduledStartTime}
+            <label className="ui-field">
+              <span className="ui-label">{tr("Starts at")}</span>
+              <input className="ui-input" type="datetime-local" value={teamForm.scheduledStartTime}
                      onChange={e => setTeamForm({ ...teamForm, scheduledStartTime: e.target.value })} required />
             </label>
           </div>
           <div className="acad-act-formbtns">
-            <button type="submit" className="acad-act-create" disabled={saving}>
+            <button type="submit" className="acad-btn-main" disabled={saving}>
               {saving ? tr('Creating…') : tr('Create team race')}
             </button>
-            <button type="button" className="acad-act-back" onClick={() => setForm(null)}>{tr("Cancel")}</button>
+            <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setForm(null)}>{tr("Cancel")}</button>
           </div>
         </form>
       )}
 
       {/* ── Inline create: Monthly Focus ── */}
       {form === 'monthlyFocus' && (
-        <form className="acad-act-form" onSubmit={createMonthlyFocus}>
-          <h3>{tr("🎯 New academy Monthly Focus")}</h3>
+        <form className="acad-card" onSubmit={createMonthlyFocus}>
+          <h3 className="acad-h2"><span className="acad-h-icon" aria-hidden="true">🎯</span>{plain(tr("🎯 New academy Monthly Focus"))}</h3>
           <div className="acad-act-grid">
-            <label>
-              <span>{tr("Title")}</span>
-              <input value={mf.title} onChange={e => setMf({ ...mf, title: e.target.value })}
+            <label className="ui-field">
+              <span className="ui-label">{tr("Title")}</span>
+              <input className="ui-input" value={mf.title} onChange={e => setMf({ ...mf, title: e.target.value })}
                      placeholder={tr("March Tactics Push")} required maxLength={120} />
             </label>
-            <label>
-              <span>{tr("Theme")}</span>
-              <select value={mf.theme} onChange={e => setMf({ ...mf, theme: e.target.value })}>
+            <label className="ui-field">
+              <span className="ui-label">{tr("Theme")}</span>
+              <select className="ui-select" value={mf.theme} onChange={e => setMf({ ...mf, theme: e.target.value })}>
                 <option value="tactics">{tr("Tactics")}</option>
                 <option value="endgame">{tr("Endgame")}</option>
                 <option value="opening">{tr("Opening")}</option>
@@ -329,39 +344,42 @@ export default function AcademyActivities({ embedded = false }) {
                 <option value="mixed">{tr("Mixed")}</option>
               </select>
             </label>
-            <label>
-              <span>{tr("Starts (optional)")}</span>
-              <input type="date" value={mf.startDate} onChange={e => setMf({ ...mf, startDate: e.target.value })} />
+            <label className="ui-field">
+              <span className="ui-label">{tr("Starts (optional)")}</span>
+              <input className="ui-input" type="date" value={mf.startDate} onChange={e => setMf({ ...mf, startDate: e.target.value })} />
             </label>
-            <label>
-              <span>{tr("Ends (optional)")}</span>
-              <input type="date" value={mf.endDate} onChange={e => setMf({ ...mf, endDate: e.target.value })} />
+            <label className="ui-field">
+              <span className="ui-label">{tr("Ends (optional)")}</span>
+              <input className="ui-input" type="date" value={mf.endDate} onChange={e => setMf({ ...mf, endDate: e.target.value })} />
             </label>
           </div>
-          <p className="acad-act-hint">
+          <p className="acad-hint">
             Created as a draft. Add its days on the Monthly Focus page, then activate
             it — students across the academy see it once it is active.
           </p>
           <div className="acad-act-formbtns">
-            <button type="submit" className="acad-act-create" disabled={saving}>
+            <button type="submit" className="acad-btn-main" disabled={saving}>
               {saving ? tr('Creating…') : tr('Create Monthly Focus')}
             </button>
-            <button type="button" className="acad-act-back" onClick={() => setForm(null)}>{tr("Cancel")}</button>
+            <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setForm(null)}>{tr("Cancel")}</button>
           </div>
         </form>
       )}
 
       {/* ── Type tabs ── */}
-      <div className="acad-act-tabs">
+      <div className="ui-tablist acad-act-tabs" role="tablist" aria-label={tr("Activity type")}>
         {TABS.map(t => {
           const n = t.id === 'all' ? activities.length : (counts[t.id] || 0);
           return (
             <button
               key={t.id}
-              className={`acad-act-tab ${tab === t.id ? 'is-active' : ''}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.id}
+              className="ui-tabitem"
               onClick={() => setTab(t.id)}
             >
-              {t.label}{n ? ` (${n})` : ''}
+              {t.label}{n ? <span className="acad-act-tabn">{n}</span> : null}
             </button>
           );
         })}
@@ -369,19 +387,19 @@ export default function AcademyActivities({ embedded = false }) {
 
       {/* ── Activity cards ── */}
       {shown.length === 0 ? (
-        <div className="acad-empty">
+        <p className="acad-empty-inline">
           {activities.length === 0
             ? (ctx?.mayCreate
                 ? 'No academy activities yet. Use Create Activity to run one across every coach’s students.'
                 : 'No academy activities yet.')
             : 'Nothing of this type yet.'}
-        </div>
+        </p>
       ) : (
         <div className="acad-act-cards">
           {shown.map(a => {
             const meta = TYPE_META[a.type] || { icon: '•', label: a.type };
-            const [chipLabel, chipCls] = STATUS_CHIP[a.status] || [a.status, 'is-off'];
-            const done = chipCls === 'is-done';
+            const [chipLabel, chipTone] = STATUS_CHIP[a.status] || [a.status, 'off'];
+            const done = chipTone === 'done';
             return (
               <div key={`${a.type}-${a._id}`} className="acad-act-card">
                 <div className="acad-act-cardtop">
@@ -389,20 +407,22 @@ export default function AcademyActivities({ embedded = false }) {
                       academy event, and the crest says so at a glance. */}
                   {logo
                     ? <img src={logo} alt="" className="acad-act-badge" />
-                    : <span className="acad-act-badge-ph">{meta.icon}</span>}
+                    : <span className="acad-act-badge-ph" aria-hidden="true">{meta.icon}</span>}
                   <div className="acad-act-cardname">
                     <div className="acad-act-title">{a.name || meta.label}</div>
                     <div className="acad-act-type">{meta.icon} {meta.label}</div>
                   </div>
-                  <span className={`acad-act-chip ${chipCls}`}>{chipLabel}</span>
+                  <span className="acad-act-chip" data-tone={chipTone}>{chipLabel}</span>
                 </div>
 
-                <div className="acad-act-meta">
-                  {a.topic && <span>{a.topic}</span>}
-                  {a.timeLimit ? <span>{a.timeLimit} min</span> : null}
-                  {a.month && <span>{a.month}</span>}
-                  {a.startedAt && <span>{fmtWhen(a.startedAt)}</span>}
-                </div>
+                {(a.topic || a.timeLimit || a.month || a.startedAt) && (
+                  <div className="acad-act-meta">
+                    {a.topic && <span className="acad-act-metapill">{getTopicTitle(a.topic)}</span>}
+                    {a.timeLimit ? <span className="acad-act-metapill">{a.timeLimit} min</span> : null}
+                    {a.month && <span className="acad-act-metapill">{a.month}</span>}
+                    {a.startedAt && <span className="acad-act-metapill">{fmtWhen(a.startedAt)}</span>}
+                  </div>
+                )}
 
                 <div className="acad-act-reach">
                   {a.joined != null
@@ -412,7 +432,7 @@ export default function AcademyActivities({ embedded = false }) {
                 </div>
 
                 {a.resultsPath && (
-                  <Link to={a.resultsPath} className="acad-act-open">
+                  <Link to={a.resultsPath} className={`ui-btn ui-btn-sm acad-act-open ${done ? 'ui-btn-secondary' : 'ui-btn-primary'}`}>
                     {done ? tr('View results') : tr('Watch live')}
                   </Link>
                 )}
@@ -421,6 +441,6 @@ export default function AcademyActivities({ embedded = false }) {
           })}
         </div>
       )}
-    </div>
+    </>
   );
 }

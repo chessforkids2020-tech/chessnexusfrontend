@@ -114,7 +114,7 @@ export default function ChessCommunityPage() {
           training fun and motivating — and on Chess Nexus it's all free, with no
           ads getting in the way.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/social" className="mkt-btn mkt-btn-primary">
             {tr("Join the community")}
           </Link>

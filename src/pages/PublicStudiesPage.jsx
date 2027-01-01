@@ -1,24 +1,21 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import api from '../api';
-import { motion } from 'framer-motion';
+import '../css/study-learn.css';
+import '../css/user-study.css';
 import { t as tr } from '../i18n/LanguageContext';
 
-// Unified studies: positional filter removed. "all" already shows every study
-// (basic + positional) merged into one list.
-const STUDY_TYPES = ['all'];
+// Public studies made by users (/public-studies). Tiles like the Study list
+// (css/study-learn.css stl-) plus css/user-study.css (pst-), on the shared
+// theme components, so every theme and gaming skin applies.
 
-const typeColors = {
-  basics:     { color: 'var(--color-success)', bg: 'var(--color-success-a12)' },
-  positional: { color: '#6366f1', bg: 'rgba(99,102,241,0.15)' },
-};
+// A tile's colour follows the study's type.
+const toneOf = (type) => (type === 'positional' ? 'accent' : 'success');
 
 const PublicStudiesPage = () => {
-  const navigate = useNavigate();
   const [studies, setStudies] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [selectedType, setSelectedType] = useState('all');
   const [search, setSearch] = useState('');
   const [searchInput, setSearchInput] = useState('');
   const [page, setPage] = useState(1);
@@ -30,18 +27,17 @@ const PublicStudiesPage = () => {
     setError(null);
     try {
       const params = new URLSearchParams({ page, limit: 12 });
-      if (selectedType !== 'all') params.set('type', selectedType);
       if (search) params.set('search', search);
       const res = await api.get(`/api/user-studies/public?${params}`);
       setStudies(res.data.studies || []);
       setTotalPages(res.data.totalPages || 1);
       setTotal(res.data.total || 0);
-    } catch (e) {
+    } catch {
       setError(tr('Failed to load public studies'));
     } finally {
       setLoading(false);
     }
-  }, [page, selectedType, search]);
+  }, [page, search]);
 
   useEffect(() => { fetchStudies(); }, [fetchStudies]);
 
@@ -51,270 +47,81 @@ const PublicStudiesPage = () => {
     setSearch(searchInput.trim());
   };
 
-  const handleTypeFilter = (t) => {
-    setSelectedType(t);
-    setPage(1);
-  };
-
-  const s = {
-    page: {
-      fontFamily: "'Segoe UI', sans-serif",
-      background: 'var(--color-bg)',
-      minHeight: '100vh',
-      padding: '24px 20px',
-      color: 'var(--color-text)',
-    },
-    header: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 12,
-      marginBottom: 24,
-    },
-    backBtn: {
-      background: 'var(--color-white-a07)',
-      border: '1px solid var(--color-white-a13)',
-      color: 'var(--color-text)',
-      borderRadius: 'var(--radius-md)',
-      padding: '8px 14px',
-      cursor: 'pointer',
-      fontSize: 14,
-    },
-    title: {
-      fontSize: 26,
-      fontWeight: 700,
-      color: 'var(--color-text)',
-      margin: 0,
-    },
-    subtitle: {
-      fontSize: 13,
-      color: 'var(--color-text-faint)',
-      marginLeft: 'auto',
-    },
-    controls: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 12,
-      marginBottom: 20,
-      alignItems: 'center',
-    },
-    searchForm: {
-      display: 'flex',
-      gap: 8,
-      flex: '1 1 260px',
-    },
-    searchInput: {
-      flex: 1,
-      background: 'var(--color-white-a07)',
-      border: '1px solid var(--color-white-a13)',
-      borderRadius: 'var(--radius-md)',
-      padding: '8px 14px',
-      color: 'var(--color-text)',
-      fontSize: 14,
-      outline: 'none',
-    },
-    searchBtn: {
-      background: 'var(--color-accent-2)',
-      border: 'none',
-      borderRadius: 'var(--radius-md)',
-      color: 'var(--color-text)',
-      padding: '8px 16px',
-      cursor: 'pointer',
-      fontWeight: 600,
-      fontSize: 14,
-    },
-    filterRow: {
-      display: 'flex',
-      gap: 8,
-      flexWrap: 'wrap',
-    },
-    filterChip: (active, type) => ({
-      padding: '6px 14px',
-      borderRadius: 'var(--radius-2xl)',
-      border: `1px solid ${active
-        ? (type !== 'all' ? typeColors[type]?.color || 'var(--color-accent-2)' : 'var(--color-accent-2)')
-        : 'var(--color-white-a13)'}`,
-      background: active
-        ? (type !== 'all' ? typeColors[type]?.bg || 'var(--color-accent-2-a15)' : 'var(--color-accent-2-a15)')
-        : 'transparent',
-      color: active
-        ? (type !== 'all' ? typeColors[type]?.color || 'var(--color-accent-2)' : 'var(--color-accent-2)')
-        : 'var(--color-text-muted)',
-      cursor: 'pointer',
-      fontSize: 13,
-      fontWeight: active ? 600 : 400,
-      transition: 'all 0.2s',
-      textTransform: 'capitalize',
-    }),
-    grid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-      gap: 16,
-    },
-    card: {
-      background: 'var(--color-white-a04)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      padding: 20,
-      cursor: 'pointer',
-      transition: 'border-color 0.2s',
-    },
-    cardHeader: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      marginBottom: 10,
-    },
-    cardName: {
-      fontSize: 17,
-      fontWeight: 700,
-      color: 'var(--color-text)',
-      lineHeight: 1.25,
-      flex: 1,
-      marginRight: 8,
-    },
-    typeBadge: (type) => ({
-      fontSize: 11,
-      fontWeight: 600,
-      padding: '3px 10px',
-      borderRadius: 'var(--radius-md)',
-      background: typeColors[type]?.bg || 'var(--color-border)',
-      color: typeColors[type]?.color || 'var(--color-text-muted)',
-      textTransform: 'capitalize',
-      flexShrink: 0,
-    }),
-    cardMeta: {
-      display: 'flex',
-      gap: 16,
-      fontSize: 12,
-      color: 'var(--color-text-faint)',
-    },
-    metaItem: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: 4,
-    },
-    cardAuthor: {
-      marginTop: 10,
-      fontSize: 12,
-      color: 'var(--color-text-faint)',
-      borderTop: '1px solid var(--color-white-a07)',
-      paddingTop: 10,
-    },
-    pagination: {
-      display: 'flex',
-      justifyContent: 'center',
-      gap: 8,
-      marginTop: 32,
-    },
-    pageBtn: (active) => ({
-      padding: '8px 14px',
-      borderRadius: 'var(--radius-md)',
-      border: `1px solid ${active ? 'var(--color-accent-2)' : 'var(--color-white-a13)'}`,
-      background: active ? 'var(--color-accent-2-a15)' : 'transparent',
-      color: active ? 'var(--color-accent-2)' : 'var(--color-text-muted)',
-      cursor: 'pointer',
-      fontSize: 14,
-      fontWeight: active ? 600 : 400,
-    }),
-    empty: {
-      textAlign: 'center',
-      padding: '60px 20px',
-      color: 'var(--color-text-faint)',
-    },
-    errBox: {
-      textAlign: 'center',
-      padding: '40px 20px',
-      color: 'var(--color-danger)',
-    },
-  };
-
   return (
-    <div style={s.page}>
-      {/* Header */}
-      <div style={s.header}>
-        <h1 style={s.title}>{tr("📚 Public Studies")}</h1>
-        <span style={s.subtitle}>{total > 0 ? tr("{total} stud{v1}", { total: total, v1: total === 1 ? 'y' : 'ies' }) : ''}</span>
-      </div>
+    <div className="ui-theme ui-page stl-page pst-page">
+      <div className="ui-container pst-wrap">
+        <header className="stl-head pst-head">
+          <Link to="/study" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon stl-back" aria-label={tr("Back to Study")} title={tr("Back to Study")}>←</Link>
+          <h1 className="ui-page-title stl-title">{tr("📚 Public Studies")}</h1>
+          {total > 0 && <span className="pst-count">{tr("{total} stud{v1}", { total, v1: total === 1 ? 'y' : 'ies' })}</span>}
+        </header>
 
-      {/* Controls */}
-      <div style={s.controls}>
-        <form style={s.searchForm} onSubmit={handleSearch}>
+        <form className="pst-search" onSubmit={handleSearch} role="search">
           <input
-            style={s.searchInput}
-            placeholder={tr("Search studies by name...")}
+            className="ui-input pst-input"
+            type="search"
+            placeholder={tr("Search by study name or player…")}
+            aria-label={tr("Search by study name or player…")}
             value={searchInput}
             onChange={e => setSearchInput(e.target.value)}
           />
-          <button type="submit" style={s.searchBtn}>{tr("Search")}</button>
+          <button type="submit" className="ui-btn ui-btn-primary">{tr("Search")}</button>
         </form>
-        <div style={s.filterRow}>
-          {STUDY_TYPES.map(t => (
-            <button
-              key={t}
-              style={s.filterChip(selectedType === t, t)}
-              onClick={() => handleTypeFilter(t)}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-      </div>
 
-      {/* Content */}
-      {loading ? (
-        <div style={s.empty}>{tr("Loading studies...")}</div>
-      ) : error ? (
-        <div style={s.errBox}>{error}</div>
-      ) : studies.length === 0 ? (
-        <div style={s.empty}>
-          <div style={{ fontSize: 40, marginBottom: 12 }}>📖</div>
-          <div style={{ fontSize: 16, marginBottom: 6 }}>{tr("No public studies yet")}</div>
-          <div style={{ fontSize: 13 }}>{tr("Be the first to create one by saving a position!")}</div>
-        </div>
-      ) : (
-        <>
-          <div style={s.grid}>
-            {studies.map((study, i) => {
-              const chapterCount = study.chapterCount || (study.chapters?.length ?? 0);
-              const puzzleCount = study.puzzleCount || 0;
-              return (
-                <motion.div
-                  key={study._id}
-                  style={s.card}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.04 }}
-                  whileHover={{ borderColor: typeColors[study.studyType]?.color || 'var(--color-accent-2)', scale: 1.01 }}
-                  onClick={() => navigate(`/public-studies/${study._id}`)}
-                >
-                  <div style={s.cardHeader}>
-                    <div style={s.cardName}>{study.name}</div>
-                    <span style={s.typeBadge(study.studyType)}>{study.studyType || 'other'}</span>
-                  </div>
-                  <div style={s.cardMeta}>
-                    <div style={s.metaItem}>📂 {chapterCount} {tr("chapter")}{chapterCount !== 1 ? 's' : ''}</div>
-                    <div style={s.metaItem}>♟️ {puzzleCount} {tr("position")}{puzzleCount !== 1 ? 's' : ''}</div>
-                  </div>
-                  <div style={s.cardAuthor}>
-                    {tr("by")} <strong style={{ color: 'var(--color-text-muted)' }}>{study.username || 'Unknown'}</strong>
-                  </div>
-                </motion.div>
-              );
-            })}
+        {loading ? (
+          <div className="stl-state" role="status"><span className="ui-spinner" /> {tr("Loading studies...")}</div>
+        ) : error ? (
+          <div className="ui-alert ui-alert-error" role="alert">{error}</div>
+        ) : studies.length === 0 && search ? (
+          <div className="ui-empty">
+            <span className="ui-empty-icon" aria-hidden="true">🔍</span>
+            <p className="ui-empty-title">{tr("No studies match your search")}</p>
+            <p>{tr("Try another study name or player.")}</p>
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => { setSearchInput(''); setSearch(''); setPage(1); }}>{tr("Clear search")}</button>
           </div>
+        ) : studies.length === 0 ? (
+          <div className="ui-empty">
+            <span className="ui-empty-icon" aria-hidden="true">📖</span>
+            <p className="ui-empty-title">{tr("No public studies yet")}</p>
+            <p>{tr("Be the first to create one by saving a position!")}</p>
+          </div>
+        ) : (
+          <>
+            <ol className="stl-grid">
+              {studies.map((study) => {
+                const chapterCount = study.chapterCount || (study.chapters?.length ?? 0);
+                const puzzleCount = study.puzzleCount || 0;
+                return (
+                  <li key={study._id} className="ui-card stl-card" data-tone={toneOf(study.studyType)}>
+                    <div className="stl-card-in">
+                      <span className="stl-glyph" aria-hidden="true">♞</span>
+                      <span className="stl-num pst-type">{study.studyType || 'other'}</span>
+                      <h2 className="stl-title">
+                        <Link to={`/public-studies/${study._id}`} className="stl-link">{study.name}</Link>
+                      </h2>
+                      <div className="pst-meta">
+                        <span className="pst-stat">📂 <b>{chapterCount}</b> {tr("chapter")}{chapterCount !== 1 ? 's' : ''}</span>
+                        <span className="pst-stat">🎯 <b>{puzzleCount}</b> {tr("position")}{puzzleCount !== 1 ? 's' : ''}</span>
+                      </div>
+                      <p className="pst-by">{tr("by")} <b>{study.displayName || study.username || 'Unknown'}</b></p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
 
-          {/* Pagination */}
-          {totalPages > 1 && (
-            <div style={s.pagination}>
-              <button style={s.pageBtn(false)} onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>{tr("‹ Prev")}</button>
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
-                <button key={p} style={s.pageBtn(p === page)} onClick={() => setPage(p)}>{p}</button>
-              ))}
-              <button style={s.pageBtn(false)} onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>{tr("Next ›")}</button>
-            </div>
-          )}
-        </>
-      )}
+            {totalPages > 1 && (
+              <nav className="pst-pages" aria-label={tr("Pages")}>
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page === 1}>{tr("‹ Prev")}</button>
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map(p => (
+                  <button key={p} type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-current={p === page ? 'page' : undefined} onClick={() => setPage(p)}>{p}</button>
+                ))}
+                <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={page === totalPages}>{tr("Next ›")}</button>
+              </nav>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };

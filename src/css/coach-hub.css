@@ -1,0 +1,172 @@
+/* css/coach-hub.css — /coach-hub, the public "Coach" page (pages/CoachHubPage.jsx).
+ *
+ * Built on the shared theme components (css/ui.css: .ui-page, .ui-card,
+ * .ui-btn, .ui-badge …), so every theme and gaming skin styles it. Only what
+ * is specific to this page lives here. Prefix `chub-`; the themed coach card
+ * (CoachCard) is styled in css/coaches.css.
+ *
+ * Tone: while the founding offer runs the hero is gold (warning), otherwise it
+ * follows the theme's accent. Set once on the page through --tone.
+ */
+
+@reference "../styles/tailwind.css";
+
+.chub-page                     { --tone: var(--accent-rgb); }
+.chub-page[data-offer="open"]  { --tone: var(--warning-rgb); }
+
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+/* Tight top like Social Hub: 8px, pulled up under UserLayout's 32px on
+   desktop. Portrait phones/tablets keep ui-page's 56px to clear the ☰.
+   Doubled class — ui.css loads later. */
+.ui-page.chub-page {
+  @apply pt-2 tablet:pt-2 desktop:-mt-5 desktop:pt-2 max-desktop:portrait:pt-14;
+}
+.chub-stack {
+  @apply flex flex-col gap-8 desktop:gap-10;
+}
+
+
+/* ── Hero ──────────────────────────────────────────────────────────────── */
+.ui-card.chub-hero {
+  @apply relative overflow-hidden border-[rgb(var(--tone)/0.35)];
+}
+/* Coloured top edge: the one thing on the page that should feel scarce. */
+.ui-card.chub-hero::before {
+  @apply pointer-events-none absolute inset-x-0 top-0 z-[1] h-[3px] bg-[rgb(var(--tone))] content-[''];
+}
+.chub-hero-in {
+  @apply grid gap-6 p-5
+         bg-[radial-gradient(120%_120%_at_0%_0%,rgb(var(--tone)/0.14)_0%,transparent_55%)]
+         tablet:p-7
+         min-[900px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] min-[900px]:items-center min-[900px]:gap-8
+         desktop:p-8;
+}
+
+.chub-pitch {
+  @apply flex min-w-0 flex-col items-start gap-3;
+}
+.chub-badge {
+  @apply border-[rgb(var(--tone)/0.35)] bg-[rgb(var(--tone)/0.12)] text-[rgb(var(--tone))];
+}
+.chub-pitch > .ui-eyebrow {
+  @apply text-[rgb(var(--tone))];
+}
+.chub-title {
+  @apply tracking-[-0.01em];
+}
+.chub-title em {
+  @apply not-italic text-[rgb(var(--tone))];
+}
+.chub-lead {
+  @apply text-small tablet:text-body;
+}
+.chub-lead strong {
+  @apply font-semibold text-[rgb(var(--tone))];
+}
+
+/* "What is free" ticks under the lead (free promo). */
+.chub-free {
+  @apply m-0 flex list-none flex-wrap gap-1.5 p-0;
+}
+.chub-free > li {
+  @apply rounded-full border border-success/35 bg-success/10 px-3 py-1 text-caption font-semibold text-success;
+}
+
+.chub-actions {
+  @apply mt-2 flex w-full flex-col items-stretch gap-3
+         tablet:w-auto tablet:flex-row tablet:flex-wrap tablet:items-center;
+}
+/* The CTA takes the hero's tone, so it is gold during the offer. */
+.ui-btn.chub-cta {
+  @apply w-full tablet:w-auto;
+}
+.chub-page[data-offer="open"] .ui-btn.chub-cta {
+  @apply border-transparent bg-warning text-black hover:bg-warning hover:brightness-110;
+}
+.chub-details {
+  @apply text-small font-semibold text-warning;
+}
+.chub-fineprint {
+  @apply m-0 max-w-[52ch];
+}
+
+/* Offer open: counter, Pro-year list and value, in one panel. */
+.chub-side {
+  @apply flex flex-col gap-4 rounded-xl border border-[rgb(var(--tone)/0.25)] bg-[rgb(var(--tone)/0.06)] p-4 tablet:p-5;
+}
+.chub-spots {
+  @apply flex flex-col gap-2;
+}
+.chub-spots-n {
+  @apply text-small text-fg-muted;
+}
+.chub-spots-n strong {
+  @apply mr-1 align-[-2px] text-2xl font-extrabold text-[rgb(var(--tone))];
+}
+/* <progress>: reset the native look, then paint track and fill. */
+.chub-spots-bar {
+  @apply block h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-raised;
+}
+.chub-spots-bar::-webkit-progress-bar   { @apply rounded-full bg-raised; }
+.chub-spots-bar::-webkit-progress-value { @apply rounded-full bg-[rgb(var(--tone))]; }
+.chub-spots-bar::-moz-progress-bar      { @apply rounded-full bg-[rgb(var(--tone))]; }
+.chub-spots-warn {
+  @apply text-caption font-bold text-danger;
+}
+.chub-gets {
+  @apply m-0 grid list-none gap-2 p-0;
+}
+.chub-gets li {
+  @apply flex items-start gap-2.5 text-small leading-snug text-fg-muted;
+}
+.chub-gets li > span:first-child {
+  @apply shrink-0 text-base leading-tight;
+}
+.chub-gets strong {
+  @apply font-semibold text-fg;
+}
+.chub-worth {
+  @apply self-start rounded-md border border-edge bg-raised/60 px-3 py-1.5 text-caption text-fg-muted;
+}
+.chub-worth strong {
+  @apply font-extrabold text-[rgb(var(--tone))];
+}
+
+
+/* ── Sections ──────────────────────────────────────────────────────────── */
+.chub-section {
+  @apply flex flex-col gap-4;
+}
+.chub-section-head {
+  @apply flex flex-wrap items-center justify-between gap-3;
+}
+.chub-section-title {
+  @apply text-subheading tablet:text-heading;
+}
+
+
+/* ── Deep links: tile grid ─────────────────────────────────────────────── */
+.chub-links {
+  @apply grid grid-cols-1 gap-2.5 sm:grid-cols-2 desktop:grid-cols-4;
+}
+.ui-card.chub-link {
+  @apply no-underline;
+}
+.chub-link-in {
+  @apply flex min-h-[56px] items-center gap-3 px-4 py-3;
+}
+.chub-link-icon {
+  @apply grid size-9 shrink-0 place-items-center rounded-md bg-accent/12 text-lg leading-none;
+}
+.chub-link-label {
+  @apply min-w-0 flex-1 text-small font-semibold leading-snug text-fg;
+}
+.chub-link-arrow {
+  @apply shrink-0 text-fg-subtle transition-[color,transform] duration-150;
+}
+.chub-link:hover .chub-link-arrow {
+  @apply translate-x-0.5 text-accent;
+}
+
+/* Coach cards: css/coaches.css (loaded with CoachCard). */

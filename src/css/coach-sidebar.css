@@ -1,0 +1,44 @@
+/* css/coach-sidebar.css — coach workspace sidebar (components/CoachSidebar.jsx)
+ *
+ * The sidebar is built on css/sidebar.css (.sb, .sb-item, .sb-dock-btn …), so
+ * themes, the rail/overlay states and the hover/active looks all come from
+ * there. Only the coach-specific bits live here (`csb-`).
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Brand: a smaller logo than the main menu (this rail carries up to 11
+   items), with a small "Coach" tag under it. */
+.csb .sb-brand-logo { @apply w-16; }
+.csb.is-rail .sb-brand-logo { @apply w-11; }
+.csb-brand { @apply flex-col gap-1; }
+.csb-tag {
+  @apply rounded-full border border-accent/40 bg-accent/10 px-2.5 py-px text-[10px] font-extrabold uppercase tracking-[0.18em] text-accent;
+}
+
+/* Upgrade / Manage plan: a slim outline link above the dock. */
+.csb-upgrade {
+  @apply m-0 w-full cursor-pointer rounded-full border border-accent/40 bg-transparent px-3 py-1.5 text-[12px] font-bold text-accent;
+  font-family: inherit;
+  transition: background-color .2s, border-color .2s;
+}
+.csb-upgrade:hover { @apply border-accent/70 bg-accent/10 text-accent; }
+
+/* Dock: students-online (round) + a "Main app" pill filling the rest. */
+.csb-dock { @apply justify-start gap-2; }
+.csb-back {
+  @apply m-0 flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-accent/30 bg-black/60 px-3
+         text-[12px] font-semibold text-fg-muted;
+  font-family: inherit;
+  transition: color .2s, background-color .2s, border-color .2s;
+}
+.csb-back svg { @apply size-[15px] shrink-0; }
+.csb-back:hover { @apply border-accent/70 bg-accent/15 text-accent; }
+.csb.is-rail .csb-back { @apply size-9 flex-none p-0; }
+
+/* Students-online panel: 8px above the dock (8px inner padding + 42px dock). */
+.sb-pop.csb-pop { left: 8px; bottom: 58px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .csb-upgrade, .csb-back { transition: none; }
+}

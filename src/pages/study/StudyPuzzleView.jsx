@@ -2,13 +2,17 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import Chessboard from '../../components/Chessboard';
+import useSquareEvals from '../../hooks/useSquareEvals';
 import FenCopyBar from '../../components/FenCopyBar';
+import StudyEditBoard from '../../components/study/StudyEditBoard';
+import { useBoardEditor, pieceCode } from '../../components/study/useBoardEditor';
+import { usePieceTheme } from '../../contexts/PieceThemeContext';
 import StudyMovesCard from '../../components/StudyMovesCard';
 import { useAnalysisTree } from '../../hooks/useAnalysisTree';
 import { parseSolutionTree } from '../../utils/solutionLine';
 
 import { Chess } from 'chess.js';
-import { motion } from 'framer-motion';
+import '../../css/study-puzzle.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // ── Full-screen board layout budget ────────────────────────────────────────
@@ -18,15 +22,40 @@ import { t as tr } from '../../i18n/LanguageContext';
 // on the first paint with no resize flash.
 const SHELL_W = 0;             // no persistent sidebar on this route
 const PAGE_PAD_X = 16;         // page horizontal padding, per side
-const PAGE_PAD_TOP = 8;
-const PAGE_PAD_BOTTOM = 8;
-const LEFT_W = 220;            // positions list column
-const RIGHT_W = 340;           // solution / moves column
+const PAGE_PAD_TOP = 4;
+const PAGE_PAD_BOTTOM = 4;
+const LEFT_W = 200;            // positions list column — its minimum; CSS widens it (up to 320) into space the board leaves free
+const RIGHT_W = 300;           // solution / moves column — its minimum; CSS widens it (up to 600) into space the board leaves free
 const COL_GAP = 12;
-const BOARD_CARD_CHROME = 20;  // board card padding + border
-// The board draws its rank/file labels in a gutter OUTSIDE boardWidth (left and
-// bottom). Not budgeting for it pushed the h-file past the card's edge.
-const COORD_GUTTER = 30;
+const BOARD_CARD_CHROME = 0;   // the board has no card around it
+// The rank/file labels are drawn INSIDE the squares (coordinatesInside), so
+// no gutter is reserved around the board: every pixel goes to the board.
+const COORD_GUTTER = 0;
+// The tool row sits BELOW the full-height board: the board is not shrunk for
+// it, the page scrolls the few pixels to reach it (side columns stay put).
+const BELOW_BOARD = 0;
+
+const EMPTY_FEN = '8/8/8/8/8/8/8/8 w - - 0 1';
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+const EDIT_PIECES = ['K', 'Q', 'R', 'B', 'N', 'P', 'k', 'q', 'r', 'b', 'n', 'p'];
+// Load a FEN without chess.js's checks — the position is mid-edit.
+const looseChess = (fen) => {
+  try { return new Chess(fen, { skipValidation: true }); } catch { return null; }
+};
+// A playable copy of an edited position, or an error to show. Castling /
+// en-passant rights that no longer fit the pieces are dropped rather than
+// rejecting the whole position.
+const playableFen = (fen) => {
+  const kings = { K: 0, k: 0 };
+  for (const ch of fen.split(' ')[0]) if (ch in kings) kings[ch] += 1;
+  if (kings.K !== 1) return { error: 'White needs exactly one king' };
+  if (kings.k !== 1) return { error: 'Black needs exactly one king' };
+  const tries = [fen, fen.split(' ').map((f, i) => (i === 2 || i === 3 ? '-' : f)).join(' ')];
+  for (const f of tries) {
+    try { return { fen: new Chess(f).fen() }; } catch { /* try the next */ }
+  }
+  return { error: 'This position is not legal (is the side not to move in check?)' };
+};
 
 
 const StudyPuzzleView = () => {
@@ -48,14 +77,26 @@ const StudyPuzzleView = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [isMobile, setIsMobile] = useState(false);
-  const [isLandscape, setIsLandscape] = useState(false);
   const [showPuzzleList, setShowPuzzleList] = useState(false);
-  const [studyType, setStudyType] = useState('positional');
   const [boardOrientation, setBoardOrientation] = useState('white');
   const [boardWidth, setBoardWidth] = useState(380);
 
   // Stockfish mode
   const [sfMode, setSfMode] = useState(false);
+
+  // Square evals: click a piece → each square it can reach shows the eval after
+  // that move (shared stockfishService). Off while playing vs Stockfish.
+  // Remembered under the same key as the other study / analysis boards.
+  const [squaresOn, setSquaresOn] = useState(() => {
+    try { return localStorage.getItem('gaSquareEvals') === 'true'; } catch { return false; }
+  });
+  const toggleSquares = () => setSquaresOn(prev => {
+    const next = !prev;
+    try { localStorage.setItem('gaSquareEvals', String(next)); } catch { /* ignore */ }
+    return next;
+  });
+  const squaresLive = squaresOn && !sfMode;
+  const { squareEvals, onSelectionChange } = useSquareEvals(currentNode.fen, squaresLive);
   const [sfReady, setSfReady] = useState(false);
   const [sfThinking, setSfThinking] = useState(false);
   const [humanColor, setHumanColor] = useState('white');
@@ -89,28 +130,6 @@ const StudyPuzzleView = () => {
   const anSearchingRef = useRef(false);
   const anPendingFenRef = useRef(null);
 
-  const studyTypeColors = {
-    positional: {
-      color: 'var(--color-accent)',
-      gradient: 'linear-gradient(135deg, var(--color-accent) 0%, var(--color-accent-2) 100%)',
-      accentColor: 'var(--color-accent-a15)',
-      bgColor: 'var(--color-accent-a20)'
-    },
-    realtime: {
-      color: 'var(--color-danger)',
-      gradient: 'linear-gradient(135deg, var(--color-danger) 0%, var(--color-danger) 100%)',
-      accentColor: 'var(--color-danger-a12)',
-      bgColor: 'var(--color-danger-a20)'
-    },
-    tournament: {
-      color: 'var(--color-warning)',
-      gradient: 'linear-gradient(135deg, var(--color-warning) 0%, var(--color-warning) 100%)',
-      accentColor: 'var(--color-warning-a12)',
-      bgColor: 'var(--color-warning-a20)'
-    }
-  };
-
-  const currentColor = studyTypeColors[studyType] || studyTypeColors.positional;
 
   useEffect(() => {
     fetchData();
@@ -119,9 +138,7 @@ const StudyPuzzleView = () => {
   useEffect(() => {
     const checkScreenSize = () => {
       const mobile = window.innerWidth <= 1024;
-      const landscape = window.innerHeight < window.innerWidth && window.innerWidth <= 1024;
       setIsMobile(mobile);
-      setIsLandscape(landscape);
     };
     checkScreenSize();
     window.addEventListener('resize', checkScreenSize);
@@ -135,12 +152,12 @@ const StudyPuzzleView = () => {
   useEffect(() => {
     const updateBoardSize = () => {
       const width = window.innerWidth;
-      if (width <= 480) {
-        setBoardWidth(Math.min(340, width - 32));
-      } else if (width <= 768) {
-        setBoardWidth(Math.min(440, width - 48));
-      } else if (width <= 1024) {
-        setBoardWidth(Math.min(520, Math.floor(width * 0.40)));
+      // Phones & tablets: one column, so the board takes the full width
+      // (page padding 2×12 + card chrome; small boards draw their coordinates
+      // inside the squares, so no gutter), but never taller than the screen
+      // under the top bar.
+      if (width <= 1024) {
+        setBoardWidth(Math.max(260, Math.min(720, width - 24 - BOARD_CARD_CHROME, window.innerHeight - 90)));
       } else {
         // FULL-SCREEN BOARD (chess.com style).
         //
@@ -151,7 +168,7 @@ const StudyPuzzleView = () => {
         // page — all of which shrank the board for no reason.
         const centre = width - SHELL_W - PAGE_PAD_X * 2 - LEFT_W - RIGHT_W - COL_GAP * 2
           - BOARD_CARD_CHROME - COORD_GUTTER;
-        const byHeight = window.innerHeight - PAGE_PAD_TOP - PAGE_PAD_BOTTOM - BOARD_CARD_CHROME - COORD_GUTTER;
+        const byHeight = window.innerHeight - PAGE_PAD_TOP - PAGE_PAD_BOTTOM - BOARD_CARD_CHROME - COORD_GUTTER - BELOW_BOARD;
         setBoardWidth(Math.max(360, Math.floor(Math.min(centre, byHeight))));
       }
     };
@@ -173,13 +190,6 @@ const StudyPuzzleView = () => {
       const study = studyResponse.data.find(s => s._id === studyId);
       if (study) {
         setStudyTitle(study.title);
-        if (study.title.toLowerCase().includes('positional') || study.studyType === 'realtime') {
-          setStudyType('realtime');
-        } else if (study.title.toLowerCase().includes('tournament') || study.studyType === 'tournament') {
-          setStudyType('tournament');
-        } else {
-          setStudyType('positional');
-        }
       }
 
       const chaptersResponse = await api.get(`/api/study/${studyId}/chapters`);
@@ -195,13 +205,14 @@ const StudyPuzzleView = () => {
 
       api.post('/api/study/view', { studyId, chapterId }).catch(() => {});
     } catch {
-      setError(tr('Failed to load puzzles'));
+      setError(tr('Failed to load positions'));
     } finally {
       setLoading(false);
     }
   };
 
   const loadPuzzle = (puzzle) => {
+    setEditing(false); // a new puzzle closes the position editor
     // Reset SF mode when switching puzzles
     if (sfModeRef.current) {
       if (sfWorkerRef.current) { sfWorkerRef.current.terminate(); sfWorkerRef.current = null; }
@@ -243,8 +254,6 @@ const StudyPuzzleView = () => {
     while (n?.children.length) n = analysis.tree.nodes[n.children[0]];
     if (n) analysis.goTo(n.id);
   };
-  const atStart = currentNode.id === analysis.tree.rootId;
-  const atEnd = !currentNode.children.length;
   const lastMove = (currentNode.from && currentNode.to)
     ? { from: currentNode.from, to: currentNode.to } : null;
 
@@ -252,6 +261,43 @@ const StudyPuzzleView = () => {
     setCurrentPuzzleIndex(index);
     loadPuzzle(puzzles[index]);
     if (isMobile) setShowPuzzleList(false);
+  };
+
+  // ── Edit position, right here ─────────────────────────────────────────────
+  // The board becomes editable and the right card shows the piece tools; "Study
+  // this position" loads the result as a fresh line. Nothing leaves the page.
+  const [editing, setEditing] = useState(false);
+  const [editChess, setEditChess] = useState(null);
+  const [editErr, setEditErr] = useState('');
+  const setEditFen = (fen) => { const c = looseChess(fen); if (c) { setEditChess(c); setEditErr(''); } };
+  // The edit board's tool, drag & drop and animations.
+  const editor = useBoardEditor({
+    fen: editing && editChess ? editChess.fen() : '',
+    onFenChange: setEditFen,
+    orientation: boardOrientation,
+  });
+  const { getPieceSrc } = usePieceTheme();
+  const editFields = editChess ? editChess.fen().split(' ') : [];
+  const setEditField = (i, v) => {
+    const f = [...editFields]; f[i] = v; setEditFen(f.join(' '));
+  };
+  const toggleCastle = (flag) => {
+    const cur = (editFields[2] || '-').replace('-', '');
+    const next = cur.includes(flag) ? cur.replace(flag, '') : cur + flag;
+    setEditField(2, ['K', 'Q', 'k', 'q'].filter(x => next.includes(x)).join('') || '-');
+  };
+  const startEdit = () => {
+    if (sfModeRef.current) stopSfWorker();
+    setEditChess(looseChess(currentNode.fen));
+    editor.setTool(undefined);
+    setEditErr('');
+    setEditing(true);
+  };
+  const studyEdited = () => {
+    const res = playableFen(editChess.fen());
+    if (res.error) { setEditErr(tr(res.error)); return; }
+    analysis.load(res.fen, null);
+    setEditing(false);
   };
 
   const resetPosition = () => {
@@ -299,6 +345,14 @@ const StudyPuzzleView = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardOrientation]);
 
+  // Pick your colour vs Stockfish. The board turns to your side; if it is now
+  // Stockfish's turn, the effect below makes its move.
+  const chooseHumanColor = (c) => {
+    humanColorRef.current = c;
+    setHumanColor(c);
+    setBoardOrientation(c);
+  };
+
   // When sfReady changes or the board position changes: if it's SF's turn, fire
   useEffect(() => {
     if (!sfMode || !sfReady || sfThinkingRef.current) return;
@@ -338,7 +392,7 @@ const StudyPuzzleView = () => {
 
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentNode.fen, sfReady, sfMode]);
+  }, [currentNode.fen, sfReady, sfMode, humanColor]);
 
   /* ── Analysis mode ─────────────────────────────
      Evaluates the position on the board and streams depth / score / best line.
@@ -445,561 +499,89 @@ const StudyPuzzleView = () => {
   
   
 
-  const styles = {
-    // FULL-SCREEN: exactly one viewport tall, never scrolls. Each column
-    // scrolls inside itself so the board can own the full height.
-    page: {
-      fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
-      background: 'var(--color-bg)',
-      height: isMobile ? 'auto' : '100dvh',
-      minHeight: isMobile ? '100vh' : 0,
-      padding: isMobile ? '8px 20px 20px 20px' : `${PAGE_PAD_TOP}px ${PAGE_PAD_X}px ${PAGE_PAD_BOTTOM}px ${PAGE_PAD_X}px`,
-      position: 'relative',
-      overflow: 'hidden',
-      boxSizing: 'border-box',
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    background: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: `
-        radial-gradient(circle at 30% 20%, var(--color-accent-a15) 0%, transparent 50%),
-        radial-gradient(circle at 70% 60%, var(--color-danger-a12) 0%, transparent 50%),
-        radial-gradient(circle at 50% 90%, var(--color-accent-2-a12) 0%, transparent 50%)
-      `,
-      pointerEvents: 'none',
-      zIndex: 0,
-    },
-    gridPattern: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      backgroundImage: `
-        linear-gradient(var(--color-accent-a06) 1px, transparent 1px),
-        linear-gradient(90deg, var(--color-accent-a06) 1px, transparent 1px)
-      `,
-      backgroundSize: '50px 50px',
-      pointerEvents: 'none',
-      zIndex: 0,
-      opacity: 0.5,
-    },
-    // No 1600px cap on desktop: it threw away centre width on wide monitors.
-    container: {
-      maxWidth: isMobile ? '1600px' : 'none',
-      width: '100%',
-      margin: '0 auto',
-      position: 'relative',
-      zIndex: 1,
-      flex: 1,
-      minHeight: 0,
-      display: 'flex',
-      flexDirection: 'column',
-    },
-    // Collapses to nothing on desktop: its Back button moves into the left
-    // column so no band above the board steals height from it.
-    header: {
-      textAlign: 'center',
-      marginBottom: isMobile ? '10px' : 0,
-      position: 'relative',
-      display: isMobile ? 'block' : 'none',
-    },
-    backButton: {
-      position: isMobile ? 'absolute' : 'static',
-      left: 0,
-      top: isMobile ? '50%' : 'auto',
-      transform: isMobile ? 'translateY(-50%)' : 'none',
-      width: isMobile ? 'auto' : '100%',
-      justifyContent: 'center',
-      marginBottom: isMobile ? 0 : '12px',
-      flexShrink: 0,
-      padding: isMobile ? '12px 24px' : '9px 14px',
-      background: 'var(--color-surface)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
-      color: 'var(--color-text)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-xl)',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      textDecoration: 'none',
-      zIndex: 2,
-    },
-    toggleButton: {
-      position: 'absolute',
-      right: 0,
-      top: '50%',
-      transform: 'translateY(-50%)',
-      padding: '12px 24px',
-      background: 'var(--color-surface)',
-      backdropFilter: 'blur(20px)',
-      WebkitBackdropFilter: 'blur(20px)',
-      color: 'var(--color-text)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-xl)',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      display: isMobile ? 'flex' : 'none',
-      alignItems: 'center',
-      gap: '8px',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      zIndex: 2,
-    },
-    mainContent: {
-      display: 'flex',
-      flexDirection: isMobile ? 'column' : 'row',
-      gap: isMobile ? '0px' : `${COL_GAP}px`,
-      minHeight: isMobile ? '600px' : 0,
-      flex: 1,
-      alignItems: 'stretch',
-    },
-    leftPanel: {
-      flex: isMobile ? 'none' : `0 0 ${LEFT_W}px`,
-      display: isMobile && !showPuzzleList ? 'none' : 'flex',
-      flexDirection: 'column',
-      boxSizing: 'border-box',
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(20px)',
-      padding: isMobile ? '24px' : '16px',
-      overflowY: 'auto',
-      maxHeight: isMobile ? '400px' : 'none',
-      height: isMobile ? 'auto' : '100%',
-      minHeight: 0,
-      position: isMobile ? 'absolute' : 'static',
-      top: isMobile ? '100px' : 'auto',
-      left: isMobile ? '20px' : 'auto',
-      right: isMobile ? '20px' : 'auto',
-      zIndex: isMobile ? 1000 : 'auto',
-      boxShadow: isMobile ? '0 20px 60px var(--color-black-a50)' : 'none',
-    },
-    puzzleListTitle: {
-      fontSize: '18px',
-      fontWeight: '700',
-      color: currentColor.color,
-      marginBottom: '20px',
-      letterSpacing: '-0.5px',
-    },
-    // The list is the flexible, scrolling part of the left column so the
-    // Back button above it stays pinned.
-    puzzleTable: {
-      width: '100%',
-      overflowX: 'auto',
-      overflowY: 'auto',
-      marginTop: isMobile ? '16px' : 0,
-      flex: isMobile ? 'none' : 1,
-      minHeight: 0,
-    },
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-    },
-    tableHeaderRow: {
-      borderBottom: `2px solid ${currentColor.color}40`,
-    },
-    tableHeader: {
-      padding: '12px 8px',
-      textAlign: 'center',
-      fontSize: '13px',
-      fontWeight: '700',
-      color: currentColor.color,
-      letterSpacing: '0.5px',
-      textTransform: 'uppercase',
-    },
-    tableRow: {
-      borderBottom: '1px solid var(--color-white-a04)',
-      cursor: 'pointer',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-    },
-    tableRowActive: {
-      background: currentColor.accentColor,
-      boxShadow: `0 4px 12px ${currentColor.accentColor}`,
-    },
-    tableCell: {
-      padding: '12px 8px',
-      textAlign: 'center',
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'var(--color-text-muted)',
-    },
-    tableCellName: {
-      padding: '12px 8px',
-      textAlign: 'left',
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'var(--color-text)',
-    },
-    centerPanel: {
-      flex: isMobile ? 'none' : '1',
-      width: isMobile ? '100%' : 'auto',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'flex-start',
-      padding: 0,
-      order: isMobile ? -1 : 0,
-      minWidth: 0,
-      minHeight: 0,
-      overflowY: isMobile ? 'visible' : 'auto',
-    },
-    chessboardContainer: {
-      marginBottom: isMobile ? '24px' : '10px',
-      flexShrink: 0,
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(20px)',
-      padding: '0px 10px 10px 10px',
-    },
-    controlButtons: {
-      display: 'flex',
-      gap: '8px',
-      marginTop: '20px',
-      flexWrap: 'wrap',
-      justifyContent: 'center',
-    },
-    button: {
-      padding: '12px 24px',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      cursor: 'pointer',
-      fontSize: '15px',
-      fontWeight: '600',
-      transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      background: 'var(--color-surface)',
-      backdropFilter: 'blur(10px)',
-      color: 'var(--color-text)',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '8px',
-    },
-    navigationButton: {
-      background: 'var(--color-surface)',
-      borderColor: currentColor.color + '40',
-      color: currentColor.color,
-    },
-    navigationButtonDisabled: {
-      background: 'rgba(23, 23, 23, 0.8)',
-      borderColor: 'var(--color-white-a04)',
-      color: 'var(--color-text-faint)',
-      cursor: 'not-allowed',
-    },
-    resetButton: {
-      borderColor: 'var(--color-text-muted)',
-      color: 'var(--color-text-muted)',
-    },
-    solutionButton: {
-      background: currentColor.accentColor,
-      borderColor: currentColor.color + '60',
-      color: 'var(--color-text)',
-    },
-    rightPanel: {
-      flex: isMobile ? 'none' : `0 0 ${RIGHT_W}px`,
-      width: isMobile ? '100%' : 'auto',
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(20px)',
-      padding: isMobile ? '24px' : '18px',
-      overflowY: 'auto',
-      maxHeight: 'none',
-      height: isMobile ? 'auto' : '100%',
-      minHeight: 0,
-      boxSizing: 'border-box',
-      order: isMobile ? 1 : 0,
-    },
-    turnIndicator: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '12px',
-      padding: '16px',
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      marginBottom: '20px',
-    },
-    kingIcon: {
-      fontSize: '28px',
-      filter: 'drop-shadow(0 4px 8px var(--color-black-a50))',
-    },
-    turnText: {
-      fontSize: '15px',
-      fontWeight: '600',
-      color: chess.turn() === 'w' ? 'var(--color-text)' : 'var(--color-text-muted)',
-    },
-    movesContainer: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      marginBottom: '20px',
-      minHeight: '180px',
-    },
-    sectionTitle: {
-      fontSize: '16px',
-      fontWeight: '700',
-      color: currentColor.color,
-      marginBottom: '16px',
-      letterSpacing: '-0.5px',
-    },
-    movesList: {
-      fontFamily: 'monospace',
-      fontSize: '15px',
-      lineHeight: '1.8',
-      color: 'var(--color-text)',
-    },
-    moveRow: {
-      marginBottom: '8px',
-      display: 'flex',
-      gap: '12px',
-      alignItems: 'center',
-    },
-    moveNumber: {
-      minWidth: '32px',
-      fontWeight: '600',
-      color: 'var(--color-text-muted)',
-    },
-    whiteMove: {
-      minWidth: '75px',
-      color: 'var(--color-text)',
-    },
-    blackMove: {
-      minWidth: '75px',
-      color: 'var(--color-text-muted)',
-    },
-    solutionContainer: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-      marginBottom: '20px',
-    },
-    solutionMoves: {
-      fontFamily: 'monospace',
-      fontSize: '15px',
-      lineHeight: '1.8',
-      color: currentColor.color,
-      fontWeight: '600',
-    },
-    descriptionContainer: {
-      background: 'var(--color-black-a35)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-lg)',
-      padding: '20px',
-    },
-    descriptionText: {
-      fontSize: '15px',
-      lineHeight: '1.6',
-      color: 'var(--color-text-muted)',
-    },
-    loading: {
-      textAlign: 'center',
-      color: 'var(--color-text-muted)',
-      fontSize: '18px',
-      padding: '60px',
-      fontStyle: 'italic',
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-white-a07)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(20px)',
-    },
-    error: {
-      textAlign: 'center',
-      color: 'var(--color-danger)',
-      fontSize: '18px',
-      padding: '60px',
-      fontWeight: '500',
-      background: 'var(--color-surface)',
-      border: '1px solid var(--color-danger-a20)',
-      borderRadius: 'var(--radius-2xl)',
-      backdropFilter: 'blur(20px)',
-    },
-    mobileOverlay: {
-      position: 'fixed',
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-      background: 'var(--color-black-a65)',
-      zIndex: 999,
-      display: isMobile && showPuzzleList ? 'block' : 'none',
-    },
-  };
+  // Positions list: shared by the desktop column and the phone sheet.
+  const positionsList = (
+    <ol className="spv-list">
+      {puzzles.map((puzzle, index) => (
+        <li key={puzzle._id}>
+          <button type="button" className="spv-pos" aria-current={index === currentPuzzleIndex ? 'true' : undefined}
+                  onClick={() => selectPuzzle(index)}>
+            <span className="spv-pos-n">{index + 1}</span>
+            <span className="spv-pos-name">{puzzle.name || tr("Position {v0}", { v0: index + 1 })}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+  const backToChapters = (
+    <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm ui-btn-icon spv-back"
+            onClick={() => navigate(`/study/learn/${studyId}`)}
+            aria-label={tr("Back to Chapters")} title={tr("Back to Chapters")}>←</button>
+  );
 
   if (loading) {
     return (
-      <div style={styles.page}>
-        <div style={styles.background}></div>
-        <div style={styles.gridPattern}></div>
-        <div style={styles.container}>
-          <div style={styles.loading}>{tr("Loading puzzles...")}</div>
-        </div>
+      <div className="ui-theme spv-page">
+        <div className="spv-state" role="status"><span className="ui-spinner" /> {tr("Loading positions...")}</div>
       </div>
     );
   }
 
   if (error || puzzles.length === 0) {
     return (
-      <div style={styles.page}>
-        <div style={styles.background}></div>
-        <div style={styles.gridPattern}></div>
-        <div style={styles.container}>
-          <motion.button
-            style={styles.backButton}
-            onClick={() => navigate(`/study/learn/${studyId}`)}
-            initial={{ x: -20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.4 }}
-            whileHover={{ 
-              x: -4,
-              background: currentColor.accentColor,
-              borderColor: `${currentColor.color}40`,
-              boxShadow: `0 8px 32px ${currentColor.accentColor}`,
-            }}
-          >
-            <span>←</span> {tr("Back to Chapters")}
-          </motion.button>
-          <div style={styles.error}>{error || 'No puzzles available for this chapter'}</div>
+      <div className="ui-theme spv-page">
+        <div className="spv-state">
+          {backToChapters}
+          <div className="ui-alert ui-alert-error" role="alert">{error || tr("No positions in this chapter yet")}</div>
         </div>
       </div>
     );
   }
 
   const currentPuzzle = puzzles[currentPuzzleIndex];
+  const whiteToMove = chess.turn() === 'w';
 
   return (
-    <div style={styles.page}>
-      <div style={styles.background}></div>
-      <div style={styles.gridPattern}></div>
-      <div style={styles.container}>
-        <div style={styles.header}>
-          {isMobile && (
-            <motion.button
-              style={styles.backButton}
-              onClick={() => navigate(`/study/learn/${studyId}`)}
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.4 }}
-              whileHover={{ 
-                x: -4,
-                background: currentColor.accentColor,
-                borderColor: `${currentColor.color}40`,
-                boxShadow: `0 8px 32px ${currentColor.accentColor}`,
-              }}
-            >
-              <span>←</span> {tr("Back to Chapters")}
-            </motion.button>
-          )}
+    <div className="ui-theme spv-page">
+      {/* Phones & tablets: back, where you are, and the positions button. */}
+      <header className="spv-top">
+        {backToChapters}
+        <h1 className="spv-sr">{[studyTitle, chapterTitle].filter(Boolean).join(' — ')}</h1>
+        <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" aria-expanded={showPuzzleList}
+                onClick={() => setShowPuzzleList(v => !v)}>
+          {showPuzzleList ? tr('Hide Positions') : `☰ ${tr('Positions')} ${currentPuzzleIndex + 1}/${puzzles.length}`}
+        </button>
+      </header>
 
-          {isMobile && (
-            <motion.button
-              style={styles.toggleButton}
-              onClick={() => setShowPuzzleList(!showPuzzleList)}
-              initial={{ x: 20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.4 }}
-              whileHover={{ 
-                x: 4,
-                background: currentColor.accentColor,
-                borderColor: `${currentColor.color}40`,
-                boxShadow: `0 8px 32px ${currentColor.accentColor}`,
-              }}
-            >
-              {showPuzzleList ? tr('Hide Puzzles') : tr('Show Puzzles')}
-            </motion.button>
-          )}
+      {/* Phones & tablets: the positions as a sheet over the page. */}
+      {isMobile && showPuzzleList && (
+        <>
+          <div className="spv-scrim" onClick={() => setShowPuzzleList(false)} aria-hidden="true" />
+          <div className="ui-card spv-sheet" role="dialog" aria-label={tr("Positions")}>
+            <div className="spv-sheet-in">{positionsList}</div>
+          </div>
+        </>
+      )}
 
-        </div>
+      <div className="spv-main">
+        {/* Desktop: back, titles and the positions list. */}
+        <aside className="ui-card spv-left" aria-label={tr("Positions")}>
+          <div className="spv-left-in">
+            <div className="spv-left-head">
+              {backToChapters}
+              <span className="spv-left-title" title={chapterTitle}>{chapterTitle}</span>
+            </div>
+            {positionsList}
+          </div>
+        </aside>
 
-        <div style={styles.mainContent}>
-          {/* Mobile Overlay */}
-          {isMobile && showPuzzleList && (
-            <div 
-              style={styles.mobileOverlay} 
-              onClick={() => setShowPuzzleList(false)}
-            />
-          )}
-
-          {/* Left Panel - Puzzles List */}
-          {(!isMobile || showPuzzleList) && (
-            <motion.div 
-              style={styles.leftPanel}
-              initial={{ x: -20, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-            >
-              {!isMobile && (
-                <button
-                  style={{ ...styles.backButton, ...styles.navigationButton }}
-                  onClick={() => navigate(`/study/learn/${studyId}`)}
-                >
-                  <span>←</span> {tr("Back to Chapters")}
-                </button>
-              )}
-              <div style={styles.puzzleTable}>
-                <table style={styles.table}>
-                  <thead>
-                    <tr style={styles.tableHeaderRow}>
-                      <th style={styles.tableHeader}>#</th>
-                      <th style={{...styles.tableHeader, textAlign: 'left'}}>{tr("Puzzle Name")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {puzzles.map((puzzle, index) => (
-                      <motion.tr
-                        key={puzzle._id}
-                        style={{
-                          ...styles.tableRow,
-                          ...(index === currentPuzzleIndex ? styles.tableRowActive : {})
-                        }}
-                        onClick={() => selectPuzzle(index)}
-                        whileHover={{ 
-                          backgroundColor: currentColor.accentColor,
-                        }}
-                      >
-                        <td style={styles.tableCell}>{index + 1}</td>
-                        <td style={styles.tableCellName}>
-                          {puzzle.name || tr("Puzzle {v0}", { v0: index + 1 })}
-                        </td>
-                      </motion.tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </motion.div>
-          )}
-
-          {/* Center Panel - Chessboard */}
-          <div style={styles.centerPanel}>
-            <motion.div 
-              ref={chessboardRef}
-              style={{
-                ...styles.chessboardContainer,
-                position: 'relative',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                maxWidth: '100%',
-                // No negative margin here: Chessboard reserves gutter space only on
-                // the sides that render labels (bottom+left), so there is no empty
-                // top reservation to pull over — doing so clips the top rank.
-              }}
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.5 }}
-            >
+        {/* The board, its FEN and the controls. */}
+        <div className="spv-center">
+          <div className="spv-board" ref={chessboardRef}>
+            <div className="spv-board-in">
+              {editing && editChess ? (
+                <StudyEditBoard editor={editor} orientation={boardOrientation} boardWidth={boardWidth} />
+              ) : (
               <Chessboard
                 position={currentNode.fen}
                 lastMove={lastMove}
@@ -1007,109 +589,108 @@ const StudyPuzzleView = () => {
                 boardWidth={boardWidth}
                 draggable={true}
                 orientation={boardOrientation}
+                coordinatesInside
+                squareEvals={squaresLive ? squareEvals : undefined}
+                onSelectionChange={squaresLive ? onSelectionChange : undefined}
+                desktopHeightRatio={1}
+                coordinateScale={boardWidth > 560 ? 0.6 : 1}
               />
-            </motion.div>
-
-            {/* Current position FEN — copy it straight into an analysis board. */}
-            <FenCopyBar fen={chess.fen()} style={{ maxWidth: boardWidth }} />
-
-            <div style={styles.controlButtons}>
-              <motion.button
-                style={{
-                  ...styles.button,
-                  ...styles.navigationButton,
-                  ...(atStart ? styles.navigationButtonDisabled : {})
-                }}
-                onClick={moveBackward}
-                disabled={atStart}
-                title={tr("Previous move")}
-                whileHover={!atStart ? { 
-                  scale: 1.05,
-                  background: currentColor.accentColor,
-                  boxShadow: `0 8px 24px ${currentColor.accentColor}`,
-                } : {}}
-              >
-                <span>←</span> {tr("Back")}
-              </motion.button>
-              
-              <motion.button
-                style={{
-                  ...styles.button,
-                  ...styles.navigationButton,
-                  ...(atEnd ? styles.navigationButtonDisabled : {})
-                }}
-                onClick={moveForward}
-                disabled={atEnd}
-                title={tr("Next move")}
-                whileHover={!atEnd ? { 
-                  scale: 1.05,
-                  background: currentColor.accentColor,
-                  boxShadow: `0 8px 24px ${currentColor.accentColor}`,
-                } : {}}
-              >
-                {tr("Forward")} <span>→</span>
-              </motion.button>
-              
-              <motion.button
-                style={{ ...styles.button, ...styles.resetButton }}
-                onClick={resetPosition}
-                whileHover={{ 
-                  scale: 1.05,
-                  background: 'rgba(156, 163, 175, 0.2)',
-                  boxShadow: '0 8px 24px rgba(156, 163, 175, 0.2)',
-                }}
-              >
-                <span>↺</span> {tr("Reset")}
-              </motion.button>
-              
-
-
-
-
-              {/* Edit this position in the board editor */}
-              <motion.button
-                style={{ ...styles.button, ...styles.resetButton, background: 'rgba(99,102,241,0.1)', borderColor: 'rgba(99,102,241,0.3)', color: 'var(--color-accent-2)' }}
-                onClick={() => navigate('/create-position', { state: { customFen: puzzles[currentPuzzleIndex]?.puzzleFen } })}
-                title={tr("Open this position in the board editor")}
-                whileHover={{ scale: 1.05, background: 'rgba(99,102,241,0.2)', boxShadow: '0 8px 24px rgba(99,102,241,0.15)' }}
-              >
-                {tr("🔧 Edit Position")}
-              </motion.button>
+              )}
             </div>
           </div>
 
-          {/* Right Panel - Moves & Description */}
-          <motion.div 
-            style={styles.rightPanel}
-            initial={{ x: 20, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            transition={{ duration: 0.5 }}
-          >
+          {/* Tools under the board: square evals, reset, edit, copy FEN. */}
+          {!editing && (
+            <div className="spv-bar">
+              <button type="button" className="spv-chip spv-bar-chip" data-tone="accent" aria-pressed={squaresLive}
+                      disabled={sfMode} onClick={toggleSquares}
+                      title={sfMode ? tr("Off while playing vs Stockfish") : tr("Click a piece to see the evaluation of every square it can go to")}>
+                🎯 {tr("Square evals")} {squaresLive ? tr('On') : tr('Off')}
+              </button>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm spv-bar-btn" onClick={resetPosition} title={tr("Reset")} aria-label={tr("Reset")}>
+                ↺<span className="spv-bar-l"> {tr("Reset")}</span>
+              </button>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm spv-bar-btn" onClick={startEdit}
+                      title={tr("Set up a position on this board")} aria-label={tr("Edit position")}>
+                🔧<span className="spv-bar-l"> {tr("Edit position")}</span>
+              </button>
+              <FenCopyBar fen={chess.fen()} themed asButton className="spv-bar-btn spv-copy" />
+            </div>
+          )}
+        </div>
+
+        {/* Engine, whose move, the moves and the admin's notes. */}
+        <aside className="ui-card spv-right">
+          <div className="spv-right-in">
+            {editing && editChess ? (
+              <section className="spv-edit" aria-label={tr("Edit position")}>
+                <h2 className="spv-edit-title">🔧 {tr("Edit position")}</h2>
+                <p className="spv-edit-hint">{tr("Drag pieces on the board, or drag one in from the tray. Or pick a piece and click squares. Drop a piece off the board to remove it.")}</p>
+
+                <div className="spv-tools" role="group" aria-label={tr("Tool")}>
+                  <button type="button" className="spv-tool" aria-pressed={editor.tool === undefined} onClick={() => editor.setTool(undefined)}>✋ {tr("Move")}</button>
+                  <button type="button" className="spv-tool" data-tone="danger" aria-pressed={editor.tool === null} onClick={() => editor.setTool(editor.tool === null ? undefined : null)}>🗑 {tr("Erase")}</button>
+                </div>
+                <div className="spv-palette">
+                  {EDIT_PIECES.map(pc => (
+                    <button key={pc} type="button" className="spv-piece" aria-pressed={editor.tool === pc}
+                            onPointerDown={editor.paletteDown(pc)} title={pc}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editor.setTool(editor.tool === pc ? undefined : pc); } }}>
+                      <img src={getPieceSrc(pieceCode(pc))} alt={pc} draggable={false} />
+                    </button>
+                  ))}
+                </div>
+
+                <div className="spv-edit-row">
+                  <span className="spv-edit-label">{tr("Side to move")}</span>
+                  <div className="spv-seg">
+                    {[['w', tr('White')], ['b', tr('Black')]].map(([v, l]) => (
+                      <button key={v} type="button" className="spv-level" aria-pressed={editFields[1] === v} onClick={() => setEditField(1, v)}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="spv-edit-row">
+                  <span className="spv-edit-label">{tr("Castling")}</span>
+                  <div className="spv-seg">
+                    {[['K', 'O-O ♔'], ['Q', 'O-O-O ♔'], ['k', 'O-O ♚'], ['q', 'O-O-O ♚']].map(([f, l]) => (
+                      <button key={f} type="button" className="spv-level" aria-pressed={(editFields[2] || '').includes(f)} onClick={() => toggleCastle(f)}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="spv-edit-quick">
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setEditFen(EMPTY_FEN)}>🗑 {tr("Clear")}</button>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setEditFen(START_FEN)}>♟ {tr("Start position")}</button>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setBoardOrientation(o => (o === 'white' ? 'black' : 'white'))}>⇅ {tr("Flip")}</button>
+                </div>
+
+                {editErr && <p className="ui-alert ui-alert-error spv-edit-err" role="alert">⚠ {editErr}</p>}
+
+                <div className="spv-edit-go">
+                  <button type="button" className="ui-btn ui-btn-primary" onClick={studyEdited}>▶ {tr("Study this position")}</button>
+                  <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setEditing(false)}>{tr("Cancel")}</button>
+                </div>
+              </section>
+            ) : (<>
             {/* ── Engine row: Stockfish on/off (evaluates the position, plays
                 nothing) + play vs Stockfish, side by side ── */}
-            <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-              <button
-                data-testid="sf-analysis-toggle"
-                onClick={toggleAnalysis}
-                title={anMode ? tr('Turn the engine evaluation off') : tr('Show the engine evaluation for this position')}
-                style={{ flex: 1, padding: '8px 10px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', background: anMode ? 'rgba(56,189,248,0.16)' : 'var(--color-white-a04)', color: anMode ? '#38bdf8' : 'var(--color-text-muted)', border: `1px solid ${anMode ? 'rgba(56,189,248,0.45)' : 'var(--color-white-a10)'}`, transition: 'all 0.2s' }}
-              >
+            <div className="spv-engine">
+              <button type="button" data-testid="sf-analysis-toggle" className="spv-chip" data-tone="accent" aria-pressed={anMode}
+                      onClick={toggleAnalysis}
+                      title={anMode ? tr('Turn the engine evaluation off') : tr('Show the engine evaluation for this position')}>
                 {tr("🔍 Stockfish")} {anMode ? tr('On') : tr('Off')}
-                {anMode && anDepth ? <span style={{ fontWeight: 500, opacity: 0.75 }}> · d{anDepth}</span> : null}
+                {anMode && anDepth ? <span className="spv-chip-sub"> · d{anDepth}</span> : null}
               </button>
-              <button
-                data-testid="sf-play-toggle"
-                onClick={toggleSfMode}
-                style={{ flex: 1, padding: '8px 10px', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', background: sfMode ? 'var(--color-danger-a12)' : 'rgba(34,197,94,0.12)', color: sfMode ? 'var(--color-danger)' : 'var(--color-success)', border: `1px solid ${sfMode ? 'var(--color-danger-a30)' : 'rgba(34,197,94,0.35)'}`, transition: 'all 0.2s' }}
-              >{sfMode ? (sfReady ? tr('■ Stop vs Stockfish') : tr('Loading…')) : tr('🤖 vs Stockfish')}</button>
+              <button type="button" data-testid="sf-play-toggle" className="spv-chip" data-tone={sfMode ? 'danger' : 'success'} aria-pressed={sfMode}
+                      onClick={toggleSfMode}>
+                {sfMode ? (sfReady ? tr('■ Stop vs Stockfish') : tr('Loading…')) : tr('🤖 vs Stockfish')}
+              </button>
             </div>
+
             {anMode && (
-              <div data-testid="sf-lines" style={{ marginBottom: 14, padding: '6px 12px 10px', borderRadius: 'var(--radius-md)', background: 'rgba(56,189,248,0.06)', border: '1px solid rgba(56,189,248,0.18)' }}>
-                {!anLines[1] && (
-                  <div style={{ marginTop: 4, fontSize: 11.5, color: 'var(--color-text-faint)' }}>{tr("Thinking…")}</div>
-                )}
-                {/* Top 3 engine lines (no separate headline score). Rendered in
-                    MultiPV order: line 1 is the engine's best, 2–3 the next-best. */}
+              <div data-testid="sf-lines" className="spv-lines">
+                {!anLines[1] && <div className="spv-lines-wait">{tr("Thinking…")}</div>}
+                {/* Top 3 engine lines, in MultiPV order: line 1 is the best. */}
                 {[1, 2, 3].map((i) => {
                   const ln = anLines[i];
                   if (!ln) return null;
@@ -1117,12 +698,9 @@ const StudyPuzzleView = () => {
                     ? `M${Math.abs(ln.mate)}`
                     : ln.cp != null ? `${ln.cp > 0 ? '+' : ''}${(ln.cp / 100).toFixed(2)}` : '';
                   return (
-                    <div key={i} style={{ display: 'flex', gap: 8, marginTop: 6, fontSize: 11.5, lineHeight: 1.5 }}>
-                      <span style={{
-                        flex: '0 0 auto', minWidth: 46, fontWeight: 700, fontVariantNumeric: 'tabular-nums',
-                        color: i === 1 ? 'var(--color-accent-2)' : 'var(--color-text-faint)',
-                      }}>{ev}</span>
-                      <span style={{ color: i === 1 ? 'var(--color-text-muted)' : 'var(--color-text-muted)', wordBreak: 'break-word' }}>{ln.san}</span>
+                    <div key={i} className={`spv-line${i === 1 ? ' is-best' : ''}`}>
+                      <span className="spv-line-ev">{ev}</span>
+                      <span className="spv-line-san">{ln.san}</span>
                     </div>
                   );
                 })}
@@ -1131,69 +709,76 @@ const StudyPuzzleView = () => {
 
             {sfMode && (
               <>
-                <div style={{ display: 'flex', gap: 6, marginBottom: 10 }}>
+                <div className="spv-levels" role="group" aria-label={tr("Level")}>
                   {['easy', 'medium', 'hard'].map(lvl => (
-                    <button key={lvl} onClick={() => setSfLevel(lvl)} style={{ flex: 1, padding: '4px 0', borderRadius: 'var(--radius-md)', cursor: 'pointer', fontSize: 11, fontWeight: 700, textTransform: 'capitalize', background: sfLevel === lvl ? 'rgba(34,197,94,0.18)' : 'var(--color-white-a04)', color: sfLevel === lvl ? 'var(--color-success)' : 'var(--color-text-faint)', border: `1px solid ${sfLevel === lvl ? 'rgba(34,197,94,0.4)' : 'var(--color-white-a07)'}` }}>{lvl.charAt(0).toUpperCase() + lvl.slice(1)}</button>
+                    <button key={lvl} type="button" className="spv-level" aria-pressed={sfLevel === lvl} onClick={() => setSfLevel(lvl)}>
+                      {tr(lvl.charAt(0).toUpperCase() + lvl.slice(1))}
+                    </button>
                   ))}
                 </div>
-                <div style={{ fontSize: 11, color: 'var(--color-text-faint)', marginBottom: 14, textAlign: 'center' }}>
-                  {tr("You play")} <span style={{ color: 'var(--color-accent-2)' }}>{humanColor}</span> {tr("· Stockfish plays")} <span style={{ color: 'var(--color-danger)' }}>{humanColor === 'white' ? 'black' : 'white'}</span>
-                  {sfThinking && <span style={{ marginLeft: 8, color: 'var(--color-warning)' }}>{tr("● thinking")}</span>}
+                <div className="spv-side" role="group" aria-label={tr("You play")}>
+                  <span className="spv-side-l">{tr("You play")}</span>
+                  {['white', 'black'].map(c => (
+                    <button key={c} type="button" className="spv-level" aria-pressed={humanColor === c}
+                            disabled={sfThinking} onClick={() => chooseHumanColor(c)}>
+                      {c === 'white' ? `♔ ${tr("White")}` : `♚ ${tr("Black")}`}
+                    </button>
+                  ))}
+                  {sfThinking && <span className="spv-vs-think">{tr("● thinking")}</span>}
                 </div>
               </>
             )}
 
             {/* Turn Indicator */}
-            <div style={styles.turnIndicator}>
-              <div style={styles.kingIcon}>
-                {chess.turn() === 'w' ? '♔' : '♚'}
-              </div>
-              <div style={styles.turnText}>
-                {chess.turn() === 'w' ? 'White to move' : 'Black to move'}
-              </div>
-            </div>
-
             {/* One moves card (like the user study page): the admin's solution is
                 the mainline, extra solutions and the user's own moves are
                 sidelines. */}
             <StudyMovesCard
               tree={analysis.tree}
               currentId={analysis.tree.currentId}
-              accentColor={currentColor.color}
+              accentColor="rgb(var(--accent-rgb))"
               onSelect={(nid) => analysis.goTo(nid)}
               onFirst={() => analysis.toStart()}
               onPrev={moveBackward}
               onNext={moveForward}
               onLast={moveToEnd}
               emptyText={tr("No moves yet — make a move on the board.")}
+              fill
+              footExtra={
+                <span className="spv-turn" data-turn={whiteToMove ? 'w' : 'b'}>
+                  <span className="spv-turn-king" aria-hidden="true">{whiteToMove ? '♔' : '♚'}</span>
+                  {whiteToMove ? tr('White to move') : tr('Black to move')}
+                </span>
+              }
             />
 
             {/* A solution written as notes rather than moves. */}
             {solutionNotes && (
-              <div style={{ ...styles.descriptionContainer, marginBottom: 12 }}>
-                <h3 style={styles.sectionTitle}>{tr("Notes")}</h3>
-                <div style={{ ...styles.descriptionText, whiteSpace: 'pre-wrap' }}>{solutionNotes}</div>
-              </div>
+              <section className="spv-note">
+                <h3 className="spv-note-title">{tr("Notes")}</h3>
+                <div className="spv-note-text is-pre">{solutionNotes}</div>
+              </section>
             )}
 
             {/* The admin's explanation for each solution line, if written. */}
             {(currentPuzzle.puzzleSolutions || []).filter(x => x?.description?.trim()).map((x, i, arr) => (
-              <div key={i} style={{ ...styles.descriptionContainer, marginBottom: 12 }}>
-                <h3 style={styles.sectionTitle}>{arr.length > 1 ? tr("Explanation {v0}", { v0: i + 1 }) : 'Explanation'}</h3>
-                <div style={styles.descriptionText}>{x.description}</div>
-              </div>
+              <section key={i} className="spv-note">
+                <h3 className="spv-note-title">{arr.length > 1 ? tr("Explanation {v0}", { v0: i + 1 }) : tr('Explanation')}</h3>
+                <div className="spv-note-text">{x.description}</div>
+              </section>
             ))}
 
             {/* Admin studies only. Shown only when the admin wrote one — leaving
                 the description blank in Admin → Study Management hides it. */}
             {currentPuzzle.puzzleDescription?.trim() && (
-              <div style={styles.descriptionContainer}>
-                <h3 style={styles.sectionTitle}>{tr("Description")}</h3>
-                <div style={styles.descriptionText}>{currentPuzzle.puzzleDescription}</div>
-              </div>
+              <section className="spv-note">
+                <h3 className="spv-note-title">{tr("Description")}</h3>
+                <div className="spv-note-text">{currentPuzzle.puzzleDescription}</div>
+              </section>
             )}
-          </motion.div>
-        </div>
+            </>)}
+          </div>
+        </aside>
       </div>
     </div>
   );

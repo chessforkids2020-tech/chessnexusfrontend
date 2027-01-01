@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PlayerName from '../components/PlayerName';
+import UserAvatar from '../components/UserAvatar';
 import { useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../api';
 import socket from '../socket';
 import soundManager from '../utils/soundManager';
 import { linkify } from '../utils/linkify';
-import './Chat.css';
+import '../css/chat.css';
 import { t as tr } from '../i18n/LanguageContext';
 
 const API = import.meta.env.VITE_API_URL;
@@ -20,6 +21,16 @@ const fmtMsgTime = (d) => {
     day: 'numeric', month: 'short', year: 'numeric',
     hour: 'numeric', minute: '2-digit'
   });
+};
+
+// Short time for the chat list: "2:30 PM" today, otherwise "5 Jul".
+const fmtListTime = (d) => {
+  if (!d) return '';
+  const date = new Date(d);
+  if (isNaN(date.getTime())) return '';
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 };
 
 // ── Link moderation (mirrors backend utils/chatModeration.js) ─────────────────
@@ -46,6 +57,17 @@ function containsBlockedLink(text, chat) {
     return host ? !isAllowedHost(host) : false;      // ignore scheme-only fragments
   });
 }
+
+// One dialog frame for the four pop-ups (new chat, group, add user, members).
+// Defined outside Chat so typing in a dialog input never remounts it.
+const Dialog = ({ id, title, onClose, children }) => (
+  <div className="chx-modal-bg" onClick={onClose}>
+    <div className="ui-card chx-modal" role="dialog" aria-modal="true" aria-labelledby={id} onClick={e => e.stopPropagation()}>
+      <h2 className="ui-card-title" id={id}>{title}</h2>
+      {children}
+    </div>
+  </div>
+);
 
 const Chat = () => {
   const { user, fetchUnreadCount } = useAuth();
@@ -172,7 +194,7 @@ const Chat = () => {
       const response = await api.get(`/api/chat`);
       const data = Array.isArray(response.data) ? response.data : [];
       setChats(sortChats(data));
-    } catch (error) {
+    } catch {
       setChats([]);
     }
   };
@@ -181,6 +203,104 @@ const Chat = () => {
   useEffect(() => {
     selectedChatRef.current = selectedChat;
   }, [selectedChat]);
+
+  // ── Read state & typing ──────────────────────────────────────────────
+  // Tell the server this chat is read (so the unread badge and notifications
+  // stay right), refresh the global count and clear the chat's badge.
+  const markChatRead = (chatId) => {
+    if (!chatId) return Promise.resolve();
+    setChats(prev => prev.map(c => c._id === chatId ? { ...c, unreadCount: 0 } : c));
+    return api.put(`/api/chat/${chatId}/read`, {})
+      .then(() => fetchUnreadCount())
+      .catch(() => {});
+  };
+  // Seen: chatId -> { userId -> time (ms) they last read the chat }, from the
+  // server's "messages_read" event. Typing: chatId -> { userId -> { name, until } }.
+  const [readState, setReadState] = useState({});
+  const [typingState, setTypingState] = useState({});
+  const typingSentRef = useRef({ chatId: null, at: 0, timer: null });
+  const [, setTick] = useState(0);   // re-render so stale "typing…" disappears
+
+  // A message from the other person, arriving while their chat is open and
+  // the tab is visible, is read right away. Coming back to the tab reads it too.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && selectedChatRef.current) {
+        markChatRead(selectedChatRef.current._id);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []); // eslint-disable-line
+
+  // Typing and "seen" events from the server.
+  useEffect(() => {
+    const me = String(user?._id || user?.id || '');
+    const onTyping = ({ chatId, userId, name, isTyping } = {}) => {
+      if (!chatId || !userId || String(userId) === me) return;
+      setTypingState(prev => {
+        const forChat = { ...(prev[chatId] || {}) };
+        if (isTyping === false) delete forChat[userId];
+        else forChat[userId] = { name: name || '', until: Date.now() + 6000 };
+        return { ...prev, [chatId]: forChat };
+      });
+    };
+    const onRead = ({ chatId, userId, readAt } = {}) => {
+      if (!chatId || !userId || String(userId) === me) return;
+      const at = readAt ? new Date(readAt).getTime() : Date.now();
+      setReadState(prev => ({ ...prev, [chatId]: { ...(prev[chatId] || {}), [userId]: at } }));
+    };
+    socket.on('typing', onTyping);
+    socket.on('messages_read', onRead);
+    // Drop "typing…" that was never stopped (closed tab, lost connection).
+    const sweep = setInterval(() => setTick(n => n + 1), 2000);
+    return () => { socket.off('typing', onTyping); socket.off('messages_read', onRead); clearInterval(sweep); };
+  }, [user]);
+
+  // Tell the other side we're typing: at most every 2s, and "stopped" after
+  // 3s without a key, on send, or on leaving the chat.
+  const sendTyping = (isTyping) => {
+    const st = typingSentRef.current;
+    const chatId = isTyping ? selectedChatRef.current?._id : st.chatId;
+    if (!chatId) return;
+    clearTimeout(st.timer);
+    if (!isTyping) {
+      if (st.at) socket.emit('typing', { chatId, isTyping: false });
+      typingSentRef.current = { chatId: null, at: 0, timer: null };
+      return;
+    }
+    if (st.chatId !== chatId || Date.now() - st.at > 2000) {
+      socket.emit('typing', { chatId, isTyping: true });
+      st.chatId = chatId; st.at = Date.now();
+    }
+    st.timer = setTimeout(() => sendTyping(false), 3000);
+  };
+  useEffect(() => () => sendTyping(false), [selectedChat?._id]); // eslint-disable-line
+
+  // Who is typing in a chat right now (names), not counting stale entries.
+  const typingIn = (chatId) => Object.values(typingState[chatId] || {})
+    .filter(t => t.until > Date.now()).map(t => t.name);
+
+  // Keep the newest line in view when the typing bubble shows up, if the
+  // reader is already at the bottom.
+  const openTyping = selectedChat ? typingIn(selectedChat._id).length : 0;
+  useEffect(() => {
+    const el = messagesAreaRef.current;
+    if (openTyping && el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight;
+  }, [openTyping]);
+
+  // ✓ sent, ✓✓ (blue) once everyone else in the chat has read it — from the
+  // message's own readBy list or a later "messages_read" event.
+  const isReadByAll = (msg, chat) => {
+    if (!chat?.participants) return false;
+    const me = String(user?._id || user?.id || '');
+    const others = chat.participants.map(p => String(p?._id ?? p)).filter(id => id && id !== me);
+    if (others.length === 0) return false;
+    const readers = new Set((msg.readBy || []).map(r => String(r?._id ?? r?.user ?? r)));
+    const sent = new Date(msg.createdAt).getTime() || 0;
+    const seen = readState[chat._id] || {};
+    return others.every(id => readers.has(id) || (seen[id] && seen[id] >= sent));
+  };
 
   // Listen for incoming messages
   useEffect(() => {
@@ -194,8 +314,22 @@ const Chat = () => {
         playNotificationSound();
       }
 
+      // A message ends its sender's "typing…".
+      if (senderId) {
+        setTypingState(prev => {
+          if (!prev[message.chatId]?.[senderId]) return prev;
+          const forChat = { ...prev[message.chatId] }; delete forChat[senderId];
+          return { ...prev, [message.chatId]: forChat };
+        });
+      }
+
       // If message belongs to the open chat, append it
       if (currentSelectedChat && message.chatId === currentSelectedChat._id) {
+        // The user is looking at this chat: it's read now, so neither the
+        // badge nor the notification count should go up.
+        if (String(senderId) !== String(currentUserId) && document.visibilityState === 'visible') {
+          markChatRead(message.chatId);
+        }
         setMessages((prev) => {
           const existingIndex = prev.findIndex(msg =>
             msg._id === message._id ||
@@ -277,12 +411,8 @@ const Chat = () => {
       // Clear previous messages first to prevent flickering
       setMessages([]);
       
-      // Mark messages as read
-      await api.put(`/api/chat/${chatId}/read`, {});
-      // Refresh global unread count
-      fetchUnreadCount();
-      // Clear this chat's unread badge immediately
-      setChats(prev => prev.map(c => c._id === chatId ? { ...c, unreadCount: 0 } : c));
+      // Mark messages as read (also refreshes the global unread count)
+      await markChatRead(chatId);
 
       const response = await api.get(`/api/chat/${chatId}/messages`);
       const fetchedMessages = response.data || [];
@@ -292,7 +422,7 @@ const Chat = () => {
       
       setMessages(validMessages);
       scrollToBottom(); // opening a chat: newest is at the top, keep it in view (no animation)
-    } catch (error) {
+    } catch {
       setMessages([]); // Clear messages on error
     } finally {
       setLoadingMessages(false);
@@ -323,6 +453,7 @@ const Chat = () => {
     }
 
     const messageContent = newMessage.trim();
+    sendTyping(false);
     
     // Optimistically add message to UI immediately
     const optimisticMessage = {
@@ -366,7 +497,7 @@ const Chat = () => {
           String(msg.sender._id) === String(user._id || user.id) ? response.data : msg
         )
       );
-    } catch (error) {
+    } catch {
       // Remove optimistic message on error
       setMessages((prev) => 
         prev.filter(msg => !(msg.isOptimistic && msg.content === messageContent && 
@@ -387,7 +518,7 @@ const Chat = () => {
     try {
       const response = await api.get(`/api/chat/users/search?query=${query}`);
       setSearchResults(Array.isArray(response.data) ? response.data : []);
-    } catch (error) {
+    } catch {
       setSearchResults([]);
     }
   };
@@ -432,7 +563,8 @@ const Chat = () => {
       setGroupParticipants([]);
       setSearchQuery('');
       setSearchResults([]);
-    } catch (error) {
+    } catch {
+      /* request failed: keep the current state */
     }
   };
 
@@ -461,7 +593,8 @@ const Chat = () => {
       setShowAddUserModal(false);
       setSearchQuery('');
       setSearchResults([]);
-    } catch (error) {
+    } catch {
+      /* request failed: keep the current state */
     }
   };
   
@@ -483,7 +616,8 @@ const Chat = () => {
       
       setChats(chats.map(c => c._id === updatedChat._id ? updatedChat : c));
       setSelectedChat(updatedChat);
-    } catch (error) {
+    } catch {
+      /* request failed: keep the current state */
     }
   };
 
@@ -524,199 +658,260 @@ const Chat = () => {
     return String(senderId) === String(userId);
   };
 
-  // Determine messages area classes (loading state only)
-  const messagesAreaClass = `messages-area ${loadingMessages ? 'loading' : ''}`;
-  // sizeMode: 'compact' (small) or 'expanded' (2x compact)
-  const [sizeMode, setSizeMode] = useState('expanded');
 
-  // Determine whether inner messages content should be vertically centered
-  const shouldCenterMessagesInner = loadingMessages || (!loadingMessages && (!selectedChat || messages.length === 0 || messages.length < 4));
+  const nameOf = (u) => (u.role === 'admin' ? 'chessnexus' : <PlayerName displayName={u.displayName} username={u.username} />);
+  const myId = String(user?._id || user?.id);
+
+  // A chat's picture: the other person's avatar (with an online dot), or a
+  // group badge. A plain function (not a component) so avatars aren't
+  // remounted on every render.
+  const chatAva = (chat, size = 'md') => {
+    const other = getOtherParticipant(chat);
+    return (
+      <span className={`chx-ava chx-ava--${size}`}>
+        {chat.type === 'group' || !other
+          ? <span className="chx-ava-group" aria-hidden="true">👥</span>
+          : <UserAvatar user={other} size={size === 'lg' ? 44 : 42} />}
+        {isOnline(other) && <span className="chx-ava-dot" title={tr("Online")} />}
+      </span>
+    );
+  };
+  const senderKey = (m) => String(m?.sender?._id ?? m?.sender ?? '');
+
+  const visibleChats = sortChats(chats).filter(chat => {
+    // Non-admins see everything (their inbox isn't cluttered by welcomes).
+    if (!isAdmin) return true;
+    // Admins: split welcome-only threads from real conversations.
+    return chatTab === 'welcomes' ? chat.isWelcome : !chat.isWelcome;
+  });
 
   return (
-    <div className={`chat-container ${sizeMode === 'compact' ? 'compact' : sizeMode === 'expanded' ? 'expanded' : ''} ${selectedChat ? 'mobile-viewing-chat' : 'mobile-viewing-list'}`}>
-      {/* Sidebar */}
-      <div className="chat-sidebar">
-        <div className="chat-sidebar-header">
-          <h3>{"Chats"}</h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <button 
-              onClick={() => setIsMuted(!isMuted)} 
-              className="btn-secondary" 
-              style={{ padding: '4px 8px', fontSize: '0.8em' }}
+    <div className={`chx${selectedChat ? ' is-viewing-chat' : ''}`}>
+      {/* ── Conversation list ── */}
+      <aside className="chx-side" aria-label={tr("Chats")}>
+        <div className="chx-side-head">
+          <h1 className="chx-title">{tr("Chats")}{chats.length > 0 && <span className="chx-count">{chats.length}</span>}</h1>
+          <div className="chx-tools">
+            <button
+              type="button"
+              onClick={() => setIsMuted(!isMuted)}
+              className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon"
               title={isMuted ? tr("Unmute") : tr("Mute")}
+              aria-label={isMuted ? tr("Unmute") : tr("Mute")}
+              aria-pressed={isMuted}
             >
               {isMuted ? '🔇' : '🔊'}
             </button>
-            <button onClick={() => setShowNewChatModal(true)} className="btn-primary" style={{ padding: '4px 8px', fontSize: '0.8em' }}>{tr("+ New")}</button>
-            <button onClick={() => setShowGroupModal(true)} className="btn-primary" style={{ padding: '4px 8px', fontSize: '0.8em' }}>{tr("Grp")}</button>
+            <button type="button" onClick={() => setShowNewChatModal(true)} className="ui-btn ui-btn-primary ui-btn-sm">{tr("+ New")}</button>
+            <button type="button" onClick={() => setShowGroupModal(true)} className="ui-btn ui-btn-secondary ui-btn-sm" title={tr("Create Group Chat")}>{tr("Group")}</button>
           </div>
         </div>
+
         {isAdmin && (() => {
           const welcomeCount = chats.filter(c => c.isWelcome).length;
           return (
-            <div className="chat-tabs">
-              <button
-                className={`chat-tab ${chatTab === 'conversations' ? 'active' : ''}`}
-                onClick={() => setChatTab('conversations')}
-              >
+            <div className="chx-tabs" role="group" aria-label={tr("Inbox")}>
+              <button type="button" className="chx-tab" aria-pressed={chatTab === 'conversations'} onClick={() => setChatTab('conversations')}>
                 {tr("Conversations")}
               </button>
-              <button
-                className={`chat-tab ${chatTab === 'welcomes' ? 'active' : ''}`}
-                onClick={() => setChatTab('welcomes')}
-              >
-                Welcomes{welcomeCount > 0 ? ` (${welcomeCount})` : ''}
+              <button type="button" className="chx-tab" aria-pressed={chatTab === 'welcomes'} onClick={() => setChatTab('welcomes')}>
+                {tr("Welcomes")}{welcomeCount > 0 ? ` (${welcomeCount})` : ''}
               </button>
             </div>
           );
         })()}
-        <div className="chat-list" ref={chatListRef}>
-          {sortChats(chats)
-            .filter(chat => {
-              // Non-admins see everything (their inbox isn't cluttered by welcomes).
-              if (!isAdmin) return true;
-              // Admins: split welcome-only threads from real conversations.
-              return chatTab === 'welcomes' ? chat.isWelcome : !chat.isWelcome;
-            })
-            .map(chat => (
-            <div 
-              key={chat._id} 
-              className={`chat-item ${selectedChat?._id === chat._id ? 'active' : ''} ${(chat.unreadCount || 0) > 0 && selectedChat?._id !== chat._id ? 'unread' : ''}`}
-              onClick={() => {
-                // Preserve scroll position of the chat list so items do not jump/hide
-                const scrollTop = chatListRef.current?.scrollTop;
-                setSelectedChat(chat);
-                // Restore scroll position after the render completes
-                setTimeout(() => {
-                  if (chatListRef.current && typeof scrollTop === 'number') chatListRef.current.scrollTop = scrollTop;
-                }, 0);
-              }}
-            >
-              <div className="chat-item-name-row">
-                {isOnline(getOtherParticipant(chat)) && (
-                  <span className="chat-online-dot" title={tr("Online")} />
-                )}
-                <div className="chat-item-name" title={getChatName(chat)}>{getChatName(chat)}</div>
-                {(chat.unreadCount || 0) > 0 && selectedChat?._id !== chat._id && (
-                  <span className="unread-badge">{chat.unreadCount}</span>
-                )}
-              </div>
-              <div className="chat-item-preview" title={chat.lastMessage ? (chat.lastMessage.content || '') : 'No messages yet'}>
-                {chat.lastMessage ? (
-                  <span>
-                    {String(chat.lastMessage.sender?._id ?? chat.lastMessage.sender ?? '') === String(user?._id || user?.id) ? 'You: ' : ''}
-                    {chat.lastMessage.content}
-                  </span>
-                ) : (
-                  'No messages yet'
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
 
-      {/* Main Chat Area */}
-      <div className="chat-main">
-        {/* Always render header to keep layout stable */}
-        <div className="chat-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-              {/* Mobile-only back button — returns to the chat list (WhatsApp-style). */}
-              {selectedChat && (
+        <ul className="chx-list" ref={chatListRef}>
+          {visibleChats.length === 0 && (
+            <li><p className="chx-list-empty">{tr("No chats yet. Tap “+ New” to message someone.")}</p></li>
+          )}
+          {visibleChats.map(chat => {
+            const isOpen = selectedChat?._id === chat._id;
+            const unread = (chat.unreadCount || 0) > 0 && !isOpen;
+            const name = getChatName(chat);
+            return (
+              <li key={chat._id}>
                 <button
-                  className="chat-back-btn"
-                  onClick={() => setSelectedChat(null)}
-                  title={tr("Back to chats")}
-                  aria-label={tr("Back to chats")}
+                  type="button"
+                  className={`chx-item${unread ? ' is-unread' : ''}`}
+                  aria-current={isOpen ? 'true' : undefined}
+                  onClick={() => {
+                    // Preserve scroll position of the chat list so items do not jump/hide
+                    const scrollTop = chatListRef.current?.scrollTop;
+                    setSelectedChat(chat);
+                    setTimeout(() => {
+                      if (chatListRef.current && typeof scrollTop === 'number') chatListRef.current.scrollTop = scrollTop;
+                    }, 0);
+                  }}
                 >
-                  ‹
+                  {chatAva(chat)}
+                  <span className="chx-item-body">
+                    <span className="chx-item-row">
+                      <span className="chx-item-name" title={name}>{name}</span>
+                      <span className="chx-item-time">{fmtListTime(chat.lastMessage?.createdAt || chat.updatedAt)}</span>
+                    </span>
+                    <span className="chx-item-row">
+                      {typingIn(chat._id).length > 0 ? (
+                        <span className="chx-item-preview is-typing">{tr("typing…")}</span>
+                      ) : (
+                      <span className="chx-item-preview" title={chat.lastMessage ? (chat.lastMessage.content || '') : tr('No messages yet')}>
+                        {chat.lastMessage ? (
+                          <>
+                            {String(chat.lastMessage.sender?._id ?? chat.lastMessage.sender ?? '') === myId ? tr('You: ') : ''}
+                            {chat.lastMessage.content}
+                          </>
+                        ) : tr('No messages yet')}
+                      </span>
+                      )}
+                      {unread && <span className="chx-unread">{chat.unreadCount}</span>}
+                    </span>
+                  </span>
                 </button>
-              )}
-              {selectedChat && isOnline(getOtherParticipant(selectedChat)) && (
-                <span className="chat-online-dot" title={tr("Online")} />
-              )}
-              {/* The person's name opens their profile, the way clicking a
-                  username does on Lichess. Groups and the ChessNexus admin
-                  account are NOT linked: a group has no single profile, and the
-                  system account is not a player anyone can visit.
-                  PlayerName also brings the titles (GM / NC …) with it, so the
-                  chat header stops being one of the surfaces that shows a bare
-                  name. */}
-              {(() => {
-                if (!selectedChat) return <div className="chat-header-name">{tr("Select a chat")}</div>;
-                const other = getOtherParticipant(selectedChat);
-                const linkable = selectedChat.type !== 'group' && other && other.role !== 'admin';
-                if (!linkable) {
-                  return <div className="chat-header-name">{getChatName(selectedChat)}</div>;
-                }
-                return (
-                  <div className="chat-header-name">
-                    <PlayerName user={other} userId={other._id} linkToProfile />
-                  </div>
-                );
-              })()}
-            </div>
-            {selectedChat && selectedChat.type === 'group' && (
-              <div style={{ display: 'flex', gap: '5px' }}>
-                <button 
-                  className="btn-secondary" 
-                  style={{ fontSize: '0.8em', padding: '4px 8px' }}
-                  onClick={() => setShowParticipantsModal(true)}
-                >
-                  {tr("Participants (")}{selectedChat.participants?.length || 0})
-                </button>
-                <button 
-                    className="btn-primary" 
-                    style={{ fontSize: '0.8em', padding: '4px 8px' }}
-                    onClick={() => setShowAddUserModal(true)}
-                  >
-                    {tr("+ User")}
-                  </button>
-              </div>
-            )}
-          </div>
+              </li>
+            );
+          })}
+        </ul>
+      </aside>
 
-        {/* Messages area: either messages, loading, or empty prompt */}
-        <div className={messagesAreaClass} ref={messagesAreaRef}>
-          <div className={`messages-inner ${shouldCenterMessagesInner ? 'centered' : ''}`}>
+      {/* ── Thread ── */}
+      <section className="chx-main" aria-label={selectedChat ? getChatName(selectedChat) : tr("Messages")}>
+        <div className="chx-head">
+          <div className="chx-head-who">
+            {/* Phones only: back to the chat list (WhatsApp-style). */}
+            {selectedChat && (
+              <button
+                type="button"
+                className="ui-btn ui-btn-ghost ui-btn-sm ui-btn-icon chx-back"
+                onClick={() => setSelectedChat(null)}
+                title={tr("Back to chats")}
+                aria-label={tr("Back to chats")}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+              </button>
+            )}
+            {selectedChat && chatAva(selectedChat, 'lg')}
+            {/* The person's name opens their profile. Groups and the ChessNexus
+                admin account are NOT linked: a group has no single profile, and
+                the system account is not a player anyone can visit. */}
+            {(() => {
+              if (!selectedChat) return <h2 className="chx-head-name is-placeholder">{tr("Select a chat")}</h2>;
+              const other = getOtherParticipant(selectedChat);
+              const linkable = selectedChat.type !== 'group' && other && other.role !== 'admin';
+              const typers = typingIn(selectedChat._id);
+              const status = typers.length > 0
+                ? (selectedChat.type === 'group' && typers[0]
+                  ? tr("{name} is typing…", { name: typers[0] })
+                  : tr("typing…"))
+                : selectedChat.type === 'group'
+                  ? tr("{n} members", { n: selectedChat.participants?.length || 0 })
+                  : isOnline(other) ? tr("Online") : tr("Offline");
+              return (
+                <div className="chx-head-text">
+                  <h2 className="chx-head-name">
+                    {linkable ? <PlayerName user={other} userId={other._id} linkToProfile /> : getChatName(selectedChat)}
+                  </h2>
+                  <span className={`chx-head-status${typers.length > 0 ? ' is-typing' : isOnline(other) ? ' is-online' : ''}`}>{status}</span>
+                </div>
+              );
+            })()}
+          </div>
+          {selectedChat && selectedChat.type === 'group' && (
+            <div className="chx-head-tools">
+              <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={() => setShowParticipantsModal(true)}>
+                {tr("Participants (")}{selectedChat.participants?.length || 0})
+              </button>
+              <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => setShowAddUserModal(true)}>
+                {tr("+ User")}
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="chx-messages" ref={messagesAreaRef} aria-live="polite">
+          <div className="chx-thread">
             {loadingMessages ? (
-              <div className="loading-messages">{tr("Loading messages...")}</div>
-            ) : (!selectedChat ? (
-              <div className="empty-messages">{tr("Select a chat to view messages")}</div>
+              <div className="chx-state" role="status"><span className="ui-spinner" />{tr("Loading messages...")}</div>
+            ) : !selectedChat ? (
+              <div className="chx-state">
+                <span className="chx-state-icon" aria-hidden>💬</span>
+                <strong className="chx-state-title">{tr("Your messages")}</strong>
+                {tr("Pick a conversation, or start a new one.")}
+                <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" onClick={() => setShowNewChatModal(true)}>{tr("+ New chat")}</button>
+              </div>
             ) : messages.length === 0 ? (
-              <div className="empty-messages">{tr("No messages yet. Start the conversation!")}</div>
+              <div className="chx-state">
+                <span className="chx-state-icon" aria-hidden>👋</span>
+                {tr("No messages yet. Start the conversation!")}
+              </div>
             ) : (
               // Standard chat order: oldest at top, newest at the bottom.
-              messages.map((msg, index) => (
-                <div key={msg._id || index} className={`message ${isSender(msg) ? 'sent' : 'received'}`}>
-                  {/* Sender name opens their profile — most useful in a group,
-                      where you may not know who someone is. The admin account
-                      stays plain text: it is not a player with a profile. */}
-                  <div className="message-sender">
-                    {!isSender(msg) && (
-                      msg.sender?.role === 'admin' || !msg.sender?._id
-                        ? getSenderName(msg.sender)
-                        : <PlayerName user={msg.sender} userId={msg.sender._id} linkToProfile />
+              messages.map((msg, index) => {
+                const mine = isSender(msg);
+                // A run of messages from one person shows their picture and
+                // name once, at the start.
+                const first = index === 0 || senderKey(messages[index - 1]) !== senderKey(msg);
+                return (
+                  <div key={msg._id || index} className={`chx-row${mine ? ' is-mine' : ''}${first ? ' is-first' : ''}`}>
+                  {!mine && (
+                    <span className="chx-row-ava" aria-hidden="true">
+                      {first && msg.sender?._id && <UserAvatar user={msg.sender} size={30} />}
+                    </span>
+                  )}
+                  <div className={`chx-msg${mine ? ' is-mine' : ''}${msg.isOptimistic ? ' is-pending' : ''}`}>
+                    {/* Sender name opens their profile (most useful in a group).
+                        The admin account stays plain text. */}
+                    {!mine && first && (
+                      <span className="chx-msg-from">
+                        {msg.sender?.role === 'admin' || !msg.sender?._id
+                          ? getSenderName(msg.sender)
+                          : <PlayerName user={msg.sender} userId={msg.sender._id} linkToProfile />}
+                      </span>
                     )}
+                    <p className="chx-msg-text">{linkify(msg.content)}</p>
+                    <span className="chx-msg-time">
+                      {fmtMsgTime(msg.createdAt)}
+                      {mine && (() => {
+                        const state = msg.isOptimistic ? 'pending' : isReadByAll(msg, selectedChat) ? 'read' : 'sent';
+                        const label = { pending: tr("Sending"), sent: tr("Sent"), read: tr("Read") }[state];
+                        return (
+                          <span className={`chx-tick is-${state}`} title={label} aria-label={label} role="img">
+                            {state === 'pending'
+                              ? <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeWidth="1.6" /><path d="M8 4.5V8l2.2 1.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
+                              : <svg viewBox="0 0 20 16" aria-hidden="true"><path d="m1.5 8.5 3.5 3.5 7-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />{state === 'read' && <path d="m8 12 7-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />}</svg>}
+                          </span>
+                        );
+                      })()}
+                    </span>
                   </div>
-                  <div className="message-content">{linkify(msg.content)}</div>
-                  <div className="message-time">{fmtMsgTime(msg.createdAt)}</div>
+                  </div>
+                );
+              })
+            )}
+            {selectedChat && typingIn(selectedChat._id).length > 0 && (
+              <div className="chx-row is-first chx-typing-row" aria-live="polite">
+                <span className="chx-row-ava" aria-hidden="true" />
+                <div className="chx-msg chx-typing" title={tr("typing…")}>
+                  <span className="chx-sr">{tr("typing…")}</span>
+                  <span className="chx-dots" aria-hidden="true"><i /><i /><i /></span>
                 </div>
-              ))
-            ))}
+              </div>
+            )}
             <div ref={messagesEndRef} />
           </div>
         </div>
 
-        {/* Always render input but disable when no chat selected */}
-        <form className="message-input-area" onSubmit={handleSendMessage}>
+        {/* Always rendered; disabled until a chat is selected */}
+        <form className="chx-composer" onSubmit={handleSendMessage}>
           <textarea
             ref={messageInputRef}
-            className="message-input"
-            placeholder={selectedChat ? tr('Type a message... (Shift+Enter for a new line)') : tr('Select a chat to start messaging')}
+            className="ui-textarea"
+            aria-label={tr("Message")}
+            placeholder={selectedChat ? tr('Type a message…') : tr('Select a chat to start messaging')}
+            title={tr('Enter sends · Shift+Enter for a new line')}
             value={newMessage}
             onChange={(e) => {
               setNewMessage(e.target.value);
+              sendTyping(e.target.value.trim().length > 0);
               // Auto-grow to fit content (CSS caps it at max-height, then scrolls).
               e.target.style.height = 'auto';
               e.target.style.height = `${e.target.scrollHeight}px`;
@@ -731,138 +926,143 @@ const Chat = () => {
             rows={1}
             disabled={!selectedChat}
           />
-          <button type="submit" className="send-button" disabled={!selectedChat || !newMessage.trim()}>
-            {tr("Send")}
+          <button type="submit" className="ui-btn ui-btn-primary chx-send" disabled={!selectedChat || !newMessage.trim()}
+                  title={tr("Send")} aria-label={tr("Send")}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 2 11 13" /><path d="M22 2 15 22l-4-9-9-4 20-7Z" /></svg>
+            <span className="chx-send-l">{tr("Send")}</span>
           </button>
         </form>
-      </div>
+      </section>
 
-      {/* New Chat Modal */}
+      {/* New chat */}
       {showNewChatModal && (
-        <div className="modal-overlay" onClick={() => setShowNewChatModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h3>{tr("New Chat")}</h3>
-            <input
-              type="text"
-              className="search-input"
-              placeholder={tr("Search users...")}
-              value={searchQuery}
-              onChange={(e) => handleSearchUsers(e.target.value)}
-            />
-            <div className="user-list">
-              {searchResults.map(u => (
-                <div key={u._id} className="user-list-item" onClick={() => startIndividualChat(u._id)}>
-                  {u.role === 'admin' ? 'chessnexus' : <PlayerName displayName={u.displayName} username={u.username} />}
-                </div>
-              ))}
-            </div>
-            <button className="btn-secondary" onClick={() => setShowNewChatModal(false)} style={{ marginTop: '10px' }}>{tr("Cancel")}</button>
+        <Dialog id="chx-new-title" title={tr("New Chat")} onClose={() => setShowNewChatModal(false)}>
+          <input
+            type="search"
+            className="ui-input"
+            placeholder={tr("Search users...")}
+            aria-label={tr("Search users...")}
+            value={searchQuery}
+            onChange={(e) => handleSearchUsers(e.target.value)}
+            autoFocus
+          />
+          <ul className="chx-users">
+            {searchResults.map(u => (
+              <li key={u._id}>
+                <button type="button" className="chx-user" onClick={() => startIndividualChat(u._id)}>
+                  {nameOf(u)}
+                  <span className="chx-user-note" aria-hidden>→</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="chx-modal-actions">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowNewChatModal(false)}>{tr("Cancel")}</button>
           </div>
-        </div>
+        </Dialog>
       )}
 
-      {/* Add User to Group Modal (Admin Only) */}
+      {/* Add user to group */}
       {showAddUserModal && (
-        <div className="modal-overlay" onClick={() => setShowAddUserModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h3>{tr("Add User to Group")}</h3>
-            <input
-              type="text"
-              className="search-input"
-              placeholder={tr("Search users to add...")}
-              value={searchQuery}
-              onChange={(e) => handleSearchUsers(e.target.value)}
-            />
-            <div className="user-list">
-              {searchResults.map(u => {
-                // Check if user is already in the group
-                const isAlreadyInGroup = selectedChat.participants.some(p => p._id === u._id);
-                
-                return (
-                  <div 
-                    key={u._id} 
-                    className="user-list-item" 
-                    onClick={() => !isAlreadyInGroup && handleAddUserToGroup(u)}
-                    style={{ opacity: isAlreadyInGroup ? 0.5 : 1, cursor: isAlreadyInGroup ? 'default' : 'pointer' }}
-                  >
-                    <span>{u.role === 'admin' ? 'chessnexus' : <PlayerName displayName={u.displayName} username={u.username} />}</span>
-                    {isAlreadyInGroup && <span style={{ fontSize: '0.8em', color: '#888' }}>{tr("(Joined)")}</span>}
-                  </div>
-                );
-              })}
-            </div>
-            <button className="btn-secondary" onClick={() => setShowAddUserModal(false)} style={{ marginTop: '10px' }}>{tr("Cancel")}</button>
+        <Dialog id="chx-add-title" title={tr("Add User to Group")} onClose={() => setShowAddUserModal(false)}>
+          <input
+            type="search"
+            className="ui-input"
+            placeholder={tr("Search users to add...")}
+            aria-label={tr("Search users to add...")}
+            value={searchQuery}
+            onChange={(e) => handleSearchUsers(e.target.value)}
+            autoFocus
+          />
+          <ul className="chx-users">
+            {searchResults.map(u => {
+              const isAlreadyInGroup = selectedChat.participants.some(p => p._id === u._id);
+              return (
+                <li key={u._id}>
+                  <button type="button" className="chx-user" disabled={isAlreadyInGroup} onClick={() => handleAddUserToGroup(u)}>
+                    {nameOf(u)}
+                    {isAlreadyInGroup && <span className="chx-user-note">{tr("(Joined)")}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="chx-modal-actions">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowAddUserModal(false)}>{tr("Cancel")}</button>
           </div>
-        </div>
+        </Dialog>
       )}
 
-      {/* Group Chat Modal (Admin Only) */}
+      {/* Create group */}
       {showGroupModal && (
-        <div className="modal-overlay" onClick={() => setShowGroupModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h3>{tr("Create Group Chat")}</h3>
-            <input
-              type="text"
-              className="search-input"
-              placeholder={tr("Group Name")}
-              value={groupName}
-              onChange={(e) => setGroupName(e.target.value)}
-            />
-            <input
-              type="text"
-              className="search-input"
-              placeholder={tr("Search users to add...")}
-              value={searchQuery}
-              onChange={(e) => handleSearchUsers(e.target.value)}
-            />
-            <div style={{ marginBottom: '10px' }}>
+        <Dialog id="chx-group-title" title={tr("Create Group Chat")} onClose={() => setShowGroupModal(false)}>
+          <input
+            type="text"
+            className="ui-input"
+            placeholder={tr("Group Name")}
+            aria-label={tr("Group Name")}
+            value={groupName}
+            onChange={(e) => setGroupName(e.target.value)}
+            autoFocus
+          />
+          <input
+            type="search"
+            className="ui-input"
+            placeholder={tr("Search users to add...")}
+            aria-label={tr("Search users to add...")}
+            value={searchQuery}
+            onChange={(e) => handleSearchUsers(e.target.value)}
+          />
+          {groupParticipants.length > 0 && (
+            <p className="chx-picked">
               <strong>{tr("Selected:")}</strong> {groupParticipants.map(p => p.displayName || p.username).join(', ')}
-            </div>
-            <div className="user-list">
-              {searchResults.map(u => (
-                <div key={u._id} className="user-list-item">
-                  <span>{u.role === 'admin' ? 'chessnexus' : <PlayerName displayName={u.displayName} username={u.username} />}</span>
-                  <button 
-                    className="btn-primary btn-remove-small" 
+            </p>
+          )}
+          <ul className="chx-users">
+            {searchResults.map(u => {
+              const picked = !!groupParticipants.find(p => p._id === u._id);
+              return (
+                <li key={u._id} className="chx-user">
+                  <span>{nameOf(u)}</span>
+                  <button
+                    type="button"
+                    className={`ui-btn ui-btn-sm ${picked ? 'ui-btn-danger' : 'ui-btn-primary'}`}
                     onClick={() => toggleGroupParticipant(u)}
                   >
-                    {groupParticipants.find(p => p._id === u._id) ? 'Remove' : 'Add'}
+                    {picked ? tr('Remove') : tr('Add')}
                   </button>
-                </div>
-              ))}
-            </div>
-            <div style={{ marginTop: '10px', display: 'flex', justifyContent: 'flex-end' }}>
-              <button className="btn-secondary" onClick={() => setShowGroupModal(false)}>{tr("Cancel")}</button>
-              <button className="btn-primary" onClick={createGroupChat}>{tr("Create Group")}</button>
-            </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="chx-modal-actions">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowGroupModal(false)}>{tr("Cancel")}</button>
+            <button type="button" className="ui-btn ui-btn-primary" onClick={createGroupChat} disabled={!groupName || groupParticipants.length === 0}>
+              {tr("Create Group")}
+            </button>
           </div>
-        </div>
+        </Dialog>
       )}
 
-      {/* Participants Modal */}
+      {/* Group members */}
       {showParticipantsModal && selectedChat && (
-        <div className="modal-overlay" onClick={() => setShowParticipantsModal(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
-            <h3>{tr("Group Participants")}</h3>
-            <div className="user-list">
-              {selectedChat.participants?.map(p => (
-                <div key={p._id} className="user-list-item" style={{ justifyContent: 'space-between' }}>
-                  <span>{p.role === 'admin' ? 'chessnexus' : <PlayerName displayName={p.displayName} username={p.username} />} {String(p._id) === String(user._id || user.id) ? '(You)' : ''}</span>
-                  {user?.role === 'admin' && String(p._id) !== String(user._id || user.id) && (
-                    <button 
-                      className="btn-primary btn-remove-small" 
-                      style={{ backgroundColor: 'var(--color-danger)' }}
-                      onClick={() => handleRemoveUserFromGroup(p._id)}
-                    >
-                      {tr("Remove")}
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-            <button className="btn-secondary" onClick={() => setShowParticipantsModal(false)} style={{ marginTop: '10px' }}>{tr("Close")}</button>
+        <Dialog id="chx-members-title" title={tr("Group Participants")} onClose={() => setShowParticipantsModal(false)}>
+          <ul className="chx-users">
+            {selectedChat.participants?.map(p => (
+              <li key={p._id} className="chx-user">
+                <span>{nameOf(p)} {String(p._id) === myId ? tr('(You)') : ''}</span>
+                {user?.role === 'admin' && String(p._id) !== myId && (
+                  <button type="button" className="ui-btn ui-btn-danger ui-btn-sm" onClick={() => handleRemoveUserFromGroup(p._id)}>
+                    {tr("Remove")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="chx-modal-actions">
+            <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowParticipantsModal(false)}>{tr("Close")}</button>
           </div>
-        </div>
+        </Dialog>
       )}
     </div>
   );

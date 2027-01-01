@@ -74,7 +74,7 @@ export default function CoachWelcomeNotice({ st, onClose, onPaid }) {
         </div>
 
         {!member && st.canPay && (
-          <ProtectionFeeCard hideText onPaid={onPaid} style={{ marginBottom: 10, textAlign: 'left' }} />
+          <ProtectionFeeCard hideText onPaid={onPaid} className="pfc-tight" />
         )}
         <button type="button" className="cwn-later" onClick={onClose}>
           {member ? tr("Got it") : tr("Got it — I'll do it later")}

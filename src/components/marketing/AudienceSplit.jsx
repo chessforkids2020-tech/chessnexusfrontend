@@ -20,7 +20,7 @@ export default function AudienceSplit({ current }) {
     <>
       <div className="mkt-aud-icon" aria-hidden="true">🎓</div>
       <span className="mkt-aud-badge">
-        {current === "solo" ? "You are here" : "One coach"}
+        {current === "solo" ? tr("You are here") : tr("One coach")}
       </span>
       <h3>{tr("Individual coach")}</h3>
       <p className="mkt-aud-for">{tr("For one coach teaching their own students.")}</p>
@@ -44,7 +44,7 @@ export default function AudienceSplit({ current }) {
     <>
       <div className="mkt-aud-icon" aria-hidden="true">🏫</div>
       <span className="mkt-aud-badge">
-        {current === "academy" ? "You are here" : "Multiple coaches"}
+        {current === "academy" ? tr("You are here") : tr("Multiple coaches")}
       </span>
       <h3>{tr("Academy or institute")}</h3>
       <p className="mkt-aud-for">{tr("For an organisation with several coaches.")}</p>

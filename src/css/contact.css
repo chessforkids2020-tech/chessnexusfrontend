@@ -1,0 +1,18 @@
+/* css/contact.css — Contact page (pages/ContactPage.jsx)
+ *
+ * The page is built from the modern theme's shared components (css/ui.css:
+ * .ui-page, .ui-card, .ui-input, .ui-btn …). Only what is specific to this
+ * page lives here.
+ */
+
+@reference "../styles/tailwind.css";
+
+/* Submit row: on phones the button spans the full width (easy thumb target,
+   and it lines up with the fields above). From 640px it shrinks to its label
+   and sits on the right, at the end of the reading line, where a form ends. */
+.contact-actions {
+  @apply flex sm:justify-end;
+}
+.contact-submit {
+  @apply w-full sm:w-auto sm:min-w-[168px];
+}

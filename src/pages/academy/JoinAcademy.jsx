@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import api from '../../api';
-import './AcademyDashboard.css';
+import '../../css/academy.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 export default function JoinAcademy() {
@@ -38,55 +38,59 @@ export default function JoinAcademy() {
     }
   };
 
-  if (loading) return <div className="acad-wrap"><div className="acad-empty">{tr("Loading…")}</div></div>;
+  const frame = (children) => (
+    <section className="ui-theme ui-page acad">
+      <div className="ui-container acad-narrow acad-wrap">{children}</div>
+    </section>
+  );
 
-  return (
-    <div className="acad-wrap" style={{ maxWidth: 560 }}>
-      <div className="acad-join-card">
-        <div className="acad-join-emoji">🏛️</div>
-        {err && !info ? (
-          <>
-            <h1>{tr("Academy link")}</h1>
-            <div className="acad-error">⚠️ {err}</div>
-            <Link to="/coach/dashboard" className="btn-ghost">{tr("← Back")}</Link>
-          </>
-        ) : info ? (
-          <>
-            <h1>{info.academy.name}</h1>
-            <p className="acad-join-sub">{tr("You've been invited to join this academy as a coach.")}</p>
+  if (loading) return frame(<div className="acad-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>);
 
-            {msg && <div className="acad-msg">{msg}</div>}
-            {err && <div className="acad-error">⚠️ {err}</div>}
+  return frame(
+    <div className="acad-join">
+      <div className="acad-join-emoji" aria-hidden="true">🏛️</div>
+      {err && !info ? (
+        <>
+          <h1 className="acad-join-title">{tr("Academy link")}</h1>
+          <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>
+          <Link to="/coach/dashboard" className="ui-btn ui-btn-secondary">{tr("← Back")}</Link>
+        </>
+      ) : info ? (
+        <>
+          <h1 className="acad-join-title">{info.academy.name}</h1>
+          <p className="acad-join-sub">{tr("You've been invited to join this academy as a coach.")}</p>
 
-            {info.isOwnerOfThis ? (
-              <>
-                <p className="acad-muted">{tr("This is your own academy.")}</p>
-                <button className="btn-primary" onClick={() => navigate('/academy/dashboard')}>{tr("Go to dashboard")}</button>
-              </>
-            ) : info.myStatus === 'active' ? (
-              <>
-                <p className="acad-muted">{tr("You're already a member of this academy.")}</p>
-                {/* A member has no management area — only the activities page. */}
-                <button className="btn-primary" onClick={() => navigate('/coach/activities?tab=academy')}>{tr("Academy activities")}</button>
-              </>
-            ) : info.myStatus === 'requested' ? (
-              <p className="acad-muted">{tr("✓ Your request is pending. The academy head will approve you shortly.")}</p>
-            ) : info.myStatus === 'in_other' ? (
-              <p className="acad-muted">{tr("You already belong to another academy, so you can't join this one.")}</p>
-            ) : (
-              <>
-                <p className="acad-join-note">
-                  When you join, the academy may cover your subscription plan. Your own students and
-                  data stay yours. The academy head approves your request before you're added.
-                </p>
-                <button className="btn-primary" onClick={requestJoin} disabled={busy}>
-                  {busy ? tr('Sending…') : tr('Request to join')}
-                </button>
-              </>
-            )}
-          </>
-        ) : null}
-      </div>
+          {msg && <div className="ui-alert ui-alert-success" role="status">{msg}</div>}
+          {err && <div className="ui-alert ui-alert-error" role="alert">⚠️ {err}</div>}
+
+          {info.isOwnerOfThis ? (
+            <>
+              <p className="acad-join-text">{tr("This is your own academy.")}</p>
+              <button type="button" className="acad-btn-main" onClick={() => navigate('/academy/dashboard')}>{tr("Go to dashboard")}</button>
+            </>
+          ) : info.myStatus === 'active' ? (
+            <>
+              <p className="acad-join-text">{tr("You're already a member of this academy.")}</p>
+              {/* A member has no management area — only the activities page. */}
+              <button type="button" className="acad-btn-main" onClick={() => navigate('/coach/activities?tab=academy')}>{tr("Academy activities")}</button>
+            </>
+          ) : info.myStatus === 'requested' ? (
+            <p className="acad-join-text">{tr("✓ Your request is pending. The academy head will approve you shortly.")}</p>
+          ) : info.myStatus === 'in_other' ? (
+            <p className="acad-join-text">{tr("You already belong to another academy, so you can't join this one.")}</p>
+          ) : (
+            <>
+              <p className="acad-join-note">
+                When you join, the academy may cover your subscription plan. Your own students and
+                data stay yours. The academy head approves your request before you're added.
+              </p>
+              <button type="button" className="acad-btn-main" onClick={requestJoin} disabled={busy}>
+                {busy ? tr('Sending…') : tr('Request to join')}
+              </button>
+            </>
+          )}
+        </>
+      ) : null}
     </div>
   );
 }

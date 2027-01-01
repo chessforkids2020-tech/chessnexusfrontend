@@ -107,7 +107,7 @@ export default function PlayWithFriendsPage() {
           see exactly where it turned. Play, learn and improve — all in one place,
           all free.
         </p>
-        <div className="mkt-cta-row" style={{ justifyContent: "flex-start" }}>
+        <div className="mkt-cta-row mkt-cta-row-start">
           <Link to="/friend/new" className="mkt-btn mkt-btn-primary">
             {tr("Create a private game")}
           </Link>

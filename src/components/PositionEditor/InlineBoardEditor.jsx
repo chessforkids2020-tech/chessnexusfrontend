@@ -4,6 +4,7 @@ import EditableBoard from './EditableBoard';
 import SetupControls from './SetupControls';
 import { PIECE_SVG_MAP } from './PieceSelector';
 import { t as tr } from '../../i18n/LanguageContext';
+import '../../css/inline-board-editor.css';
 
 const WHITE_PIECES = ['K', 'Q', 'R', 'B', 'N', 'P'];
 const BLACK_PIECES = ['k', 'q', 'r', 'b', 'n', 'p'];
@@ -39,13 +40,6 @@ function validatePosition(chess) {
     return e.message || tr('Invalid position');
   }
 }
-
-const cardStyle = {
-  background: 'rgba(15,15,15,0.7)',
-  border: '1px solid rgba(255,255,255,0.08)',
-  borderRadius: 12,
-  padding: 12,
-};
 
 export default function InlineBoardEditor({ initialFen, onApply, onCancel }) {
   const [chess, setChess] = useState(() => {
@@ -93,51 +87,29 @@ export default function InlineBoardEditor({ initialFen, onApply, onCancel }) {
         key={piece}
         type="button"
         title={piece}
+        className="ibe-piece"
+        aria-pressed={isSelected}
         onClick={() => setSelectedPiece(isSelected ? undefined : piece)}
-        style={{
-          width: 34,
-          height: 34,
-          padding: 3,
-          background: isSelected ? 'rgba(99,102,241,0.3)' : 'rgba(255,255,255,0.05)',
-          border: isSelected ? '2px solid #6366f1' : '1px solid rgba(255,255,255,0.12)',
-          borderRadius: 7,
-          cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          transition: 'all 0.15s',
-        }}
       >
-        <img src={PIECE_SVG_MAP[piece]} alt={piece} style={{ width: 24, height: 24, userSelect: 'none' }} />
+        <img className="ibe-piece-img" src={PIECE_SVG_MAP[piece]} alt={piece} />
       </button>
     );
   };
 
+  // Same width as the board (BOARD_WIDTH, 224px — set in the CSS as w-56).
   const pieceStrip = (pieces) => (
-    <div style={{ display: 'flex', gap: 5, justifyContent: 'center', width: BOARD_WIDTH }}>
+    <div className="ibe-strip">
       {pieces.map(pieceBtn)}
     </div>
   );
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: 16,
-        alignItems: 'flex-start',
-        marginTop: 8,
-        padding: 12,
-        background: 'rgba(99,102,241,0.06)',
-        border: '1px solid rgba(99,102,241,0.25)',
-        borderRadius: 12,
-      }}
-    >
+    <div className="ibe">
       {/* LEFT: black pieces (above) → board → white pieces (below) → eraser */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: '0 0 auto', alignItems: 'center' }}>
+      <div className="ibe-col ibe-col-board">
         {pieceStrip(BLACK_PIECES)}
 
-        <div style={{ ...cardStyle, display: 'flex', justifyContent: 'center', padding: 4 }}>
+        <div className="ibe-card ibe-board">
           <EditableBoard
             chess={chess}
             selectedPiece={selectedPiece}
@@ -149,70 +121,52 @@ export default function InlineBoardEditor({ initialFen, onApply, onCancel }) {
 
         {pieceStrip(WHITE_PIECES)}
 
-        <button
-          type="button"
-          onClick={() => setSelectedPiece(null)}
-          style={{
-            padding: '7px 16px',
-            background: isEraser ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.05)',
-            border: isEraser ? '2px solid #ef4444' : '1px solid rgba(255,255,255,0.12)',
-            borderRadius: 8,
-            color: isEraser ? '#ef4444' : '#9ca3af',
-            cursor: 'pointer',
-            fontSize: 12.5,
-            fontWeight: 600,
-          }}
-        >
+        <button type="button" className="ibe-btn ibe-eraser" aria-pressed={isEraser} onClick={() => setSelectedPiece(null)}>
           {tr("🗑 Eraser Mode")}
         </button>
       </div>
 
       {/* MIDDLE: Setup panel, directly to the right of the board */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: '0 0 auto', minWidth: 190 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" onClick={flipBoard} title={tr("Flip the board")} style={{ padding: '7px 14px', background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.14)', borderRadius: 8, color: '#e6e8ee', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>{tr("⇅ Flip")}</button>
-          <button type="button" onClick={handleClear} style={{ padding: '7px 14px', background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#f87171', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>{tr("🗑 Clear")}</button>
-          <button type="button" onClick={handleReset} style={{ padding: '7px 14px', background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)', borderRadius: 8, color: '#34d399', cursor: 'pointer', fontSize: 12.5, fontWeight: 600 }}>{tr("♟ Start Pos")}</button>
+      <div className="ibe-col ibe-col-setup">
+        <div className="ibe-tools">
+          <button type="button" className="ibe-btn" onClick={flipBoard} title={tr("Flip the board")}>{tr("⇅ Flip")}</button>
+          <button type="button" className="ibe-btn" data-tone="danger" onClick={handleClear}>{tr("🗑 Clear")}</button>
+          <button type="button" className="ibe-btn" data-tone="success" onClick={handleReset}>{tr("♞ Start Pos")}</button>
         </div>
 
-        <div style={cardStyle}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#a5b4fc', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 }}>{tr("Setup")}</div>
+        <div className="ibe-card">
+          <div className="ibe-label">{tr("Setup")}</div>
           <SetupControls chess={chess} onFenChange={handleFenChange} />
         </div>
       </div>
 
       {/* RIGHT: FEN, validation, then actions below */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: '1 1 220px', minWidth: 220 }}>
-        <div style={cardStyle}>
-          <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 6, fontWeight: 600, textTransform: 'uppercase', letterSpacing: 1 }}>{"FEN"}</div>
+      <div className="ibe-col ibe-col-fen">
+        <div className="ibe-card">
+          <div className="ibe-label">{"FEN"}</div>
           <input
+            className="ibe-fen"
+            aria-label="FEN"
             value={chess.fen()}
             onChange={e => handleFenChange(e.target.value)}
             spellCheck={false}
-            style={{ width: '100%', background: 'rgba(0,0,0,0.4)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 8, color: '#fff', padding: '7px 10px', fontSize: 12, fontFamily: 'monospace', outline: 'none', boxSizing: 'border-box' }}
           />
         </div>
 
         {validationError && (
-          <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '8px 12px', color: '#f87171', fontSize: 12.5 }}>
-            ⚠ {validationError}
-          </div>
+          <div className="ibe-error" role="alert">⚠ {validationError}</div>
         )}
 
-        <div style={{ display: 'flex', gap: 8 }}>
+        <div className="ibe-actions">
           <button
             type="button"
+            className="ibe-apply"
             onClick={() => { if (!validationError) onApply(chess.fen()); }}
             disabled={!!validationError}
-            style={{ flex: 2, padding: '10px 8px', background: validationError ? 'rgba(255,255,255,0.04)' : 'rgba(16,185,129,0.15)', border: `1px solid rgba(16,185,129,${validationError ? 0.1 : 0.4})`, borderRadius: 10, color: validationError ? '#4b5563' : '#34d399', cursor: validationError ? 'not-allowed' : 'pointer', fontSize: 13, fontWeight: 700 }}
           >
             {tr("✓ Use this position")}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            style={{ flex: 1, padding: '10px 8px', background: 'transparent', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: '#94a3b8', cursor: 'pointer', fontSize: 13, fontWeight: 600 }}
-          >
+          <button type="button" className="ibe-cancel" onClick={onCancel}>
             {tr("Cancel")}
           </button>
         </div>

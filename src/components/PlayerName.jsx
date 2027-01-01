@@ -127,6 +127,10 @@ export default function PlayerName({
     </>
   );
 
+  // Layout lives in .player-name (css/ui.css); `style` is only passed on
+  // when a caller gives one.
+  const cls = className ? `player-name ${className}` : 'player-name';
+
   // Public profile is keyed by displayName; fall back to username.
   const profileKey = dname || uname;
   if (linkToProfile && profileKey) {
@@ -134,8 +138,8 @@ export default function PlayerName({
       <Link
         to={`/player/${encodeURIComponent(profileKey)}`}
         onClick={(e) => e.stopPropagation()}   // don't trigger a parent row's onClick
-        className={className}
-        style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32em', color: 'inherit', textDecoration: 'none', cursor: 'pointer', ...style }}
+        className={cls}
+        style={style}
         title={tr("View {name}'s profile", { name: name })}
       >
         {inner}
@@ -144,7 +148,7 @@ export default function PlayerName({
   }
 
   return (
-    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.32em', ...style }} className={className}>
+    <span style={style} className={cls}>
       {inner}
     </span>
   );

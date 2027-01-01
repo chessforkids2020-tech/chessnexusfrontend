@@ -1,0 +1,228 @@
+/* styles/tailwind.css
+ *
+ * TAILWIND v4 ENTRY + THE "MODERN" THEME (zinc + Inter + the user's accent).
+ *
+ * Migration is incremental, page by page. Three deliberate choices make sure
+ * that turning Tailwind on cannot change any page that has not been migrated:
+ *
+ *   1. NO PREFLIGHT. Tailwind's reset would restyle every legacy page at once
+ *      (headings, buttons, lists, borders). Only theme + utilities are loaded.
+ *
+ *   2. source(none). Tailwind normally scans all of src/, and legacy classes
+ *      such as `grid`, `flex`, `hidden`, `container` would start emitting
+ *      Tailwind CSS on old pages. Nothing is scanned automatically.
+ *
+ *   3. UTILITIES ARE UNLAYERED. The app's CSS (index.css, page CSS) is
+ *      unlayered, and unlayered rules always beat layered ones — a layered
+ *      `.text-white` would lose to index.css's `a { color }`. Unlayered, the
+ *      normal specificity rules apply and a utility class beats an element rule.
+ *
+ * Files:
+ *   styles/tailwind.css  this file — tokens (colour, type, breakpoints)
+ *   css/ui.css           shared components: .ui-btn, .ui-input, .ui-card …
+ *   css/<page>.css       one per migrated page: page layout only
+ */
+
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+
+/* ── HOW A MIGRATED PAGE GETS ITS STYLES ─────────────────────────────────
+   1. Shared pieces come from css/ui.css (loaded globally): use the classes
+      directly in JSX — <button className="ui-btn ui-btn-primary">.
+   2. Page-specific layout goes in css/<page>.css, imported by the page. It
+      starts with
+          @reference "../styles/tailwind.css";
+      and builds page-prefixed classes (.contact-grid …) with @apply.
+      Those files need NO @source line — @apply compiles where it is written.
+   3. Only if a page puts raw utility classes in its JSX does it need an
+      @source line here, e.g.   @source "../pages/SomePage.jsx";
+*/
+
+/* Dev-only style guide (swatches use raw bg-* utilities). */
+@source "../pages/dev/ThemePreview.jsx";
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   DEVICE TIERS — the same three the rest of the app uses (typography.css):
+
+     phone    ≤ 480px         (default, no prefix — mobile first)
+     tablet   481px – 1024px  →  tablet:…
+     desktop  ≥ 1025px        →  desktop:…
+
+   Tailwind's sm/md/lg/xl still exist for one-off layout needs, but text and
+   spacing in the theme change ONLY at tablet and desktop, so every page
+   steps at the same widths.
+   ════════════════════════════════════════════════════════════════════════ */
+
+
+/* ════════════════════════════════════════════════════════════════════════
+   TYPE SCALE — role-based, resized per device.
+
+   A page says what the text IS (a title, body copy, a caption) and gets the
+   right size for the device it is on. Values are tuned for Inter:
+   large text gets tighter letter-spacing and line-height, small text gets
+   a touch of positive tracking — that's what keeps Inter crisp at both ends.
+
+                       phone   tablet  desktop   line-h  tracking  weight
+     text-display        30      36      44      1.1    -0.03em    700
+     text-title          24      28      32      1.15   -0.025em   700
+     text-heading        18      20      22      1.3    -0.015em   600
+     text-subheading     16      16      17      1.4    -0.01em    600
+     text-body           15      15      16      1.6     0         400
+     text-small          13      13      14      1.5     0         400
+     text-caption        12      12      12      1.4     0.01em    500
+     text-input          16      15      15      1.4     0         400
+
+   Input text is 16px on phones on purpose: iOS Safari zooms the whole page
+   when a smaller input is focused.
+   ════════════════════════════════════════════════════════════════════════ */
+:root {
+  --ui-fs-display: 30px;
+  --ui-fs-title: 24px;
+  --ui-fs-heading: 18px;
+  --ui-fs-subheading: 16px;
+  --ui-fs-body: 15px;
+  --ui-fs-small: 13px;
+  --ui-fs-caption: 12px;
+  --ui-fs-input: 16px;
+}
+@media (min-width: 481px) {
+  :root {
+    --ui-fs-display: 36px;
+    --ui-fs-title: 28px;
+    --ui-fs-heading: 20px;
+    --ui-fs-input: 15px;
+  }
+}
+@media (min-width: 1025px) {
+  :root {
+    --ui-fs-display: 44px;
+    --ui-fs-title: 32px;
+    --ui-fs-heading: 22px;
+    --ui-fs-subheading: 17px;
+    --ui-fs-body: 16px;
+    --ui-fs-small: 14px;
+  }
+}
+
+
+@theme inline {
+  /* ── Breakpoints → tablet: desktop: (and max-tablet: max-desktop:) ── */
+  /* rem, not px: Tailwind orders breakpoints by value and can't compare
+     px with its own rem ones (sm = 40rem) — with px, sm: beat desktop:.
+     30.0625rem = 481px, 64.0625rem = 1025px at the default 16px root. */
+  --breakpoint-tablet: 30.0625rem;
+  --breakpoint-desktop: 64.0625rem;
+
+  /* ── Font ─────────────────────────────────────────────────────────── */
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  /* ── Type roles (size + line-height + tracking + weight in one class) ── */
+  --text-display: var(--ui-fs-display);
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -0.03em;
+  --text-display--font-weight: 700;
+
+  --text-title: var(--ui-fs-title);
+  --text-title--line-height: 1.15;
+  --text-title--letter-spacing: -0.025em;
+  --text-title--font-weight: 700;
+
+  --text-heading: var(--ui-fs-heading);
+  --text-heading--line-height: 1.3;
+  --text-heading--letter-spacing: -0.015em;
+  --text-heading--font-weight: 600;
+
+  --text-subheading: var(--ui-fs-subheading);
+  --text-subheading--line-height: 1.4;
+  --text-subheading--letter-spacing: -0.01em;
+  --text-subheading--font-weight: 600;
+
+  --text-body: var(--ui-fs-body);
+  --text-body--line-height: 1.6;
+
+  --text-small: var(--ui-fs-small);
+  --text-small--line-height: 1.5;
+
+  --text-caption: var(--ui-fs-caption);
+  --text-caption--line-height: 1.4;
+  --text-caption--letter-spacing: 0.01em;
+  --text-caption--font-weight: 500;
+
+  --text-input: var(--ui-fs-input);
+  --text-input--line-height: 1.4;
+
+  /* ── Surfaces (zinc) ─────────────────────────────────────────────────
+     canvas   page background            zinc-950
+     panel    cards, sections            zinc-900
+     raised   hover, secondary buttons   zinc-800 */
+  --color-canvas: #09090b;
+  --color-panel: #18181b;
+  --color-raised: #27272a;
+
+  /* ── Borders ── */
+  --color-edge: #27272a;          /* zinc-800 — default hairline */
+  --color-edge-strong: #3f3f46;   /* zinc-700 — hover / emphasis */
+
+  /* ── Text ──
+     fg         primary text      zinc-50   (19.0:1 on canvas)
+     fg-muted   secondary text    #8b8b94   (~5.8:1 on canvas, ~5.2:1 on panel)
+     fg-subtle  labels, hints   #64646d   ( ~3.4:1 on canvas — below AA for
+                decorative labels             body text: never use it for text
+                                              a user needs to read) */
+  --color-fg: #fafafa;
+  --color-fg-muted: #8b8b94;
+  --color-fg-subtle: #64646d;
+
+  /* ── Accent — follows the user's chosen theme (cyan, amber, violet …).
+     Text ON the accent is near-black, not white: every theme accent is a
+     light colour, and white on cyan (#19c6d3) is only ~2:1 contrast. ── */
+  --color-accent: rgb(var(--accent-rgb));
+  --color-accent-2: rgb(var(--accent-2-rgb));
+  --color-on-accent: #09090b;
+
+  /* ── Status ── */
+  --color-success: rgb(var(--success-rgb));
+  --color-warning: rgb(var(--warning-rgb));
+  --color-danger: rgb(var(--danger-rgb));
+
+  /* ── Radius — the app's scale (rounded-lg = 12px, not Tailwind's 8px) ──
+     Modern theme uses: md (8px) controls · lg (12px) cards · xl (16px) panels */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+
+  /* ── Shadows ── */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px -12px rgb(0 0 0 / 0.6);
+  --shadow-pop: 0 4px 8px rgb(0 0 0 / 0.4), 0 24px 48px -12px rgb(0 0 0 / 0.7);
+  --shadow-glow: 0 0 20px rgb(var(--accent-rgb) / 0.30);
+
+  /* ── Animation → animate-slide-in, animate-fade-in ── */
+  --animate-slide-in: slide-in 0.25s ease-out;
+  --animate-fade-in: fade-in 0.2s ease-out;
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+  }
+}
+
+
+/* ── Custom utilities ────────────────────────────────────────────────── */
+
+@utility bg-gradient-accent {
+  background: var(--gradient-accent);
+}
+
+@utility text-gradient-accent {
+  background: var(--gradient-accent);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}

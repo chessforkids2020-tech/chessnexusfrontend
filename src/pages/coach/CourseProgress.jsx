@@ -5,14 +5,14 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import api from '../../api';
-import './CoachDashboard.css';
-import './CourseBuilder.css';
+import '../../css/coach-courses.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
+// Cell look comes from data-state in css/coach-courses.css.
 const CELL = {
-  done: { icon: '✓', bg: 'rgba(34,197,94,0.18)', title: tr('Completed') },
-  current: { icon: '●', bg: 'rgba(99,102,241,0.25)', title: tr('On this lesson') },
-  locked: { icon: '🔒', bg: 'rgba(255,255,255,0.04)', title: tr('Locked') },
+  done: { icon: '✓', title: tr('Completed') },
+  current: { icon: '●', title: tr('On this lesson') },
+  locked: { icon: '🔒', title: tr('Locked') },
 };
 
 export default function CourseProgress() {
@@ -34,68 +34,89 @@ export default function CourseProgress() {
     })();
   }, [courseId]);
 
-  if (loading) return <div className="coach-dash coach-dash--compact"><p>{tr("Loading…")}</p></div>;
-  if (error) return <div className="coach-dash coach-dash--compact"><div className="cb-error">{error}</div></div>;
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page crs">
+        <div className="crs-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading…")}</div>
+      </section>
+    );
+  }
+  if (error) {
+    return (
+      <section className="ui-theme ui-page crs">
+        <div className="ui-container crs-wrap"><div className="ui-alert ui-alert-error">⚠️ {error}</div></div>
+      </section>
+    );
+  }
   if (!data) return null;
 
   const { course, lessons, rows } = data;
 
   return (
-    <div className="coach-dash coach-dash--compact">
-      <div className="coach-dash-header">
-        <div>
-          <h1>📊 {course.title}</h1>
-          <p className="coach-dash-sub">{tr("Each student's progress through the syllabus.")}</p>
-        </div>
-        <Link to="/coach/courses" className="btn-ghost">{tr("← Courses")}</Link>
-      </div>
-
-      {rows.length === 0 && <div className="cb-card"><p className="cb-muted">{tr("No students enrolled yet. Enroll a group from the course page.")}</p></div>}
-
-      {rows.length > 0 && (
-        <div className="cb-card" style={{ overflowX: 'auto' }}>
-          <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 480 }}>
-            <thead>
-              <tr>
-                <th style={{ textAlign: 'left', padding: '8px 12px', position: 'sticky', left: 0 }}>{tr("Student")}</th>
-                {lessons.map(l => (
-                  <th key={l.lessonIndex} style={{ padding: '8px 6px', fontSize: 12, fontWeight: 600, textAlign: 'center' }}
-                    title={l.title}>
-                    L{l.lessonIndex}
-                  </th>
-                ))}
-                <th style={{ padding: '8px 6px', fontSize: 12, textAlign: 'center' }}>{tr("Status")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map(row => (
-                <tr key={String(row.studentId)} style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                  <td style={{ padding: '8px 12px', fontWeight: 600, whiteSpace: 'nowrap' }}>{row.studentName}</td>
-                  {row.lessons.map(cell => {
-                    const c = CELL[cell.state] || CELL.locked;
-                    return (
-                      <td key={cell.lessonIndex} style={{ padding: 4, textAlign: 'center' }}>
-                        <div title={c.title}
-                          style={{ background: c.bg, borderRadius: 'var(--radius-sm)', padding: '6px 0', fontSize: 15 }}>
-                          {c.icon}
-                        </div>
-                      </td>
-                    );
-                  })}
-                  <td style={{ padding: '8px 6px', textAlign: 'center', fontSize: 12 }}>
-                    {row.status === 'completed'
-                      ? <span style={{ color: '#22c55e' }}>{tr("Done 🎉")}</span>
-                      : <span className="cb-muted">Lesson {row.currentLessonIndex}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <div className="cb-muted" style={{ marginTop: 10, fontSize: 12 }}>
-            ✓ completed &nbsp;·&nbsp; ● on this lesson &nbsp;·&nbsp; 🔒 locked
+    <section className="ui-theme ui-page crs">
+      <div className="ui-container crs-wrap">
+        <header className="crs-top">
+          <div className="crs-top-text">
+            <h1 className="crs-h1">
+              <span className="crs-h1-icon" aria-hidden="true">📊</span>
+              <span className="crs-h1-text">{course.title}</span>
+            </h1>
+            <p className="crs-sub">{tr("Each student's progress through the syllabus.")}</p>
           </div>
-        </div>
-      )}
-    </div>
+          <Link to="/coach/courses" className="ui-btn ui-btn-ghost ui-btn-sm crs-self-start">{tr("← Courses")}</Link>
+        </header>
+
+        {rows.length === 0 && (
+          <div className="crs-card ui-empty">
+            <div className="ui-empty-icon" aria-hidden="true">👥</div>
+            <div className="ui-empty-title">{tr("No students enrolled yet. Enroll a group from the course page.")}</div>
+          </div>
+        )}
+
+        {rows.length > 0 && (
+          <div className="crs-card">
+            <div className="crs-grid-wrap">
+              <table className="crs-grid">
+                <thead>
+                  <tr>
+                    <th className="crs-grid-name">{tr("Student")}</th>
+                    {lessons.map(l => (
+                      <th key={l.lessonIndex} title={l.title}>L{l.lessonIndex}</th>
+                    ))}
+                    <th>{tr("Status")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(row => (
+                    <tr key={String(row.studentId)}>
+                      <td className="crs-grid-name">{row.studentName}</td>
+                      {row.lessons.map(cell => {
+                        const state = CELL[cell.state] ? cell.state : 'locked';
+                        const c = CELL[state];
+                        return (
+                          <td key={cell.lessonIndex}>
+                            <div className="crs-cell" data-state={state} title={c.title}>{c.icon}</div>
+                          </td>
+                        );
+                      })}
+                      <td className="crs-grid-status">
+                        {row.status === 'completed'
+                          ? <span className="crs-done">{tr("Done 🎉")}</span>
+                          : <span className="crs-hint">Lesson {row.currentLessonIndex}</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="crs-legend">
+              <span><span className="crs-cell crs-cell-sm" data-state="done">✓</span> completed</span>
+              <span><span className="crs-cell crs-cell-sm" data-state="current">●</span> on this lesson</span>
+              <span><span className="crs-cell crs-cell-sm" data-state="locked">🔒</span> locked</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

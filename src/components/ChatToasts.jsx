@@ -83,8 +83,9 @@ export default function ChatToasts({ onNewMessage }) {
       const path = locationRef.current || '';
 
       // Never toast a message the user is already looking at: if the Chat page
-      // is open they can see it arrive, and a card would just cover it.
-      if (path.startsWith('/chat')) return;
+      // is open they can see it arrive, and a card would just cover it. The
+      // chat lives at /social/chat (/chat only redirects there).
+      if (path.startsWith('/chat') || path.startsWith('/social/chat')) return;
       // Sound is allowed everywhere, but the card is not — see SUPPRESSED_PREFIXES.
       const suppressed = SUPPRESSED_PREFIXES.some(p => path.startsWith(p));
 

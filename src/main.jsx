@@ -15,8 +15,8 @@ import ScheduleFloatingButton from "./components/ScheduleFloatingButton";
 import LiveNoteBanner from "./components/LiveNoteBanner";
 // Design tokens FIRST, in this order — everything below them may reference the
 // variables they declare.
-//   layout  : sizes, spacing, radii, type. Shared by all six themes.
-//   themes  : the six colour palettes, selected by <html data-theme="...">.
+//   layout  : sizes, spacing, radii, type. Shared by every theme.
+//   themes  : the colour palettes, selected by <html data-theme="...">.
 //   aliases : old token names (--primary-color, --obsidian-*) re-pointed at the
 //             new ones, so existing call sites keep working.
 import "./styles/tokens/layout.css";
@@ -36,6 +36,16 @@ import "./index.css";
 import "./styles/admin-dark.css";
 import "./components/layout.css";
 import "./styles/breakpoints.css";
+// Tailwind utilities — LAST of the globals, so a utility class beats a global
+// element rule. Scoped to migrated files only; see the header of tailwind.css.
+import "./styles/tailwind.css";
+// Modern theme components (.ui-btn, .ui-input, .ui-card …). Prefixed ui-, so
+// they only style elements that opt in.
+import "./css/ui.css";
+// The six gaming skins (quest / neon / arcade / ronin / prism / tactical).
+// Keyed on <html data-theme>, so the App Theme picker in Settings turns them
+// on; under the classic themes none of it applies.
+import "./css/ui-styles.css";
 
 const rootEl = document.getElementById("root");
 

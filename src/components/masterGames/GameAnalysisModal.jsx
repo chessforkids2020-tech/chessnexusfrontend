@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../../api';
-import Chessboard, { gutterFor } from '../Chessboard';
+import Chessboard from '../Chessboard';
 import EnginePanel from '../EnginePanel';
 import {
   buildTreeFromGame, applyMove, pathToNode,
@@ -8,6 +9,10 @@ import {
   rehydrateTree, hasVariations
 } from './moveTree';
 import { t as tr } from '../../i18n/LanguageContext';
+import { cachedGet } from '../../services/mastersCache';
+import FenCopyBar from '../FenCopyBar';
+import useSquareEvals from '../../hooks/useSquareEvals';
+import '../../css/master-games.css';
 
 // Variations the user adds are kept in the browser only (localStorage), never the
 // DB. Key is per game so each game restores its own exploration on refresh.
@@ -48,6 +53,18 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
   // Live in-browser engine toggle (top 3 lines for the current position).
   const [engineOn, setEngineOn] = useState(false);
 
+  // Tools under the board: flip, and square evals (click a piece → every square
+  // it can go to shows the eval; same saved setting as the other boards).
+  const [orientation, setOrientation] = useState('white');
+  const [squaresOn, setSquaresOn] = useState(() => {
+    try { return localStorage.getItem('gaSquareEvals') === 'true'; } catch { return false; }
+  });
+  const toggleSquares = () => setSquaresOn(prev => {
+    const next = !prev;
+    try { localStorage.setItem('gaSquareEvals', String(next)); } catch { /* ignore */ }
+    return next;
+  });
+
   // Guard so the save effect doesn't fire before the tree is first built.
   const hydratedRef = useRef(false);
 
@@ -57,7 +74,9 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
     let alive = true;
     setLoading(true); setError(null);
     hydratedRef.current = false;
-    api.get(`/api/master-games/${gameId}`)
+    // A game opened before in this session comes from memory (services/mastersCache).
+    cachedGet(`/api/master-games/${gameId}`)
+      .then(data => ({ data }))
       .then(res => {
         if (!alive) return;
         const g = res.data.game;
@@ -220,6 +239,7 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
   const fen = useMemo(() => (tree ? fenAt(tree, currentId) : ''), [tree, currentId]);
   const lastMove = useMemo(() => (tree ? lastMoveAt(tree, currentId) : null), [tree, currentId]);
   const activePath = useMemo(() => (tree && currentId ? new Set(pathToNode(tree, currentId)) : new Set()), [tree, currentId]);
+  const { squareEvals, onSelectionChange } = useSquareEvals(fen, squaresOn);
 
   // Move counter for the footer (current ply / total main-line plies).
   const totalPlies = (game?.moves || []).length;
@@ -236,27 +256,44 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
   }, []);
   const P = (key) => (isPhone && stPhone[key] ? { ...st[key], ...stPhone[key] } : st[key]);
 
-  // Size the board to fill the board column responsively.
+  // Board size.
+  //  • Phone: the column's full width (measured).
+  //  • Desktop: worked out from the SCREEN, then the popup wraps its content —
+  //    board column exactly the board's width + a MOVES_W moves column — so
+  //    there is no empty space beside the board. The board is as big as the
+  //    screen height allows after the header, padding and the tools row.
+  const MOVES_W = 420;
   const boardColRef = useRef(null);
   const [boardSize, setBoardSize] = useState(440);
+  const [vp, setVp] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
+    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useEffect(() => {
+    if (!isPhone) {
+      // Coordinates are drawn inside the board on desktop, so no label gutter.
+      const HEAD = 33, PAD_V = 12, TOOLS = 38, GAP = 12, PAD_H = 24;
+      const availH = vp.h * 0.98 - HEAD - PAD_V - TOOLS;
+      const availW = vp.w * 0.98 - MOVES_W - GAP - PAD_H;
+      setBoardSize(Math.max(260, Math.floor(Math.min(availH, availW, 900))));
+      return undefined;
+    }
     const el = boardColRef.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
     const ro = new ResizeObserver(([e]) => {
       const w = Math.floor(e.contentRect.width);
       if (w <= 0) return;
-      if (window.innerWidth <= 700) {
-        // Phone: the whole width, minus the coordinate gutter (labels on the
-        // left) and 2px for rounding, so the board never overflows the screen.
-        const g = gutterFor(w);
-        setBoardSize(Math.max(200, w - g.left - g.right - 2));
-      } else {
-        setBoardSize(Math.min(w, 460));
-      }
+      // Phone: the whole width (labels are inside the board), 2px for rounding.
+      setBoardSize(Math.max(200, w - 2));
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [game, isPhone]);
+  }, [game, isPhone, vp]);
+  // Desktop: the board column is exactly the board wide (labels inside it).
+  const leftColW = isPhone ? undefined : { width: boardSize };
+  const rightColW = isPhone ? undefined : { width: MOVES_W };
 
   // Keep the active move visible in the notation panel (like the Arena board).
   useEffect(() => {
@@ -265,7 +302,9 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
     if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [currentId]);
 
-  return (
+  // Rendered into <body>: inside the page, the page's own stacking layer kept the
+  // popup under the sidebar (and under the phone ☰) whatever its z-index.
+  return createPortal(
     <div style={P('backdrop')} onClick={onClose}>
       <div style={P('modal')} onClick={e => e.stopPropagation()}>
         {(loading || error) && <button style={st.close} onClick={onClose} aria-label={tr("Close")}>×</button>}
@@ -280,20 +319,37 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
 
             <div style={P('body')}>
             {/* ── LEFT: board only (controls live in the right footer, like Arena) ── */}
-            <div style={P('leftCol')} ref={boardColRef}>
+            <div style={{ ...P('leftCol'), ...leftColW }} ref={boardColRef}>
               <div style={st.boardWrap}>
                 <Chessboard
                   position={fen}
                   onDrop={handleDrop}
-                  orientation="white"
+                  orientation={orientation}
                   boardWidth={boardSize}
                   lastMove={lastMove}
+                  coordinatesInside
+                  desktopHeightRatio={1}
+                  coordinateScale={boardSize > 700 ? 0.38 : boardSize > 480 ? 0.48 : 0.7}
+                  squareEvals={squaresOn ? squareEvals : undefined}
+                  onSelectionChange={squaresOn ? onSelectionChange : undefined}
                 />
+              </div>
+              {/* Tools right under the board */}
+              <div className="mos-bar gam-tools">
+                <button type="button" className="mos-chip mos-bar-chip" data-tone="accent" aria-pressed={squaresOn}
+                  onClick={toggleSquares} title={tr("Click a piece to see the evaluation of every square it can go to")}>
+                  🎯 <span className="mos-chip-l">{tr("Square evals")}</span><span className="mos-bar-s">{tr("Evals")}</span> {squaresOn ? tr('On') : tr('Off')}
+                </button>
+                <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm mos-bar-btn"
+                  onClick={() => setOrientation(o => (o === 'white' ? 'black' : 'white'))} title={tr("Flip")} aria-label={tr("Flip")}>
+                  ⇅ {tr("Flip")}
+                </button>
+                <FenCopyBar fen={fen} themed asButton className="mos-bar-btn" />
               </div>
             </div>
 
             {/* ── RIGHT: notation panel (scrolls) + footer nav bar ── */}
-            <div style={P('right')}>
+            <div style={{ ...P('right'), ...rightColW }}>
               {analyzeError && <div style={st.analyzeErr}>{analyzeError}</div>}
 
               {/* Live engine, OFF by default. This is the in-browser Stockfish
@@ -336,7 +392,8 @@ export default function GameAnalysisModal({ gameId, onClose, initialPly = 0 }) {
           </>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -534,24 +591,28 @@ const C = {
 };
 
 const st = {
-  backdrop: { position: 'fixed', inset: 0, background: 'var(--color-black-a65)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 16 },
-  modal: { position: 'relative', background: C.glass, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', width: 'min(940px, 96vw)', minHeight: 'min(620px, 90vh)', maxHeight: '94vh', overflow: 'auto', boxShadow: '0 30px 80px var(--color-black-a65)', fontFamily: 'Poppins, sans-serif', color: C.text },
+  backdrop: { position: 'fixed', inset: 0, background: 'var(--color-black-a65)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1100, padding: 6 },
+  // Desktop: exactly the screen's height, nothing scrolls but the move list —
+  // so the nav row under the moves is always in view.
+  // Desktop: wraps its content (board column + moves column), never taller
+  // than the screen; only the move list scrolls, so the nav row stays in view.
+  modal: { position: 'relative', display: 'flex', flexDirection: 'column', background: C.glass, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-xl)', width: 'auto', maxWidth: '98vw', maxHeight: '98vh', overflow: 'hidden', boxShadow: '0 30px 80px var(--color-black-a65)', fontFamily: 'Poppins, sans-serif', color: C.text },
   close: { position: 'absolute', top: '50%', right: 14, transform: 'translateY(-50%)', border: 'none', background: 'transparent', fontSize: 26, lineHeight: 1, cursor: 'pointer', color: C.textMut, zIndex: 4 },
   center: { padding: 60, textAlign: 'center', color: C.textMut },
-  body: { display: 'flex', gap: 16, padding: '1px 20px 20px', alignItems: 'flex-start' },
+  body: { flex: '1 1 auto', minHeight: 0, display: 'flex', gap: 12, padding: '6px 12px 6px', alignItems: 'stretch' },
 
   // 55% board / 45% notation split (side by side; min-widths kept small so the
   // gap never forces a wrap to two rows).
-  leftCol: { flex: '0 0 55%', minWidth: 0, display: 'flex', flexDirection: 'column' },
+  leftCol: { flex: '0 0 auto', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 },
   boardRow: { display: 'flex', gap: 8, alignItems: 'flex-start' },
   // The Chessboard reserves gutter space only on the sides that draw labels
   // (bottom+left), so there is no wasted top padding to pull up over.
   boardWrap: { width: '100%', display: 'flex', justifyContent: 'center' },
 
-  right: { flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column' },
+  right: { flex: '0 0 auto', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' },
 
   // Footer nav bar (Arena-style): round buttons + a current/total move counter + play.
-  footer: { display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 12, paddingTop: 12, borderTop: `1px solid ${C.border}` },
+  footer: { flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, marginTop: 6, paddingTop: 6, borderTop: `1px solid ${C.border}` },
   ctrl: { width: 32, height: 32, borderRadius: 'var(--radius-circle)', border: `1px solid ${C.borderStrong}`, background: C.panel, color: C.text, cursor: 'pointer', fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 },
   playBtn: { width: 38, height: 38, borderRadius: 'var(--radius-circle)', border: `2px solid ${C.accent}`, background: 'var(--color-accent-2-a15)', color: 'var(--color-text)', cursor: 'pointer', fontSize: 14, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 },
   counter: { display: 'flex', alignItems: 'baseline', gap: 4, minWidth: 56, justifyContent: 'center', fontVariantNumeric: 'tabular-nums' },
@@ -561,8 +622,8 @@ const st = {
 
   // Full-width shared header on top: players row + opening below, centered.
   // Sticky so it never scrolls under the rounded modal top (fixes the clipping).
-  header: { position: 'sticky', top: 0, zIndex: 3, background: C.glass, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTopLeftRadius: 18, borderTopRightRadius: 18, borderBottom: `1px solid ${C.border}`, padding: '10px 52px 8px', textAlign: 'center' },
-  matchup: { display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 14, fontSize: 15, color: 'var(--color-text)', flexWrap: 'wrap' },
+  header: { position: 'sticky', top: 0, zIndex: 3, flexShrink: 0, background: C.glass, backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', borderTopLeftRadius: 18, borderTopRightRadius: 18, borderBottom: `1px solid ${C.border}`, padding: '2px 44px', textAlign: 'center', minHeight: 32, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  matchup: { display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, fontSize: 14, lineHeight: 1.2, color: 'var(--color-text)', flexWrap: 'wrap' },
   vs: { color: C.accent, fontWeight: 700 },
   headerMeta: { color: C.textMut, fontSize: 13, marginTop: 6 },
   headerAnalyze: { position: 'absolute', left: 16, top: '50%', transform: 'translateY(-50%)' },
@@ -570,14 +631,14 @@ const st = {
   // Small toolbar above the notation: tally / subtle analyze button / reset.
   toolbar: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8, minHeight: 30 },
   tally: { display: 'flex', gap: 14, fontSize: 13, fontWeight: 700 },
-  analyzeBtnSm: { padding: '5px 12px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: 'var(--color-accent-2-a15)', color: C.accent, fontWeight: 600, cursor: 'pointer', fontSize: 13 },
+  analyzeBtnSm: { padding: '2px 10px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: 'var(--color-accent-2-a15)', color: C.accent, fontWeight: 600, cursor: 'pointer', fontSize: 13 },
   analyzeInline: { flex: 1, display: 'flex', alignItems: 'center', gap: 8 },
   analyzeErr: { color: 'var(--color-danger)', fontSize: 12, marginBottom: 6 },
   analyzeLabel: { color: C.text, fontSize: 12, whiteSpace: 'nowrap' },
   progressTrack: { height: 8, background: 'var(--color-white-a07)', borderRadius: 'var(--radius-pill)', overflow: 'hidden' },
   progressFill: { height: '100%', background: C.accent, transition: 'width 200ms ease' },
 
-  notation: { flex: '0 0 auto', height: 390, overflowY: 'auto', lineHeight: 2.1, fontSize: 15, color: C.text, background: 'var(--color-black-a20)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-lg)', padding: '12px 14px' },
+  notation: { flex: '1 1 0', height: 0, minHeight: 120, overflowY: 'auto', lineHeight: 1.9, fontSize: 14, color: C.text, background: 'var(--color-black-a20)', border: `1px solid ${C.border}`, borderRadius: 'var(--radius-lg)', padding: '12px 14px' },
   hint: { color: C.textFaint, fontSize: 11, marginTop: 10, paddingTop: 8 },
   resetBtn: { flexShrink: 0, padding: '5px 10px', borderRadius: 'var(--radius-md)', border: `1px solid ${C.borderStrong}`, background: 'var(--color-white-a04)', color: C.textMut, cursor: 'pointer', fontSize: 11, whiteSpace: 'nowrap' },
 
@@ -599,19 +660,19 @@ const stPhone = {
   // the viewer and cover the Analyze button.
   backdrop: { padding: 0, zIndex: 1100, alignItems: 'stretch' },
   // Full screen: no rounded floating box with a scrollbar inside a scrollbar.
-  modal: { width: '100vw', height: '100dvh', minHeight: 0, maxHeight: '100dvh', borderRadius: 0, border: 'none' },
-  body: { flexDirection: 'column', gap: 0, padding: '0 0 16px', alignItems: 'stretch' },
-  leftCol: { flex: '0 0 auto', width: '100%' },
-  right: { flex: '0 0 auto', width: '100%', padding: '0 12px', boxSizing: 'border-box' },
+  modal: { display: 'block', width: '100vw', maxWidth: '100vw', height: '100dvh', minHeight: 0, maxHeight: '100dvh', borderRadius: 0, border: 'none', overflow: 'auto' },
+  body: { flex: '0 0 auto', minHeight: 'auto', flexDirection: 'column', gap: 0, padding: '0 0 16px', alignItems: 'stretch' },
+  leftCol: { flex: '0 0 auto', width: '100%', gap: 6 },
+  right: { flex: '0 0 auto', width: '100%', minHeight: 'auto', padding: '0 12px', boxSizing: 'border-box' },
   // Nav buttons go FIRST in the right column, i.e. straight under the board,
   // so stepping through moves never needs a scroll.
   footer: { order: -1, marginTop: 8, marginBottom: 10, paddingTop: 0, paddingBottom: 10, borderTop: 'none', borderBottom: `1px solid ${C.border}`, gap: 14 },
   // Moves flow across the full width; height follows content up to a cap.
-  notation: { height: 'auto', maxHeight: '38vh', fontSize: 14, lineHeight: 2, padding: '8px 10px', marginTop: 10 },
+  notation: { flex: '0 0 auto', height: 'auto', maxHeight: '38vh', fontSize: 14, lineHeight: 2, padding: '8px 10px', marginTop: 10 },
   // Header: names left-aligned with room for ×; Analyze on its own line
   // instead of floating over the names.
-  header: { borderRadius: 0, padding: '10px 44px 8px 12px', textAlign: 'left' },
+  header: { borderRadius: 0, padding: '4px 44px 4px 12px', textAlign: 'left', display: 'block' },
   matchup: { justifyContent: 'flex-start', gap: 8, fontSize: 14 },
-  headerAnalyze: { position: 'static', transform: 'none', marginTop: 6 },
+  headerAnalyze: { position: 'static', transform: 'none', marginTop: 3 },
   close: { right: 8 },
 };

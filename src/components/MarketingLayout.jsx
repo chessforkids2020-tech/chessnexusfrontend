@@ -72,7 +72,7 @@ export default function MarketingLayout({ children }) {
         )}
 
         {showMobileChrome && !isSidebarOpen && (
-          <button className="floating-menu-btn" onClick={() => setIsSidebarOpen(true)}>
+          <button type="button" className="ui-menu-btn" onClick={() => setIsSidebarOpen(true)} aria-label={tr("Open menu")}>
             ☰
           </button>
         )}

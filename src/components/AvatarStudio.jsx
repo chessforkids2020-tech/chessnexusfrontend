@@ -1,40 +1,26 @@
 // src/components/AvatarStudio.jsx
 // Avatar Studio — pick a basic avatar, upload a custom picture, or choose a 3D
 // model. Extracted from the profile panel so it can live on the Settings page.
-import React, { useState, useEffect } from 'react';
+//
+// Modern theme: ui-card / ui-btn / ui-badge (css/ui.css) laid out by
+// css/avatar-studio.css (av-*). The picker is a modal dialog: Escape or a
+// click on the backdrop closes it, and the page behind it doesn't scroll.
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import api, { resolveApiAssetUrl } from '../api';
 import { useAuth } from '../contexts/AuthContext';
 import UserAvatar from './UserAvatar';
 import { t as tr } from '../i18n/LanguageContext';
+import '../css/avatar-studio.css';
 
 const AVATAR_TIER_RANK = { none: 0, basic: 1, customPhoto: 2, '3d': 3 };
 const tierUnlocked = (userTier, requiredTier) =>
   (AVATAR_TIER_RANK[userTier] || 0) >= (AVATAR_TIER_RANK[requiredTier] || 0);
 
-const cardStyle = {
-  background: 'var(--color-surface)',
-  borderRadius: 'var(--radius-xl)',
-  border: '1px solid var(--color-white-a04)',
-  boxShadow: '0 8px 32px var(--color-black-a50)',
-  textAlign: 'left',
-  padding: '20px',
-  color: 'var(--color-text)',
-  position: 'relative',
-  overflow: 'hidden',
-  backdropFilter: 'blur(10px)',
-};
-const h4Style = {
-  margin: 0,
-  color: 'var(--color-accent)',
-  fontWeight: '600',
-  fontFamily: "'Poppins', sans-serif",
-  marginBottom: '10px',
-  fontSize: '16px',
-  display: 'flex',
-  alignItems: 'center',
-};
+// Size handed to UserAvatar for 3D previews in the picker. The tile stretches
+// the preview to fill itself, so this is only the model's render resolution.
+const PREVIEW_SIZE = 128;
 
 export default function AvatarStudio() {
   const navigate = useNavigate();
@@ -73,6 +59,32 @@ export default function AvatarStudio() {
     loadAvatarOptions();
   }, []);
 
+  // While the picker is open: Escape closes it, the page behind stays still,
+  // and focus moves into the dialog (and back to the opening tile after).
+  const dialogRef = useRef(null);
+  const openerRef = useRef(null);
+  const savingRef = useRef(false);
+  savingRef.current = avatarSaving;
+  useEffect(() => {
+    if (!avatarPickerOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !savingRef.current) {
+        setAvatarPickerOpen(false);
+        setAvatarPickerType(null);
+      }
+    };
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    dialogRef.current?.focus();
+    const opener = openerRef.current;
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+      opener?.focus?.();
+    };
+  }, [avatarPickerOpen]);
+
   // Spend wallet XP to unlock a customization tier (customPhoto | 3d).
   // `key` is only used for 3D, where avatars are bought ONE AT A TIME. Passing
   // it buys that single model; customPhoto is still a whole-tier unlock.
@@ -87,7 +99,7 @@ export default function AvatarStudio() {
     } catch (error) {
       const d = error.response?.data;
       if (d?.shortfall) setAvatarError(tr("Not enough XP — you need {shortfall} more.", { shortfall: d.shortfall }));
-      else setAvatarError(d?.message || 'Could not unlock this.');
+      else setAvatarError(d?.message || tr('Could not unlock this.'));
     } finally {
       setUnlockTier(null);
     }
@@ -101,7 +113,7 @@ export default function AvatarStudio() {
       await refreshUser();
       return true;
     } catch (error) {
-      setAvatarError(error.response?.data?.message || 'Failed to save avatar choice');
+      setAvatarError(error.response?.data?.message || tr('Failed to save avatar choice'));
       return false;
     } finally {
       setAvatarSaving(false);
@@ -145,8 +157,17 @@ export default function AvatarStudio() {
     return false;
   };
 
-  const openAvatarPicker = (type) => {
+  // Which kind the user shows right now (same priority as UserAvatar)
+  const activeType = user.profilePhotoUrl ? 'customPhoto' : selectedBasicAvatar ? 'basic' : selected3dModel ? '3d' : null;
+  const currentLabel = {
+    customPhoto: tr('Custom Picture'),
+    basic: tr('Basic Avatar'),
+    '3d': tr('3D Avatar'),
+  }[activeType] || tr('Initials');
+
+  const openAvatarPicker = (type, opener) => {
     setAvatarError('');
+    openerRef.current = opener || null;
     setAvatarPickerType(type);
     setAvatarPickerOpen(true);
   };
@@ -163,38 +184,14 @@ export default function AvatarStudio() {
   };
 
   const getPickerTitle = () => {
-    if (avatarPickerType === 'basic') return 'Choose Basic Avatar';
-    if (avatarPickerType === 'customPhoto') return 'Upload Custom Picture';
-    if (avatarPickerType === '3d') return 'Choose 3D Avatar';
-    return 'Choose Avatar';
+    if (avatarPickerType === 'basic') return tr('Choose Basic Avatar');
+    if (avatarPickerType === 'customPhoto') return tr('Upload Custom Picture');
+    if (avatarPickerType === '3d') return tr('Choose 3D Avatar');
+    return tr('Choose Avatar');
   };
 
-  const getAvatarPickerGridColumns = () => {
-    const w = window.innerWidth;
-    if (w <= 520) return 2;
-    if (w <= 760) return 3;
-    if (w <= 1050) return 4;
-    return 5;
-  };
-
-  const getAvatarTypeCardColumns = () => {
-    const w = window.innerWidth;
-    if (w <= 520) return 1;
-    if (w <= 900) return 2;
-    return 4;
-  };
-
-  const pickerGridCols = getAvatarPickerGridColumns();
-  const pickerMinTile = pickerGridCols <= 2 ? 116 : pickerGridCols === 3 ? 110 : 102;
-  const cardGridCols = getAvatarTypeCardColumns();
-
-  const renderImageGrid = (items, type, activeKey, accentColor) => (
-    <div style={{
-      display: 'grid',
-      gridTemplateColumns: `repeat(${pickerGridCols}, minmax(${pickerMinTile}px, 1fr))`,
-      gap: 12,
-      marginTop: 10,
-    }}>
+  const renderImageGrid = (items, type, activeKey) => (
+    <ul className="av-grid">
       {items.map((opt) => {
         // 3D avatars are owned individually. `owned` comes from the server
         // (/avatar-options decorates each option), so the tile shows a price
@@ -203,286 +200,217 @@ export default function AvatarStudio() {
         const locked = type === '3d' && opt.owned === false;
         const price = xpPrices?.['3d'] ?? 0;
         const busy = unlockTier === opt.key;
+        const short = locked && walletXp < price;
+        const active = activeKey === opt.key;
         return (
-        <button
-          key={opt.key}
-          type="button"
-          onClick={() => (locked ? unlockWithXp('3d', opt.key) : chooseFromGrid(type, opt.key))}
-          disabled={avatarSaving || busy || (locked && walletXp < price)}
-          title={locked ? tr("Unlock this avatar for {price} XP", { price: price }) : undefined}
-          style={{
-            width: '100%',
-            aspectRatio: '1 / 1',
-            borderRadius: 'var(--radius-lg)',
-            border: activeKey === opt.key ? `2px solid ${accentColor}` : '1px solid var(--color-white-a13)',
-            background: 'var(--color-black-a35)',
-            cursor: avatarSaving || (locked && walletXp < price) ? 'not-allowed' : 'pointer',
-            position: 'relative',
-            opacity: locked ? 0.55 : 1,
-            overflow: 'hidden',
-            padding: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'var(--color-text)',
-            fontSize: 24,
-          }}
-        >
-          {opt.imageUrl ? (
-            <img src={resolveApiAssetUrl(opt.imageUrl)} alt={tr("avatar option")} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          ) : opt.modelPath ? (
-            /* 3D options carry no thumbnail, so every tile used to render the
-               SAME emoji and the user had to choose blind. Render the real model.
-               NOTE ON SIZING: UserAvatar takes a FIXED pixel `size` and applies
-               flexShrink:0, so passing pickerMinTile (102) drew a 102px circle
-               inside a tile that the grid stretches to ~216px — a small dark disc
-               on a dark tile, which read as "no preview at all". The tile is
-               already square (aspectRatio 1/1), so the preview is stretched to
-               fill it instead of being pinned to a fixed size.
-               pointerEvents:none keeps the whole tile a single click target. */
-            <div style={{ width: '100%', height: '100%', pointerEvents: 'none', display: 'flex' }}>
-              <UserAvatar
-                active3dModel={opt.key}
-                size={pickerMinTile}
-                live
-                style={{ width: '100%', height: '100%', borderRadius: 0, background: 'transparent' }}
-              />
-            </div>
-          ) : (
-            <span>{opt.emoji || '🧩'}</span>
-          )}
+          <li key={opt.key}>
+            <button
+              type="button"
+              className="av-option"
+              data-active={active || undefined}
+              data-locked={locked || undefined}
+              aria-pressed={locked ? undefined : active}
+              onClick={() => (locked ? unlockWithXp('3d', opt.key) : chooseFromGrid(type, opt.key))}
+              disabled={avatarSaving || busy || short}
+              title={locked ? tr("Unlock this avatar for {price} XP", { price: price }) : undefined}
+              aria-label={locked ? tr("Unlock this avatar for {price} XP", { price: price }) : tr("avatar option")}
+            >
+              {opt.imageUrl ? (
+                <img src={resolveApiAssetUrl(opt.imageUrl)} alt="" className="av-option-img" loading="lazy" />
+              ) : opt.modelPath ? (
+                /* 3D options carry no thumbnail, so render the real model.
+                   UserAvatar takes a FIXED pixel `size` (with flexShrink:0), so
+                   it is stretched to fill the square tile instead of being
+                   pinned — otherwise it draws a small disc that reads as "no
+                   preview". pointer-events:none keeps the tile one click target. */
+                <span className="av-option-model">
+                  <UserAvatar
+                    active3dModel={opt.key}
+                    size={PREVIEW_SIZE}
+                    live
+                    className="av-option-model-fill"
+                  />
+                </span>
+              ) : (
+                <span className="av-option-emoji" aria-hidden="true">{opt.emoji || '🧩'}</span>
+              )}
 
-          {/* Locked 3D avatar: show the price on the tile so the cost is
-              obvious before clicking, and clicking buys THIS avatar. */}
-          {locked && (
-            <span style={{
-              position: 'absolute', left: 0, right: 0, bottom: 0,
-              background: 'var(--color-black-a65)',
-              color: walletXp < price ? 'var(--color-danger)' : 'var(--color-warning)',
-              fontSize: 11, fontWeight: 800, padding: '4px 0',
-              letterSpacing: 0.2,
-            }}>
-              {busy ? '…' : tr("🔒 {price} XP", { price: price })}
-            </span>
-          )}
-        </button>
+              {active && <span className="av-option-check" aria-hidden="true">✓</span>}
+
+              {/* Locked 3D avatar: show the price on the tile so the cost is
+                  obvious before clicking, and clicking buys THIS avatar. */}
+              {locked && (
+                <span className="av-option-price" data-short={short || undefined}>
+                  {busy ? '…' : tr("🔒 {price} XP", { price: price })}
+                </span>
+              )}
+            </button>
+          </li>
         );
       })}
-    </div>
+    </ul>
   );
 
+  // Locked tier: price, wallet balance, and the two ways to unlock.
+  const renderUnlock = (tier, invites) => {
+    const price = xpPrices?.[tier] ?? 0;
+    const short = walletXp < price;
+    return (
+      <div className="av-unlock">
+        <span className="av-unlock-icon" aria-hidden="true">🔒</span>
+        <h3 className="av-unlock-title">
+          {tier === '3d' ? tr("Unlock 3D avatars") : tr("Unlock Custom Picture")}
+        </h3>
+        <p className="ui-text-small av-unlock-text">
+          {tr("Spend {price} XP from your wallet, or invite {count} friends to unlock it free.", { price, count: invites })}
+        </p>
+        <p className="av-wallet" data-short={short || undefined}>
+          {tr("You have {xp} XP", { xp: walletXp })}
+        </p>
+        <div className="av-unlock-actions">
+          <button
+            type="button"
+            className="ui-btn ui-btn-primary"
+            disabled={short || unlockTier === tier}
+            onClick={() => unlockWithXp(tier)}
+          >
+            {unlockTier === tier && <span className="ui-spinner" aria-hidden="true" />}
+            {unlockTier === tier
+              ? tr('Unlocking…')
+              : short
+                ? tr("Need {v0} more XP", { v0: price - walletXp })
+                : tr("👛 Unlock for {v0} XP", { v0: price })}
+          </button>
+          <button type="button" className="ui-btn ui-btn-secondary" onClick={() => { closeAvatarPicker(); navigate('/social'); }}>
+            {tr("Invite Friends")}
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   const avatarPickerModal = avatarPickerOpen ? createPortal(
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      background: 'rgba(2,6,23,0.8)',
-      zIndex: 20000,
-      display: 'flex',
-      alignItems: 'flex-start',
-      justifyContent: 'center',
-      padding: '20px 12px',
-      overflowY: 'auto',
-    }} onClick={closeAvatarPicker}>
-      <div style={{
-        width: 'min(1100px, 98vw)',
-        maxHeight: '94vh',
-        overflowY: 'auto',
-        background: 'linear-gradient(180deg, var(--color-surface), #111827)',
-        border: '1px solid rgba(148,163,184,0.35)',
-        borderRadius: 'var(--radius-xl)',
-        padding: 18,
-        scrollbarGutter: 'stable',
-      }} onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-          <h3 style={{ margin: 0, color: 'var(--color-text)', fontSize: 20 }}>{getPickerTitle()}</h3>
-          <button type="button" onClick={closeAvatarPicker} style={{
-            background: 'transparent',
-            color: 'var(--color-text-muted)',
-            border: '1px solid rgba(148,163,184,0.45)',
-            borderRadius: 'var(--radius-md)',
-            padding: '6px 10px',
-            cursor: 'pointer',
-          }}>{tr("Close")}</button>
+    <div className="ui-theme av-backdrop" onClick={closeAvatarPicker}>
+      <div
+        ref={dialogRef}
+        className="ui-card av-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="av-dialog-title"
+        tabIndex={-1}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="av-dialog-head">
+          <h2 id="av-dialog-title" className="ui-card-title">{getPickerTitle()}</h2>
+          <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={closeAvatarPicker} disabled={avatarSaving}>
+            {tr("Close")}
+          </button>
         </div>
 
-        {avatarPickerType === 'basic' && (
-          <>
-            <p style={{ color: '#93c5fd', fontSize: 13, marginTop: 0 }}>{tr("Choose any picture. Selection is applied immediately.")}</p>
-            {renderImageGrid(avatarOptions.basicOptions, 'basic', user.activeAvatar, 'var(--color-accent)')}
-          </>
-        )}
+        <div className="av-dialog-body">
+          {avatarError && <p className="ui-alert ui-alert-error av-dialog-alert" role="alert">{avatarError}</p>}
 
-        {avatarPickerType === 'customPhoto' && (
-          isTierUnlocked('customPhoto') ? (
+          {avatarPickerType === 'basic' && (
             <>
-              <p style={{ color: 'var(--color-warning)', fontSize: 13, marginTop: 0 }}>{tr("Upload from your device. Image is applied immediately.")}</p>
-              <input
-                type="file"
-                accept="image/*"
-                onChange={handleCustomPhotoUpload}
-                disabled={avatarSaving}
-                style={{ width: '100%' }}
-              />
-              <div style={{ color: 'var(--color-text-muted)', fontSize: 11, marginTop: 8 }}>{tr("Max size: 2MB")}</div>
+              <p className="ui-text-small">{tr("Choose any picture. Selection is applied immediately.")}</p>
+              {renderImageGrid(avatarOptions.basicOptions, 'basic', user.activeAvatar)}
             </>
-          ) : (
-            <div style={{
-              border: '1px dashed rgba(245,158,11,0.5)',
-              background: 'var(--color-warning-a12)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 14,
-              color: 'var(--color-warning)',
-            }}>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>{tr("Unlock Custom Picture")}</div>
-              <div style={{ fontSize: 12, marginBottom: 10 }}>
-                {tr("Spend")} <strong>{xpPrices.customPhoto} {tr("XP")}</strong> {tr("from your wallet")}
-                {' '}(you have <strong style={{ color: walletXp >= xpPrices.customPhoto ? '#86efac' : 'var(--color-danger)' }}>{walletXp} XP</strong>),
-                {' '}{tr("or invite 5 friends to unlock it free.")}
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  disabled={walletXp < xpPrices.customPhoto || unlockTier === 'customPhoto'}
-                  onClick={() => unlockWithXp('customPhoto')}
-                  style={{
-                    border: 'none', borderRadius: 'var(--radius-md)', padding: '8px 12px', fontWeight: 800, cursor: walletXp < xpPrices.customPhoto ? 'not-allowed' : 'pointer',
-                    background: walletXp < xpPrices.customPhoto ? 'var(--color-border-strong)' : 'linear-gradient(135deg, var(--color-accent-2), var(--color-accent))',
-                    color: walletXp < xpPrices.customPhoto ? 'var(--color-text-muted)' : 'var(--color-text)',
-                  }}
-                >
-                  {unlockTier === 'customPhoto' ? 'Unlocking…' : (walletXp < xpPrices.customPhoto ? tr("Need {v0} more XP", { v0: xpPrices.customPhoto - walletXp }) : tr("👛 Unlock for {customPhoto} XP", { customPhoto: xpPrices.customPhoto }))}
-                </button>
-                <button type="button" onClick={() => { closeAvatarPicker(); navigate('/social'); }} style={{
-                  border: 'none', borderRadius: 'var(--radius-md)', padding: '8px 12px', background: 'var(--color-warning)', color: '#111827', fontWeight: 700, cursor: 'pointer',
-                }}>{tr("Invite Friends")}</button>
-              </div>
-            </div>
-          )
-        )}
+          )}
 
-        {avatarPickerType === '3d' && (
-          isTierUnlocked('3d') ? (
-            <>
-              <p style={{ color: 'var(--color-accent-2)', fontSize: 13, marginTop: 0 }}>{tr("Choose any 3D avatar. Selection is applied immediately.")}</p>
-              {renderImageGrid(avatarOptions.model3dOptions, '3d', user.active3dModel, 'var(--color-accent-2)')}
-            </>
-          ) : (
-            <div style={{
-              border: '1px dashed rgba(168,85,247,0.5)',
-              background: 'rgba(168,85,247,0.12)',
-              borderRadius: 'var(--radius-lg)',
-              padding: 14,
-              color: '#ddd6fe',
-            }}>
-              <div style={{ fontWeight: 700, marginBottom: 6 }}>{tr("Unlock 3D avatars")}</div>
-              <div style={{ fontSize: 12, marginBottom: 10 }}>
-                {tr("Spend")} <strong>{xpPrices['3d']} {tr("XP")}</strong> {tr("from your wallet")}
-                {' '}(you have <strong style={{ color: walletXp >= xpPrices['3d'] ? '#86efac' : 'var(--color-danger)' }}>{walletXp} XP</strong>),
-                {' '}{tr("or invite 45 friends to unlock it free.")}
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  disabled={walletXp < xpPrices['3d'] || unlockTier === '3d'}
-                  onClick={() => unlockWithXp('3d')}
-                  style={{
-                    border: 'none', borderRadius: 'var(--radius-md)', padding: '8px 12px', fontWeight: 800, cursor: walletXp < xpPrices['3d'] ? 'not-allowed' : 'pointer',
-                    background: walletXp < xpPrices['3d'] ? 'var(--color-border-strong)' : 'linear-gradient(135deg, var(--color-accent-2), var(--color-accent))',
-                    color: walletXp < xpPrices['3d'] ? 'var(--color-text-muted)' : 'var(--color-text)',
-                  }}
-                >
-                  {unlockTier === '3d' ? 'Unlocking…' : (walletXp < xpPrices['3d'] ? tr("Need {v0} more XP", { v0: xpPrices['3d'] - walletXp }) : tr("👛 Unlock for {v0} XP", { v0: xpPrices['3d'] }))}
-                </button>
-                <button type="button" onClick={() => { closeAvatarPicker(); navigate('/social'); }} style={{
-                  border: 'none', borderRadius: 'var(--radius-md)', padding: '8px 12px', background: 'var(--color-accent-2)', color: '#f5f3ff', fontWeight: 700, cursor: 'pointer',
-                }}>{tr("Invite Friends")}</button>
-              </div>
-            </div>
-          )
-        )}
+          {avatarPickerType === 'customPhoto' && (
+            isTierUnlocked('customPhoto') ? (
+              <label className="av-drop" data-busy={avatarSaving || undefined}>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleCustomPhotoUpload}
+                  disabled={avatarSaving}
+                  className="av-drop-input"
+                />
+                <span className="av-drop-icon" aria-hidden="true">{avatarSaving ? '⏳' : '📸'}</span>
+                <span className="av-drop-title">
+                  {avatarSaving ? tr('Saving…') : tr('Choose an image from your device')}
+                </span>
+                <span className="ui-caption">{tr("Upload from your device. Image is applied immediately.")} {tr("Max size: 2MB")}</span>
+              </label>
+            ) : renderUnlock('customPhoto', 5)
+          )}
+
+          {avatarPickerType === '3d' && (
+            isTierUnlocked('3d') ? (
+              <>
+                <p className="ui-text-small">{tr("Choose any 3D avatar. Selection is applied immediately.")}</p>
+                {renderImageGrid(avatarOptions.model3dOptions, '3d', user.active3dModel)}
+              </>
+            ) : renderUnlock('3d', 45)
+          )}
+        </div>
       </div>
     </div>,
     document.body
   ) : null;
 
+  const kinds = [
+    { key: 'basic', title: tr('Basic Avatar'), sub: tr('Pick a picture from the gallery'), icon: '🎨' },
+    { key: 'customPhoto', title: tr('Custom Picture'), sub: tr('Upload your own photo'), icon: '📸' },
+    { key: '3d', title: tr('3D Model'), sub: tr('A live, rotating 3D avatar'), icon: '🌌' },
+  ];
+
   return (
-    <div style={cardStyle}>
-      <h4 style={h4Style}>{tr("🖼️ Avatar Studio")}</h4>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
-        <div style={{
-          width: 56,
-          height: 56,
-          borderRadius: 'var(--radius-circle)',
-          border: '2px solid var(--color-white-a13)',
-          overflow: 'hidden',
-        }}>
-          <UserAvatar user={user} size={56} live />
-        </div>
-        <div style={{ color: 'var(--color-text-muted)', fontSize: 13 }}>
-          {user.profilePhotoUrl ? tr('Current: Custom Picture') : selectedBasicAvatar ? tr('Current: Basic Avatar') : selected3dModel ? tr('Current: 3D Avatar') : tr('Current: Initials Avatar')}
-        </div>
-      </div>
-
-      {avatarError && (
-        <div style={{ color: 'var(--color-danger)', fontSize: 12, marginBottom: 12 }}>{avatarError}</div>
-      )}
-
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: `repeat(${cardGridCols}, minmax(0, 1fr))`,
-        gap: 10,
-      }}>
-        {[
-          { key: 'basic', title: tr('Basic Avatar'), color: 'var(--color-accent)', icon: '🎨' },
-          { key: 'customPhoto', title: tr('Custom Picture'), color: 'var(--color-warning)', icon: '📸' },
-          { key: '3d', title: tr('3D Model'), color: 'var(--color-accent-2)', icon: '🌌' },
-        ].map((card) => (
-          <div key={card.key} style={{ position: 'relative' }}>
-            {card.comingSoon && (
-              <div style={{
-                position: 'absolute',
-                top: 6,
-                right: 6,
-                background: 'linear-gradient(135deg, var(--color-warning), var(--color-danger))',
-                color: 'var(--color-text)',
-                fontSize: 9,
-                fontWeight: 800,
-                padding: '2px 6px',
-                borderRadius: 'var(--radius-sm)',
-                letterSpacing: '0.05em',
-                zIndex: 1,
-                pointerEvents: 'none',
-                textTransform: 'uppercase',
-              }}>
-                {tr("Coming Soon")}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => !card.comingSoon && openAvatarPicker(card.key)}
-              style={{
-                width: '100%',
-                border: card.comingSoon ? '1px solid var(--color-warning-a30)' : '1px solid var(--color-white-a20)',
-                borderRadius: 'var(--radius-lg)',
-                padding: '12px 8px',
-                background: card.comingSoon ? 'var(--color-black-a35)' : 'var(--color-black-a20)',
-                color: card.comingSoon ? 'var(--color-text-faint)' : 'var(--color-text)',
-                cursor: card.comingSoon ? 'not-allowed' : 'pointer',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: 22, marginBottom: 4, opacity: card.comingSoon ? 0.5 : 1 }}>{card.icon}</div>
-              <div style={{ fontWeight: 700, fontSize: 12 }}>{card.title}</div>
-              <div style={{ marginTop: 6, fontSize: 11, color: card.comingSoon ? 'var(--color-warning)' : isTierUnlocked(card.key) ? '#86efac' : 'var(--color-danger)' }}>
-                {card.comingSoon ? tr('🚧 Soon') : isTierUnlocked(card.key) ? tr('Ready') : tr('Locked')}
-              </div>
-            </button>
+    <section className="ui-card" aria-labelledby="av-title">
+      <div className="ui-card-body">
+        <div className="ui-card-header av-head">
+          <div className="av-head-text">
+            <h2 id="av-title" className="ui-card-title">{tr("Avatar Studio")}</h2>
+            <p className="ui-text-small">{tr("Choose how you appear in games, chat and on your profile.")}</p>
           </div>
-        ))}
+          <span className="ui-badge ui-badge-accent av-xp">{tr("{xp} XP in wallet", { xp: walletXp })}</span>
+        </div>
+
+        <div className="av-current">
+          <div className="av-current-pic">
+            <UserAvatar user={user} size={96} live />
+          </div>
+          <div className="av-current-text">
+            <p className="ui-eyebrow">{tr("Current avatar")}</p>
+            <p className="av-current-kind">{currentLabel}</p>
+            <p className="ui-caption">{tr("Pick a style below to change it.")}</p>
+          </div>
+        </div>
+
+        {avatarError && !avatarPickerOpen && (
+          <p className="ui-alert ui-alert-error av-error" role="alert">{avatarError}</p>
+        )}
+
+        <ul className="av-kinds">
+          {kinds.map((k) => {
+            const unlocked = isTierUnlocked(k.key);
+            const inUse = activeType === k.key;
+            return (
+              <li key={k.key}>
+                <button
+                  type="button"
+                  className="av-kind"
+                  data-active={inUse || undefined}
+                  aria-haspopup="dialog"
+                  onClick={(e) => openAvatarPicker(k.key, e.currentTarget)}
+                >
+                  <span className="av-kind-icon" aria-hidden="true">{k.icon}</span>
+                  <span className="av-kind-text">
+                    <span className="av-kind-title">{k.title}</span>
+                    <span className="av-kind-sub">{k.sub}</span>
+                  </span>
+                  <span className={`ui-badge ${inUse ? 'ui-badge-accent' : unlocked ? 'ui-badge-success' : 'ui-badge-warning'} av-kind-badge`}>
+                    {inUse ? tr('In use') : unlocked ? tr('Ready') : tr('Locked')}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </div>
 
       {avatarPickerModal}
-    </div>
+    </section>
   );
 }

@@ -1,13 +1,11 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import CoachChatFab from '../../components/coach/CoachChatFab';
 import InlineBoardEditor from '../../components/PositionEditor/InlineBoardEditor';
 import AssignmentReview from '../../components/coach/AssignmentReview';
-import './CoachDashboard.css';
-import './CoachOnboarding.css';
-import './CoachStudentDetail.css';
-import './CoachAssignments.css';
+import '../../css/coach-assignments.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
 // Time options mirror the Study Test feature (UserTestTimeSelection).
@@ -27,7 +25,7 @@ const ASSIGNMENT_TYPES = [
   { id: 'puzzle_rush',  label: tr('⚡ Timed race'), hint: tr('Beat the clock — solve as many as possible in time') },
   { id: 'arena_tournament', label: tr('🏆 Play a tournament'), hint: tr('Play a real-game Arena Tournament — wins, losses & score') },
   { id: 'custom',       label: tr('🔍 Find the blunders'), hint: tr('Post PGNs with blunder answers — students find them') },
-  { id: 'fen_solution', label: tr('♟️ Play vs Stockfish'), hint: 'Post positions (FEN) — student plays them out; Stockfish scores' }
+  { id: 'fen_solution', label: tr('🤖 Play vs Stockfish'), hint: 'Post positions (FEN) — student plays them out; Stockfish scores' }
 ];
 
 // Puzzle Rush durations (minutes), mirroring the Timed Race options.
@@ -534,409 +532,443 @@ export default function CoachAssignments() {
     }
   };
 
-  if (loading) return <div className="coach-loading">{tr("Loading assignments…")}</div>;
-  if (error) return <div className="coach-error">⚠️ {error}</div>;
+  const statusPill = (s) => <span className="cas-status" data-status={s}>{statusLabel(s)}</span>;
+  // A result cell that turns green/red only when the coach set a goal.
+  const goalTone = (hasGoal, met) => (hasGoal ? (met ? 'ok' : 'no') : undefined);
+
+  if (loading) {
+    return (
+      <section className="ui-theme ui-page cas">
+        <div className="cas-state"><span className="ui-spinner" aria-hidden="true" />{tr("Loading assignments…")}</div>
+      </section>
+    );
+  }
+  if (error) {
+    return (
+      <section className="ui-theme ui-page cas">
+        <div className="ui-container cas-wrap"><div className="ui-alert ui-alert-error">⚠️ {error}</div></div>
+      </section>
+    );
+  }
 
   return (
-    <div className="coach-dash coach-dash--assign">
-      <div className="coach-dash-header">
-        <div>
-          <h1>{tr("📝 Assignments")}</h1>
-          <p className="coach-dash-sub">{tr("Give your students structured work and track completion.")}</p>
-        </div>
-        <button className="btn-primary ca-new-btn" onClick={() => setShowCreate(true)} disabled={students.length === 0}>
-          {tr("＋ New assignment")}
-        </button>
-      </div>
+    <section className="ui-theme ui-page cas">
+      <div className="ui-container cas-wrap">
+        <header className="cas-top">
+          <div className="cas-top-text">
+            <h1 className="cas-h1">
+              <span className="cas-h1-icon" aria-hidden="true">📝</span>
+              {tr("Assignments")}
+            </h1>
+            <p className="cas-sub">{tr("Give your students structured work and track completion.")}</p>
+          </div>
+          <button type="button" className="cas-btn-main" onClick={() => setShowCreate(true)} disabled={students.length === 0}>
+            {tr("＋ New assignment")}
+          </button>
+        </header>
 
-      {students.length === 0 ? (
-        <div className="coach-empty">
-          {tr("You don't have any students yet.")} <a href="/coach/dashboard" style={{ color: '#06b6d4' }}>{tr("Add a student")}</a> {tr("first.")}
-        </div>
-      ) : assignments.length === 0 ? (
-        <div className="coach-empty">
-          {tr("No assignments yet. Click")} <strong>{tr("New assignment")}</strong> {tr("above.")}
-        </div>
-      ) : (
-        <div className="ca-list">
-          {assignments.map(a => {
-            const completions = a.completions || [];
-            const completed = completions.filter(c => c.status === 'completed').length;
-            const total = a.studentIds?.length || 0;
-            const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
-            const isBlunder = a.assignmentType === 'custom';
-            const isStudyTest = a.assignmentType === 'study_chapter';
-            const isRush = a.assignmentType === 'puzzle_rush';
-            const isArena = a.assignmentType === 'arena_tournament';
-            const isFen = a.assignmentType === 'fen_solution';
-            // Only students who have actually started/submitted have results worth showing.
-            const withResults = completions.filter(c => c.status !== 'pending');
-            const isOpen = !!expanded[a._id];
-            return (
-              <div key={a._id} className="ca-card">
-                <div className="ca-card-head">
-                  <div>
-                    <div className="ca-title">{a.title}</div>
-                    <div className="ca-meta">
-                      <span className="ca-type-pill">{isStudyTest ? 'study test' : isRush ? 'timed race' : isArena ? 'tournament' : isFen ? 'play vs stockfish' : a.assignmentType.replace('_', ' ')}</span>
-                      {a.topicName && <span>· {a.topicName}</span>}
-                      {a.assignmentType === 'puzzle_topic' && a.targetCount > 0 && <span>· {a.targetCount} puzzles</span>}
-                      {isBlunder && a.pgnTask?.findTarget && <span>· find {a.pgnTask.findTarget}</span>}
-                      {isFen && a.fenTask?.positions?.length > 0 && <span>· ♟️ {a.fenTask.positions.length} position{a.fenTask.positions.length > 1 ? 's' : ''}</span>}
-                      {isStudyTest && <span>· ⏱ {fmtSecs(a.testTimeLimit || 300)}</span>}
-                      {isStudyTest && a.targetGrade > 0 && <span>· goal {a.targetGrade}%</span>}
-                      {isRush && <span>· {a.rushTopicLabel || a.rushTopic || tr('Mixed')}</span>}
-                      {isRush && <span>· ⚡ {a.rushMinutes || 5} min</span>}
-                      {isRush && a.rushTargetSolved > 0 && <span>· goal {a.rushTargetSolved} solved</span>}
-                      {isArena && a.arenaTournamentCode && <span>· 🏆 {a.arenaTournamentCode}</span>}
-                      {isArena && a.targetGames > 0 && <span>· {a.targetGames}+ games</span>}
-                      {isArena && a.targetScore > 0 && <span>· {a.targetScore}+ pts</span>}
-                      {isArena && a.targetRank > 0 && <span>· top {a.targetRank}</span>}
-                      {isArena && a.targetWins > 0 && <span>· {a.targetWins}+ wins</span>}
-                      {isArena && a.targetMaxLosses > 0 && <span>· ≤{a.targetMaxLosses} losses</span>}
-                      {a.dueDate && <span>· due {new Date(a.dueDate).toLocaleDateString()}</span>}
-                      {/* A post-dated assignment is invisible to students until
-                          its moment, so the coach needs to see that here —
-                          otherwise a scheduled item is indistinguishable from a
-                          live one and looks like nobody has started it. */}
-                      {a.releaseAt && new Date(a.releaseAt) > new Date() && (
-                        <span className="ca-scheduled-chip" title={tr("Preset — students cannot see this yet")}>
-                          📅 Preset · {new Date(a.releaseAt).toLocaleString([], {
-                            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
-                          })}
-                        </span>
-                      )}
+        {students.length === 0 ? (
+          <div className="cas-card ui-empty">
+            <div className="ui-empty-icon" aria-hidden="true">👥</div>
+            <div className="ui-empty-title">{tr("You don't have any students yet.")}</div>
+            <p className="cas-hint"><a className="ui-link" href="/coach/dashboard">{tr("Add a student")}</a> {tr("first.")}</p>
+          </div>
+        ) : assignments.length === 0 ? (
+          <div className="cas-card ui-empty">
+            <div className="ui-empty-icon" aria-hidden="true">📝</div>
+            <div className="ui-empty-title">{tr("No assignments yet.")}</div>
+            <p className="cas-hint">{tr("Click")} <strong className="cas-strong">{tr("New assignment")}</strong> {tr("above.")}</p>
+          </div>
+        ) : (
+          <div className="cas-list">
+            {assignments.map((a, ai) => {
+              const completions = a.completions || [];
+              const completed = completions.filter(c => c.status === 'completed').length;
+              const total = a.studentIds?.length || 0;
+              const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+              const isBlunder = a.assignmentType === 'custom';
+              const isStudyTest = a.assignmentType === 'study_chapter';
+              const isRush = a.assignmentType === 'puzzle_rush';
+              const isArena = a.assignmentType === 'arena_tournament';
+              const isFen = a.assignmentType === 'fen_solution';
+              // Only students who have actually started/submitted have results worth showing.
+              const withResults = completions.filter(c => c.status !== 'pending');
+              const isOpen = !!expanded[a._id];
+              return (
+                <article key={a._id} className="cas-card cas-item cas-rise" data-i={Math.min(ai, 5)}>
+                  <div className="cas-item-head">
+                    <div className="cas-item-text">
+                      <h2 className="cas-title">{a.title}</h2>
+                      <div className="cas-meta">
+                        <span className="cas-type-pill">{isStudyTest ? 'study test' : isRush ? 'timed race' : isArena ? 'tournament' : isFen ? 'play vs stockfish' : isBlunder ? 'find the blunders' : a.assignmentType.replace('_', ' ')}</span>
+                        {a.topicName && <span>· {a.topicName}</span>}
+                        {a.assignmentType === 'puzzle_topic' && a.targetCount > 0 && <span>· {a.targetCount} puzzles</span>}
+                        {isBlunder && a.pgnTask?.findTarget && <span>· find {a.pgnTask.findTarget}</span>}
+                        {isFen && a.fenTask?.positions?.length > 0 && <span>· 🎯 {a.fenTask.positions.length} position{a.fenTask.positions.length > 1 ? 's' : ''}</span>}
+                        {isStudyTest && <span>· ⏱ {fmtSecs(a.testTimeLimit || 300)}</span>}
+                        {isStudyTest && a.targetGrade > 0 && <span>· goal {a.targetGrade}%</span>}
+                        {isRush && <span>· {a.rushTopicLabel || a.rushTopic || tr('Mixed')}</span>}
+                        {isRush && <span>· ⚡ {a.rushMinutes || 5} min</span>}
+                        {isRush && a.rushTargetSolved > 0 && <span>· goal {a.rushTargetSolved} solved</span>}
+                        {isArena && a.arenaTournamentCode && <span>· 🏆 {a.arenaTournamentCode}</span>}
+                        {isArena && a.targetGames > 0 && <span>· {a.targetGames}+ games</span>}
+                        {isArena && a.targetScore > 0 && <span>· {a.targetScore}+ pts</span>}
+                        {isArena && a.targetRank > 0 && <span>· top {a.targetRank}</span>}
+                        {isArena && a.targetWins > 0 && <span>· {a.targetWins}+ wins</span>}
+                        {isArena && a.targetMaxLosses > 0 && <span>· ≤{a.targetMaxLosses} losses</span>}
+                        {a.dueDate && <span>· due {new Date(a.dueDate).toLocaleDateString()}</span>}
+                        {/* A post-dated assignment is invisible to students until
+                            its moment, so the coach needs to see that here. */}
+                        {a.releaseAt && new Date(a.releaseAt) > new Date() && (
+                          <span className="cas-preset-chip" title={tr("Preset — students cannot see this yet")}>
+                            📅 Preset · {new Date(a.releaseAt).toLocaleString([], {
+                              day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+                            })}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="ca-card-actions" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                    <button
-                      className="btn-secondary"
-                      onClick={() => (editingIds === a._id ? setEditingIds(null) : openEditStudents(a))}
-                      title={tr("Add or remove students for this assignment")}
-                    >
-                      {tr("👥 Students (")}{(a.studentIds || []).length})
-                    </button>
-                    <button className="btn-danger" onClick={() => removeAssignment(a._id)}>{tr("Delete")}</button>
-                  </div>
-                </div>
-
-                {editingIds === a._id && (
-                  <div className="ca-edit-students">
-                    <div className="ca-edit-students-head">
-                      {tr("Who gets this assignment?")}
-                      <span className="ca-edit-hint">
-                        {tr("Removing a student hides it from them — their progress is kept if you add them back.")}
-                      </span>
-                    </div>
-                    <div className="ca-edit-students-list">
-                      {students.map((s) => {
-                        const sid = String(s.studentId?._id || '');
-                        if (!sid) return null;
-                        const on = editSel.includes(sid);
-                        const name = s.studentId?.displayName || s.studentId?.username || s.studentName || tr('Student');
-                        return (
-                          <label key={sid} className={`ca-edit-student ${on ? 'on' : ''}`}>
-                            <input type="checkbox" checked={on} onChange={() => toggleEditStudent(sid)} />
-                            <span>{name}</span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                    <div className="ca-edit-students-foot">
-                      <span className="ca-edit-count">{editSel.length} {tr("selected")}</span>
-                      <button className="btn-primary" disabled={editBusy} onClick={() => saveEditStudents(a._id)}>
-                        {editBusy ? tr('Saving…') : tr('Save students')}
+                    <div className="cas-item-actions">
+                      <button
+                        type="button"
+                        className="ui-btn ui-btn-secondary ui-btn-sm"
+                        aria-expanded={editingIds === a._id}
+                        onClick={() => (editingIds === a._id ? setEditingIds(null) : openEditStudents(a))}
+                        title={tr("Add or remove students for this assignment")}
+                      >
+                        {tr("👥 Students (")}{(a.studentIds || []).length})
                       </button>
-                      <button className="btn-secondary" onClick={() => setEditingIds(null)}>{tr("Cancel")}</button>
+                      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm cas-delete" onClick={() => removeAssignment(a._id)}>{tr("Delete")}</button>
                     </div>
                   </div>
-                )}
-                {a.description && <p className="ca-desc">{a.description}</p>}
-                <div className="ca-progress">
-                  <div className="ca-progress-label">
-                    <span>{completed} / {total} {tr("students completed")}</span>
-                    <span>{pct}%</span>
-                  </div>
-                  <div className="stat-bar"><div style={{ width: `${pct}%` }} /></div>
-                </div>
 
-                {/* Roster: who this assignment was given to, with each
-                    student's status — visible even before anyone starts. */}
-                {completions.length > 0 && (
-                  <div className="ca-assigned">
-                    <span className="ca-assigned-label">{tr("Assigned to:")}</span>
-                    {completions.map(c => (
-                      <span key={c.studentId} className={`ca-assigned-pill ca-status-${c.status}`}>
-                        {c.studentName} · {statusLabel(c.status)}
-                      </span>
-                    ))}
-                  </div>
-                )}
-
-                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button className="ca-results-toggle" onClick={() => toggleExpand(a._id)}>
-                    {isOpen ? tr('▾ Hide student results') : tr("▸ View student results ({length})", { length: withResults.length })}
-                  </button>
-                  {/* Board review — for every type where a position means something:
-                      Play vs Stockfish (which class homework uses), find-the-blunders,
-                      and puzzle assignments. The table shows WHETHER a student
-                      finished; this shows WHICH position and WHAT they played. */}
-                  {(a.assignmentType === 'fen_solution' || isBlunder || a.assignmentType === 'puzzle_topic') && (
-                    <button className="ca-results-toggle" onClick={() => setReviewing(a)}>
-                      {tr("♟️ Show assignment")}
-                    </button>
+                  {editingIds === a._id && (
+                    <div className="cas-edit">
+                      <div className="cas-edit-head">
+                        <strong className="cas-strong">{tr("Who gets this assignment?")}</strong>
+                        <span className="cas-hint">
+                          {tr("Removing a student hides it from them — their progress is kept if you add them back.")}
+                        </span>
+                      </div>
+                      <div className="cas-pills">
+                        {students.map((s) => {
+                          const sid = String(s.studentId?._id || '');
+                          if (!sid) return null;
+                          const on = editSel.includes(sid);
+                          const name = s.studentId?.displayName || s.studentId?.username || s.studentName || tr('Student');
+                          return (
+                            <label key={sid} className="cas-pill" data-on={on ? '1' : undefined}>
+                              <input type="checkbox" className="cas-pill-input" checked={on} onChange={() => toggleEditStudent(sid)} />
+                              <span>{on ? '✓ ' : ''}{name}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <div className="cas-edit-foot">
+                        <span className="cas-count">{editSel.length} {tr("selected")}</span>
+                        <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={() => setEditingIds(null)}>{tr("Cancel")}</button>
+                        <button type="button" className="ui-btn ui-btn-primary ui-btn-sm" disabled={editBusy} onClick={() => saveEditStudents(a._id)}>
+                          {editBusy ? tr('Saving…') : tr('Save students')}
+                        </button>
+                      </div>
+                    </div>
                   )}
-                </div>
 
-                {isOpen && (
-                  <div className="ca-results">
-                    {withResults.length === 0 ? (
-                      <div className="ca-results-empty">{tr("No student has started this assignment yet.")}</div>
-                    ) : isBlunder ? (
-                      // ── Find the blunders: show attempts + what each student submitted ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Found")}</th><th>{tr("Attempts")}</th><th>{tr("Their answers (last try)")}</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => {
-                            const target = a.pgnTask?.findTarget || 1;
-                            const history = c.submissionHistory || [];
-                            const histKey = `${a._id}-${c.studentId}`;
-                            const histOpen = !!expanded[histKey];
-                            // "tries to finish correct" = the attempt index that first passed.
-                            const passedIdx = history.findIndex(h => h.passed);
-                            const triesToSolve = passedIdx >= 0 ? passedIdx + 1 : null;
-                            return (
-                              <React.Fragment key={c.studentId}>
-                                <tr>
-                                  <td>{c.studentName}</td>
-                                  <td>{c.foundCount || 0} / {target}</td>
-                                  <td>
-                                    {c.attempts || history.length || (c.status !== 'pending' ? 1 : 0)}
-                                    {triesToSolve != null
-                                      ? <span className="ca-solved-note"> · done on #{triesToSolve}</span>
-                                      : (c.status !== 'completed' && (c.attempts || history.length)
-                                          ? <span className="ca-stopped-note"> {tr("· not yet")}</span>
-                                          : null)}
-                                    {history.length > 0 && (
-                                      <button className="ca-hist-btn" onClick={() => toggleExpand(histKey)}>
-                                        {histOpen ? 'hide' : 'tries'}
-                                      </button>
-                                    )}
-                                  </td>
-                                  <td>
-                                    {(c.submittedMoves && c.submittedMoves.length)
-                                      ? c.submittedMoves.map((m, i) => {
-                                          const ok = (c.foundMoves || []).some(fm => fm.toLowerCase().replace(/[+#!?\s]/g,'') === m.toLowerCase().replace(/[+#!?\s]/g,''));
-                                          return <span key={i} className={`ca-move-chip ${ok ? 'ok' : 'no'}`}>{m}</span>;
-                                        })
-                                      : (c.foundMoves && c.foundMoves.length)
-                                        ? c.foundMoves.map((m, i) => <span key={i} className="ca-move-chip ok">{m}</span>)
-                                        : <span className="ca-muted">—</span>}
-                                  </td>
-                                  <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                                </tr>
-                                {histOpen && history.length > 0 && (
-                                  <tr className="ca-hist-row">
-                                    <td colSpan={5}>
-                                      <ol className="ca-hist-list">
-                                        {history.map((h, hi) => (
-                                          <li key={hi} className={h.passed ? 'passed' : ''}>
-                                            <span className="ca-hist-idx">{tr("Try")} {hi + 1}</span>
-                                            <span className="ca-hist-moves">
-                                              {(h.submittedMoves || []).length
-                                                ? h.submittedMoves.map((m, mi) => <span key={mi} className="ca-move-chip">{m}</span>)
-                                                : <span className="ca-muted">{tr("— (nothing submitted)")}</span>}
-                                            </span>
-                                            <span className="ca-hist-result">
-                                              {h.foundCount}/{target} {tr("found")} {h.passed ? '✓' : ''}
-                                            </span>
-                                          </li>
-                                        ))}
-                                      </ol>
-                                    </td>
-                                  </tr>
-                                )}
-                              </React.Fragment>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    ) : isStudyTest ? (
-                      // ── Study Test: grade % + points + time per student ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Grade")}</th><th>{tr("Points")}</th><th>{tr("Solved")}</th>
-                          <th>{tr("Time")}</th><th>{tr("Runs")}</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => {
-                            const goal = a.targetGrade || 0;
-                            const grade = c.testGrade || 0;
-                            const met = goal > 0 && grade >= goal;
-                            return (
-                              <tr key={c.studentId}>
-                                <td>{c.studentName}</td>
-                                <td>
-                                  <span className={goal > 0 ? (met ? 'ca-cell-ok' : 'ca-cell-no') : ''}>{grade}%</span>
-                                  {goal > 0 && <span className="ca-muted"> / {goal}% {met ? '✓' : ''}</span>}
-                                </td>
-                                <td>{c.testPoints || 0}{c.testMaxPoints ? ` / ${c.testMaxPoints}` : ''}</td>
-                                <td>{c.testSolved || 0}{c.testAttempted ? ` / ${c.testAttempted}` : ''}</td>
-                                <td>{fmtSecs(c.testTimeTaken)}</td>
-                                <td>{c.testRuns || 1}</td>
-                                <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    ) : isRush ? (
-                      // ── Puzzle Rush: solved / streak / accuracy per student ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Solved")}</th><th>{tr("Wrong")}</th><th>{tr("Best streak")}</th>
-                          <th>{tr("Accuracy")}</th><th>{tr("Runs")}</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => {
-                            const goal = a.rushTargetSolved || 0;
-                            const solved = c.rushSolved || 0;
-                            const met = goal > 0 && solved >= goal;
-                            return (
-                              <tr key={c.studentId}>
-                                <td>{c.studentName}</td>
-                                <td>
-                                  <span className={goal > 0 ? (met ? 'ca-cell-ok' : 'ca-cell-no') : 'ca-cell-ok'}>{solved}</span>
-                                  {goal > 0 && <span className="ca-muted"> / {goal} {met ? '✓' : ''}</span>}
-                                </td>
-                                <td className="ca-cell-no">{c.rushWrong || 0}</td>
-                                <td>🔥 {c.rushMaxStreak || 0}</td>
-                                <td>{c.rushAccuracy || 0}%</td>
-                                <td>{c.rushRuns || 1}</td>
-                                <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    ) : isArena ? (
-                      // ── Arena Tournament: score / W-L-D / games / rank per student ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Score")}</th><th>W-L-D</th><th>{tr("Games")}</th>
-                          <th>{tr("Rank")}</th><th>🔥</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => {
-                            // A goal is "met" only when the coach set it (>0) and the result clears it.
-                            const scoreMet  = a.targetScore > 0 && (c.arenaScore || 0) >= a.targetScore;
-                            const gamesMet  = a.targetGames > 0 && (c.arenaGamesPlayed || 0) >= a.targetGames;
-                            const rankMet   = a.targetRank > 0 && c.arenaRank > 0 && c.arenaRank <= a.targetRank;
-                            const winsMet   = a.targetWins > 0 && (c.arenaWins || 0) >= a.targetWins;
-                            const lossOk    = a.targetMaxLosses > 0 && (c.arenaLosses || 0) <= a.targetMaxLosses;
-                            return (
-                              <tr key={c.studentId}>
-                                <td>{c.studentName}</td>
-                                <td>
-                                  <span className={a.targetScore > 0 ? (scoreMet ? 'ca-cell-ok' : 'ca-cell-no') : ''}>{c.arenaScore || 0}</span>
-                                  {a.targetScore > 0 && <span className="ca-muted"> / {a.targetScore} {scoreMet ? '✓' : ''}</span>}
-                                </td>
-                                <td>
-                                  <span className={winsMet ? 'ca-cell-ok' : ''}>{c.arenaWins || 0}</span>
-                                  -<span className={lossOk || a.targetMaxLosses === 0 ? '' : 'ca-cell-no'}>{c.arenaLosses || 0}</span>
-                                  -{c.arenaDraws || 0}
-                                  {(a.targetWins > 0 || a.targetMaxLosses > 0) && (
-                                    <span className="ca-muted">
-                                      {a.targetWins > 0 ? ` (${a.targetWins}+ W${winsMet ? '✓' : ''})` : ''}
-                                      {a.targetMaxLosses > 0 ? ` (≤${a.targetMaxLosses} L${lossOk ? '✓' : ''})` : ''}
-                                    </span>
-                                  )}
-                                </td>
-                                <td>
-                                  <span className={a.targetGames > 0 ? (gamesMet ? 'ca-cell-ok' : 'ca-cell-no') : ''}>{c.arenaGamesPlayed || 0}</span>
-                                  {a.targetGames > 0 && <span className="ca-muted"> / {a.targetGames} {gamesMet ? '✓' : ''}</span>}
-                                </td>
-                                <td>
-                                  <span className={a.targetRank > 0 ? (rankMet ? 'ca-cell-ok' : 'ca-cell-no') : ''}>{c.arenaRank > 0 ? `#${c.arenaRank}` : '—'}</span>
-                                  {a.targetRank > 0 && <span className="ca-muted"> / top {a.targetRank} {rankMet ? '✓' : ''}</span>}
-                                </td>
-                                <td>{c.arenaMaxStreak ? `${c.arenaMaxStreak}🔥` : '—'}</td>
-                                <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    ) : isFen ? (
-                      // ── Play vs Stockfish: positions solved / accuracy per student ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Solved")}</th><th>{tr("Accuracy")}</th><th>{tr("Runs")}</th><th>{tr("Per position")}</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => {
-                            const posTotal = c.fenTotal || a.fenTask?.positions?.length || 0;
-                            return (
-                              <tr key={c.studentId}>
-                                <td>{c.studentName}</td>
-                                <td className="ca-cell-ok">{c.fenSolved || 0} / {posTotal}</td>
-                                <td>{c.fenAccuracy || 0}%</td>
-                                <td>{c.fenRuns || 1}</td>
-                                <td>
-                                  {(c.fenResults && c.fenResults.length)
-                                    ? c.fenResults.map((r, i) => (
-                                        <span key={i} className={`ca-move-chip ${r.passed ? 'ok' : 'no'}`} title={r.passed ? 'Solved' : (r.engineBestMove ? `Best: ${r.engineBestMove}` : 'Missed')}>
-                                          {i + 1}{r.passed ? '✓' : '✗'}
-                                        </span>
-                                      ))
-                                    : <span className="ca-muted">—</span>}
-                                </td>
-                                <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    ) : (
-                      // ── Puzzle / study: solved / failed / streak per student ──
-                      <table className="ca-results-table">
-                        <thead><tr>
-                          <th>{tr("Student")}</th><th>{tr("Progress")}</th><th>{tr("Solved")}</th><th>{tr("Failed")}</th>
-                          <th>{tr("Best streak")}</th><th>{tr("Accuracy")}</th><th>{tr("Status")}</th>
-                        </tr></thead>
-                        <tbody>
-                          {withResults.map(c => (
-                            <tr key={c.studentId}>
-                              <td>{c.studentName}</td>
-                              <td>{c.progress || 0} / {a.targetCount || 0}</td>
-                              <td className="ca-cell-ok">{c.solved || 0}</td>
-                              <td className="ca-cell-no">{c.failed || 0}</td>
-                              <td>🔥 {c.maxStreak || 0}</td>
-                              <td>{c.accuracy || 0}%</td>
-                              <td><span className={`ca-status ca-status-${c.status}`}>{statusLabel(c.status)}</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                  {a.description && <p className="cas-desc">{a.description}</p>}
+
+                  <div className="cas-progress">
+                    <div className="cas-progress-label">
+                      <span>{completed} / {total} {tr("students completed")}</span>
+                      <span className="cas-progress-pct">{pct}%</span>
+                    </div>
+                    <progress className="cas-bar" value={pct} max={100} aria-label={tr("Completion")} />
+                  </div>
+
+                  {/* Roster: who this assignment was given to, with each
+                      student's status — visible even before anyone starts. */}
+                  {completions.length > 0 && (
+                    <div className="cas-assigned">
+                      <span className="cas-assigned-label">{tr("Assigned to:")}</span>
+                      {completions.map(c => (
+                        <span key={c.studentId} className="cas-status" data-status={c.status}>
+                          {c.studentName} · {statusLabel(c.status)}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="cas-item-foot">
+                    <button type="button" className="cas-toggle" aria-expanded={isOpen} onClick={() => toggleExpand(a._id)}>
+                      {isOpen ? tr('▾ Hide student results') : tr("▸ View student results ({length})", { length: withResults.length })}
+                    </button>
+                    {/* Board review — for every type where a position means something. */}
+                    {(a.assignmentType === 'fen_solution' || isBlunder || a.assignmentType === 'puzzle_topic') && (
+                      <button type="button" className="cas-toggle" onClick={() => setReviewing(a)}>
+                        {tr("🔎 Show assignment")}
+                      </button>
                     )}
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
 
-      {showCreate && (
-        <div className="coach-modal-overlay" onClick={() => setShowCreate(false)}>
-          <div className="coach-modal ca-modal" onClick={e => e.stopPropagation()}>
-            <h2>{tr("Create assignment")}</h2>
-            <form onSubmit={create}>
-              <label className="field">
-                <span>{tr("Title *")}</span>
+                  {isOpen && (
+                    <div className="cas-results">
+                      {withResults.length === 0 ? (
+                        <div className="cas-results-empty">{tr("No student has started this assignment yet.")}</div>
+                      ) : (
+                        <div className="cas-table-wrap">
+                          {isBlunder ? (
+                            // ── Find the blunders: attempts + what each student submitted ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Found")}</th><th>{tr("Attempts")}</th><th>{tr("Their answers (last try)")}</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => {
+                                  const target = a.pgnTask?.findTarget || 1;
+                                  const history = c.submissionHistory || [];
+                                  const histKey = `${a._id}-${c.studentId}`;
+                                  const histOpen = !!expanded[histKey];
+                                  // "tries to finish correct" = the attempt index that first passed.
+                                  const passedIdx = history.findIndex(h => h.passed);
+                                  const triesToSolve = passedIdx >= 0 ? passedIdx + 1 : null;
+                                  return (
+                                    <React.Fragment key={c.studentId}>
+                                      <tr>
+                                        <td className="cas-td-name">{c.studentName}</td>
+                                        <td>{c.foundCount || 0} / {target}</td>
+                                        <td>
+                                          {c.attempts || history.length || (c.status !== 'pending' ? 1 : 0)}
+                                          {triesToSolve != null
+                                            ? <span className="cas-cell" data-tone="ok"> · done on #{triesToSolve}</span>
+                                            : (c.status !== 'completed' && (c.attempts || history.length)
+                                                ? <span className="cas-cell" data-tone="warn"> {tr("· not yet")}</span>
+                                                : null)}
+                                          {history.length > 0 && (
+                                            <button type="button" className="cas-mini-btn" onClick={() => toggleExpand(histKey)}>
+                                              {histOpen ? 'hide' : 'tries'}
+                                            </button>
+                                          )}
+                                        </td>
+                                        <td>
+                                          {(c.submittedMoves && c.submittedMoves.length)
+                                            ? c.submittedMoves.map((m, i) => {
+                                                const ok = (c.foundMoves || []).some(fm => fm.toLowerCase().replace(/[+#!?\s]/g,'') === m.toLowerCase().replace(/[+#!?\s]/g,''));
+                                                return <span key={i} className="cas-move" data-tone={ok ? 'ok' : 'no'}>{m}</span>;
+                                              })
+                                            : (c.foundMoves && c.foundMoves.length)
+                                              ? c.foundMoves.map((m, i) => <span key={i} className="cas-move" data-tone="ok">{m}</span>)
+                                              : <span className="cas-muted">—</span>}
+                                        </td>
+                                        <td>{statusPill(c.status)}</td>
+                                      </tr>
+                                      {histOpen && history.length > 0 && (
+                                        <tr className="cas-hist-row">
+                                          <td colSpan={5}>
+                                            <ol className="cas-hist">
+                                              {history.map((h, hi) => (
+                                                <li key={hi} className="cas-hist-item" data-passed={h.passed ? '1' : undefined}>
+                                                  <span className="cas-hist-idx">{tr("Try")} {hi + 1}</span>
+                                                  <span className="cas-hist-moves">
+                                                    {(h.submittedMoves || []).length
+                                                      ? h.submittedMoves.map((m, mi) => <span key={mi} className="cas-move">{m}</span>)
+                                                      : <span className="cas-muted">{tr("— (nothing submitted)")}</span>}
+                                                  </span>
+                                                  <span className="cas-hist-result">
+                                                    {h.foundCount}/{target} {tr("found")} {h.passed ? '✓' : ''}
+                                                  </span>
+                                                </li>
+                                              ))}
+                                            </ol>
+                                          </td>
+                                        </tr>
+                                      )}
+                                    </React.Fragment>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          ) : isStudyTest ? (
+                            // ── Study Test: grade % + points + time per student ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Grade")}</th><th>{tr("Points")}</th><th>{tr("Solved")}</th>
+                                <th>{tr("Time")}</th><th>{tr("Runs")}</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => {
+                                  const goal = a.targetGrade || 0;
+                                  const grade = c.testGrade || 0;
+                                  const met = goal > 0 && grade >= goal;
+                                  return (
+                                    <tr key={c.studentId}>
+                                      <td className="cas-td-name">{c.studentName}</td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={goalTone(goal > 0, met)}>{grade}%</span>
+                                        {goal > 0 && <span className="cas-muted"> / {goal}% {met ? '✓' : ''}</span>}
+                                      </td>
+                                      <td>{c.testPoints || 0}{c.testMaxPoints ? ` / ${c.testMaxPoints}` : ''}</td>
+                                      <td>{c.testSolved || 0}{c.testAttempted ? ` / ${c.testAttempted}` : ''}</td>
+                                      <td>{fmtSecs(c.testTimeTaken)}</td>
+                                      <td>{c.testRuns || 1}</td>
+                                      <td>{statusPill(c.status)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          ) : isRush ? (
+                            // ── Puzzle Rush: solved / streak / accuracy per student ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Solved")}</th><th>{tr("Wrong")}</th><th>{tr("Best streak")}</th>
+                                <th>{tr("Accuracy")}</th><th>{tr("Runs")}</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => {
+                                  const goal = a.rushTargetSolved || 0;
+                                  const solved = c.rushSolved || 0;
+                                  const met = goal > 0 && solved >= goal;
+                                  return (
+                                    <tr key={c.studentId}>
+                                      <td className="cas-td-name">{c.studentName}</td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={goal > 0 ? (met ? 'ok' : 'no') : 'ok'}>{solved}</span>
+                                        {goal > 0 && <span className="cas-muted"> / {goal} {met ? '✓' : ''}</span>}
+                                      </td>
+                                      <td><span className="cas-cell" data-tone="no">{c.rushWrong || 0}</span></td>
+                                      <td>🔥 {c.rushMaxStreak || 0}</td>
+                                      <td>{c.rushAccuracy || 0}%</td>
+                                      <td>{c.rushRuns || 1}</td>
+                                      <td>{statusPill(c.status)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          ) : isArena ? (
+                            // ── Arena Tournament: score / W-L-D / games / rank per student ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Score")}</th><th>W-L-D</th><th>{tr("Games")}</th>
+                                <th>{tr("Rank")}</th><th>🔥</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => {
+                                  // A goal is "met" only when the coach set it (>0) and the result clears it.
+                                  const scoreMet  = a.targetScore > 0 && (c.arenaScore || 0) >= a.targetScore;
+                                  const gamesMet  = a.targetGames > 0 && (c.arenaGamesPlayed || 0) >= a.targetGames;
+                                  const rankMet   = a.targetRank > 0 && c.arenaRank > 0 && c.arenaRank <= a.targetRank;
+                                  const winsMet   = a.targetWins > 0 && (c.arenaWins || 0) >= a.targetWins;
+                                  const lossOk    = a.targetMaxLosses > 0 && (c.arenaLosses || 0) <= a.targetMaxLosses;
+                                  return (
+                                    <tr key={c.studentId}>
+                                      <td className="cas-td-name">{c.studentName}</td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={goalTone(a.targetScore > 0, scoreMet)}>{c.arenaScore || 0}</span>
+                                        {a.targetScore > 0 && <span className="cas-muted"> / {a.targetScore} {scoreMet ? '✓' : ''}</span>}
+                                      </td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={winsMet ? 'ok' : undefined}>{c.arenaWins || 0}</span>
+                                        -<span className="cas-cell" data-tone={lossOk || a.targetMaxLosses === 0 ? undefined : 'no'}>{c.arenaLosses || 0}</span>
+                                        -{c.arenaDraws || 0}
+                                        {(a.targetWins > 0 || a.targetMaxLosses > 0) && (
+                                          <span className="cas-muted">
+                                            {a.targetWins > 0 ? ` (${a.targetWins}+ W${winsMet ? '✓' : ''})` : ''}
+                                            {a.targetMaxLosses > 0 ? ` (≤${a.targetMaxLosses} L${lossOk ? '✓' : ''})` : ''}
+                                          </span>
+                                        )}
+                                      </td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={goalTone(a.targetGames > 0, gamesMet)}>{c.arenaGamesPlayed || 0}</span>
+                                        {a.targetGames > 0 && <span className="cas-muted"> / {a.targetGames} {gamesMet ? '✓' : ''}</span>}
+                                      </td>
+                                      <td>
+                                        <span className="cas-cell" data-tone={goalTone(a.targetRank > 0, rankMet)}>{c.arenaRank > 0 ? `#${c.arenaRank}` : '—'}</span>
+                                        {a.targetRank > 0 && <span className="cas-muted"> / top {a.targetRank} {rankMet ? '✓' : ''}</span>}
+                                      </td>
+                                      <td>{c.arenaMaxStreak ? `${c.arenaMaxStreak}🔥` : '—'}</td>
+                                      <td>{statusPill(c.status)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          ) : isFen ? (
+                            // ── Play vs Stockfish: positions solved / accuracy per student ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Solved")}</th><th>{tr("Accuracy")}</th><th>{tr("Runs")}</th><th>{tr("Per position")}</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => {
+                                  const posTotal = c.fenTotal || a.fenTask?.positions?.length || 0;
+                                  return (
+                                    <tr key={c.studentId}>
+                                      <td className="cas-td-name">{c.studentName}</td>
+                                      <td><span className="cas-cell" data-tone="ok">{c.fenSolved || 0} / {posTotal}</span></td>
+                                      <td>{c.fenAccuracy || 0}%</td>
+                                      <td>{c.fenRuns || 1}</td>
+                                      <td>
+                                        {(c.fenResults && c.fenResults.length)
+                                          ? c.fenResults.map((r, i) => (
+                                              <span key={i} className="cas-move" data-tone={r.passed ? 'ok' : 'no'} title={r.passed ? 'Solved' : (r.engineBestMove ? `Best: ${r.engineBestMove}` : 'Missed')}>
+                                                {i + 1}{r.passed ? '✓' : '✗'}
+                                              </span>
+                                            ))
+                                          : <span className="cas-muted">—</span>}
+                                      </td>
+                                      <td>{statusPill(c.status)}</td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          ) : (
+                            // ── Puzzle / study: solved / failed / streak per student ──
+                            <table className="cas-table">
+                              <thead><tr>
+                                <th>{tr("Student")}</th><th>{tr("Progress")}</th><th>{tr("Solved")}</th><th>{tr("Failed")}</th>
+                                <th>{tr("Best streak")}</th><th>{tr("Accuracy")}</th><th>{tr("Status")}</th>
+                              </tr></thead>
+                              <tbody>
+                                {withResults.map(c => (
+                                  <tr key={c.studentId}>
+                                    <td className="cas-td-name">{c.studentName}</td>
+                                    <td>{c.progress || 0} / {a.targetCount || 0}</td>
+                                    <td><span className="cas-cell" data-tone="ok">{c.solved || 0}</span></td>
+                                    <td><span className="cas-cell" data-tone="no">{c.failed || 0}</span></td>
+                                    <td>🔥 {c.maxStreak || 0}</td>
+                                    <td>{c.accuracy || 0}%</td>
+                                    <td>{statusPill(c.status)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Rendered on <body> so the site footer can't paint over the dialog. */}
+      {showCreate && createPortal(
+        <div className="cas-overlay ui-theme" onClick={() => setShowCreate(false)}>
+          <div className="cas-modal" role="dialog" aria-modal="true" aria-labelledby="cas-modal-title" onClick={e => e.stopPropagation()}>
+            <div className="cas-modal-head">
+              <h2 id="cas-modal-title" className="cas-modal-title">{tr("Create assignment")}</h2>
+              <button type="button" className="cas-x" onClick={() => setShowCreate(false)} aria-label={tr("Close")}>✕</button>
+            </div>
+            <form className="cas-form" onSubmit={create}>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="cas-title">{tr("Title *")}</label>
                 <input
+                  id="cas-title"
+                  className="ui-input"
                   type="text"
                   value={form.title}
                   onChange={e => update('title', e.target.value)}
@@ -944,24 +976,22 @@ export default function CoachAssignments() {
                   maxLength={200}
                   required
                 />
-              </label>
+              </div>
 
-              <div className="field">
-                <span>{tr("Type *")}</span>
-                <div className="ca-type-grid">
+              <div className="ui-field">
+                <span className="ui-label">{tr("Type *")}</span>
+                <div className="cas-types">
                   {ASSIGNMENT_TYPES.map(t => (
-                    <label
-                      key={t.id}
-                      className={`ca-type-card ${form.assignmentType === t.id ? 'active' : ''}`}
-                    >
+                    <label key={t.id} className="cas-type" data-active={form.assignmentType === t.id ? '1' : undefined}>
                       <input
                         type="radio"
                         name="atype"
+                        className="cas-type-input"
                         checked={form.assignmentType === t.id}
                         onChange={() => update('assignmentType', t.id)}
                       />
-                      <div className="ca-type-label">{t.label}</div>
-                      <div className="ca-type-hint">{t.hint}</div>
+                      <span className="cas-type-label">{t.label}</span>
+                      <span className="cas-type-hint">{t.hint}</span>
                     </label>
                   ))}
                 </div>
@@ -970,40 +1000,27 @@ export default function CoachAssignments() {
               {form.assignmentType === 'puzzle_topic' && (
                 <>
                   {/* Pick HOW the puzzles are chosen. This replaced a free-text
-                      "Topic name" box: the coach had to type a theme exactly, and
-                      the student side fuzzy-matched it — a typo left the student
-                      on the theme picker with no idea what to choose. */}
-                  <div className="field-row">
-                    <label className="field">
-                      <span>{tr("Which puzzles")}</span>
-                      <select
-                        value={form.puzzleMode}
-                        onChange={e => update('puzzleMode', e.target.value)}
-                      >
+                      "Topic name" box: a typo left the student on the theme picker. */}
+                  <div className="cas-row">
+                    <div className="ui-field cas-grow">
+                      <label className="ui-label" htmlFor="cas-pmode">{tr("Which puzzles")}</label>
+                      <select id="cas-pmode" className="ui-select" value={form.puzzleMode} onChange={e => update('puzzleMode', e.target.value)}>
                         <option value="mix">{tr("Healthy Mix — a bit of everything")}</option>
                         <option value="theme">{tr("A specific theme")}</option>
                         <option value="rating">{tr("A rating range")}</option>
                         <option value="theme_rating">{tr("A theme at a set difficulty")}</option>
                       </select>
-                    </label>
-                    <label className="field" style={{ maxWidth: 140 }}>
-                      <span>{tr("Target count")}</span>
-                      <input
-                        type="number"
-                        min="1"
-                        value={form.targetCount}
-                        onChange={e => update('targetCount', e.target.value)}
-                      />
-                    </label>
+                    </div>
+                    <div className="ui-field cas-narrow">
+                      <label className="ui-label" htmlFor="cas-count">{tr("Target count")}</label>
+                      <input id="cas-count" className="ui-input" type="number" min="1" value={form.targetCount} onChange={e => update('targetCount', e.target.value)} />
+                    </div>
                   </div>
 
                   {(form.puzzleMode === 'theme' || form.puzzleMode === 'theme_rating') && (
-                    <label className="field">
-                      <span>{tr("Theme")}</span>
-                      <select
-                        value={form.puzzleTheme}
-                        onChange={e => update('puzzleTheme', e.target.value)}
-                      >
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-theme">{tr("Theme")}</label>
+                      <select id="cas-theme" className="ui-select" value={form.puzzleTheme} onChange={e => update('puzzleTheme', e.target.value)}>
                         <option value="">{tr("Choose a theme…")}</option>
                         {themes.map(t => (
                           <option key={t.key} value={t.key}>
@@ -1012,13 +1029,15 @@ export default function CoachAssignments() {
                           </option>
                         ))}
                       </select>
-                    </label>
+                    </div>
                   )}
 
                   {form.puzzleMode === 'theme_rating' && (
-                    <label className="field">
-                      <span>{tr("Difficulty")}</span>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-band">{tr("Difficulty")}</label>
                       <select
+                        id="cas-band"
+                        className="ui-select"
                         value={`${form.puzzleMinRating}-${form.puzzleMaxRating}`}
                         onChange={e => {
                           const [mn, mx] = e.target.value.split('-');
@@ -1030,57 +1049,45 @@ export default function CoachAssignments() {
                           <option key={b.min} value={`${b.min}-${b.max}`}>{b.label}</option>
                         ))}
                       </select>
-                      <small style={{ color: 'var(--color-text-muted)', fontSize: 12 }}>
+                      <span className="ui-hint">
                         Puzzles come from this range, not from the student's own rating —
                         so a beginner gets easy puzzles on the theme you are teaching.
-                      </small>
-                    </label>
+                      </span>
+                    </div>
                   )}
 
                   {form.puzzleMode === 'rating' && (
-                    <div className="field-row">
-                      <label className="field" style={{ maxWidth: 160 }}>
-                        <span>{tr("From rating")}</span>
-                        <input
-                          type="number" min="400" max="3000" step="50"
-                          value={form.puzzleMinRating}
-                          onChange={e => update('puzzleMinRating', e.target.value)}
-                        />
-                      </label>
-                      <label className="field" style={{ maxWidth: 160 }}>
-                        <span>{tr("To rating")}</span>
-                        <input
-                          type="number" min="400" max="3000" step="50"
-                          value={form.puzzleMaxRating}
-                          onChange={e => update('puzzleMaxRating', e.target.value)}
-                        />
-                      </label>
+                    <div className="cas-row">
+                      <div className="ui-field cas-narrow">
+                        <label className="ui-label" htmlFor="cas-rmin">{tr("From rating")}</label>
+                        <input id="cas-rmin" className="ui-input" type="number" min="400" max="3000" step="50"
+                               value={form.puzzleMinRating} onChange={e => update('puzzleMinRating', e.target.value)} />
+                      </div>
+                      <div className="ui-field cas-narrow">
+                        <label className="ui-label" htmlFor="cas-rmax">{tr("To rating")}</label>
+                        <input id="cas-rmax" className="ui-input" type="number" min="400" max="3000" step="50"
+                               value={form.puzzleMaxRating} onChange={e => update('puzzleMaxRating', e.target.value)} />
+                      </div>
                     </div>
                   )}
                 </>
               )}
 
               {form.assignmentType === 'study_chapter' && (
-                <div className="field-row">
-                  <label className="field">
-                    <span>{tr("Study")}</span>
-                    <select
-                      value={form.studyId}
-                      onChange={e => handleStudyChange(e.target.value)}
-                    >
+                <div className="cas-row">
+                  <div className="ui-field cas-grow">
+                    <label className="ui-label" htmlFor="cas-study">{tr("Study")}</label>
+                    <select id="cas-study" className="ui-select" value={form.studyId} onChange={e => handleStudyChange(e.target.value)}>
                       <option value="">{tr("— Select a study —")}</option>
                       {studies.map(s => (
                         <option key={s._id} value={s._id}>{s.title}</option>
                       ))}
                     </select>
-                  </label>
-                  <label className="field">
-                    <span>{tr("Chapter")}</span>
-                    <select
-                      value={form.chapterId}
-                      onChange={e => update('chapterId', e.target.value)}
-                      disabled={!form.studyId || loadingChapters}
-                    >
+                  </div>
+                  <div className="ui-field cas-grow">
+                    <label className="ui-label" htmlFor="cas-chapter">{tr("Chapter")}</label>
+                    <select id="cas-chapter" className="ui-select" value={form.chapterId} onChange={e => update('chapterId', e.target.value)}
+                            disabled={!form.studyId || loadingChapters}>
                       <option value="">{loadingChapters ? tr('Loading…') : tr('— Select a chapter —')}</option>
                       {chapters.map(c => (
                         <option key={c._id} value={c._id}>
@@ -1088,44 +1095,34 @@ export default function CoachAssignments() {
                         </option>
                       ))}
                     </select>
-                  </label>
+                  </div>
                 </div>
               )}
 
               {form.assignmentType === 'study_chapter' && (
-                <div className="field-row">
-                  <label className="field">
-                    <span>{tr("Time limit")}</span>
-                    <select
-                      value={form.testTimeLimit}
-                      onChange={e => update('testTimeLimit', Number(e.target.value))}
-                    >
+                <div className="cas-row">
+                  <div className="ui-field cas-grow">
+                    <label className="ui-label" htmlFor="cas-ttime">{tr("Time limit")}</label>
+                    <select id="cas-ttime" className="ui-select" value={form.testTimeLimit} onChange={e => update('testTimeLimit', Number(e.target.value))}>
                       {TEST_TIME_OPTIONS.map(o => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
-                  </label>
-                  <label className="field" style={{ maxWidth: 180 }}>
-                    <span>{tr("Target grade % (optional)")}</span>
-                    <input
-                      type="number" min="0" max="100"
-                      value={form.targetGrade}
-                      onChange={e => update('targetGrade', e.target.value)}
-                      placeholder="e.g. 70"
-                    />
-                  </label>
+                  </div>
+                  <div className="ui-field cas-narrow">
+                    <label className="ui-label" htmlFor="cas-grade">{tr("Target grade % (optional)")}</label>
+                    <input id="cas-grade" className="ui-input" type="number" min="0" max="100" value={form.targetGrade}
+                           onChange={e => update('targetGrade', e.target.value)} placeholder="e.g. 70" />
+                  </div>
                 </div>
               )}
 
               {/* Puzzle Rush (puzzle_rush) — racer topic + duration */}
               {form.assignmentType === 'puzzle_rush' && (
-                <div className="field-row">
-                  <label className="field">
-                    <span>{tr("Topic")}</span>
-                    <select
-                      value={form.rushTopic}
-                      onChange={e => update('rushTopic', e.target.value)}
-                    >
+                <div className="cas-row">
+                  <div className="ui-field cas-grow">
+                    <label className="ui-label" htmlFor="cas-rtopic">{tr("Topic")}</label>
+                    <select id="cas-rtopic" className="ui-select" value={form.rushTopic} onChange={e => update('rushTopic', e.target.value)}>
                       {rushTopics.length === 0 && <option value="mixed">{tr("Mixed")}</option>}
                       {rushTopics.map(t => {
                         const name = t.title || t.label || t.id;
@@ -1136,84 +1133,68 @@ export default function CoachAssignments() {
                         );
                       })}
                     </select>
-                  </label>
-                  <label className="field">
-                    <span>{tr("Duration")}</span>
-                    <select
-                      value={form.rushMinutes}
-                      onChange={e => update('rushMinutes', Number(e.target.value))}
-                    >
+                  </div>
+                  <div className="ui-field cas-grow">
+                    <label className="ui-label" htmlFor="cas-rmin2">{tr("Duration")}</label>
+                    <select id="cas-rmin2" className="ui-select" value={form.rushMinutes} onChange={e => update('rushMinutes', Number(e.target.value))}>
                       {RUSH_TIME_OPTIONS.map(o => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
-                  </label>
-                  <label className="field" style={{ maxWidth: 180 }}>
-                    <span>{tr("Goal solved (optional)")}</span>
-                    <input
-                      type="number" min="0"
-                      value={form.rushTargetSolved}
-                      onChange={e => update('rushTargetSolved', e.target.value)}
-                      placeholder="e.g. 25"
-                    />
-                  </label>
+                  </div>
+                  <div className="ui-field cas-narrow">
+                    <label className="ui-label" htmlFor="cas-rgoal">{tr("Goal solved (optional)")}</label>
+                    <input id="cas-rgoal" className="ui-input" type="number" min="0" value={form.rushTargetSolved}
+                           onChange={e => update('rushTargetSolved', e.target.value)} placeholder="e.g. 25" />
+                  </div>
                 </div>
               )}
 
               {/* Arena Tournament (arena_tournament) — link a tournament + optional goals */}
               {form.assignmentType === 'arena_tournament' && (
-                <div className="ca-arena-builder">
-                  <label className="field">
-                    <span>{tr("Tournament code or join link")}</span>
-                    <input
-                      type="text"
-                      value={form.arenaTournamentCode}
-                      onChange={e => update('arenaTournamentCode', e.target.value)}
-                      placeholder={tr("e.g. AB12CD34  —  or paste a join link")}
-                    />
-                  </label>
-                  <div style={{ fontSize: 13, color: '#9ca3af', margin: '-4px 0 10px' }}>
-                    {tr("Paste the code or full link of an existing tournament, or")}{' '}
-                    <button
-                      type="button"
-                      className="ca-link"
-                      /* ?coach=1 — this is the COACH side, so the tournament is
-                         private to their students and must never appear in the
-                         public list on /arenatournament. Without the flag the
-                         backend creates an ordinary public tournament, which is
-                         how coach events were leaking into the open list. */
-                      onClick={() => window.open('/arenatournament/create?coach=1', '_blank')}
-                      style={{ background: 'none', border: 'none', color: '#06b6d4', cursor: 'pointer', padding: 0, font: 'inherit', textDecoration: 'underline' }}
-                    >
-                      {tr("create a new tournament")}
-                    </button>{' '}
-                    and copy its code back here.
+                <div className="cas-box">
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="cas-arena">{tr("Tournament code or join link")}</label>
+                    <input id="cas-arena" className="ui-input" type="text" value={form.arenaTournamentCode}
+                           onChange={e => update('arenaTournamentCode', e.target.value)}
+                           placeholder={tr("e.g. AB12CD34  —  or paste a join link")} />
+                    <span className="ui-hint">
+                      {tr("Paste the code or full link of an existing tournament, or")}{' '}
+                      <button
+                        type="button"
+                        className="cas-link-btn"
+                        /* ?coach=1 — the tournament is private to this coach's
+                           students and must never appear in the public list. */
+                        onClick={() => window.open('/arenatournament/create?coach=1', '_blank')}
+                      >
+                        {tr("create a new tournament")}
+                      </button>{' '}
+                      and copy its code back here.
+                    </span>
                   </div>
 
-                  <div className="ca-blunder-label">Goals (optional — leave 0 to skip; finishing always completes the assignment)</div>
-                  <div className="field-row">
-                    <label className="field" style={{ maxWidth: 150 }}>
-                      <span>{tr("Min games")}</span>
-                      <input type="number" min="0" value={form.targetGames} onChange={e => update('targetGames', e.target.value)} placeholder="0" />
-                    </label>
-                    <label className="field" style={{ maxWidth: 150 }}>
-                      <span>{tr("Min score")}</span>
-                      <input type="number" min="0" value={form.targetScore} onChange={e => update('targetScore', e.target.value)} placeholder="0" />
-                    </label>
-                    <label className="field" style={{ maxWidth: 150 }}>
-                      <span>{tr("Finish top-N")}</span>
-                      <input type="number" min="0" value={form.targetRank} onChange={e => update('targetRank', e.target.value)} placeholder="0" />
-                    </label>
-                  </div>
-                  <div className="field-row">
-                    <label className="field" style={{ maxWidth: 150 }}>
-                      <span>{tr("Min wins")}</span>
-                      <input type="number" min="0" value={form.targetWins} onChange={e => update('targetWins', e.target.value)} placeholder="0" />
-                    </label>
-                    <label className="field" style={{ maxWidth: 150 }}>
-                      <span>{tr("Max losses")}</span>
-                      <input type="number" min="0" value={form.targetMaxLosses} onChange={e => update('targetMaxLosses', e.target.value)} placeholder="0" />
-                    </label>
+                  <div className="cas-sublabel">Goals (optional — leave 0 to skip; finishing always completes the assignment)</div>
+                  <div className="cas-goals">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-g1">{tr("Min games")}</label>
+                      <input id="cas-g1" className="ui-input" type="number" min="0" value={form.targetGames} onChange={e => update('targetGames', e.target.value)} placeholder="0" />
+                    </div>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-g2">{tr("Min score")}</label>
+                      <input id="cas-g2" className="ui-input" type="number" min="0" value={form.targetScore} onChange={e => update('targetScore', e.target.value)} placeholder="0" />
+                    </div>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-g3">{tr("Finish top-N")}</label>
+                      <input id="cas-g3" className="ui-input" type="number" min="0" value={form.targetRank} onChange={e => update('targetRank', e.target.value)} placeholder="0" />
+                    </div>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-g4">{tr("Min wins")}</label>
+                      <input id="cas-g4" className="ui-input" type="number" min="0" value={form.targetWins} onChange={e => update('targetWins', e.target.value)} placeholder="0" />
+                    </div>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="cas-g5">{tr("Max losses")}</label>
+                      <input id="cas-g5" className="ui-input" type="number" min="0" value={form.targetMaxLosses} onChange={e => update('targetMaxLosses', e.target.value)} placeholder="0" />
+                    </div>
                   </div>
                 </div>
               )}
@@ -1221,15 +1202,17 @@ export default function CoachAssignments() {
               {/* ── Reuse bar: load a saved template or the admin blunder library,
                      and save the current task as a template (custom/fen only) ── */}
               {(form.assignmentType === 'custom' || form.assignmentType === 'fen_solution') && (
-                <div className="ca-reuse-bar">
-                  <div className="ca-reuse-row">
-                    <label className="field" style={{ flex: 1, minWidth: 200 }}>
-                      <span>
+                <div className="cas-box">
+                  <div className="cas-reuse-row">
+                    <div className="ui-field cas-grow">
+                      <label className="ui-label" htmlFor="cas-reuse">
                         {isFen
                           ? 'Start from a saved template'
                           : 'Start from a saved template or the built-in library'}
-                      </span>
+                      </label>
                       <select
+                        id="cas-reuse"
+                        className="ui-select"
                         value=""
                         onChange={e => {
                           const [kind, id] = e.target.value.split(':');
@@ -1245,23 +1228,17 @@ export default function CoachAssignments() {
                                 : '＋ Load a library game…')
                             : '＋ Load a template…'}
                         </option>
-                        {/* ONLY templates of the type being built.
-                            A play-vs-Stockfish assignment was listing blunder
-                            templates, which cannot be loaded into it — picking
-                            one would have replaced the form with a task of the
-                            wrong kind. */}
+                        {/* ONLY templates of the type being built. */}
                         {myTemplates.length > 0 && (
                           <optgroup label={tr("My templates")}>
                             {myTemplates.map(t => (
                               <option key={t._id} value={`tpl:${t._id}`}>
-                                {t.assignmentType === 'custom' ? '🔎' : '♟'} {t.title}
+                                {t.assignmentType === 'custom' ? '🔎' : '🤖'} {t.title}
                               </option>
                             ))}
                           </optgroup>
                         )}
-                        {/* The blunder library is PGN games with blunder
-                            answers — meaningless for a position-based
-                            play-vs-Stockfish task, so it is hidden there. */}
+                        {/* The blunder library is PGN games — hidden for play-vs-Stockfish. */}
                         {!isFen && library.length > 0 && (
                           <optgroup label={tr("Blunder library (built-in)")}>
                             {library.map(l => (
@@ -1272,10 +1249,10 @@ export default function CoachAssignments() {
                           </optgroup>
                         )}
                       </select>
-                    </label>
+                    </div>
                     <button
                       type="button"
-                      className="btn-ghost"
+                      className="ui-btn ui-btn-secondary cas-reuse-save"
                       onClick={saveAsTemplate}
                       disabled={savingTpl || templates.length >= templateMax}
                       title={templates.length >= templateMax ? tr("Template limit reached ({templateMax})", { templateMax: templateMax }) : tr('Save this task to reuse later')}
@@ -1283,13 +1260,13 @@ export default function CoachAssignments() {
                       {savingTpl ? tr('Saving…') : tr("💾 Save as template ({length}/{templateMax})", { length: templates.length, templateMax: templateMax })}
                     </button>
                   </div>
-                  {tplMsg && <div className="ca-reuse-msg">✅ {tplMsg}</div>}
+                  {tplMsg && <div className="ui-alert ui-alert-success">✅ {tplMsg}</div>}
                   {myTemplates.length > 0 && (
-                    <div className="ca-reuse-list">
+                    <div className="cas-pills">
                       {myTemplates.map(t => (
-                        <span key={t._id} className="ca-reuse-chip">
-                          {t.assignmentType === 'custom' ? '🔎' : '♟'} {t.title}
-                          <button type="button" onClick={() => deleteTemplate(t._id)} title={tr("Delete template")}>✕</button>
+                        <span key={t._id} className="cas-chip">
+                          {t.assignmentType === 'custom' ? '🔎' : '🤖'} {t.title}
+                          <button type="button" className="cas-chip-x" onClick={() => deleteTemplate(t._id)} title={tr("Delete template")} aria-label={tr("Delete template")}>✕</button>
                         </span>
                       ))}
                     </div>
@@ -1299,56 +1276,49 @@ export default function CoachAssignments() {
 
               {/* Find the blunders (custom) — PGN games + blunder answers */}
               {form.assignmentType === 'custom' && (
-                <div className="ca-pgn-builder">
-                  {/* Read-only now. A coach-typed total made no sense once each
-                      game is graded on its own: the student must find every
-                      blunder in every game, so the target IS the content. The
-                      old free-text field is also what produced "find 2" on a
-                      2-game set with 1 blunder each. */}
-                  <div className="ca-pgn-target">
-                    {tr("Students must find")} <strong>{tr("every blunder in every game")}</strong>
+                <div className="cas-box">
+                  {/* Read-only: the student must find every blunder in every
+                      game, so the target IS the content. */}
+                  <div className="cas-note">
+                    {tr("Students must find")} <strong className="cas-strong">{tr("every blunder in every game")}</strong>
                     {' — '}
                     {form.pgnGames.reduce((n, g) => n + (g.blunders || []).filter(b => b && b.move.trim()).length, 0)}
                     {' in total across '}{form.pgnGames.length} {tr("game")}{form.pgnGames.length > 1 ? 's' : ''}.
                   </div>
 
                   {form.pgnGames.map((g, gi) => (
-                    <div key={gi} className="ca-pgn-game">
-                      <div className="ca-pgn-game-head">
-                        <strong>{tr("Game")} {gi + 1}</strong>
+                    <div key={gi} className="cas-sub-card">
+                      <div className="cas-sub-head">
+                        <strong className="cas-strong">{tr("Game")} {gi + 1}</strong>
                         {form.pgnGames.length > 1 && (
-                          <button type="button" className="ca-link-danger" onClick={() => removeGame(gi)}>{tr("Remove game")}</button>
+                          <button type="button" className="cas-link-danger" onClick={() => removeGame(gi)}>{tr("Remove game")}</button>
                         )}
                       </div>
-                      <label className="field">
-                        <span>{"PGN"}</span>
-                        <textarea
-                          rows={3}
-                          value={g.pgn}
-                          onChange={e => updateGamePgn(gi, e.target.value)}
-                          placeholder={tr("1. e4 e5 2. Nf3 Nc6 ...")}
-                        />
-                      </label>
-                      <div className="ca-blunder-label">{tr("Blunder answers (the moves students must spot)")}</div>
+                      <div className="ui-field">
+                        <label className="ui-label" htmlFor={`cas-pgn-${gi}`}>{"PGN"}</label>
+                        <textarea id={`cas-pgn-${gi}`} className="ui-textarea cas-mono" rows={3} value={g.pgn}
+                                  onChange={e => updateGamePgn(gi, e.target.value)} placeholder={tr("1. e4 e5 2. Nf3 Nc6 ...")} />
+                      </div>
+                      <div className="cas-sublabel">{tr("Blunder answers (the moves students must spot)")}</div>
                       {g.blunders.map((b, bi) => (
-                        <div key={bi} className="ca-blunder-row">
-                          <input placeholder={tr("Blunder move e.g. Qh5??")} value={b.move} onChange={e => updateBlunder(gi, bi, 'move', e.target.value)} />
-                          <input placeholder={tr("Better move (opt.)")} value={b.betterMove} onChange={e => updateBlunder(gi, bi, 'betterMove', e.target.value)} />
-                          <input placeholder={tr("Why (opt.)")} value={b.explanation} onChange={e => updateBlunder(gi, bi, 'explanation', e.target.value)} />
+                        <div key={bi} className="cas-blunder">
+                          <input className="ui-input" aria-label={tr("Blunder move")} placeholder={tr("Blunder move e.g. Qh5??")} value={b.move} onChange={e => updateBlunder(gi, bi, 'move', e.target.value)} />
+                          <input className="ui-input" aria-label={tr("Better move")} placeholder={tr("Better move (opt.)")} value={b.betterMove} onChange={e => updateBlunder(gi, bi, 'betterMove', e.target.value)} />
+                          <input className="ui-input" aria-label={tr("Why")} placeholder={tr("Why (opt.)")} value={b.explanation} onChange={e => updateBlunder(gi, bi, 'explanation', e.target.value)} />
                           {g.blunders.length > 1 && (
-                            <button type="button" className="ca-link-danger" onClick={() => removeBlunder(gi, bi)}>✕</button>
+                            <button type="button" className="cas-icon-x" onClick={() => removeBlunder(gi, bi)} aria-label={tr("Remove blunder")}>✕</button>
                           )}
                         </div>
                       ))}
-                      <button type="button" className="ca-link-add" onClick={() => addBlunder(gi)}>{tr("+ Add blunder")}</button>
+                      <button type="button" className="cas-link-add" onClick={() => addBlunder(gi)}>{tr("+ Add blunder")}</button>
                     </div>
                   ))}
                   {subscribed || form.pgnGames.length < FREE_MAX_BLUNDER_GAMES ? (
-                    <button type="button" className="ca-link-add" onClick={addGame}>{tr("+ Add another game")}</button>
+                    <button type="button" className="cas-link-add" onClick={addGame}>{tr("+ Add another game")}</button>
                   ) : (
-                    <p className="ca-muted" style={{ margin: '6px 0 0', fontSize: 12 }}>
+                    <p className="cas-hint">
                       {tr("Free plan allows up to")} {FREE_MAX_BLUNDER_GAMES} {tr("games per blunder assignment.")}{' '}
-                      <a href="/coach/subscription">{tr("Subscribe")}</a> {tr("to add more.")}
+                      <a className="ui-link" href="/coach/subscription">{tr("Subscribe")}</a> {tr("to add more.")}
                     </p>
                   )}
                 </div>
@@ -1356,57 +1326,49 @@ export default function CoachAssignments() {
 
               {/* Play vs Stockfish (fen_solution) — positions + engine tolerance */}
               {form.assignmentType === 'fen_solution' && (
-                <div className="ca-pgn-builder">
-                  <p className="ca-help" style={{ marginTop: 0 }}>
+                <div className="cas-box">
+                  <p className="cas-hint">
                     The student plays each position out against Stockfish. The engine grades every move
                     and plays a reply; a position is solved when the student plays enough good moves.
                   </p>
-                  <label className="field" style={{ maxWidth: 260 }}>
-                    <span>{tr("Move tolerance (centipawns)")}</span>
-                    <select value={form.fenTolerance} onChange={e => update('fenTolerance', e.target.value)}>
+                  <div className="ui-field cas-medium">
+                    <label className="ui-label" htmlFor="cas-tol">{tr("Move tolerance (centipawns)")}</label>
+                    <select id="cas-tol" className="ui-select" value={form.fenTolerance} onChange={e => update('fenTolerance', e.target.value)}>
                       <option value={40}>{tr("Strict (40cp — near-best moves only)")}</option>
                       <option value={80}>{tr("Normal (80cp — good moves accepted)")}</option>
                       <option value={150}>{tr("Lenient (150cp — reasonable moves)")}</option>
                     </select>
-                  </label>
+                  </div>
 
                   {form.fenPositions.map((p, i) => (
-                    <div key={i} className="ca-pgn-game">
-                      <div className="ca-pgn-game-head">
-                        <strong>{tr("Position")} {i + 1}</strong>
+                    <div key={i} className="cas-sub-card">
+                      <div className="cas-sub-head">
+                        <strong className="cas-strong">{tr("Position")} {i + 1}</strong>
                         {form.fenPositions.length > 1 && (
-                          <button type="button" className="ca-link-danger" onClick={() => removeFenPosition(i)}>{tr("Remove")}</button>
+                          <button type="button" className="cas-link-danger" onClick={() => removeFenPosition(i)}>{tr("Remove")}</button>
                         )}
                       </div>
-                      <label className="field">
-                        <span>{tr("FEN *")}</span>
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                      <div className="ui-field">
+                        <label className="ui-label" htmlFor={`cas-fen-${i}`}>{tr("FEN *")}</label>
+                        <div className="cas-fen-row">
                           <input
-                            style={{ flex: 1 }}
+                            id={`cas-fen-${i}`}
+                            className="ui-input cas-mono cas-grow"
                             value={p.fen}
                             onChange={e => updateFenPosition(i, 'fen', e.target.value)}
                             placeholder={tr("r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4")}
                           />
                           <button
                             type="button"
+                            className="cas-editor-btn"
+                            data-open={fenEditorOpen === i ? '1' : undefined}
                             onClick={() => setFenEditorOpen(fenEditorOpen === i ? null : i)}
                             title={tr("Set up the position on a board instead of typing a FEN")}
-                            style={{
-                              whiteSpace: 'nowrap',
-                              padding: '0 14px',
-                              borderRadius: 'var(--radius-md)',
-                              cursor: 'pointer',
-                              fontSize: 13,
-                              fontWeight: 600,
-                              background: fenEditorOpen === i ? 'rgba(239,68,68,0.12)' : 'rgba(99,102,241,0.15)',
-                              border: `1px solid ${fenEditorOpen === i ? 'rgba(239,68,68,0.4)' : 'rgba(99,102,241,0.4)'}`,
-                              color: fenEditorOpen === i ? '#f87171' : '#a5b4fc',
-                            }}
                           >
                             {fenEditorOpen === i ? '✕ Close editor' : '🎨 Board editor'}
                           </button>
                         </div>
-                      </label>
+                      </div>
                       {fenEditorOpen === i && (
                         <InlineBoardEditor
                           initialFen={p.fen}
@@ -1414,64 +1376,52 @@ export default function CoachAssignments() {
                           onCancel={() => setFenEditorOpen(null)}
                         />
                       )}
-                      <div className="ca-blunder-row">
+                      <div className="cas-row">
                         {/* userMoveCount 0 === play to the end (checkmate /
-                            stalemate / draw). The model has supported this all
-                            along — see CoachAssignment.fenTask.positions — but
-                            the form clamped every value to >= 1, so a coach had
-                            no way to ask for "play out this rook endgame",
-                            where a fixed move count is meaningless. */}
-                        <label className="field" style={{ flex: 1 }}>
-                          <span>{tr("How far the student must play")}</span>
+                            stalemate / draw). */}
+                        <div className="ui-field cas-grow">
+                          <label className="ui-label" htmlFor={`cas-far-${i}`}>{tr("How far the student must play")}</label>
                           <select
+                            id={`cas-far-${i}`}
+                            className="ui-select"
                             value={Number(p.userMoveCount) === 0 ? 'end' : 'count'}
-                            onChange={e => updateFenPosition(
-                              i, 'userMoveCount', e.target.value === 'end' ? 0 : 1
-                            )}
+                            onChange={e => updateFenPosition(i, 'userMoveCount', e.target.value === 'end' ? 0 : 1)}
                           >
                             <option value="count">{tr("A set number of moves")}</option>
                             <option value="end">{tr("Play to the end (checkmate)")}</option>
                           </select>
-                        </label>
+                        </div>
                         {Number(p.userMoveCount) !== 0 && (
-                          <label className="field" style={{ flex: 1 }}>
-                            <span>{tr("Good moves required")}</span>
-                            <input
-                              type="number" min="1" max="12"
-                              value={p.userMoveCount}
-                              onChange={e => updateFenPosition(i, 'userMoveCount', e.target.value)}
-                            />
-                          </label>
+                          <div className="ui-field cas-narrow">
+                            <label className="ui-label" htmlFor={`cas-good-${i}`}>{tr("Good moves required")}</label>
+                            <input id={`cas-good-${i}`} className="ui-input" type="number" min="1" max="12"
+                                   value={p.userMoveCount} onChange={e => updateFenPosition(i, 'userMoveCount', e.target.value)} />
+                          </div>
                         )}
-                        <label className="field" style={{ flex: 2 }}>
-                          <span>{tr("Label (optional)")}</span>
-                          <input
-                            value={p.tag}
-                            onChange={e => updateFenPosition(i, 'tag', e.target.value)}
-                            placeholder={tr("e.g. Win the queen")}
-                          />
-                        </label>
+                        <div className="ui-field cas-grow-2">
+                          <label className="ui-label" htmlFor={`cas-tag-${i}`}>{tr("Label (optional)")}</label>
+                          <input id={`cas-tag-${i}`} className="ui-input" value={p.tag}
+                                 onChange={e => updateFenPosition(i, 'tag', e.target.value)} placeholder={tr("e.g. Win the queen")} />
+                        </div>
                       </div>
-                      <label className="field">
-                        <span>{tr("Solution line (optional — for your reference, not shown to students)")}</span>
-                        <input
-                          value={p.solution}
-                          onChange={e => updateFenPosition(i, 'solution', e.target.value)}
-                          placeholder={tr("e.g. Nxf7+ Rxf7 Qxc3")}
-                        />
-                      </label>
+                      <div className="ui-field">
+                        <label className="ui-label" htmlFor={`cas-sol-${i}`}>{tr("Solution line (optional — for your reference, not shown to students)")}</label>
+                        <input id={`cas-sol-${i}`} className="ui-input cas-mono" value={p.solution}
+                               onChange={e => updateFenPosition(i, 'solution', e.target.value)} placeholder={tr("e.g. Nxf7+ Rxf7 Qxc3")} />
+                      </div>
                     </div>
                   ))}
-                  <button type="button" className="ca-link-add" onClick={addFenPosition}>{tr("+ Add another position")}</button>
+                  <button type="button" className="cas-link-add" onClick={addFenPosition}>{tr("+ Add another position")}</button>
 
                   {/* Premium endgame picker — paid coaches pull admin trainer positions. */}
                   {subscribed ? (
-                    <div className="ca-eg-premium" style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                      <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>{tr("⭐ Add from premium endgames")}</div>
+                    <div className="cas-premium">
+                      <label className="ui-label" htmlFor="cas-eg">{tr("⭐ Add from premium endgames")}</label>
                       <select
+                        id="cas-eg"
+                        className="ui-select cas-medium"
                         value={egFam}
                         onChange={async e => { const f = e.target.value; setEgFam(f); await loadPremiumEndgames(); }}
-                        style={{ maxWidth: 280 }}
                       >
                         <option value="">{tr("Pick an endgame type…")}</option>
                         {['pawn','knight','bishop','bishop_knight','rook','queen','queen_rook','other_mixed'].map(k => (
@@ -1480,99 +1430,73 @@ export default function CoachAssignments() {
                       </select>
                       {egFam && egPremium && (
                         (egPremium[egFam] || []).length > 0 ? (
-                          <div style={{ maxHeight: 200, overflowY: 'auto', marginTop: 6 }}>
+                          <div className="cas-premium-list">
                             {(egPremium[egFam] || []).map((p) => (
-                              <div key={p._id} className="ca-blunder-row" style={{ alignItems: 'center', justifyContent: 'space-between', padding: '4px 0' }}>
-                                <span style={{ fontSize: 12.5 }}>{p.title || (p.white || p.black ? tr("{v0} vs {v1}", { v0: p.white || 'White', v1: p.black || 'Black' }) : 'Position')}</span>
-                                <button type="button" className="ca-link-add" onClick={() => addPremiumFen(p)}>{tr("+ Add")}</button>
+                              <div key={p._id} className="cas-premium-item">
+                                <span>{p.title || (p.white || p.black ? tr("{v0} vs {v1}", { v0: p.white || 'White', v1: p.black || 'Black' }) : 'Position')}</span>
+                                <button type="button" className="cas-link-add" onClick={() => addPremiumFen(p)}>{tr("+ Add")}</button>
                               </div>
                             ))}
                           </div>
-                        ) : <p className="ca-muted" style={{ fontSize: 12, marginTop: 6 }}>{tr("No premium positions in this type.")}</p>
+                        ) : <p className="cas-hint">{tr("No premium positions in this type.")}</p>
                       )}
                     </div>
                   ) : (
-                    <p className="ca-muted" style={{ fontSize: 12, marginTop: 10 }}>
-                      ⭐ <a href="/coach/subscription">{tr("Subscribe")}</a> {tr("to add positions from the premium endgame library.")}
+                    <p className="cas-hint">
+                      ⭐ <a className="ui-link" href="/coach/subscription">{tr("Subscribe")}</a> {tr("to add positions from the premium endgame library.")}
                     </p>
                   )}
                 </div>
               )}
 
-              <label className="field">
-                <span>{tr("Description / instructions")}</span>
-                <textarea
-                  rows={3}
-                  value={form.description}
-                  onChange={e => update('description', e.target.value)}
-                  placeholder={tr("What should the student do?")}
-                  maxLength={2000}
-                />
-              </label>
-
-              <label className="field">
-                <span>{tr("Due date (optional)")}</span>
-                <input
-                  type="date"
-                  value={form.dueDate}
-                  onChange={e => update('dueDate', e.target.value)}
-                />
-              </label>
-
-              {/* ── SCHEDULED RELEASE ────────────────────────────────────────
-                  Lets a coach prepare a week of work in one sitting, each piece
-                  surfacing on its own day. Until its moment, the assignment is
-                  invisible to students — not greyed out, not "coming soon":
-                  the server leaves it out of their list entirely.
-
-                  `datetime-local` gives the time as well as the day, because
-                  "Monday" usually means Monday morning, not midnight. The value
-                  is local to the coach's machine and sent as an ISO instant, so
-                  a student in another timezone sees it open at the same moment
-                  the coach intended. */}
-              {/* Labelled "Preset assignment", not "Release to students".
-                  The old wording named the MECHANISM (when the server reveals
-                  it) rather than the thing the coach is actually doing —
-                  setting work up in advance. Coaches read "release" as an
-                  extra publishing step they had to remember to come back and
-                  perform, which is the opposite of the point. */}
-              <div className="field">
-                <span>{tr("📅 Preset assignment (optional)")}</span>
-                <div className="ca-release-row">
-                  <input
-                    type="datetime-local"
-                    value={form.releaseAt}
-                    onChange={e => update('releaseAt', e.target.value)}
-                  />
-                  {form.releaseAt && (
-                    <button
-                      type="button"
-                      className="btn-ghost"
-                      onClick={() => update('releaseAt', '')}
-                      title={tr("Send this assignment straight away instead")}
-                    >
-                      {tr("Clear")}
-                    </button>
-                  )}
-                </div>
-                <div className="ca-release-hint">
-                  {form.releaseAt
-                    ? <>{tr("🕒 Preset — students see this on")} <strong>{new Date(form.releaseAt).toLocaleString()}</strong>{tr(". Until then it stays hidden from them.")}</>
-                    : <>{tr("Leave empty to send it now. Or preset it: pick a day and time, and it reaches your students by itself — so you can set up a whole week in one sitting.")}</>}
-                </div>
+              <div className="ui-field">
+                <label className="ui-label" htmlFor="cas-desc">{tr("Description / instructions")}</label>
+                <textarea id="cas-desc" className="ui-textarea" rows={3} value={form.description}
+                          onChange={e => update('description', e.target.value)} placeholder={tr("What should the student do?")} maxLength={2000} />
               </div>
 
-              <div className="field">
-                <span>{tr("Assign to *")}</span>
-                <div className="ca-student-controls">
-                  <button type="button" className="btn-ghost" onClick={selectAllStudents}>{tr("Select all")}</button>
-                  <button type="button" className="btn-ghost" onClick={clearStudents}>{tr("Clear")}</button>
+              <div className="cas-row">
+                <div className="ui-field cas-grow">
+                  <label className="ui-label" htmlFor="cas-due">{tr("Due date (optional)")}</label>
+                  <input id="cas-due" className="ui-input" type="date" value={form.dueDate} onChange={e => update('dueDate', e.target.value)} />
+                </div>
+
+                {/* ── SCHEDULED RELEASE ("Preset assignment") ─────────────────
+                    Until its moment the assignment is invisible to students.
+                    `datetime-local` gives the time as well as the day, sent as an
+                    ISO instant so every timezone sees it open at the same moment. */}
+                <div className="ui-field cas-grow">
+                  <label className="ui-label" htmlFor="cas-release">{tr("📅 Preset assignment (optional)")}</label>
+                  <div className="cas-fen-row">
+                    <input id="cas-release" className="ui-input cas-grow" type="datetime-local" value={form.releaseAt}
+                           onChange={e => update('releaseAt', e.target.value)} />
+                    {form.releaseAt && (
+                      <button type="button" className="ui-btn ui-btn-ghost" onClick={() => update('releaseAt', '')}
+                              title={tr("Send this assignment straight away instead")}>
+                        {tr("Clear")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+              <p className="cas-hint cas-release-hint">
+                {form.releaseAt
+                  ? <>{tr("🕒 Preset — students see this on")} <strong className="cas-strong">{new Date(form.releaseAt).toLocaleString()}</strong>{tr(". Until then it stays hidden from them.")}</>
+                  : <>{tr("Leave empty to send it now. Or preset it: pick a day and time, and it reaches your students by itself — so you can set up a whole week in one sitting.")}</>}
+              </p>
+
+              <div className="ui-field">
+                <span className="ui-label">{tr("Assign to *")}</span>
+                <div className="cas-student-controls">
+                  <button type="button" className="ui-btn ui-btn-secondary ui-btn-sm" onClick={selectAllStudents}>{tr("Select all")}</button>
+                  <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={clearStudents}>{tr("Clear")}</button>
                   {groups.length > 0 && (
                     <select
-                      className="btn-ghost"
+                      className="ui-select cas-batch"
                       value=""
                       onChange={e => { applyBatch(e.target.value); e.target.value = ''; }}
                       title={tr("Add all students in a batch")}
+                      aria-label={tr("Add all students in a batch")}
                     >
                       <option value="">{tr("＋ Add a batch…")}</option>
                       {groups.map(g => (
@@ -1580,45 +1504,42 @@ export default function CoachAssignments() {
                       ))}
                     </select>
                   )}
-                  <span className="ca-selected-count">{form.studentIds.length} {tr("selected")}</span>
+                  <span className="cas-count">{form.studentIds.length} {tr("selected")}</span>
                 </div>
-                <div className="ca-student-list">
+                <div className="cas-pills cas-pills-scroll">
                   {students.map(s => {
                     const sid = s.studentId?._id;
                     if (!sid) return null;
                     const active = form.studentIds.includes(sid);
                     return (
-                      <label key={sid} className={`ca-student-pill ${active ? 'active' : ''}`}>
-                        <input
-                          type="checkbox"
-                          checked={active}
-                          onChange={() => toggleStudent(sid)}
-                        />
-                        {s.studentName || s.studentId?.displayName || s.studentId?.username || tr('Student')}
+                      <label key={sid} className="cas-pill" data-on={active ? '1' : undefined}>
+                        <input type="checkbox" className="cas-pill-input" checked={active} onChange={() => toggleStudent(sid)} />
+                        <span>{active ? '✓ ' : ''}{s.studentName || s.studentId?.displayName || s.studentId?.username || tr('Student')}</span>
                       </label>
                     );
                   })}
                 </div>
               </div>
 
-              {createErr && <div className="form-error">{createErr}</div>}
+              {createErr && <div className="ui-alert ui-alert-error">⚠️ {createErr}</div>}
 
-              <div className="modal-actions">
-                <button type="button" className="btn-ghost" onClick={() => setShowCreate(false)} disabled={creating}>
+              <div className="cas-modal-actions">
+                <button type="button" className="ui-btn ui-btn-ghost" onClick={() => setShowCreate(false)} disabled={creating}>
                   {tr("Cancel")}
                 </button>
-                <button type="submit" className="btn-primary" disabled={creating}>
+                <button type="submit" className="ui-btn ui-btn-primary" disabled={creating}>
                   {creating ? tr('Creating…') : tr('Create assignment')}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* Floating message button (opens coach chat popup). */}
       {reviewing && <AssignmentReview assignment={reviewing} onClose={() => setReviewing(null)} />}
+      {/* Floating message button (opens coach chat popup). */}
       <CoachChatFab />
-    </div>
+    </section>
   );
 }

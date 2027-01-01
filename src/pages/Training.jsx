@@ -1,66 +1,32 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import api from '../api';
-import './Training.css';
+import '../css/training.css';
 import { t as tr } from '../i18n/LanguageContext';
+import { prefetchTrainingLists, cachedList, fetchList } from '../services/trainingLists';
 
+// The four ways to train. Tone colours the card (css/training.css).
 const PUZZLE_MODES = [
-  {
-    id: 'healthy-mix',
-    image: '/images/healthymixcard.png',
-    badge: 'Recommended',
-    badgeStyle: 'badge-recommended',
-    title: tr('Healthy Mix'),
-    desc: tr('A balanced mix of all puzzle types from Lichess.'),
-    tags: ['All Themes', 'All Types'],
-    tagIcons: ['🧩', '📊'],
-    btnLabel: 'Start Healthy Mix',
-    btnClass: 'btn-purple',
-    to: '/training/healthy-mix',
-  },
-  {
-    id: 'themes',
-    image: '/images/piecescard.png',
-    badge: null,
-    title: tr('Themes'),
-    desc: tr('Pick one theme — get puzzles only from it, near your rating.'),
-    tags: ['Mate in 1', 'Forks', 'Pins', '...'],
-    tagIcons: [],
-    btnLabel: 'Choose Theme',
-    btnClass: 'btn-green',
-    to: '/puzzles/themes',
-  },
-  {
-    id: 'pieces',
-    image: '/images/themecard.png',
-    badge: null,
-    title: tr('Pieces'),
-    desc: tr('Pick how many pieces are on the board — fewer = simpler positions.'),
-    tags: ['4', '8', '16', '24', '32'],
-    tagIcons: [],
-    btnLabel: 'Select Pieces',
-    btnClass: 'btn-blue',
-    to: '/puzzles/pieces',
-  },
-  {
-    id: 'rating',
-    image: '/images/ratingcard.png',
-    badge: null,
-    title: tr('Rating'),
-    desc: tr('Practice puzzles based on your desired rating range.'),
-    tags: ['< 1200', '1200–1600', '1600–2000', '2000+'],
-    tagIcons: [],
-    btnLabel: 'Choose Rating',
-    btnClass: 'btn-orange',
-    to: '/puzzles/rating',
-  },
+  { id: 'healthy-mix', image: '/images/healthymixcard.png', tone: 'violet', recommended: true,
+    title: tr('Healthy Mix'), desc: tr('A balanced mix of all puzzle types from Lichess.'),
+    btnLabel: tr('Start Healthy Mix'), to: '/training/healthy-mix' },
+  { id: 'themes', image: '/images/piecescard.png', tone: 'success',
+    title: tr('Themes'), desc: tr('Pick one theme — get puzzles only from it, near your rating.'),
+    btnLabel: tr('Choose Theme'), to: '/puzzles/themes' },
+  { id: 'pieces', image: '/images/themecard.png', tone: 'accent',
+    title: tr('Pieces'), desc: tr('Pick how many pieces are on the board — fewer = simpler positions.'),
+    btnLabel: tr('Select Pieces'), to: '/puzzles/pieces' },
+  { id: 'rating', image: '/images/ratingcard.png', tone: 'warning',
+    title: tr('Rating'), desc: tr('Practice puzzles based on your desired rating range.'),
+    btnLabel: tr('Choose Rating'), to: '/puzzles/rating' },
 ];
 
 export default function Training() {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [showRatingModal, setShowRatingModal] = useState(false);
-  const [ratingBands, setRatingBands] = useState([]);
+  // Rating ranges: the last list shows at once; a fresh one replaces it.
+  const [ratingBands, setRatingBands] = useState(() => cachedList('bands') || []);
   const [momentsCount, setMomentsCount] = useState(null); // unsolved moments from own games
 
   useEffect(() => {
@@ -68,10 +34,10 @@ export default function Training() {
       .then(res => setStats(res.data))
       .catch(() => setStats(null));
 
-    // Prefetch rating bands in the background so the Rating popup opens instantly.
-    api.get('/api/public/healthymix/rating-bands')
-      .then(res => setRatingBands(res.data.bands || []))
-      .catch(() => {});
+    // Themes, Pieces and the Rating popup open at once: fetch their lists now,
+    // while the player is still choosing.
+    prefetchTrainingLists();
+    fetchList('bands').then(setRatingBands).catch(() => {});
 
     // Unsolved "My Moments" count for the header card badge (silent if none/guest).
     api.get('/api/game-insights/puzzles?solved=false')
@@ -88,129 +54,112 @@ export default function Training() {
   };
 
   const STAT_CARDS = stats ? [
-    { icon: '🏆', value: stats.rating,        label: tr('Puzzle Rating'),  cls: 'st-gold'   },
-    { icon: '🧩', value: stats.solved,        label: tr('Solved'),         cls: 'st-green'  },
-    { icon: '❌', value: stats.failed,        label: tr('Failed'),         cls: 'st-red'    },
-    { icon: '🎯', value: `${stats.accuracy}%`, label: tr('Accuracy'),       cls: 'st-blue'   },
-    { icon: '🔥', value: stats.streak,        label: tr('Current Streak'), cls: 'st-purple' },
+    { icon: '🏆', value: stats.rating,         label: tr('Puzzle Rating'),  tone: 'warning' },
+    { icon: '🧩', value: stats.solved,         label: tr('Solved'),         tone: 'success' },
+    { icon: '❌', value: stats.failed,         label: tr('Failed'),         tone: 'danger'  },
+    { icon: '🎯', value: `${stats.accuracy}%`, label: tr('Accuracy'),       tone: 'accent'  },
+    { icon: '🔥', value: stats.streak,         label: tr('Current Streak'), tone: 'violet'  },
   ] : [];
 
   return (
-    <div className="pz-page">
+    <div className="ui-page tr-page">
+      <div className="tr-wrap">
 
-      {/* ── Header ── */}
-      <div className="pz-header">
-        <div className="pz-header-left">
-          <h1 className="pz-title">{tr("Train with Puzzles")} <span className="pz-puzzle-emoji">🧩</span></h1>
-          <p className="pz-subtitle">{tr("Choose a mode to practice and improve your chess.")}</p>
+        {/* ── Header: title left, Daily Puzzles + My Moments right ── */}
+        <header className="tr-head">
+          <div className="tr-head-text">
+            <p className="ui-eyebrow">🧩 {tr("Training")}</p>
+            <h1 className="tr-title">{tr("Train with Puzzles")}</h1>
+            <p className="tr-sub">{tr("Choose a mode to practice and improve your chess.")}</p>
+          </div>
+
+          <div className="tr-head-cards">
+            <Link to="/puzzles" className="ui-card tr-mini" data-tone="success">
+              <span className="tr-mini-ic" aria-hidden="true">🧩</span>
+              <span className="tr-mini-text">
+                <span className="tr-mini-title">{tr("Daily Puzzles")}</span>
+                <span className="tr-mini-sub">{tr("New five every day")}</span>
+              </span>
+            </Link>
+            <Link to="/training/my-moments" className="ui-card tr-mini" data-tone="danger">
+              <span className="tr-mini-ic" aria-hidden="true">🎯</span>
+              <span className="tr-mini-text">
+                <span className="tr-mini-title">{tr("My Moments")}</span>
+                <span className="tr-mini-sub">
+                  {momentsCount > 0 ? tr("{momentsCount} to practise", { momentsCount: momentsCount }) : tr('Mistakes from your games')}
+                </span>
+              </span>
+              {momentsCount > 0 && <span className="tr-mini-badge">{momentsCount}</span>}
+            </Link>
+          </div>
+        </header>
+
+        {/* ── The four modes ── */}
+        <div className="tr-grid">
+          {PUZZLE_MODES.map(mode => (
+            <article key={mode.id} className="ui-card tr-card" data-tone={mode.tone}>
+              <div className="tr-card-img">
+                {mode.recommended && <span className="tr-badge">⭐ {tr("Recommended")}</span>}
+                <img src={mode.image} alt="" loading="lazy" />
+              </div>
+              <div className="tr-card-body">
+                <h2 className="tr-card-title">{mode.title}</h2>
+                <p className="tr-card-desc">{mode.desc}</p>
+                {/* Rating opens the range picker; the others navigate. */}
+                {mode.id === 'rating' ? (
+                  <button type="button" className="ui-btn ui-btn-primary ui-btn-block tr-btn" onClick={openRatingModal}>
+                    {mode.btnLabel} <span aria-hidden="true">›</span>
+                  </button>
+                ) : (
+                  <Link to={mode.to} className="ui-btn ui-btn-primary ui-btn-block tr-btn">
+                    {mode.btnLabel} <span aria-hidden="true">›</span>
+                  </Link>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
 
-        {/* Two compact cards, top-right.
-            Daily Puzzles used to be a full-width band above the grid. It is one
-            destination among several, so it now sits beside My Moments at the
-            same size rather than taking a whole row to say the same thing. */}
-        <div className="pz-header-cards">
-        <Link to="/puzzles" className="pz-moments-card pz-daily-card">
-          <span className="pz-moments-icon">🧩</span>
-          <span className="pz-moments-text">
-            <span className="pz-moments-title">{tr("Daily Puzzles")}</span>
-            <span className="pz-moments-sub">{tr("New five every day")}</span>
-          </span>
-        </Link>
-
-        <Link to="/training/my-moments" className="pz-moments-card">
-          <span className="pz-moments-icon">🎯</span>
-          <span className="pz-moments-text">
-            <span className="pz-moments-title">{tr("My Moments")}</span>
-            <span className="pz-moments-sub">
-              {momentsCount > 0 ? tr("{momentsCount} to practise", { momentsCount: momentsCount }) : 'Mistakes from your games'}
-            </span>
-          </span>
-          {momentsCount > 0 && <span className="pz-moments-badge">{momentsCount}</span>}
-        </Link>
-        </div>
-      </div>
-
-      {/* ── Cards Grid ── */}
-      <div className="pz-grid">
-        {PUZZLE_MODES.map(mode => (
-          <div key={mode.id} className="pz-card">
-
-            {/* Card image area */}
-            <div className="pz-card-img-wrap">
-              {mode.badge && (
-                <div className={`pz-badge ${mode.badgeStyle}`}>
-                  <span>⭐</span> {mode.badge}
+        {/* ── Your puzzle stats (last 7 days) ── */}
+        {stats && (
+          <section className="ui-card tr-stats">
+            <div className="tr-stats-head">
+              <h2 className="tr-stats-title">📊 {tr("Your Puzzle Stats")}</h2>
+              <span className="ui-badge">{tr("Last 7 days")}</span>
+            </div>
+            <div className="tr-stats-grid">
+              {STAT_CARDS.map(s => (
+                <div key={s.label} className="tr-stat" data-tone={s.tone}>
+                  <span className="tr-stat-ic" aria-hidden="true">{s.icon}</span>
+                  <span className="tr-stat-value">{s.value}</span>
+                  <span className="tr-stat-label">{s.label}</span>
                 </div>
-              )}
-              <img src={mode.image} alt={mode.title} className="pz-card-img" />
+              ))}
             </div>
-
-            {/* Card body */}
-            <div className="pz-card-body">
-              <h2 className="pz-card-title">{mode.title}</h2>
-              <p className="pz-card-desc">{mode.desc}</p>
-
-              {/* CTA Button — Rating card opens a popup; others navigate. */}
-              {mode.id === 'rating' ? (
-                <button
-                  type="button"
-                  className={`pz-btn ${mode.btnClass}`}
-                  onClick={openRatingModal}
-                >
-                  {mode.btnLabel} <span className="pz-btn-arrow">›</span>
-                </button>
-              ) : (
-                <Link to={mode.to} className={`pz-btn ${mode.btnClass}`}>
-                  {mode.btnLabel} <span className="pz-btn-arrow">›</span>
-                </Link>
-              )}
-            </div>
-
-          </div>
-        ))}
+          </section>
+        )}
       </div>
 
-      {/* ── Your Puzzle Stats (last 7 days) ── */}
-      {stats && (
-        <div className="pz-stats-section">
-          <div className="pz-stats-header">
-            <span className="pz-stats-icon">📊</span>
-            <span className="pz-stats-title">{tr("Your Puzzle Stats")}</span>
-            <span className="pz-stats-period">{tr("Last 7 days")}</span>
-          </div>
-          <div className="pz-stats-grid">
-            {STAT_CARDS.map(s => (
-              <div key={s.label} className={`pz-stat-card ${s.cls}`}>
-                <span className="pz-stat-icon">{s.icon}</span>
-                <span className="pz-stat-value">{s.value}</span>
-                <span className="pz-stat-label">{s.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Rating band picker modal ── */}
+      {/* ── Rating range picker ── */}
       {showRatingModal && (
-        <div className="pz-modal-overlay" onClick={() => setShowRatingModal(false)}>
-          <div className="pz-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="pz-modal-header">
+        <div className="tr-modal-backdrop" onClick={() => setShowRatingModal(false)}>
+          <div className="ui-card tr-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="tr-modal-head">
               <div>
-                <h3 className="pz-modal-title">{tr("Choose a Rating Range")}</h3>
-                <p className="pz-modal-sub">{tr("You'll only get puzzles from the range you pick.")}</p>
+                <h3 className="tr-modal-title">{tr("Choose a Rating Range")}</h3>
+                <p className="tr-modal-sub">{tr("You'll only get puzzles from the range you pick.")}</p>
               </div>
-              <button className="pz-modal-close" onClick={() => setShowRatingModal(false)}>×</button>
+              <button type="button" className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm" onClick={() => setShowRatingModal(false)} aria-label={tr("Close")}>✕</button>
             </div>
 
             {ratingBands.length === 0 ? (
-              <div className="pz-modal-loading">{tr("Loading ranges…")}</div>
+              <div className="tr-modal-loading"><span className="ui-spinner" /> {tr("Loading ranges…")}</div>
             ) : (
-              <div className="pz-band-grid">
+              <div className="tr-bands">
                 {ratingBands.map(b => (
-                  <button key={b.min} className="pz-band" onClick={() => chooseBand(b)}>
-                    <span className="pz-band-range">{b.min}–{b.max}</span>
-                    <span className="pz-band-count">{b.count.toLocaleString()} {tr("puzzles")}</span>
+                  <button type="button" key={b.min} className="tr-band" onClick={() => chooseBand(b)}>
+                    <span className="tr-band-range">{b.min}–{b.max}</span>
+                    <span className="tr-band-count">{b.count.toLocaleString()} {tr("puzzles")}</span>
                   </button>
                 ))}
               </div>
@@ -218,7 +167,6 @@ export default function Training() {
           </div>
         </div>
       )}
-
     </div>
   );
 }

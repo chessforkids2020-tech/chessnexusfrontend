@@ -2,14 +2,26 @@
 import React, { useEffect, useState } from "react";
 import api from '../../api';
 import socket from '../../socket';
-import { Link, useNavigate, useParams } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import Confetti from 'react-confetti';
+import { Link, useParams } from "react-router-dom";
 import canvasConfetti from 'canvas-confetti';
-import './MonthlyFocusDashboard.css';
+import { MonthlyFocusAwards } from './MonthlyFocusList';
+import '../../css/monthly-focus-list.css';
+import '../../css/monthly-focus-dashboard.css';
 import { t as tr } from '../../i18n/LanguageContext';
 
-// MonthlyFocusAwards moved to MonthlyFocusList.jsx
+// The theme's accent / success / warning as hex, for canvas-confetti (it
+// cannot read CSS variables). Falls back to fixed colours.
+const themeColors = () => {
+  const el = document.querySelector('.mfd-page') || document.documentElement;
+  const cs = getComputedStyle(el);
+  const hex = (name) => {
+    const v = cs.getPropertyValue(name).trim().split(/[\s,]+/).map(Number);
+    if (v.length !== 3 || v.some(n => Number.isNaN(n))) return null;
+    return '#' + v.map(n => Math.round(n).toString(16).padStart(2, '0')).join('');
+  };
+  const list = ['--accent-rgb', '--success-rgb', '--warning-rgb'].map(hex).filter(Boolean);
+  return list.length ? [...list, '#ffffff'] : ['#22d3ee', '#22c55e', '#f59e0b', '#ffffff'];
+};
 
 
 
@@ -28,7 +40,7 @@ const playSuccessSound = () => {
       osc.start(ctx.currentTime + i * 0.13);
       osc.stop(ctx.currentTime + i * 0.13 + 0.4);
     });
-  } catch (e) { /* audio unavailable */ }
+  } catch { /* audio unavailable */ }
 };
 
 // Fanfare / clap sound for badge unlock
@@ -62,7 +74,7 @@ const playBadgeSound = () => {
       gainN.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.55 + c * 0.18 + 0.08);
       src.start(ctx.currentTime + 0.55 + c * 0.18);
     }
-  } catch (e) { /* audio unavailable */ }
+  } catch { /* audio unavailable */ }
 };
 
 export default function MonthlyFocusDashboard() {
@@ -76,11 +88,10 @@ export default function MonthlyFocusDashboard() {
   const [showXpAnimation, setShowXpAnimation] = useState(false);
   const [earnedXp, setEarnedXp] = useState(0);
   const [showMilestoneAlert, setShowMilestoneAlert] = useState(false);
-  const [countdownTick, setCountdownTick] = useState(0); // Force re-render for countdown
+  const [, setCountdownTick] = useState(0); // Force re-render for countdown
   const [showConfetti, setShowConfetti] = useState(false);
   const [activityFeed, setActivityFeed] = useState([]);
-  const [badgePopup, setBadgePopup] = useState(null); // { icon, name, desc, color }
-  const navigate = useNavigate();
+  const [badgePopup, setBadgePopup] = useState(null); // { key, icon, name, desc }
 
   useEffect(() => {
     const fetchFocusData = async () => {
@@ -223,10 +234,16 @@ export default function MonthlyFocusDashboard() {
     return () => clearInterval(timer);
   }, []);
 
+  // Confetti burst when a task is completed (focus_xp_earned)
+  useEffect(() => {
+    if (!showConfetti) return;
+    canvasConfetti({ particleCount: 180, spread: 100, origin: { y: 0.55 }, colors: themeColors(), ticks: 220 });
+  }, [showConfetti]);
+
   // Fireworks burst when badge popup appears
   useEffect(() => {
     if (!badgePopup) return;
-    const color = badgePopup.color || 'var(--color-warning)';
+    const colors = themeColors();
     const end = Date.now() + 2200;
     const frame = () => {
       canvasConfetti({
@@ -234,7 +251,7 @@ export default function MonthlyFocusDashboard() {
         angle: 60,
         spread: 55,
         origin: { x: 0, y: 0.85 },
-        colors: [color, 'var(--color-text)', 'var(--color-warning)'],
+        colors,
         startVelocity: 45,
         ticks: 120,
       });
@@ -243,7 +260,7 @@ export default function MonthlyFocusDashboard() {
         angle: 120,
         spread: 55,
         origin: { x: 1, y: 0.85 },
-        colors: [color, 'var(--color-text)', 'var(--color-warning)'],
+        colors,
         startVelocity: 45,
         ticks: 120,
       });
@@ -268,15 +285,15 @@ export default function MonthlyFocusDashboard() {
         const payload = JSON.parse(atob(token.split('.')[1]));
         userId = payload.userId || payload.id || payload.sub || 'guest';
       }
-    } catch (_) {}
+    } catch { /* bad token: stay guest */ }
 
     const BADGE_DEFS = [
-      { key: 'champion',  icon: '🏆', name: tr('Champion'),  desc: tr('All 7 days completed + 5 perfect scores!'), color: 'var(--color-warning)', check: () => perfectDays >= 5 && completedDays >= 7 },
-      { key: 'perfect',   icon: '👑', name: tr('Perfect'),   desc: tr('Perfect score on 5 or more days!'),          color: 'var(--color-accent-2)', check: () => perfectDays >= 5 },
-      { key: 'achiever',  icon: '🎯', name: tr('Achiever'),  desc: tr('All 7 days completed — full week warrior!'), color: 'var(--color-accent)', check: () => completedDays >= 7 },
-      { key: 'dedicated', icon: '🔥', name: tr('Dedicated'), desc: tr('5 days done — you\'re on fire!'),            color: '#f97316', check: () => completedDays >= 5 },
-      { key: 'active',    icon: '⭐', name: tr('Active'),    desc: tr('3 days completed — showing up daily!'),     color: 'var(--color-accent-2)', check: () => completedDays >= 3 },
-      { key: 'beginner',  icon: '🌱', name: tr('Beginner'),  desc: tr('You started your focus journey!'),           color: 'var(--color-success)', check: () => completedDays >= 1 },
+      { key: 'champion',  icon: '🏆', name: tr('Champion'),  desc: tr('All 7 days completed + 5 perfect scores!'), check: () => perfectDays >= 5 && completedDays >= 7 },
+      { key: 'perfect',   icon: '👑', name: tr('Perfect'),   desc: tr('Perfect score on 5 or more days!'),          check: () => perfectDays >= 5 },
+      { key: 'achiever',  icon: '🎯', name: tr('Achiever'),  desc: tr('All 7 days completed — full week warrior!'), check: () => completedDays >= 7 },
+      { key: 'dedicated', icon: '🔥', name: tr('Dedicated'), desc: tr('5 days done — you\'re on fire!'),            check: () => completedDays >= 5 },
+      { key: 'active',    icon: '⭐', name: tr('Active'),    desc: tr('3 days completed — showing up daily!'),     check: () => completedDays >= 3 },
+      { key: 'beginner',  icon: '🌱', name: tr('Beginner'),  desc: tr('You started your focus journey!'),           check: () => completedDays >= 1 },
     ];
 
     for (const badge of BADGE_DEFS) {
@@ -320,20 +337,9 @@ export default function MonthlyFocusDashboard() {
     return userProgress.completedDays?.includes(dayNumber) ? 'completed' : 'available';
   };
 
-  const getTotalWeeklyXp = () => {
-    if (!userProgress || !currentFocus) return 0;
-    return userProgress.totalXp || 0;
-  };
-
-  const getProgressPercentage = () => {
-    if (!currentFocus) return 0;
-    const completed = userProgress?.completedDays?.length || 0;
-    return (completed / 7) * 100;
-  };
-
   const claimMilestoneReward = async () => {
     try {
-      const focusParam = selectedFocusId ? `?focusId=${selectedFocusId}` : '';
+      const focusParam = currentFocus?._id ? `?focusId=${currentFocus._id}` : '';
       await api.post(`/api/public/monthly-focus/claim-milestone${focusParam}`);
       setShowMilestoneAlert(false);
       // Refresh progress
@@ -372,662 +378,377 @@ export default function MonthlyFocusDashboard() {
     return null;
   };
 
+  const TYPE_LABEL = {
+    puzzles: '🧩 Puzzles',
+    find_mistakes: '🔍 Find Mistakes',
+    tactics_identification: '🎯 Tactics ID',
+  };
+  const heat = streakCurrent >= 10 ? 3 : streakCurrent >= 5 ? 2 : streakCurrent >= 1 ? 1 : 0;
+  const currentBadge = getCurrentBadge();
+  const nextBadge = getNextBadge();
+
   if (loading) {
     return (
-      <div className="focus-dashboard loading">
-        <div className="spinner"></div>
-        <p style={{ color: 'var(--color-text-muted)', fontSize: '1.1em', marginTop: '20px' }}>{tr("Loading Monthly Focus...")}</p>
+      <div className="ui-page mfd-page">
+        <div className="mfd-wrap">
+          <div className="ui-card mfd-state">
+            <div className="mfd-spinner" aria-hidden="true" />
+            <p>{tr("Loading Monthly Focus...")}</p>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="focus-dashboard error">
-        <h2>{tr("⚠️ Error")}</h2>
-        <p>{error}</p>
-        <button onClick={() => window.location.reload()}>{tr("Retry")}</button>
+      <div className="ui-page mfd-page">
+        <div className="mfd-wrap">
+          <div className="ui-card mfd-state mfd-state--error" role="alert">
+            <h2 className="mfd-state-title">{tr("⚠️ Error")}</h2>
+            <p>{error}</p>
+            <button type="button" className="ui-btn ui-btn-primary" onClick={() => window.location.reload()}>{tr("Retry")}</button>
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!currentFocus) {
     return (
-      <div className="focus-dashboard no-focus-with-awards">
-        <motion.div
-          className="nf-hero"
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-        >
-          <div className="nf-coming-soon-badge">{tr("⏳ Coming Soon")}</div>
-          <h2 className="nf-title">{tr("🎯 No Active Challenge Right Now")}</h2>
-          <p className="nf-desc">
-            {tr("The next Monthly Focus challenge is on its way!")}<br />
-            {tr("Check out what's waiting for you below — and come back ready to compete.")}
-          </p>
-          <Link to="/dashboard" className="btn-secondary nf-back-btn">{tr("← Back to Dashboard")}</Link>
-        </motion.div>
-        <MonthlyFocusAwards animate={true} />
+      <div className="ui-page mfx-page mfd-page">
+        <div className="mfd-wrap">
+          <section className="ui-card mfd-none">
+            <span className="mfd-chip">{tr("⏳ Coming Soon")}</span>
+            <h2 className="mfd-none-title">{tr("🎯 No Active Challenge Right Now")}</h2>
+            <p className="mfd-none-text">
+              {tr("The next Monthly Focus challenge is on its way!")}<br />
+              {tr("Check out what's waiting for you below — and come back ready to compete.")}
+            </p>
+            <Link to="/dashboard" className="ui-btn ui-btn-secondary">{tr("← Back to Dashboard")}</Link>
+          </section>
+          <MonthlyFocusAwards />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="focus-dashboard">
-      {/* 🎉 Confetti on task completion */}
-      {showConfetti && (
-        <Confetti
-          width={window.innerWidth}
-          height={window.innerHeight}
-          recycle={false}
-          numberOfPieces={280}
-          gravity={0.25}
-          colors={['var(--color-accent)','var(--color-success)','var(--color-warning)','#ff6b6b','var(--color-accent-2)','var(--color-success)']}
-          style={{ position: 'fixed', top: 0, left: 0, zIndex: 9999, pointerEvents: 'none' }}
-        />
-      )}
-
+    <div className="ui-page mfd-page">
       {/* 🎖️ Badge Unlock Popup */}
-      <AnimatePresence>
-        {badgePopup && (
-          <>
-            <motion.div
-              key="badge-overlay"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              style={{
-                position: 'fixed', inset: 0, zIndex: 9100,
-                background: 'var(--color-black-a65)', backdropFilter: 'blur(6px)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                padding: '20px'
-              }}
-              onClick={() => setBadgePopup(null)}
-            >
-              <motion.div
-                key="badge-card"
-                initial={{ scale: 0.4, opacity: 0, y: 60 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.6, opacity: 0, y: -40 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 18 }}
-                onClick={e => e.stopPropagation()}
-                style={{
-                  background: `linear-gradient(145deg, #0f0f1a, #1a1a2e)`,
-                  border: `2px solid ${badgePopup.color}`,
-                  borderRadius: 'var(--radius-2xl)',
-                  padding: '40px 36px',
-                  textAlign: 'center',
-                  maxWidth: '380px',
-                  width: '100%',
-                  boxShadow: `0 0 60px ${badgePopup.color}55, 0 24px 60px var(--color-black-a65)`,
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-              >
-                {/* Glow ring */}
-                <div style={{
-                  position: 'absolute', inset: 0, borderRadius: 'var(--radius-2xl)',
-                  background: `radial-gradient(ellipse at 50% 0%, ${badgePopup.color}18 0%, transparent 70%)`,
-                  pointerEvents: 'none'
-                }} />
-
-                <motion.div
-                  animate={{ rotate: [0, -8, 8, -5, 5, 0], scale: [1, 1.15, 1] }}
-                  transition={{ duration: 0.8, delay: 0.3 }}
-                  style={{ fontSize: '72px', lineHeight: 1, marginBottom: '12px' }}
-                >
-                  {badgePopup.icon}
-                </motion.div>
-
-                <div style={{ fontSize: '12px', fontWeight: '700', letterSpacing: '0.15em', textTransform: 'uppercase', color: badgePopup.color, marginBottom: '8px' }}>
-                  {tr("Badge Unlocked!")}
-                </div>
-
-                <h2 style={{ margin: '0 0 10px', fontSize: '28px', fontWeight: '800', color: 'var(--color-text)' }}>
-                  {badgePopup.name}
-                </h2>
-
-                <p style={{ color: 'var(--color-text-muted)', fontSize: '15px', lineHeight: 1.5, margin: '0 0 28px' }}>
-                  {badgePopup.desc}
-                </p>
-
-                {/* Animated sparkle dots */}
-                <div style={{ display: 'flex', justifyContent: 'center', gap: '6px', marginBottom: '28px' }}>
-                  {[0, 0.15, 0.3].map((delay, i) => (
-                    <motion.div
-                      key={i}
-                      animate={{ scale: [1, 1.6, 1], opacity: [0.4, 1, 0.4] }}
-                      transition={{ duration: 1.2, repeat: Infinity, delay }}
-                      style={{ width: '8px', height: '8px', borderRadius: 'var(--radius-circle)', background: badgePopup.color }}
-                    />
-                  ))}
-                </div>
-
-                <motion.button
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => setBadgePopup(null)}
-                  style={{
-                    width: '100%', padding: '14px',
-                    background: `linear-gradient(135deg, ${badgePopup.color}, ${badgePopup.color}bb)`,
-                    border: 'none', borderRadius: 'var(--radius-lg)',
-                    color: 'var(--color-bg)', fontWeight: '800', fontSize: '15px', cursor: 'pointer',
-                    letterSpacing: '0.03em'
-                  }}
-                >
-                  {tr("🎉 Awesome!")}
-                </motion.button>
-              </motion.div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* XP Animation */}
-      {showXpAnimation && (
-        <motion.div
-          initial={{ opacity: 0, y: -20, scale: 0.8 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 20 }}
-          className="xp-animation"
-        >
-          +{earnedXp} {tr("XP ✨")}
-        </motion.div>
+      {badgePopup && (
+        <div className="mfd-overlay" onClick={() => setBadgePopup(null)}>
+          <div
+            className="ui-card mfd-popup"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mfd-popup-name"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="mfd-popup-icon" aria-hidden="true">{badgePopup.icon}</div>
+            <div className="mfd-popup-eyebrow">{tr("Badge Unlocked!")}</div>
+            <h2 id="mfd-popup-name" className="mfd-popup-name">{badgePopup.name}</h2>
+            <p className="mfd-popup-desc">{badgePopup.desc}</p>
+            <div className="mfd-popup-dots" aria-hidden="true"><span /><span /><span /></div>
+            <button type="button" className="ui-btn ui-btn-primary ui-btn-block" onClick={() => setBadgePopup(null)}>
+              {tr("🎉 Awesome!")}
+            </button>
+          </div>
+        </div>
       )}
 
-      {/* Milestone Alert */}
-      {showMilestoneAlert && (
-        <motion.div
-          initial={{ opacity: 0, y: -50 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="milestone-alert"
-        >
-          <div className="alert-content">
+      {/* XP toast */}
+      {showXpAnimation && (
+        <div className="mfd-xp-toast" role="status">+{earnedXp} {tr("XP ✨")}</div>
+      )}
+
+      <div className="mfd-wrap">
+        {/* Milestone Alert */}
+        {showMilestoneAlert && (
+          <div className="ui-alert ui-alert-success mfd-milestone" role="status">
             <span>{tr("🎉 Milestone Reached! +75 XP Bonus Available!")}</span>
-            <button onClick={claimMilestoneReward} className="claim-btn">
+            <button type="button" onClick={claimMilestoneReward} className="ui-btn ui-btn-primary ui-btn-sm">
               {tr("Claim Reward")}
             </button>
           </div>
-        </motion.div>
-      )}
+        )}
 
-      {/* ← Back to challenges.
-          Constrained to the same 1400px column as the hero card below it and
-          given a small margin: as a full-width row with 16px under it, this one
-          small link was reserving a whole band of empty space above the page's
-          real content. */}
-      <div style={{ maxWidth: '1400px', margin: '0 auto 10px' }}>
-        <Link
-          to="/monthly-focus"
-          style={{
-            display: 'inline-flex', alignItems: 'center', gap: '6px',
-            color: 'var(--color-text-muted)', fontSize: '13px', fontWeight: '600',
-            textDecoration: 'none', padding: '6px 14px',
-            background: 'var(--color-white-a04)',
-            border: '1px solid var(--color-white-a07)',
-            borderRadius: 'var(--radius-2xl)', transition: 'color 0.2s'
-          }}
-        >
-          {tr("← All Challenges")}
-        </Link>
-      </div>
+        <Link to="/monthly-focus" className="ui-btn ui-btn-ghost ui-btn-sm mfd-back">{tr("← All Challenges")}</Link>
 
-      {/* Header Section */}
-      <motion.div 
-        className="focus-header"
-        initial={{ opacity: 0, y: -30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6 }}
-      >
-        <div className="focus-title">
-          <h1>🎯 {currentFocus.title}</h1>
-          <p className="focus-theme">{currentFocus.theme}</p>
-        </div>
-        
-        <div className="focus-stats">
-          {/* Skill Score */}
-          <motion.div 
-            className="stat-card"
-            whileHover={{ scale: 1.05 }}
-            transition={{ type: "spring", stiffness: 300 }}
-          >
-            <h3>{tr("🧠 Skill Score")}</h3>
-            <div className="xp-display">
-              <span className="xp-amount">{userProgress?.skillScore || 0}</span>
-              <span className="xp-label">{tr("Rating")}</span>
-            </div>
-          </motion.div>
-          
-          {/* XP */}
-          <motion.div 
-            className="stat-card"
-            whileHover={{ scale: 1.05 }}
-            transition={{ type: "spring", stiffness: 300 }}
-          >
-            <h3>{tr("🏅 Focus XP")}</h3>
-            <div className="xp-display">
-              <span className="xp-amount">{userProgress?.totalXp || 0}</span>
-              <span className="xp-label">{"XP"}</span>
-            </div>
-          </motion.div>
-          
-          {/* Rank */}
-          <motion.div 
-            className="stat-card"
-            whileHover={{ scale: 1.05 }}
-            transition={{ type: "spring", stiffness: 300 }}
-          >
-            <h3>{tr("🏆 Focus Rank")}</h3>
-            <div className="rank-display">
-              <span className="rank-position">#{userRank || '-'}</span>
-              <span className="rank-total">{tr("of")} {focusLeaderboard.length}</span>
-            </div>
-          </motion.div>
-        </div>
-      </motion.div>
-
-
-
-      {/* 🔥 Streak Counter */}
-      <motion.div
-        className="streak-banner"
-        initial={{ opacity: 0, scale: 0.97 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.5, delay: 0.25 }}
-      >
-        <div className="streak-left">
-          <motion.div
-            className="streak-fire-wrap"
-            animate={{ scale: [1, 1.14, 1] }}
-            transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
-          >
-            <span className="streak-fire-emoji" style={{ fontSize: `${Math.min(2 + streakCurrent * 0.12, 3.5)}em` }}>🔥</span>
-          </motion.div>
-          <div>
-            <div className="streak-num">{streakCurrent}</div>
-            <div className="streak-label">{tr("Day Streak")}</div>
+        {/* Header: title + 3 stats */}
+        <section className="ui-card mfd-hero">
+          <div className="mfd-hero-text">
+            <h1 className="mfd-title">🎯 {currentFocus.title}</h1>
+            {currentFocus.theme && <p className="mfd-theme">{currentFocus.theme}</p>}
           </div>
-          <div className="streak-divider" />
-          <div>
-            <div className="streak-num streak-num-best">{streakLongest}</div>
-            <div className="streak-label">{tr("Best Ever")}</div>
+          <div className="mfd-stats">
+            <div className="mfd-stat">
+              <span className="mfd-stat-label">{tr("🧠 Skill Score")}</span>
+              <span className="mfd-stat-value">{userProgress?.skillScore || 0}</span>
+              <span className="mfd-stat-unit">{tr("Rating")}</span>
+            </div>
+            <div className="mfd-stat">
+              <span className="mfd-stat-label">{tr("🏅 Focus XP")}</span>
+              <span className="mfd-stat-value">{userProgress?.totalXp || 0}</span>
+              <span className="mfd-stat-unit">{"XP"}</span>
+            </div>
+            <div className="mfd-stat">
+              <span className="mfd-stat-label">{tr("🏆 Focus Rank")}</span>
+              <span className="mfd-stat-value mfd-stat-value--accent">#{userRank || '-'}</span>
+              <span className="mfd-stat-unit">{tr("of")} {focusLeaderboard.length}</span>
+            </div>
           </div>
-        </div>
-        <div className="streak-middle">
-          <div className="streak-week-label">{tr("THIS WEEK")}</div>
-          <div className="streak-dots">
-            {[1,2,3,4,5,6,7].map(d => (
-              <div key={d} className={`sdot ${d <= streakCurrent ? 'sdot-on' : 'sdot-off'}`}>
-                {d <= streakCurrent ? '🔥' : d}
+        </section>
+
+        {/* 🔥 Streak */}
+        <section className="ui-card mfd-streak">
+          <div className="mfd-streak-nums">
+            <span className="mfd-fire" data-heat={heat} aria-hidden="true">🔥</span>
+            <div className="mfd-streak-num-box">
+              <div className="mfd-streak-num">{streakCurrent}</div>
+              <div className="mfd-streak-label">{tr("Day Streak")}</div>
+            </div>
+            <div className="mfd-streak-divider" />
+            <div className="mfd-streak-num-box">
+              <div className="mfd-streak-num mfd-streak-num--best">{streakLongest}</div>
+              <div className="mfd-streak-label">{tr("Best Ever")}</div>
+            </div>
+          </div>
+          <div className="mfd-streak-week">
+            <div className="mfd-streak-label">{tr("THIS WEEK")}</div>
+            <div className="mfd-dots">
+              {[1,2,3,4,5,6,7].map(d => (
+                <div key={d} className="mfd-dot" data-on={d <= streakCurrent ? 'true' : 'false'}>
+                  {d <= streakCurrent ? '🔥' : d}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mfd-streak-msg">
+            {todayDay && !todayCompleted && streakCurrent > 0 && (
+              <span className="mfd-streak-warn">
+                {tr("⚠️ Complete today to keep your")} {streakCurrent}{tr("-day streak!")}
+              </span>
+            )}
+            {streakCurrent === 0 && (
+              <span>{tr("🚀 Start your streak — complete today's task!")}</span>
+            )}
+            {streakCurrent > 0 && (!todayDay || todayCompleted) && (
+              <span className="mfd-streak-safe">{tr("🔥 Your streak is safe today!")}</span>
+            )}
+          </div>
+        </section>
+
+        {/* 🎯 Today's Mission */}
+        {todayDay ? (
+          <section className="ui-card mfd-mission" data-state={todayCompleted ? 'done' : 'active'}>
+            <div className="mfd-mission-text">
+              <div className="mfd-eyebrow">{tr("📅 TODAY’S MISSION  ·  Day")} {todayDay.dayNumber}</div>
+              <h2 className="mfd-mission-title">{todayDay.title}</h2>
+              <div className="mfd-pills">
+                {TYPE_LABEL[todayDay.taskType] && <span className="mfd-chip">{TYPE_LABEL[todayDay.taskType]}</span>}
+                <span className="mfd-chip mfd-chip--xp">+{todayDay.xpReward} {tr("XP")}</span>
+                {streakCurrent > 0 && <span className="mfd-chip">{tr("🔥 ×1.2 Streak")}</span>}
+              </div>
+            </div>
+            <div className="mfd-mission-side">
+              {todayCompleted ? (
+                <div className="mfd-mission-done">
+                  <span aria-hidden="true">✅</span>
+                  <span>{tr("Completed!")}</span>
+                </div>
+              ) : (
+                <>
+                  {todayDay.endTime && (
+                    <div className="mfd-timer">
+                      <div className="mfd-timer-label">{tr("CLOSES IN")}</div>
+                      <div className="mfd-timer-val">{formatCountdown(todayDay.endTime).text}</div>
+                    </div>
+                  )}
+                  <Link to={`/monthly-focus/task/${todayDay.dayNumber}?focusId=${currentFocus._id}`} className="ui-btn ui-btn-primary ui-btn-lg mfd-mission-btn">
+                    {tr("▶ Start Now")}
+                  </Link>
+                </>
+              )}
+            </div>
+          </section>
+        ) : currentFocus?.days?.length > 0 && (
+          <section className="ui-card mfd-mission" data-state="locked">
+            <span className="mfd-mission-lock" aria-hidden="true">🔒</span>
+            <div className="mfd-mission-text">
+              <div className="mfd-eyebrow">{tr("TODAY’S MISSION")}</div>
+              <p className="mfd-mission-wait">{tr("Admin hasn’t opened today’s task yet — check back soon!")}</p>
+            </div>
+          </section>
+        )}
+
+        {/* 📅 Daily Tasks */}
+        <section className="mfd-section">
+          <h2 className="mfd-h2">{tr("📅 Daily Tasks")}</h2>
+          <div className="mfd-tasks">
+            {currentFocus.days?.length > 0 ? currentFocus.days.map((day) => {
+              const status = getDayStatus(day.dayNumber);
+              const running = isDayRunning(day);
+              const countdown = day.endTime ? formatCountdown(day.endTime) : null;
+              const state = status === 'completed' ? 'done' : running ? 'running' : day.isStarted ? 'ended' : 'waiting';
+              const late = day.isStarted && !running && status !== 'completed';
+
+              return (
+                <article key={day.dayNumber} className="ui-card mfd-task" data-state={state}>
+                  <div className="mfd-task-head">
+                    <span className="mfd-task-day">{tr("Day")} {day.dayNumber}</span>
+                    <span className="mfd-task-icon" aria-hidden="true">
+                      {status === 'completed' ? '✅' : running ? '🔴' : day.isStarted ? '⏹️' : '🔒'}
+                    </span>
+                  </div>
+
+                  {running && countdown && (
+                    <div className="mfd-task-timer">
+                      <span className="mfd-timer-label">{tr("TIME REMAINING")}</span>
+                      <span className="mfd-task-timer-val">{countdown.text}</span>
+                    </div>
+                  )}
+                  {!day.isStarted && (
+                    <div className="mfd-task-note">{tr("⏳ Waiting for Admin to Start")}</div>
+                  )}
+                  {late && (
+                    <div className="mfd-task-note mfd-task-note--late">{tr("⏱️ Time's Up - Complete for 5 XP")}</div>
+                  )}
+
+                  <h3 className="mfd-task-title">{day.title}</h3>
+                  {TYPE_LABEL[day.taskType] && <span className="mfd-chip mfd-task-type">{TYPE_LABEL[day.taskType]}</span>}
+
+                  <div className="mfd-task-foot">
+                    <span className="mfd-task-xp">
+                      +{late ? 5 : day.xpReward} {tr("XP")}
+                      {day.timerEnabled && <span className="mfd-task-timer-icon" title={tr("Timed")}>⏱️</span>}
+                    </span>
+                    {status === 'available' && running && (
+                      <Link to={`/monthly-focus/task/${day.dayNumber}?focusId=${currentFocus._id}`} className="ui-btn ui-btn-primary ui-btn-sm">
+                        {tr("Start Now!")}
+                      </Link>
+                    )}
+                    {status === 'available' && !running && !day.isStarted && (
+                      <span className="mfd-chip">{tr("Coming Soon")}</span>
+                    )}
+                    {status === 'available' && day.isStarted && !running && (
+                      <Link to={`/monthly-focus/task/${day.dayNumber}?focusId=${currentFocus._id}`} className="ui-btn ui-btn-secondary ui-btn-sm">
+                        {tr("Do for 5 XP")}
+                      </Link>
+                    )}
+                    {status === 'completed' && (
+                      <span className="mfd-done">{tr("✓ Done")}</span>
+                    )}
+                  </div>
+                </article>
+              );
+            }) : (
+              <div className="ui-card mfd-empty">{tr("No days created yet. Check back soon!")}</div>
+            )}
+          </div>
+        </section>
+
+        {/* 🎖️ Achievement Badges */}
+        <section className="ui-card mfd-badges">
+          <div className="mfd-card-head">
+            <h2 className="mfd-h2">{tr("🎖️ Achievement Badges")}</h2>
+            {currentBadge && (
+              <span className="mfd-current-badge">{currentBadge.icon} {currentBadge.name}</span>
+            )}
+          </div>
+          <div className="mfd-badge-grid">
+            {[
+              { icon: '🌱', name: tr('Beginner'),  req: tr('1+ days'),            unlocked: completedCount >= 1 },
+              { icon: '⭐', name: tr('Active'),    req: tr('3+ days'),            unlocked: completedCount >= 3 },
+              { icon: '🔥', name: tr('Dedicated'), req: tr('5+ days'),            unlocked: completedCount >= 5 },
+              { icon: '🎯', name: tr('Achiever'),  req: tr('All 7 days'),         unlocked: completedCount >= 7 },
+              { icon: '👑', name: tr('Perfect'),   req: tr('5 perfect days'),     unlocked: perfectCount >= 5 },
+              { icon: '🏆', name: tr('Champion'),  req: tr('7 days + 5 perfect'), unlocked: perfectCount >= 5 && completedCount >= 7 },
+            ].map(badge => (
+              <div key={badge.name} className="mfd-badge" data-on={badge.unlocked ? 'true' : 'false'}>
+                <div className="mfd-badge-icon" aria-hidden="true">{badge.icon}</div>
+                <div className="mfd-badge-name">{badge.name}</div>
+                <div className="mfd-badge-req">{badge.req}</div>
+                {badge.unlocked && <div className="mfd-badge-earned">{tr("✓ Earned")}</div>}
               </div>
             ))}
           </div>
-        </div>
-        <div className="streak-right">
-          {todayDay && !todayCompleted && streakCurrent > 0 && (
-            <motion.div
-              className="streak-warning"
-              animate={{ opacity: [0.75, 1, 0.75] }}
-              transition={{ duration: 2, repeat: Infinity }}
-            >
-              {tr("⚠️ Complete today to keep your")} {streakCurrent}{tr("-day streak!")}
-            </motion.div>
+          {nextBadge && (
+            <p className="mfd-next">
+              🎯 {nextBadge.need} {tr("more")} {nextBadge.field === 'days' && nextBadge.need === 1 ? tr('day') : nextBadge.field} {tr("to unlock")} {nextBadge.icon} <strong>{nextBadge.name}</strong>
+            </p>
           )}
-          {streakCurrent === 0 && (
-            <div className="streak-start-msg">{tr("🚀 Start your streak — complete today's task!")}</div>
-          )}
-          {streakCurrent > 0 && (!todayDay || todayCompleted) && (
-            <div className="streak-safe-msg">{tr("🔥 Your streak is safe today!")}</div>
-          )}
-        </div>
-      </motion.div>
+        </section>
 
-      {/* 🎯 Today's Mission */}
-      {todayDay ? (
-        <motion.div
-          className={`todays-mission ${todayCompleted ? 'tm-done' : 'tm-active'}`}
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-        >
-          <div className="tm-left">
-            <div className="tm-eyebrow">{tr("📅 TODAY’S MISSION  ·  Day")} {todayDay.dayNumber}</div>
-            <h2 className="tm-title">{todayDay.title}</h2>
-            <div className="tm-pills">
-              <span className={`tm-pill tm-pill-type-${todayDay.taskType}`}>
-                {todayDay.taskType === 'puzzles' && '🧩 Puzzles'}
-                {todayDay.taskType === 'find_mistakes' && '🔍 Find Mistakes'}
-                {todayDay.taskType === 'tactics_identification' && '🎯 Tactics ID'}
-              </span>
-              <span className="tm-pill tm-pill-xp">+{todayDay.xpReward} {tr("XP")}</span>
-              {streakCurrent > 0 && <span className="tm-pill tm-pill-streak">{tr("🔥 ×1.2 Streak")}</span>}
-            </div>
-          </div>
-          <div className="tm-right">
-            {todayCompleted ? (
-              <div className="tm-completed-state">
-                <div className="tm-check-circle">✅</div>
-                <div className="tm-check-text">{tr("Completed!")}</div>
-              </div>
-            ) : (
-              <>
-                {todayDay.endTime && (
-                  <div className="tm-timer">
-                    <div className="tm-timer-label">{tr("CLOSES IN")}</div>
-                    <div className="tm-timer-val">{formatCountdown(todayDay.endTime).text}</div>
+        {/* 📊 Performance + 🏆 Top Performers */}
+        <div className="mfd-row">
+          <section className="ui-card mfd-perf">
+            <h2 className="mfd-h2">{tr("📊 Your Performance")}</h2>
+            <p className="mfd-sub">{tr("Score accuracy per completed day")}</p>
+            <div className="mfd-bars">
+              {[1,2,3,4,5,6,7].map(day => {
+                const dp = dayProgressArr.find(d => d.dayNumber === day);
+                const pct = dp ? Math.round(dp.scorePercentage || 0) : 0;
+                const step = Math.max(0, Math.min(100, Math.round(pct / 5) * 5));
+                return (
+                  <div key={day} className="mfd-bar-col">
+                    <div className="mfd-bar-pct">{dp ? `${pct}%` : ''}</div>
+                    <div className="mfd-bar-track">
+                      <div
+                        className="mfd-bar-fill"
+                        data-pct={step}
+                        data-kind={dp?.isPerfect ? 'perfect' : dp ? 'done' : 'empty'}
+                      />
+                    </div>
+                    <div className="mfd-bar-label">D{day}</div>
+                    <div className="mfd-bar-star" aria-hidden="true">{dp?.isPerfect ? '⭐' : ''}</div>
                   </div>
-                )}
-                <Link to={`/monthly-focus/task/${todayDay.dayNumber}?focusId=${currentFocus._id}`} className="tm-start-btn">
-                  {tr("▶ Start Now")}
-                </Link>
-              </>
+                );
+              })}
+            </div>
+            {completedCount === 0 && (
+              <p className="mfd-sub mfd-perf-empty">{tr("Complete your first task to see your performance chart!")}</p>
             )}
-          </div>
-        </motion.div>
-      ) : currentFocus?.days?.length > 0 && (
-        <motion.div
-          className="todays-mission tm-locked"
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-        >
-          <span style={{ fontSize: '2em' }}>🔒</span>
-          <div>
-            <div className="tm-eyebrow">{tr("TODAY’S MISSION")}</div>
-            <p style={{ margin: 0, color: 'var(--color-text-muted)' }}>{tr("Admin hasn’t opened today’s task yet — check back soon!")}</p>
-          </div>
-        </motion.div>
-      )}
+          </section>
 
-      {/* Daily Tasks Grid */}
-      <motion.div 
-        className="daily-tasks-grid"
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.4 }}
-      >
-        <h2>{tr("📅 Daily Tasks")}</h2>
-        <div className="tasks-container">
-          {currentFocus.days?.length > 0 ? currentFocus.days.map((day, index) => {
-            const status = getDayStatus(day.dayNumber);
-            const running = isDayRunning(day);
-            const countdown = day.endTime ? formatCountdown(day.endTime) : null;
-            
-            return (
-              <motion.div
-                key={day.dayNumber}
-                className={`task-card ${status} ${running ? 'running' : ''}`}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: index * 0.1 }}
-                whileHover={{ scale: (status === 'available' && running) ? 1.03 : 1 }}
-                whileTap={{ scale: (status === 'available' && running) ? 0.98 : 1 }}
-              >
-                <div className="task-header">
-                  <span className="day-number">{tr("Day")} {day.dayNumber}</span>
-                  <span className="task-status-icon">
-                    {status === 'completed' ? '✅' : running ? '🔴' : day.isStarted ? '⏹️' : '🔒'}
+          <section className="ui-card mfd-top">
+            <h2 className="mfd-h2">{tr("🏆 Top Performers")}</h2>
+            <p className="mfd-sub">{tr("This month's leading students")}</p>
+            <ol className="mfd-top-list">
+              {focusLeaderboard.length > 0 ? focusLeaderboard.slice(0, 8).map((u, i) => (
+                <li key={u.userId} className="mfd-top-item" data-top={i < 3 ? 'true' : 'false'}>
+                  <span className="mfd-top-rank">
+                    {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i + 1}`}
                   </span>
-                </div>
-                
-                {/* Countdown Timer - show only for running days */}
-                {running && countdown && (
-                  <div className="countdown-timer">
-                    <div>{tr("TIME REMAINING")}</div>
-                    <div>{countdown.text}</div>
-                  </div>
-                )}
-                
-                {/* Not Started Badge */}
-                {!day.isStarted && (
-                  <div style={{
-                    background: 'var(--color-warning-a12)',
-                    color: 'var(--color-warning)',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-md)',
-                    textAlign: 'center',
-                    marginBottom: '12px',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    border: '1px solid var(--color-warning-a30)'
-                  }}>
-                    {tr("⏳ Waiting for Admin to Start")}
-                  </div>
-                )}
-                
-                {/* Ended Badge - can still do for 5 XP */}
-                {day.isStarted && !running && status !== 'completed' && (
-                  <div style={{
-                    background: 'var(--color-warning-a12)',
-                    color: 'var(--color-warning)',
-                    padding: '10px',
-                    borderRadius: 'var(--radius-md)',
-                    textAlign: 'center',
-                    marginBottom: '12px',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    border: '1px solid var(--color-warning-a30)'
-                  }}>
-                    {tr("⏱️ Time's Up - Complete for 5 XP")}
-                  </div>
-                )}
-                
-                <h3 className="task-title">{day.title}</h3>
-                <p className="task-type-badge" style={{
-                  display: 'inline-block',
-                  padding: '6px 14px',
-                  borderRadius: 'var(--radius-2xl)',
-                  fontSize: '12px',
-                  marginBottom: '12px',
-                  background: day.taskType === 'puzzles' ? 'var(--color-accent-a15)' : 
-                             day.taskType === 'find_mistakes' ? 'var(--color-warning-a12)' : 'var(--color-success-a12)',
-                  color: day.taskType === 'puzzles' ? 'var(--color-accent)' : 
-                         day.taskType === 'find_mistakes' ? 'var(--color-warning)' : 'var(--color-success)',
-                  border: `1px solid ${day.taskType === 'puzzles' ? 'var(--color-accent-a30)' : 
-                         day.taskType === 'find_mistakes' ? 'var(--color-warning-a30)' : 'var(--color-success-a30)'}`,
-                  fontWeight: '600'
-                }}>
-                  {day.taskType === 'puzzles' && '🧩 Puzzles'}
-                  {day.taskType === 'find_mistakes' && '🔍 Find Mistakes'}
-                  {day.taskType === 'tactics_identification' && '🎯 Tactics ID'}
-                </p>
-                
-                <div className="task-footer">
-                  <span className="xp-reward">
-                    +{(day.isStarted && !running && status !== 'completed') ? 5 : day.xpReward} {tr("XP")}
-                    {day.timerEnabled && <span className="timer-badge">⏱️</span>}
+                  <span className="mfd-top-text">
+                    <span className="mfd-top-name">{u.displayName || u.username}</span>
+                    <span className="mfd-top-days">{u.completedDays} {tr("day")}{u.completedDays !== 1 ? 's' : ''}</span>
                   </span>
-                  {status === 'available' && running && (
-                    <Link 
-                      to={`/monthly-focus/task/${day.dayNumber}?focusId=${currentFocus._id}`}
-                      className="start-task-btn"
-                    >
-                      {tr("Start Now!")}
-                    </Link>
-                  )}
-                  {status === 'available' && !running && !day.isStarted && (
-                    <span className="waiting-badge">
-                      {tr("Coming Soon")}
-                    </span>
-                  )}
-                  {status === 'available' && day.isStarted && !running && (
-                    <Link 
-                      to={`/monthly-focus/task/${day.dayNumber}?focusId=${currentFocus._id}`}
-                      className="late-task-btn"
-                    >
-                      {tr("Do for 5 XP")}
-                    </Link>
-                  )}
-                  {status === 'completed' && (
-                    <span className="completed-badge">{tr("✓ Done")}</span>
-                  )}
-                </div>
-              </motion.div>
-            );
-          }) : (
-            <div style={{
-              gridColumn: '1/-1', 
-              textAlign: 'center', 
-              padding: '60px 20px', 
-              color: 'var(--color-text-muted)',
-              background: 'rgba(23, 23, 23, 0.5)',
-              borderRadius: 'var(--radius-xl)',
-              border: '1px solid var(--color-white-a04)'
-            }}>
-              <p style={{ fontSize: '1.1em', margin: 0 }}>{tr("No days created yet. Check back soon!")}</p>
-            </div>
-          )}
-        </div>
-      </motion.div>
+                  <span className="mfd-top-xp">{u.focusXp || u.totalScore || 0} {tr("XP")}</span>
+                </li>
+              )) : (
+                <li className="mfd-top-empty">{tr("No entries yet — be the first!")}</li>
+              )}
+            </ol>
 
-      {/* 🏆 Achievement Badge Showcase */}
-      <motion.div
-        className="badge-showcase"
-        initial={{ opacity: 0, y: 30 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.5 }}
-      >
-        <div className="bs-header">
-          <h2>{tr("🎖️ Achievement Badges")}</h2>
-          {getCurrentBadge() && (
-            <div className={`bs-current-pill bs-pill-${getCurrentBadge().cls}`}>
-              {getCurrentBadge().icon} {getCurrentBadge().name}
-            </div>
-          )}
-        </div>
-        <div className="bs-grid">
-          {[
-            { icon: '🌱', name: tr('Beginner'),  req: tr('1+ days'),            unlocked: completedCount >= 1,                              cls: 'beginner'  },
-            { icon: '⭐', name: tr('Active'),    req: tr('3+ days'),            unlocked: completedCount >= 3,                              cls: 'active'    },
-            { icon: '🔥', name: tr('Dedicated'), req: tr('5+ days'),            unlocked: completedCount >= 5,                              cls: 'dedicated' },
-            { icon: '🎯', name: tr('Achiever'),  req: tr('All 7 days'),         unlocked: completedCount >= 7,                              cls: 'achiever'  },
-            { icon: '👑', name: tr('Perfect'),   req: tr('5 perfect days'),     unlocked: perfectCount >= 5,                                cls: 'perfect'   },
-            { icon: '🏆', name: tr('Champion'),  req: tr('7 days + 5 perfect'), unlocked: perfectCount >= 5 && completedCount >= 7,         cls: 'champion'  },
-          ].map(badge => (
-            <motion.div
-              key={badge.name}
-              className={`bs-badge ${badge.unlocked ? 'bs-badge-on' : 'bs-badge-off'} bs-badge-${badge.cls}`}
-              whileHover={{ scale: 1.08, y: -5 }}
-              transition={{ type: 'spring', stiffness: 300 }}
-            >
-              <div className={`bs-icon ${badge.unlocked ? '' : 'bs-icon-gray'}`}>{badge.icon}</div>
-              <div className="bs-name">{badge.name}</div>
-              <div className="bs-req">{badge.req}</div>
-              {badge.unlocked && <div className="bs-earned">{tr("✓ Earned")}</div>}
-            </motion.div>
-          ))}
-        </div>
-        {getNextBadge() && (
-          <div className="bs-next-hint">
-            🎯 {getNextBadge().need} {tr("more")} {getNextBadge().field} {tr("to unlock")} {getNextBadge().icon} <strong>{getNextBadge().name}</strong>
-          </div>
-        )}
-      </motion.div>
-
-      {/* 📊 Performance Graph + 📢 Live Activity Feed */}
-      <div className="perf-activity-row">
-        {/* Performance Graph */}
-        <motion.div
-          className="perf-graph"
-          initial={{ opacity: 0, x: -30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.55 }}
-        >
-          <h2>{tr("📊 Your Performance")}</h2>
-          <p className="pg-sub">{tr("Score accuracy per completed day")}</p>
-          <div className="pg-bars">
-            {[1,2,3,4,5,6,7].map(day => {
-              const dp = dayProgressArr.find(d => d.dayNumber === day);
-              const pct = dp ? Math.round(dp.scorePercentage || 0) : 0;
-              return (
-                <div key={day} className="pg-col">
-                  <div className="pg-pct">{dp ? `${pct}%` : ''}</div>
-                  <div className="pg-track">
-                    <motion.div
-                      className={`pg-fill ${dp?.isPerfect ? 'pg-fill-perfect' : dp ? 'pg-fill-done' : 'pg-fill-empty'}`}
-                      initial={{ height: '0%' }}
-                      animate={{ height: `${pct}%` }}
-                      transition={{ duration: 0.9, delay: 0.65 + day * 0.07, ease: 'easeOut' }}
-                    />
-                  </div>
-                  <div className="pg-label">D{day}</div>
-                  {dp?.isPerfect && <div className="pg-star">⭐</div>}
-                </div>
-              );
-            })}
-          </div>
-          {completedCount === 0 && (
-            <p className="pg-empty">{tr("Complete your first task to see your performance chart!")}</p>
-          )}
-        </motion.div>
-
-        {/* Top Performers */}
-        <motion.div
-          className="activity-feed"
-          initial={{ opacity: 0, x: 30 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.6, delay: 0.55 }}
-        >
-          <h2>{tr("🏆 Top Performers")}</h2>
-          <p className="af-sub">{tr("This month's leading students")}</p>
-          <div className="af-list">
-            {focusLeaderboard.length > 0 ? focusLeaderboard.slice(0, 8).map((u, i) => (
-              <div key={u.userId} className={`af-item af-static${i < 3 ? ' af-top3' : ''}`}>
-                <span className="af-rank">
-                  {i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : <span className="af-rank-num">#{i + 1}</span>}
-                </span>
-                <span className="af-text">
-                  <strong>{u.displayName || u.username}</strong>
-                  <span className="af-days">{u.completedDays} {tr("day")}{u.completedDays !== 1 ? 's' : ''}</span>
-                </span>
-                <span className="af-xp">{u.focusXp || u.totalScore || 0} {tr("XP")}</span>
-              </div>
-            )) : (
-              <div className="af-empty">
-                <span className="af-pulse" />
-                {tr("No entries yet — be the first!")}
-              </div>
-            )}
-          </div>
-
-          {/* Live activity strip — subtle, below leaderboard */}
-          {activityFeed.length > 0 && (
-            <div className="af-live-strip">
-              <span className="af-live-dot" />
-              <span className="af-live-label">{tr("Live:")}</span>
-              <AnimatePresence mode="wait">
-                <motion.span
-                  key={activityFeed[0].id}
-                  className="af-live-text"
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.3 }}
-                >
+            {activityFeed.length > 0 && (
+              <div className="mfd-live">
+                <span className="mfd-live-dot" aria-hidden="true" />
+                <span className="mfd-live-label">{tr("Live:")}</span>
+                <span key={activityFeed[0].id} className="mfd-live-text">
                   <strong>{activityFeed[0].username}</strong> {activityFeed[0].message}
-                </motion.span>
-              </AnimatePresence>
-            </div>
-          )}
-        </motion.div>
+                </span>
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Navigation */}
+        <nav className="mfd-nav">
+          <Link to="/dashboard" className="ui-btn ui-btn-secondary">{tr("← Back to Dashboard")}</Link>
+          <Link to="/monthly-focus/leaderboard" className="ui-btn ui-btn-primary">{tr("View Leaderboard →")}</Link>
+        </nav>
       </div>
-
-      {/* Navigation */}
-      <motion.div 
-        className="focus-navigation"
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, delay: 0.6 }}
-      >
-        <Link to="/dashboard" className="btn-secondary">
-          {tr("← Back to Dashboard")}
-        </Link>
-        <Link to="/monthly-focus/leaderboard" className="btn-primary">
-          {tr("View Leaderboard →")}
-        </Link>
-      </motion.div>
-
     </div>
   );
 }
