@@ -3,8 +3,13 @@ import React, { useState } from "react";
 import api from '../api';
 import { validateUsername, validateDisplayName } from '../utils/usernameRules';
 import { trackEvent } from '../lib/analytics';
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
+// This page no longer uses SignupRequestForm.css, but it is still imported on
+// purpose: it defines GLOBAL .btn-primary / .btn-secondary / .form-group / …
+// that ~130 older pages rely on (the bundle loads it everywhere). Remove it only
+// once those pages are migrated.
 import "./SignupRequestForm.css";
+import "../css/auth.css";   // theme system (auth-), shared with LoginPage
 import { t as tr } from '../i18n/LanguageContext';
 
 const countries = [
@@ -119,178 +124,129 @@ function SignupRequestForm() {
     }
   }
 
+  // One field: label, input, error (linked for screen readers), optional hint.
+  const field = (name, label, props = {}, hint = null) => (
+    <div className="ui-field">
+      <label className="ui-label" htmlFor={name}>{label} <span className="auth-req">*</span></label>
+      <input
+        id={name}
+        name={name}
+        className="ui-input"
+        value={formData[name]}
+        onChange={handleChange}
+        aria-invalid={errors[name] ? true : undefined}
+        aria-describedby={errors[name] ? `${name}-err` : undefined}
+        {...props}
+      />
+      {errors[name] && <p className="ui-field-error" id={`${name}-err`}>{tr(errors[name])}</p>}
+      {hint && <p className="ui-hint">{hint}</p>}
+    </div>
+  );
+
   if (submitted) {
     return (
-      <div className="signup-request-page">
-        <div className="signup-success">
-          <div className="success-icon">✓</div>
-          <h1>{tr("Account Created Successfully!")}</h1>
-          <p>
-            {tr("Welcome to")} <strong>{tr("Chess Nexus")}</strong>,{' '}
-            <strong style={{ color: 'var(--color-accent-2)' }}>{formData.displayName.trim()}</strong>!
-            Your account is ready — you can log in now.
+      <div className="ui-theme ui-page auth-page">
+        <section className="ui-card auth-card" role="status">
+          <div className="auth-success-icon" aria-hidden="true">✓</div>
+          <header className="auth-head">
+            <h1 className="auth-title">{tr("Account Created Successfully!")}</h1>
+          </header>
+          <p className="auth-success-text">
+            {tr("Welcome to")} <strong>{tr("Chess Nexus")}</strong>, <strong>{formData.displayName.trim()}</strong>!{' '}
+            {tr("Your account is ready — you can log in now.")}
           </p>
-          <button className="btn-primary" style={{ marginTop: 24 }} onClick={() => nav("/login")}>
+          <button type="button" className="ui-btn ui-btn-primary ui-btn-lg auth-submit" onClick={() => nav("/login")}>
             {tr("Login Now")}
           </button>
-        </div>
+        </section>
       </div>
     );
   }
 
   return (
-    <div className="signup-request-page">
-      <div className="signup-form-container">
-        <div className="form-header">
-          <h1 style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-            <img src="/logo.png" alt={tr("Chess Nexus")} style={{ height: 34, width: 'auto', objectFit: 'contain' }} />
-            <span>{tr("Join Chess Nexus")}</span>
-          </h1>
-          <p>{tr("Request an account to start your chess journey!")}</p>
-        </div>
+    <div className="ui-theme ui-page auth-page">
+      <section className="ui-card auth-card auth-card--wide">
+        <header className="auth-head">
+          <img src="/logo.png" alt={tr("Chess Nexus")} className="auth-logo" />
+          <h1 className="auth-title">{tr("Join Chess Nexus")}</h1>
+          <p className="auth-sub">{tr("Request an account to start your chess journey!")}</p>
+        </header>
 
-        <form onSubmit={handleSubmit} className="signup-form">
-          <div className="form-section">
-            <h3>{tr("Personal Information")}</h3>
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
+          <h2 className="auth-section-title">{tr("Personal Information")}</h2>
 
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="username">{tr("Username *")}</label>
-                <input
-                  type="text"
-                  id="username"
-                  name="username"
-                  value={formData.username}
-                  onChange={handleChange}
-                  placeholder={tr("Choose a unique username")}
-                  className={errors.username ? "error" : ""}
-                />
-                {errors.username && <span className="error-msg">{errors.username}</span>}
-                <small>{tr("Private: only you and your coach see it. You use it to log in. 3-20 characters, at least 2 letters.")}</small>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="displayName">{tr("Display Name *")}</label>
-                <input
-                  type="text"
-                  id="displayName"
-                  name="displayName"
-                  value={formData.displayName}
-                  onChange={handleChange}
-                  placeholder={tr("Name shown to others")}
-                  className={errors.displayName ? "error" : ""}
-                />
-                {errors.displayName && <span className="error-msg">{errors.displayName}</span>}
-                <small>{tr("Everyone sees this name in games, tournaments and leaderboards. At least 2 letters.")}</small>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label htmlFor="email">{tr("Email *")}</label>
-              <input
-                type="email"
-                id="email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                placeholder={tr("your@email.com")}
-                className={errors.email ? "error" : ""}
-              />
-              {errors.email && <span className="error-msg">{errors.email}</span>}
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="password">{tr("Password *")}</label>
-                <input
-                  type="password"
-                  id="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleChange}
-                  placeholder={tr("Create a strong password")}
-                  className={errors.password ? "error" : ""}
-                />
-                {errors.password && <span className="error-msg">{errors.password}</span>}
-                <small>{tr("Minimum 8 characters")}</small>
-              </div>
-
-              <div className="form-group">
-                <label htmlFor="confirmPassword">{tr("Confirm Password *")}</label>
-                <input
-                  type="password"
-                  id="confirmPassword"
-                  name="confirmPassword"
-                  value={formData.confirmPassword}
-                  onChange={handleChange}
-                  placeholder={tr("Re-enter password")}
-                  className={errors.confirmPassword ? "error" : ""}
-                />
-                {errors.confirmPassword && <span className="error-msg">{errors.confirmPassword}</span>}
-              </div>
-            </div>
-
-            <div className="form-row">
-              <div className="form-group">
-                <label htmlFor="country">{tr("Country *")}</label>
-                <select
-                  id="country"
-                  name="country"
-                  value={formData.country}
-                  onChange={handleChange}
-                  className={errors.country ? "error" : ""}
-                >
-                  <option value="">{tr("Select a country")}</option>
-                  {countries.map((country) => (
-                    <option key={country} value={country}>{country}</option>
-                  ))}
-                </select>
-                {errors.country && <span className="error-msg">{errors.country}</span>}
-              </div>
-            </div>
+          <div className="ui-form-row">
+            {field('username', tr("Username"), { type: 'text', placeholder: tr("Choose a unique username"), autoComplete: 'username', autoCapitalize: 'none', autoCorrect: 'off' },
+              tr("Private: only you and your coach see it. You use it to log in. 3-20 characters, at least 2 letters."))}
+            {field('displayName', tr("Display Name"), { type: 'text', placeholder: tr("Name shown to others") },
+              tr("Everyone sees this name in games, tournaments and leaderboards. At least 2 letters."))}
           </div>
 
-          {/* The "Experience Level" dropdown was removed: it was a required
-              field answering a question nobody used, and a beginner picking
-              their own level is guesswork anyway. The linked accounts below are
-              optional and actually useful (they import real games). */}
-          {/* The "Chess Accounts" section (Lichess + Chess.com usernames) was
-              removed from signup. Asking a beginner for accounts on two rival
-              sites before they have seen a single board is friction at exactly
-              the wrong moment — and most of the audience does not have them.
-              Both fields still exist in the profile for anyone who wants to
-              link them later, and the backend still accepts them. */}
+          {field('email', tr("Email"), { type: 'email', placeholder: tr("your@email.com"), autoComplete: 'email' })}
 
-          {/* Coach pitch, right above the button. Only plan facts that are
-              true on the FREE plan say "unlimited" — the free student roster
-              is capped, so students are named without a number. */}
-          <div className="form-actions">
-            <button type="button" className="btn-secondary" onClick={() => nav("/")}>
+          <div className="ui-form-row">
+            {field('password', tr("Password"), { type: 'password', placeholder: tr("Create a strong password"), autoComplete: 'new-password' },
+              tr("Minimum 8 characters"))}
+            {field('confirmPassword', tr("Confirm Password"), { type: 'password', placeholder: tr("Re-enter password"), autoComplete: 'new-password' })}
+          </div>
+
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="country">{tr("Country")} <span className="auth-req">*</span></label>
+            <select
+              id="country"
+              name="country"
+              className="ui-select"
+              value={formData.country}
+              onChange={handleChange}
+              aria-invalid={errors.country ? true : undefined}
+              aria-describedby={errors.country ? 'country-err' : undefined}
+            >
+              <option value="">{tr("Select a country")}</option>
+              {countries.map((country) => (
+                <option key={country} value={country}>{country}</option>
+              ))}
+            </select>
+            {errors.country && <p className="ui-field-error" id="country-err">{tr(errors.country)}</p>}
+          </div>
+
+          {/* The "Experience Level" dropdown and the "Chess Accounts" section
+              (Lichess + Chess.com usernames) were removed from signup: friction
+              at the wrong moment for beginners. Both still exist in the profile,
+              and the backend still accepts them. */}
+
+          <div className="auth-actions">
+            <button type="button" className="ui-btn ui-btn-secondary ui-btn-lg" onClick={() => nav("/")}>
               {tr("Cancel")}
             </button>
-            <button type="submit" className="btn-primary" disabled={loading}>
+            <button type="submit" className="ui-btn ui-btn-primary ui-btn-lg" disabled={loading}>
               {loading ? tr("Signing up...") : tr("Sign Up")}
             </button>
           </div>
+
           {/* Coach pitch, below the Sign Up button (most sign-ups are players,
               so it never sits between them and the button). Only plan facts
               that are true on the FREE plan say "unlimited" — the free student
               roster is capped, so students are named without a number. */}
-          <div className="signup-academy-pitch">
-            <p className="sap-lead">{tr("Chess Nexus is the complete solution for your chess academy.")}</p>
-            <p className="sap-sub">{tr("Add and teach your students, all in one place, absolutely free:")}</p>
-            <ul className="sap-list">
-              <li><strong>{tr("UNLIMITED")}</strong> {tr("live classes")}</li>
-              <li><strong>{tr("UNLIMITED")}</strong> {tr("assignments")}</li>
-              <li><strong>{tr("UNLIMITED")}</strong> {tr("batches")}</li>
-              <li><strong>{tr("UNLIMITED")}</strong> {tr("schedule")}</li>
-              <li><strong>{tr("Auto attendance")}</strong></li>
-              <li><strong>{tr("UNLIMITED")}</strong> {tr("activities")}</li>
+          <div className="auth-pitch">
+            <p className="auth-pitch-lead">{tr("Chess Nexus is the complete solution for your chess academy.")}</p>
+            <p className="auth-pitch-sub">{tr("Add and teach your students, all in one place, absolutely free:")}</p>
+            <ul className="auth-pitch-list">
+              <li><span><strong>{tr("UNLIMITED")}</strong> {tr("live classes")}</span></li>
+              <li><span><strong>{tr("UNLIMITED")}</strong> {tr("assignments")}</span></li>
+              <li><span><strong>{tr("UNLIMITED")}</strong> {tr("batches")}</span></li>
+              <li><span><strong>{tr("UNLIMITED")}</strong> {tr("schedule")}</span></li>
+              <li><span><strong>{tr("Auto attendance")}</strong></span></li>
+              <li><span><strong>{tr("UNLIMITED")}</strong> {tr("activities")}</span></li>
             </ul>
-            <p className="sap-tagline">“{tr("Your Chess Academy. Your Rules.")} <span className="sap-price">₹0</span>”</p>
+            <p className="auth-pitch-tag">“{tr("Your Chess Academy. Your Rules.")} <span className="auth-pitch-price">₹0</span>”</p>
           </div>
         </form>
-      </div>
+
+        <p className="auth-foot">
+          {tr("Already have an account?")}{' '}
+          <Link to="/login">{tr("Log in")}</Link>
+        </p>
+      </section>
     </div>
   );
 }
