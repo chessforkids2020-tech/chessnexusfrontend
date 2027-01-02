@@ -54,6 +54,49 @@
     </script>
 
     <!--
+      PLAYER FEATURE PAGES ARE FOR GOOGLE, NOT FOR PLAYERS.
+      A visitor who lands on one (from a search result or any outside link) is
+      sent to the real page in the app: /play-chess-online -> /games, etc.
+      Search crawlers and the build's prerender keep the page, so it is still
+      indexed. Coach / academy pages are sales pages and are not listed.
+
+      Done HERE, before the app starts, on purpose. It used to be a navigate()
+      inside the React page, which ran before the router was listening: the
+      address bar changed to /games but the router never noticed, so the
+      feature page stayed on screen under the /games address. Changing the
+      address first means the router simply starts on /games. The prerendered
+      feature HTML is hidden (sent-to-app) until main.jsx replaces it, so it
+      never flashes up either.
+    -->
+    <script>
+      (function () {
+        try {
+          if (window.__PRERENDER__) return;
+          if (/bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora|whatsapp|telegram|lighthouse|headless/i
+                .test(navigator.userAgent || '')) return;
+          var APP = {
+            '/chess-puzzles': '/puzzles-hub',
+            '/chess-tactics-race': '/arena',
+            '/play-chess-online': '/games',
+            '/play-chess-with-friends': '/games',
+            '/masters-chess-games': '/master-games',
+            '/analyse-my-chess-game': '/game-analysis',
+            '/chess-endgame-training': '/study/endgames',
+            '/chess-study': '/study',
+            '/chess-study-duel': '/study/duel',
+            '/chess-community': '/social'
+          };
+          var path = location.pathname.replace(/\/+$/, '') || '/';
+          var to = APP[path];
+          if (!to) return;
+          history.replaceState(null, '', to + location.search + location.hash);
+          document.documentElement.classList.add('sent-to-app');
+        } catch (e) { /* worst case the feature page shows, as before */ }
+      })();
+    </script>
+    <style>html.sent-to-app #root { visibility: hidden; }</style>
+
+    <!--
       Per-page SEO tags (title, description, keywords, canonical, robots,
       Open Graph, Twitter) are managed at runtime by react-helmet-async via
       src/components/SEO.jsx, and are baked into each prerendered page by

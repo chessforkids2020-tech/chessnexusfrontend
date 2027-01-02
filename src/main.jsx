@@ -81,4 +81,7 @@ const app = (
 if (rootEl.hasChildNodes()) {
   rootEl.innerHTML = '';
 }
+// index.html hid #root while it sent a visitor from a feature page to the app
+// (so the feature page never flashed up). The old markup is gone now: show it.
+document.documentElement.classList.remove('sent-to-app');
 ReactDOM.createRoot(rootEl).render(app);
