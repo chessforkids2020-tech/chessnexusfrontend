@@ -1,5 +1,6 @@
 import { Helmet } from "react-helmet-async";
-import { Link } from "react-router-dom";
+import { useLayoutEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import SEO from "../SEO";
 import FeatureLinkGrid from "./FeatureLinkGrid";
 import "./marketing.css";
@@ -19,6 +20,37 @@ import { t as tr } from '../../i18n/LanguageContext';
  *  - excludeSlug: string        -> current page's slug, omitted from "Explore more"
  *  - children: the page body (sections)
  */
+// Player feature pages are for Google: someone who lands on one from a search
+// result (or any outside link) goes straight to the real page in the app.
+// Reached from inside the app (an "About …" link), the page stays readable.
+// Coach / academy pages are sales pages and always stay.
+const APP_PAGE = {
+  "/chess-puzzles": "/puzzles-hub",
+  "/chess-tactics-race": "/arena",
+  "/play-chess-online": "/games",
+  "/play-chess-with-friends": "/games",
+  "/masters-chess-games": "/master-games",
+  "/analyse-my-chess-game": "/game-analysis",
+  "/chess-endgame-training": "/study/endgames",
+  "/chess-study": "/study",
+  "/chess-study-duel": "/study/duel",
+  "/chess-community": "/social",
+};
+// Search crawlers and the build's prerender keep the page, so its text is still indexed.
+const CRAWLER = /bot|crawl|spider|slurp|bingpreview|facebookexternalhit|embedly|quora|whatsapp|telegram|lighthouse|headless/i;
+
+function useSendToApp(slug) {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useLayoutEffect(() => {
+    const to = APP_PAGE[slug];
+    if (!to || location.key !== "default") return;       // came from inside the app
+    if (typeof window === "undefined" || window.__PRERENDER__) return;
+    if (CRAWLER.test(navigator.userAgent || "")) return;
+    navigate(to, { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
 export default function FeaturePageLayout({
   seo = {},
   hero = {},
@@ -27,6 +59,7 @@ export default function FeaturePageLayout({
   children,
 }) {
   const schemas = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+  useSendToApp(seo.canonical || excludeSlug);
 
   return (
     <div className="mkt-page">

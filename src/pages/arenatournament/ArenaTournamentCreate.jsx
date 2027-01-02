@@ -38,9 +38,15 @@ export default function ArenaTournamentCreate() {
   // Standard + Team Battle + Chess960 all allow custom time control
   const needsTimeControl = !isMarathon;
 
+  // Guests can't create tournaments (the server refuses too): say so up front.
+  const [isGuest, setIsGuest] = useState(false);
   useEffect(() => {
-    return () => {
-    };
+    api.get('/api/auth/me').then(res => {
+      if (res.data?.user?.isGuest) {
+        setIsGuest(true);
+        setError(tr('Guests cannot create tournaments. Please log in.'));
+      }
+    }).catch(() => {});
   }, []);
 
   const handleChange = (e) => {
@@ -53,7 +59,7 @@ export default function ArenaTournamentCreate() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     
-    if (loading) {
+    if (loading || isGuest) {
       return;
     }
     
@@ -850,7 +856,7 @@ export default function ArenaTournamentCreate() {
               </button>
               <button
                 type="submit"
-                disabled={loading}
+                disabled={loading || isGuest}
                 style={{
                   flex: 1,
                   padding: '16px',

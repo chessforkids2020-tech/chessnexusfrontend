@@ -819,6 +819,7 @@ export default {
   "Puzzle race": "Carrera de problemas",
   "Solved! Waiting for the others…": "¡Resuelto! Esperando a los demás…",
   "Solved!": "¡Resuelto!",
+  "Guests cannot create tournaments. Please log in.": "Los invitados no pueden crear torneos. Inicia sesión.",
   "Stop this puzzle for everyone?": "¿Detener este problema para todos?",
   "Study this puzzle on the shared board": "Estudiar este problema en el tablero compartido",
   "The round ends when everyone has solved it or is out.": "La ronda termina cuando todos lo han resuelto o están fuera.",
