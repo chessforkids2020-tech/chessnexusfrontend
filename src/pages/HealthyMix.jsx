@@ -1125,6 +1125,45 @@ export default function HealthyMix() {
     setLoading(false);
   }, [setStatusSynced, clearVariations, playIntro]);
 
+  // Query for the next puzzle under the current filters.
+  const nextParams = useCallback((excludeId) => {
+    const params = {};
+    if (excludeId) params.exclude = excludeId;
+    if (hasBand) { params.min = bandMin; params.max = bandMax; }
+    if (hasTheme) { params.theme = theme; }
+    if (hasPieces) params.pieces = piecesParam;
+    // Send the puzzles already seen this session so the backend skips them.
+    // This used to be Pieces-only, which is why a THEME re-served the same
+    // positions: the server was never told what had already been shown, so
+    // its random pick could return them again. Capped at the most recent 300
+    // — enough to stop repeats in any realistic session, and short enough to
+    // keep the query string sane.
+    if ((hasPieces || hasTheme) && seenIdsRef.current.length) {
+      params.seen = seenIdsRef.current.slice(-300).join(',');
+    }
+    return params;
+  }, [hasBand, bandMin, bandMax, hasTheme, theme, hasPieces, piecesParam]);
+  // What a prefetched puzzle was asked for: the filters + the puzzle it skips.
+  // A prefetch is used only when this still matches (a filter change drops it).
+  const nextKey = useCallback((excludeId) => JSON.stringify([
+    excludeId || null, hasBand ? bandMin : null, hasBand ? bandMax : null,
+    hasTheme ? theme : null, hasPieces ? piecesParam : null,
+  ]), [hasBand, bandMin, bandMax, hasTheme, theme, hasPieces, piecesParam]);
+
+  // Load the NEXT puzzle in the background as soon as this one is scored, so
+  // "Next" shows it at once instead of waiting for the server. Started after
+  // the submit, so the server already knows the new rating and that this
+  // puzzle was done. Redo mode has its own fixed queue and needs none of this.
+  const prefetchRef = useRef(null); // { key, promise } | null
+  const prefetchNext = useCallback((currentId) => {
+    if (isRedo || !currentId) return;
+    const key = nextKey(currentId);
+    if (prefetchRef.current?.key === key) return;
+    const promise = api.get('/api/public/healthymix/next', { params: nextParams(currentId) });
+    promise.catch(() => {}); // a failed prefetch just means Next fetches normally
+    prefetchRef.current = { key, promise };
+  }, [isRedo, nextKey, nextParams]);
+
   const loadPuzzle = useCallback(async (excludeId) => {
     setLoading(true);
     setStatusSynced('loading');
@@ -1162,21 +1201,17 @@ export default function HealthyMix() {
     }
 
     try {
-      const params = {};
-      if (excludeId) params.exclude = excludeId;
-      if (hasBand) { params.min = bandMin; params.max = bandMax; }
-      if (hasTheme) { params.theme = theme; }
-      if (hasPieces) params.pieces = piecesParam;
-      // Send the puzzles already seen this session so the backend skips them.
-      // This used to be Pieces-only, which is why a THEME re-served the same
-      // positions: the server was never told what had already been shown, so
-      // its random pick could return them again. Capped at the most recent 300
-      // — enough to stop repeats in any realistic session, and short enough to
-      // keep the query string sane.
-      if ((hasPieces || hasTheme) && seenIdsRef.current.length) {
-        params.seen = seenIdsRef.current.slice(-300).join(',');
+      // The next puzzle was usually fetched already, while the user looked at
+      // the result of the last one (prefetchNext). Use it when it was asked for
+      // with these same filters; otherwise, or if it failed, fetch now.
+      const key = nextKey(excludeId);
+      const pre = prefetchRef.current;
+      prefetchRef.current = null;
+      let res = null;
+      if (pre && pre.key === key) {
+        try { res = await pre.promise; } catch { res = null; }
       }
-      const res = await api.get('/api/public/healthymix/next', { params });
+      if (!res) res = await api.get('/api/public/healthymix/next', { params: nextParams(excludeId) });
       if (res.data.userRating != null) setRating(res.data.userRating);
 
       // Pieces mode: the user has solved every puzzle at this piece count.
@@ -1246,7 +1281,7 @@ export default function HealthyMix() {
         : 'No puzzles available. Try again later.');
       setLoading(false);
     }
-  }, [setStatusSynced, hasBand, bandMin, bandMax, hasTheme, theme, themeLabel, hasPieces, piecesParam, trainingMode, user, isRedo, renderPuzzle, playIntro]);
+  }, [setStatusSynced, hasBand, bandMin, bandMax, hasTheme, theme, themeLabel, hasPieces, piecesParam, trainingMode, user, isRedo, renderPuzzle, playIntro, nextKey, nextParams]);
 
   useEffect(() => { loadPuzzle(); }, [loadPuzzle]);
 
@@ -1310,7 +1345,9 @@ export default function HealthyMix() {
       // If this is a coach assignment, count this attempt toward it.
       reportAssignmentAttempt(solved);
     } catch (_) { /* ignore network errors for UX */ }
-  }, [puzzle, reportAssignmentAttempt, trainingMode, hasTheme, theme, hasPieces, piecesParam, hasBand, bandMin, bandMax, user, setHistoryPoints]);
+    // Scored: get the next puzzle ready while the user reads the result.
+    prefetchNext(puzzle._id || puzzle.id);
+  }, [puzzle, reportAssignmentAttempt, trainingMode, hasTheme, theme, hasPieces, piecesParam, hasBand, bandMin, bandMax, user, setHistoryPoints, prefetchNext]);
 
   // ── Play the opponent's reply move from the solution ──
   const playBotMove = useCallback((idx) => {

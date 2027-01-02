@@ -1049,6 +1049,7 @@ export default {
   "Fewer pieces = simpler positions.": "Menos piezas = posiciones más sencillas.",
   "Your account is ready — you can log in now.": "Tu cuenta está lista — ya puedes iniciar sesión.",
   "Already have an account?": "¿Ya tienes una cuenta?",
+  "Loading chats…": "Cargando chats…",
   "Username is required": "El nombre de usuario es obligatorio",
   "Email is required": "El correo electrónico es obligatorio",
   "Invalid email format": "Formato de correo electrónico no válido",

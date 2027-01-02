@@ -108,8 +108,9 @@
 .mgh-player-name {
   @apply text-small font-bold leading-snug text-fg desktop:text-body;
 }
+/* A master's FIDE title (GM, IM …): gold in every theme, never the accent. */
 .mgh-player-title {
-  @apply text-accent;
+  @apply font-extrabold text-[#d4a72c];
 }
 .mgh-player-count {
   @apply text-caption text-fg-subtle tabular-nums;
@@ -514,8 +515,9 @@
 }
 
 /* One player: photo + stats + bio */
+/* FIDE title badge: filled gold in every theme (see .cd-title in css/coaches.css). */
 .mgp-title-badge {
-  @apply mr-2 inline-block rounded-lg bg-accent/15 px-2 py-0.5 align-middle text-small font-extrabold text-accent;
+  @apply mr-2 inline-block rounded-lg bg-[#d4a72c] px-2 py-0.5 align-middle text-small font-extrabold text-[#1a1204];
 }
 .mgb-page .ui-card.mgp-hero {
   @apply mb-3 flex items-center gap-4 rounded-2xl p-4

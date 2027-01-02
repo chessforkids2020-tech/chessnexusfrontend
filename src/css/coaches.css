@@ -99,8 +99,20 @@
 .cd-card--themed .cd-name {
   @apply flex flex-wrap items-center gap-1.5 text-body font-bold leading-tight text-fg;
 }
+/* FIDE title (GM / IM / FM …). Fixed gold in every theme, like the Nexus title
+   below: a title must look the same to every reader. FILLED gold, so the earned
+   FIDE title and the outlined Nexus title are never mistaken for each other. */
 .cd-card--themed .cd-title {
-  @apply rounded-sm bg-warning/15 bg-none px-1.5 py-px text-[10.5px] font-extrabold text-warning;
+  @apply flex-none rounded-sm bg-[#d4a72c] bg-none px-1.5 py-px text-[10.5px] font-extrabold text-[#1a1204];
+}
+/* ChessNexus title (NC / NS / NX). GOLD IN EVERY THEME, never the theme's
+   colours: it is a title, a mark of standing, and must look the same to every
+   reader (same gold as .nexus-title in index.css). This rule was left behind in
+   the old pages/CoachesDirectoryPage.css when the card moved here, so the chip
+   fell back to the card's plain text colour. */
+.cd-card--themed .cd-nexus-title {
+  @apply flex-none rounded-sm border border-[#d4a72c]/40 bg-[#d4a72c]/15 bg-none px-1.5 py-px
+         text-[10.5px] font-extrabold tracking-[0.02em] text-[#d4a72c];
 }
 .cd-card--themed .cd-meta-line {
   @apply mt-1 flex flex-wrap items-center gap-2 text-caption text-fg-subtle;

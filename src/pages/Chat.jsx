@@ -58,6 +58,38 @@ function containsBlockedLink(text, chat) {
   });
 }
 
+// Remembered between visits so coming back to the chat page shows the inbox and
+// recently opened threads AT ONCE, with no empty "loading" screen; the server
+// copy still loads in the background and replaces it. Per user, because one
+// browser can be signed into several accounts in turn. The inbox also goes to
+// sessionStorage so a page reload is instant too (cleared when the tab closes).
+const MAX_CACHED_THREADS = 20;
+const chatCache = { userId: null, chats: null, messages: new Map() };
+const chatsKey = (uid) => `chatInbox_${uid}`;
+function cacheFor(uid) {
+  if (chatCache.userId !== uid) {
+    chatCache.userId = uid;
+    chatCache.messages = new Map();
+    chatCache.chats = null;
+    try {
+      const saved = uid && JSON.parse(sessionStorage.getItem(chatsKey(uid)) || 'null');
+      if (Array.isArray(saved)) chatCache.chats = saved;
+    } catch { /* bad or blocked storage: start empty */ }
+  }
+  return chatCache;
+}
+function rememberChats(uid, chats) {
+  const c = cacheFor(uid);
+  c.chats = chats;
+  try { if (uid) sessionStorage.setItem(chatsKey(uid), JSON.stringify(chats)); } catch { /* full or blocked */ }
+}
+function rememberThread(uid, chatId, messages) {
+  const m = cacheFor(uid).messages;
+  m.delete(chatId);            // re-insert so it counts as most recent
+  m.set(chatId, messages);
+  while (m.size > MAX_CACHED_THREADS) m.delete(m.keys().next().value);
+}
+
 // One dialog frame for the four pop-ups (new chat, group, add user, members).
 // Defined outside Chat so typing in a dialog input never remounts it.
 const Dialog = ({ id, title, onClose, children }) => (
@@ -72,7 +104,11 @@ const Dialog = ({ id, title, onClose, children }) => (
 const Chat = () => {
   const { user, fetchUnreadCount } = useAuth();
   const location = useLocation();
-  const [chats, setChats] = useState([]);
+  const cacheUid = user?.id || user?._id || null;
+  const [chats, setChats] = useState(() => cacheFor(cacheUid).chats || []);
+  // False only on a first visit with nothing remembered, so the list can say
+  // "Loading…" rather than the untrue "No chats yet".
+  const [chatsLoaded, setChatsLoaded] = useState(() => !!cacheFor(cacheUid).chats);
   const [selectedChat, setSelectedChat] = useState(null);
   const selectedChatRef = useRef(null); // always up-to-date ref for socket closures
   const [messages, setMessages] = useState([]);
@@ -195,9 +231,16 @@ const Chat = () => {
       const data = Array.isArray(response.data) ? response.data : [];
       setChats(sortChats(data));
     } catch {
-      setChats([]);
+      /* keep what is on screen (remembered list) rather than blanking it */
+    } finally {
+      setChatsLoaded(true);
     }
   };
+
+  // Remember the inbox for the next visit.
+  useEffect(() => {
+    if (chatsLoaded) rememberChats(cacheUid, chats);
+  }, [chats, chatsLoaded, cacheUid]);
 
   // Keep selectedChatRef in sync so socket handler always has fresh value
   useEffect(() => {
@@ -406,28 +449,38 @@ const Chat = () => {
   }, [selectedChat]);
 
   const fetchMessages = async (chatId) => {
-    try {
-      setLoadingMessages(true);
-      // Clear previous messages first to prevent flickering
-      setMessages([]);
-      
-      // Mark messages as read (also refreshes the global unread count)
-      await markChatRead(chatId);
+    // A thread opened before shows straight away; only a never-opened one shows
+    // the loading state. Either way the fresh copy is fetched.
+    const cached = cacheFor(cacheUid).messages.get(chatId);
+    setMessages(cached || []);
+    setLoadingMessages(!cached);
+    if (cached) scrollToBottom();
 
+    // Mark read in parallel: it used to be awaited first, so every chat waited
+    // for a write and a badge refresh before its messages even started loading.
+    markChatRead(chatId);
+
+    const stillOpen = () => selectedChatRef.current?._id === chatId;
+    try {
       const response = await api.get(`/api/chat/${chatId}/messages`);
-      const fetchedMessages = response.data || [];
-      
-      // Ensure messages have proper structure
-      const validMessages = fetchedMessages.filter(msg => msg && msg.content);
-      
+      if (!stillOpen()) return;            // user already switched to another chat
+      const validMessages = (response.data || []).filter(msg => msg && msg.content);
       setMessages(validMessages);
-      scrollToBottom(); // opening a chat: newest is at the top, keep it in view (no animation)
+      rememberThread(cacheUid, chatId, validMessages);
+      scrollToBottom(); // opening a chat: keep the newest message in view (no animation)
     } catch {
-      setMessages([]); // Clear messages on error
+      if (stillOpen() && !cached) setMessages([]);
     } finally {
-      setLoadingMessages(false);
+      if (stillOpen()) setLoadingMessages(false);
     }
   };
+
+  // Keep the remembered copy of the open thread current as messages are sent
+  // and received, so the next visit starts from the latest state.
+  useEffect(() => {
+    const id = selectedChatRef.current?._id;
+    if (id && !loadingMessages && messages.length) rememberThread(cacheUid, id, messages);
+  }, [messages]); // eslint-disable-line
 
   // Standard chat: newest message is at the BOTTOM. Jump straight to the bottom
   // with NO animation (so opening a chat lands on the latest message without
@@ -723,7 +776,7 @@ const Chat = () => {
 
         <ul className="chx-list" ref={chatListRef}>
           {visibleChats.length === 0 && (
-            <li><p className="chx-list-empty">{tr("No chats yet. Tap “+ New” to message someone.")}</p></li>
+            <li><p className="chx-list-empty">{chatsLoaded ? tr("No chats yet. Tap “+ New” to message someone.") : tr("Loading chats…")}</p></li>
           )}
           {visibleChats.map(chat => {
             const isOpen = selectedChat?._id === chat._id;

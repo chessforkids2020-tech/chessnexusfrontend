@@ -89,8 +89,9 @@
 .pcp-name-text {
   @apply min-w-0;
 }
+/* FIDE title: filled gold in every theme (see .cd-title in css/coaches.css). */
 .pcp-title {
-  @apply rounded-md bg-warning/15 px-2 py-0.5 text-small font-extrabold tracking-normal text-warning;
+  @apply rounded-md bg-[#d4a72c] px-2 py-0.5 text-small font-extrabold tracking-normal text-[#1a1204];
 }
 .pcp-name .nexus-title {
   @apply text-small;
